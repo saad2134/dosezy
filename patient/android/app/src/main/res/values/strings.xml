@@ -214,6 +214,49 @@
     <string name="help_phone_support_title">Phone Support</string>
     <string name="help_phone_support_desc">Call us for immediate help.</string>
 
+    <!-- Offline FAQs -->
+    <string name="faq_search_hint">Search FAQs...</string>
+    <string name="faq_cat_all">All</string>
+    <string name="faq_cat_alarms">Alarms</string>
+    <string name="faq_cat_privacy">Privacy</string>
+    <string name="faq_cat_inventory">Inventory</string>
+    <string name="faq_cat_schedule">Schedules</string>
+    <string name="faq_cat_adhd">ADHD &amp; Safety</string>
+    <string name="faq_empty_search">No questions found matching \"%1$s\"</string>
+    <string name="faq_online_docs_title">Looking for more details?</string>
+    <string name="faq_online_docs_desc">Browse the full online documentation and user guides on GitHub.</string>
+    <string name="faq_online_docs_button">Open Online FAQs</string>
+
+    <string name="faq_q_battery">Why did my alarm not ring or ring late?</string>
+    <string name="faq_a_battery">Aggressive battery optimization on some devices can silence alarms. Please disable battery optimization for Dosezy and grant Exact Alarms and Overlay permissions in Menu > Preferences > Permissions.</string>
+
+    <string name="faq_q_privacy">Is my health data uploaded to the cloud?</string>
+    <string name="faq_a_privacy">No! Dosezy is 100% offline-first. Your prescriptions, adherence records, and personal profiles are stored strictly on your device in a local database with zero trackers. Syncing or sharing only occurs when you explicitly choose to share and select what you want to share.</string>
+
+    <string name="faq_q_grouped">What happens if multiple medicines are scheduled at the same time?</string>
+    <string name="faq_a_grouped">Dosezy combines them into a single grouped alarm screen with a shared checklist. You can tap \"Take All\" or review and check off each medication individually.</string>
+
+    <string name="faq_q_silence">Can I silence an alarm using physical buttons?</string>
+    <string name="faq_a_silence">Yes! Pressing either the Volume Up or Volume Down button instantly silences audio and stops vibration without dismissing the reminder or requiring you to unlock your screen.</string>
+
+    <string name="faq_q_adhd">What is the Intake Countdown Safeguard?</string>
+    <string name="faq_a_adhd">When you tap \"Take\", a safety timer starts. If you get distracted before taking your medicine, Dosezy sounds an automatic re-alert so no dose is forgotten.</string>
+
+    <string name="faq_q_stock">How does inventory tracking and refill warnings work?</string>
+    <string name="faq_a_stock">Your stock count automatically decreases each time a dose is recorded as taken. When remaining pills reach or drop below your low-stock threshold, Dosezy displays a refill reminder banner.</string>
+
+    <string name="faq_q_backup">How do I backup or transfer my data to a new phone?</string>
+    <string name="faq_a_backup">Go to Menu > Backup &amp; Restore. Tap \"Create Backup\" to generate an encrypted .dosezy backup file. On your new device, tap \"Restore Backup\" to import your entire history seamlessly.</string>
+
+    <string name="faq_q_retro">Can I record a missed dose from yesterday?</string>
+    <string name="faq_a_retro">Yes! On the Schedule screen, select yesterday\'s date. Dosezy allows you to record missed doses within a 48-hour clinical window, updating inventory and logging an audit note.</string>
+
+    <string name="faq_q_timezone">What happens when I travel across time zones?</string>
+    <string name="faq_a_timezone">Dosezy keeps your medication schedule anchored to your daily local routine. Your dose alarms shift seamlessly with your new active timezone without needing manual recalibration.</string>
+
+    <string name="faq_q_profiles">Can I manage medications for family members?</string>
+    <string name="faq_a_profiles">Yes! Tap your profile icon or go to Menu > Manage Profiles to add separate profiles for children, elderly parents, or pets, each with their own isolated medication list and schedule.</string>
+
     <!-- Emergency Services -->
     <string name="emergency_title">Emergency Contacts</string>
     <string name="emergency_services">Emergency Services</string>

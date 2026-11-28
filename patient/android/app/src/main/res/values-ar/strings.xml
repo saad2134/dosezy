@@ -175,6 +175,49 @@
     <string name="help_phone_support_title">الدعم عبر الهاتف</string>
     <string name="help_phone_support_desc">اتصل بنا للحصول على مساعدة فورية.</string>
 
+    <!-- Offline FAQs -->
+    <string name="faq_search_hint">البحث في الأسئلة الشائعة...</string>
+    <string name="faq_cat_all">الكل</string>
+    <string name="faq_cat_alarms">المنبهات</string>
+    <string name="faq_cat_privacy">الخصوصية</string>
+    <string name="faq_cat_inventory">المخزون</string>
+    <string name="faq_cat_schedule">الجداول</string>
+    <string name="faq_cat_adhd">الأمان وفرط الحركة</string>
+    <string name="faq_empty_search">لم يتم العثور على نتائج لـ \"%1$s\"</string>
+    <string name="faq_online_docs_title">هل تبحث عن مزيد من التفاصيل؟</string>
+    <string name="faq_online_docs_desc">تصفح الوثائق الكاملة وأدلة المستخدم على GitHub.</string>
+    <string name="faq_online_docs_button">فتح الأسئلة الشائعة عبر الإنترنت</string>
+
+    <string name="faq_q_battery">لماذا لم يرن المنبه أو رن متأخرا؟</string>
+    <string name="faq_a_battery">قد يؤدي تحسين البطارية الصارم في بعض الأجهزة إلى كتم المنبهات. يرجى تعطيل تحسين البطارية لتطبيق Dosezy ومنح إذن المنبهات الدقيقة والظهور فوق التطبيقات من القائمة > التفضيلات > الأذونات.</string>
+
+    <string name="faq_q_privacy">هل يتم رفع بياناتي الصحية إلى السحابة؟</string>
+    <string name="faq_a_privacy">لا! تطبيق Dosezy يعمل محليا بنسبة 100%. يتم تخزين أدويتك وسجلاتك وملفاتك الشخصية على جهازك فقط في قاعدة بيانات محلية بدون أي تعقب. لا تتم المزامنة أو المشاركة إلا عندما تختار أنت صراحة ما تريد مشاركته.</string>
+
+    <string name="faq_q_grouped">ماذا يحدث إذا تمت جدولة عدة أدوية في نفس الوقت؟</string>
+    <string name="faq_a_grouped">يجمعها Dosezy في شاشة تنبيه واحدة مع قائمة مشتركة. يمكنك الضغط على \"تناول الكل\" أو تأكيد كل دواء على حدة.</string>
+
+    <string name="faq_q_silence">هل يمكنني كتم المنبه باستخدام الأزرار الفعلية؟</string>
+    <string name="faq_a_silence">نعم! يؤدي الضغط على زري رفع أو خفض الصوت إلى كتم الصوت وإيقاف الاهتزاز فورا دون إغلاق التذكير أو الحاجة لفتح القفل.</string>
+
+    <string name="faq_q_adhd">ما هو نظام العد التنازلي للأمان؟</string>
+    <string name="faq_a_adhd">عند الضغط على \"تناول\"، يبدأ مؤقت أمان. إذا انشغلت قبل تناول دوائك، يصدر التطبيق تنبيها إضافيا لضمان عدم نسيان الجرعة.</string>
+
+    <string name="faq_q_stock">كيف يعمل تتبع المخزون وتنبيهات إعادة التعبئة؟</string>
+    <string name="faq_a_stock">ينقص المخزون تلقائيا عند تسجيل تناول الجرعة. عندما يصل المتبقي إلى حد انخفاض المخزون المحدد، يظهر تنبيه لإعادة التعبئة.</string>
+
+    <string name="faq_q_backup">كيف أقوم بنسخ بياناتي احتياطيا أو نقلها لهاتف جديد؟</string>
+    <string name="faq_a_backup">انتقل إلى القائمة > النسخ الاحتياطي والاستعادة. اضغط على \"إنشاء نسخة احتياطية\" لإنشاء ملف .dosezy مشفر. في هاتفك الجديد، اختر \"استعادة نسخة احتياطية\".</string>
+
+    <string name="faq_q_retro">هل يمكنني تسجيل جرعة فائتة من يوم أمس؟</string>
+    <string name="faq_a_retro">نعم! في شاشة الجدول، حدد تاريخ الأمس. يتيح لك التطبيق تسجيل الجرعات الفائتة خلال 48 ساعة سريرية مع تحديث المخزون وحفظ ملاحظة تدقيق.</string>
+
+    <string name="faq_q_timezone">ماذا يحدث عندما أسافر عبر مناطق زمنية مختلفة؟</string>
+    <string name="faq_a_timezone">يبقي Dosezy جدول أدويتك متوافقا مع روتينك اليومي المحلي. تتنقل تنبيهات الجرعات بسلاسة مع منطقتك الزمنية الجديدة دون الحاجة لإعادة الضبط يدويا.</string>
+
+    <string name="faq_q_profiles">هل يمكنني إدارة أدوية أفراد عائلتي؟</string>
+    <string name="faq_a_profiles">نعم! اضغط على أيقونة الملف الشخصي أو انتقل إلى القائمة > إدارة الملفات الشخصية لإضافة ملفات للأطفال أو الوالدين أو الحيوانات الأليفة، مع قائمة وجدول مستقلين لكل منهم.</string>
+
     <!-- Emergency Services -->
     <string name="emergency_title">جهات اتصال الطوارئ</string>
     <string name="emergency_services">خدمات الطوارئ</string>

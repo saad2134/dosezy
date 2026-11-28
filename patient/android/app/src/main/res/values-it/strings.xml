@@ -175,6 +175,49 @@
     <string name="help_phone_support_title">Supporto Telefonico</string>
     <string name="help_phone_support_desc">Chiamaci per assistenza immediata.</string>
 
+    <!-- Offline FAQs -->
+    <string name="faq_search_hint">Cerca nelle FAQ...</string>
+    <string name="faq_cat_all">Tutte</string>
+    <string name="faq_cat_alarms">Sveglie</string>
+    <string name="faq_cat_privacy">Privacy</string>
+    <string name="faq_cat_inventory">Scorte</string>
+    <string name="faq_cat_schedule">Orari</string>
+    <string name="faq_cat_adhd">ADHD e Sicurezza</string>
+    <string name="faq_empty_search">Nessuna domanda trovata per \"%1$s\"</string>
+    <string name="faq_online_docs_title">Cerchi maggiori dettagli?</string>
+    <string name="faq_online_docs_desc">Consulta la documentazione completa e i manuali utente su GitHub.</string>
+    <string name="faq_online_docs_button">Apri le FAQ online</string>
+
+    <string name="faq_q_battery">Perché il mio allarme non ha suonato o ha suonato in ritardo?</string>
+    <string name="faq_a_battery">L\'ottimizzazione della batteria può bloccare gli allarmi. Disattiva l\'ottimizzazione per Dosezy e concedi i permessi per allarmi precisi in Menu > Preferenze > Autorizzazioni.</string>
+
+    <string name="faq_q_privacy">I miei dati sanitari vengono caricati sul cloud?</string>
+    <string name="faq_a_privacy">No! Dosezy è 100% offline. I tuoi farmaci e registri rimangono esclusivamente sul tuo dispositivo in un database locale senza tracker. La sincronizzazione o la condivisione avviene solo quando scegli esplicitamente di condividere e selezioni cosa vuoi condividere.</string>
+
+    <string name="faq_q_grouped">Cosa succede se più farmaci sono programmati alla stessa ora?</string>
+    <string name="faq_a_grouped">Dosezy li unisce in una singola schermata con una lista condivisa. Puoi toccare \"Prendi tutti\" o spuntare ciascun farmaco singolarmente.</string>
+
+    <string name="faq_q_silence">Posso silenziare un allarme usando i tasti fisici?</string>
+    <string name="faq_a_silence">Sì! Premendo il tasto Volume Su o Volume Giù silenzi immediatamente l\'audio e la vibrazione senza ignorare il promemoria.</string>
+
+    <string name="faq_q_adhd">Cos\'è la protezione con conto alla rovescia?</string>
+    <string name="faq_a_adhd">Quando tocchi \"Prendi\", si avvia un timer. Se ti distrai prima di prendere il farmaco, Dosezy suona di nuovo per evitare dimenticanze.</string>
+
+    <string name="faq_q_stock">Come funziona il monitoraggio delle scorte e l\'avviso di ricarica?</string>
+    <string name="faq_a_stock">La scorta si riduce automaticamente a ogni dose assunta. Raggiunta la soglia minima, Dosezy mostra un avviso per ricordarti di riacquistarlo.</string>
+
+    <string name="faq_q_backup">Come faccio il backup o trasferisco i dati su un nuovo telefono?</string>
+    <string name="faq_a_backup">Vai su Menu > Backup e Ripristino. Tocca \"Crea Backup\" per esportare un file .dosezy crittografato da ripristinare sul nuovo dispositivo.</string>
+
+    <string name="faq_q_retro">Posso registrare una dose dimenticata di ieri?</string>
+    <string name="faq_a_retro">Sì! Nella schermata Orari seleziona la data di ieri. Dosezy consente di registrare dosi dimenticate entro una finestra clinica di 48 ore.</string>
+
+    <string name="faq_q_timezone">Cosa succede quando cambio fuso orario?</string>
+    <string name="faq_a_timezone">Dosezy mantiene i tuoi promemoria allineati alla tua routine quotidiana locale, aggiornandosi automaticamente al nuovo fuso orario.</string>
+
+    <string name="faq_q_profiles">Posso gestire i farmaci per i membri della famiglia?</string>
+    <string name="faq_a_profiles">Sì! Tocca l\'icona del profilo o vai su Menu > Gestisci profili per creare profili separati per figli, genitori o animali domestici.</string>
+
     <!-- Emergency Services -->
     <string name="emergency_title">Contatti di emergenza</string>
     <string name="emergency_services">Servizi di emergenza</string>

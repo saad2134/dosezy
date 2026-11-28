@@ -175,6 +175,49 @@
     <string name="help_phone_support_title">Support téléphonique</string>
     <string name="help_phone_support_desc">Appelez-nous pour une aide immédiate.</string>
 
+    <!-- Offline FAQs -->
+    <string name="faq_search_hint">Rechercher dans la FAQ...</string>
+    <string name="faq_cat_all">Toutes</string>
+    <string name="faq_cat_alarms">Alarmes</string>
+    <string name="faq_cat_privacy">Confidentialité</string>
+    <string name="faq_cat_inventory">Stock</string>
+    <string name="faq_cat_schedule">Horaires</string>
+    <string name="faq_cat_adhd">TDAH &amp; Sécurité</string>
+    <string name="faq_empty_search">Aucune question trouvée pour \"%1$s\"</string>
+    <string name="faq_online_docs_title">Besoin de plus de détails ?</string>
+    <string name="faq_online_docs_desc">Consultez la documentation complète et les guides utilisateur sur GitHub.</string>
+    <string name="faq_online_docs_button">Ouvrir la FAQ en ligne</string>
+
+    <string name="faq_q_battery">Pourquoi mon alarme n\'a-t-elle pas sonné ou a sonné en retard ?</string>
+    <string name="faq_a_battery">L\'optimisation de la batterie peut bloquer les alarmes. Désactivez l\'optimisation de la batterie pour Dosezy et accordez les autorisations d\'alarmes exactes dans Menu > Préférences > Autorisations.</string>
+
+    <string name="faq_q_privacy">Mes données de santé sont-elles transmises au cloud ?</string>
+    <string name="faq_a_privacy">Non ! Dosezy fonctionne à 100% hors ligne. Vos médicaments et historiques restent exclusivement sur votre appareil sans traceur. La synchronisation ou le partage n\'intervient que si vous choisissez explicitement de partager et sélectionnez ce que vous souhaitez partager.</string>
+
+    <string name="faq_q_grouped">Que se passe-t-il si plusieurs médicaments sont prévus à la même heure ?</string>
+    <string name="faq_a_grouped">Dosezy les regroupe sur un seul écran d\'alarme. Vous pouvez appuyer sur \"Tout prendre\" ou valider chaque médicament individuellement.</string>
+
+    <string name="faq_q_silence">Puis-je couper une alarme avec les boutons de volume ?</string>
+    <string name="faq_a_silence">Oui ! Appuyer sur le bouton Volume haut ou Volume bas coupe immédiatement le son et les vibrations sans annuler le rappel.</string>
+
+    <string name="faq_q_adhd">Qu\'est-ce que la protection par compte à rebours ?</string>
+    <string name="faq_a_adhd">Lorsque vous appuyez sur \"Prendre\", un compte à rebours se lance. Si vous êtes distrait avant de prendre votre dose, un rappel automatique retentit.</string>
+
+    <string name="faq_q_stock">Comment fonctionne le suivi des stocks et les alertes de réapprovisionnement ?</string>
+    <string name="faq_a_stock">Le stock diminue automatiquement à chaque prise enregistrée. Lorsqu\'il atteint votre seuil d\'alerte, Dosezy affiche un rappel de renouvellement.</string>
+
+    <string name="faq_q_backup">Comment sauvegarder ou transférer mes données vers un nouveau téléphone ?</string>
+    <string name="faq_a_backup">Allez dans Menu > Sauvegarde &amp; Restauration. Appuyez sur \"Créer une sauvegarde\" pour exporter un fichier .dosezy chiffré.</string>
+
+    <string name="faq_q_retro">Puis-je enregistrer une prise oubliée d\'hier ?</string>
+    <string name="faq_a_retro">Oui ! Dans l\'écran Horaires, sélectionnez la date d\'hier. Dosezy vous permet d\'enregistrer les doses oubliées dans une fenêtre de 48 heures.</string>
+
+    <string name="faq_q_timezone">Que se passe-t-il lorsque je change de fuseau horaire ?</string>
+    <string name="faq_a_timezone">Dosezy adapte automatiquement vos rappels à votre rythme local. Vos alarmes s\'ajustent à votre nouveau fuseau horaire sans réglage manuel.</string>
+
+    <string name="faq_q_profiles">Puis-je gérer les médicaments de mes proches ?</string>
+    <string name="faq_a_profiles">Oui ! Touchez votre icône de profil ou allez dans Menu > Gérer les profils pour ajouter des profils pour enfants, parents ou animaux avec leurs propres horaires.</string>
+
     <!-- Emergency Services -->
     <string name="emergency_title">Contacts d\'urgence</string>
     <string name="emergency_services">Services d\'urgence</string>

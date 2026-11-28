@@ -175,6 +175,49 @@
     <string name="help_phone_support_title">Suporte Telefônico</string>
     <string name="help_phone_support_desc">Ligue para suporte imediato.</string>
 
+    <!-- Offline FAQs -->
+    <string name="faq_search_hint">Pesquisar perguntas frequentes...</string>
+    <string name="faq_cat_all">Todas</string>
+    <string name="faq_cat_alarms">Alarmes</string>
+    <string name="faq_cat_privacy">Privacidade</string>
+    <string name="faq_cat_inventory">Estoque</string>
+    <string name="faq_cat_schedule">Horários</string>
+    <string name="faq_cat_adhd">TDAH e Segurança</string>
+    <string name="faq_empty_search">Nenhuma pergunta encontrada para \"%1$s\"</string>
+    <string name="faq_online_docs_title">Procurando mais detalhes?</string>
+    <string name="faq_online_docs_desc">Consulte a documentação completa e manuais no GitHub.</string>
+    <string name="faq_online_docs_button">Abrir FAQ online</string>
+
+    <string name="faq_q_battery">Por que meu alarme não tocou ou tocou com atraso?</string>
+    <string name="faq_a_battery">A otimização de bateria agressiva pode silenciar alarmes. Desative a otimização de bateria para o Dosezy e conceda permissão para alarmes exatos em Menu > Preferências > Permissões.</string>
+
+    <string name="faq_q_privacy">Meus dados de saúde são enviados para a nuvem?</string>
+    <string name="faq_a_privacy">Não! O Dosezy é 100% offline. Seus medicamentos e registros ficam guardados exclusivamente no seu dispositivo, sem rastreadores. A sincronização ou compartilhamento só ocorre quando você escolhe explicitamente compartilhar e seleciona o que deseja compartilhar.</string>
+
+    <string name="faq_q_grouped">O que acontece se vários medicamentos estiverem no mesmo horário?</string>
+    <string name="faq_a_grouped">O Dosezy os agrupa em uma única tela de alarme com lista. Você pode tocar em \"Tomar todos\" ou marcar cada um individualmente.</string>
+
+    <string name="faq_q_silence">Posso silenciar um alarme usando os botões de volume?</string>
+    <string name="faq_a_silence">Sim! Pressionar Aumentar ou Diminuir Volume silencia imediatamente o som e a vibração sem descartar o lembrete.</string>
+
+    <string name="faq_q_adhd">O que é a contagem regressiva de segurança?</string>
+    <string name="faq_a_adhd">Ao tocar em \"Tomar\", inicia-se um cronômetro. Se você se distrair antes de ingerir o remédio, o Dosezy emite um novo alerta para não esquecer a dose.</string>
+
+    <string name="faq_q_stock">Como funciona o controle de estoque e avisos de reposição?</string>
+    <string name="faq_a_stock">O estoque diminui automaticamente a cada dose tomada. Quando atinge o limite mínimo definido, o Dosezy exibe um lembrete para repor.</string>
+
+    <string name="faq_q_backup">Como faço backup ou transfiro meus dados para outro celular?</string>
+    <string name="faq_a_backup">Vá em Menu > Backup e Restauração. Toque em \"Criar Backup\" para gerar um arquivo .dosezy criptografado para restaurar no novo aparelho.</string>
+
+    <string name="faq_q_retro">Posso registrar uma dose esquecida de ontem?</string>
+    <string name="faq_a_retro">Sim! Na tela de Horários, selecione a data de ontem. O Dosezy permite registrar doses dentro de uma janela de 48 horas.</string>
+
+    <string name="faq_q_timezone">O que acontece quando viajo entre fusos horários?</string>
+    <string name="faq_a_timezone">O Dosezy mantém seus medicamentos sincronizados com sua rotina local diária, ajustando os alarmes ao novo fuso automaticamente.</string>
+
+    <string name="faq_q_profiles">Posso gerenciar medicamentos de familiares?</string>
+    <string name="faq_a_profiles">Sim! Toque no ícone de perfil ou vá em Menu > Gerenciar Perfis para adicionar perfis para filhos, pais ou animais com horários próprios.</string>
+
     <string name="emergency_title">Contatos de emergência</string>
     <string name="emergency_services">Serviços de emergência</string>
     <string name="emergency_select_country">Selecionar região / país</string>

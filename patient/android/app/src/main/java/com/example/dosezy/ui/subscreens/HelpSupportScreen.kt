@@ -102,9 +102,9 @@ fun HelpSupportContent(navController: NavController) {
             title = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.help_faqs_title),
             description = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.help_faqs_desc),
             onClick = {
-                openUrl(context, "https://github.com/saad2134/dosezy/blob/main/resources/FAQs.md")
+                navController.navigate("faq")
             },
-            isExternal = true
+            isExternal = false
         )
 
         Spacer(modifier = Modifier.height(10.dp))

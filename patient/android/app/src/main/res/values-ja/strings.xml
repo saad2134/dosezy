@@ -175,6 +175,49 @@
     <string name="help_phone_support_title">電話サポート</string>
     <string name="help_phone_support_desc">お電話で即時サポート。</string>
 
+    <!-- Offline FAQs -->
+    <string name="faq_search_hint">よくある質問を検索...</string>
+    <string name="faq_cat_all">すべて</string>
+    <string name="faq_cat_alarms">アラーム</string>
+    <string name="faq_cat_privacy">プライバシー</string>
+    <string name="faq_cat_inventory">在庫</string>
+    <string name="faq_cat_schedule">スケジュール</string>
+    <string name="faq_cat_adhd">安全とADHD</string>
+    <string name="faq_empty_search">\"%1$s\" に一致する質問は見つかりませんでした</string>
+    <string name="faq_online_docs_title">詳細情報をお探しですか？</string>
+    <string name="faq_online_docs_desc">GitHubで完全なオンラインドキュメントとユーザーガイドをご覧いただけます。</string>
+    <string name="faq_online_docs_button">オンラインFAQを開く</string>
+
+    <string name="faq_q_battery">アラームが鳴らない、または遅れて鳴るのはなぜですか？</string>
+    <string name="faq_a_battery">一部の端末のバッテリー最適化機能がアラームを制限する場合があります。メニュー > 設定 > 権限 からDosezyのバッテリー最適化を無効にし、正確なアラームの権限を許可してください。</string>
+
+    <string name="faq_q_privacy">健康データはクラウドにアップロードされますか？</string>
+    <string name="faq_a_privacy">いいえ。Dosezyは100%ローカルで動作します。お薬や服用記録は端末内のローカルデータベースにのみ保存され、トラッカーはありません。同期や共有は、お客様が明示的に何を共有するかを選択した場合にのみ行われます。</string>
+
+    <string name="faq_q_grouped">同じ時間に複数の薬がある場合はどうなりますか？</string>
+    <string name="faq_a_grouped">Dosezyはそれらを1つのアラーム画面にまとめて表示します。「すべて服用」をタップするか、個別にお薬をチェックできます。</string>
+
+    <string name="faq_q_silence">端末の音量ボタンでアラームを消音できますか？</string>
+    <string name="faq_a_silence">はい。音量アップまたはダウンボタンを押すと、リマインダーを解除することなく、すぐに音と振動を消音できます。</string>
+
+    <string name="faq_q_adhd">服用カウントダウンセーフガードとは何ですか？</string>
+    <string name="faq_a_adhd">「服用」をタップすると安全タイマーが開始されます。実際に服用する前に気が散ってしまった場合、自動で再通知してお薬の飲み忘れを防ぎます。</string>
+
+    <string name="faq_q_stock">在庫追跡と補充リマインダーはどのように機能しますか？</string>
+    <string name="faq_a_stock">服用を記録するたびに在庫数が自動的に減算されます。設定した残量基準を下回ると、補充リマインダーが表示されます。</string>
+
+    <string name="faq_q_backup">新しいスマートフォンにデータを移行するにはどうすればよいですか？</string>
+    <string name="faq_a_backup">メニュー > バックアップと復元 に移動し、「バックアップを作成」をタップして暗号化された .dosezy ファイルを書き出します。</string>
+
+    <string name="faq_q_retro">昨日の飲み忘れた薬を記録できますか？</string>
+    <string name="faq_a_retro">はい。スケジュール画面で昨日の日付を選択してください。48時間以内であれば、過去の飲み忘れを記録して在庫に反映できます。</string>
+
+    <string name="faq_q_timezone">タイムゾーンを越えて旅行した場合はどうなりますか？</string>
+    <string name="faq_a_timezone">Dosezyはお薬のスケジュールを現地の日常ルーチンに合わせて維持します。手動で設定し直す必要はありません。</string>
+
+    <string name="faq_q_profiles">家族のお薬も管理できますか？</string>
+    <string name="faq_a_profiles">はい。プロフィールアイコンまたは メニュー > プロフィール管理 から、お子様、ご両親、ペット用の個別プロフィールを追加できます。</string>
+
     <!-- Emergency Services -->
     <string name="emergency_title">緊急連絡先</string>
     <string name="emergency_services">緊急通報サービス</string>

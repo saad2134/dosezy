@@ -19,6 +19,9 @@ import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.normalizeArabicDigits
 import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.ui.components.deleteOldImage
+import com.example.dosezy.ui.subscreens.DEFAULT_OFFLINE_FAQS
+import com.example.dosezy.ui.subscreens.FaqCategory
+import com.example.dosezy.ui.subscreens.FaqItem
 import com.example.dosezy.ui.subscreens.createDialIntent
 import com.example.dosezy.ui.subscreens.createSupportDialIntent
 import com.example.dosezy.ui.subscreens.createSupportEmailIntent
@@ -895,6 +898,69 @@ class EmergencyDialAndEditMedScreenTest {
         assertEquals("Terms of Service", termsTitle)
         org.junit.Assert.assertNotEquals(privacyTitle, termsTitle)
         org.junit.Assert.assertNotEquals(privacyDesc, termsDesc)
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 10. Offline FAQ Screen Structure, Categorization & Filtering Tests
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun testOfflineFaqs_structureAndStringsIntegrity() {
+        // Guard: Verify FAQ roster is non-empty and every item has unique ID and valid resource IDs
+        assertTrue("DEFAULT_OFFLINE_FAQS must not be empty", DEFAULT_OFFLINE_FAQS.isNotEmpty())
+
+        val ids = DEFAULT_OFFLINE_FAQS.map { it.id }
+        assertEquals("All FAQ items must have unique IDs", ids.size, ids.toSet().size)
+
+        for (item in DEFAULT_OFFLINE_FAQS) {
+            val q = context.getString(item.questionRes)
+            val a = context.getString(item.answerRes)
+            assertTrue("Question must not be blank for ${item.id}", q.isNotBlank())
+            assertTrue("Answer must not be blank for ${item.id}", a.isNotBlank())
+            assertTrue("Category title must not be blank for ${item.category}", context.getString(item.category.titleRes).isNotBlank())
+        }
+    }
+
+    @Test
+    fun testOfflineFaqs_categoryAndSearchFilteringLogic() {
+        // 1. Category filtering
+        val alarmsFaqs = DEFAULT_OFFLINE_FAQS.filter { it.category == FaqCategory.ALARMS }
+        val privacyFaqs = DEFAULT_OFFLINE_FAQS.filter { it.category == FaqCategory.PRIVACY }
+        val inventoryFaqs = DEFAULT_OFFLINE_FAQS.filter { it.category == FaqCategory.INVENTORY }
+        val adhdFaqs = DEFAULT_OFFLINE_FAQS.filter { it.category == FaqCategory.ADHD }
+        val scheduleFaqs = DEFAULT_OFFLINE_FAQS.filter { it.category == FaqCategory.SCHEDULE }
+
+        assertTrue("Must have alarms FAQs", alarmsFaqs.isNotEmpty())
+        assertTrue("Must have privacy FAQs", privacyFaqs.isNotEmpty())
+        assertTrue("Must have inventory FAQs", inventoryFaqs.isNotEmpty())
+        assertTrue("Must have ADHD safety FAQs", adhdFaqs.isNotEmpty())
+        assertTrue("Must have schedule FAQs", scheduleFaqs.isNotEmpty())
+
+        // 2. Search keyword filtering simulation
+        val queryBattery = "battery"
+        val batteryMatches = DEFAULT_OFFLINE_FAQS.filter { item ->
+            val q = context.getString(item.questionRes)
+            val a = context.getString(item.answerRes)
+            q.contains(queryBattery, ignoreCase = true) || a.contains(queryBattery, ignoreCase = true)
+        }
+        assertTrue("Search for 'battery' must find battery optimization question", batteryMatches.any { it.id == "battery" })
+
+        val queryCloud = "cloud"
+        val cloudMatches = DEFAULT_OFFLINE_FAQS.filter { item ->
+            val q = context.getString(item.questionRes)
+            val a = context.getString(item.answerRes)
+            q.contains(queryCloud, ignoreCase = true) || a.contains(queryCloud, ignoreCase = true)
+        }
+        assertTrue("Search for 'cloud' must find offline-first privacy question", cloudMatches.any { it.id == "privacy" })
+
+        // 3. Non-existent search query returns empty
+        val queryUnknown = "nonexistent_medication_query_xyz"
+        val emptyMatches = DEFAULT_OFFLINE_FAQS.filter { item ->
+            val q = context.getString(item.questionRes)
+            val a = context.getString(item.answerRes)
+            q.contains(queryUnknown, ignoreCase = true) || a.contains(queryUnknown, ignoreCase = true)
+        }
+        assertTrue("Search for random string must return empty", emptyMatches.isEmpty())
     }
 }
 

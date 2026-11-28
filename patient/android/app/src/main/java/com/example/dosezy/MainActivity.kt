@@ -48,6 +48,7 @@ import com.example.dosezy.ui.subscreens.EditMedScreen
 import com.example.dosezy.ui.subscreens.AnalyticsScreen
 import com.example.dosezy.ui.subscreens.BackupRestoreScreen
 import com.example.dosezy.ui.subscreens.EmergencyScreen
+import com.example.dosezy.ui.subscreens.FaqScreen
 import com.example.dosezy.ui.subscreens.HelpSupportScreen
 import com.example.dosezy.ui.subscreens.ManageProfileScreen
 import com.example.dosezy.ui.subscreens.PreferencesScreen
@@ -428,6 +429,9 @@ fun DosezyApp(
             }
             composable("help_support") {
                 HelpSupportScreen(navController)
+            }
+            composable("faq") {
+                FaqScreen(navController)
             }
             composable("about") {
                 AboutScreen(navController)

@@ -199,6 +199,49 @@
     <string name="help_phone_support_title">Soporte telefónico</string>
     <string name="help_phone_support_desc">Llámenos para ayuda inmediata.</string>
 
+    <!-- Offline FAQs -->
+    <string name="faq_search_hint">Buscar preguntas frecuentes...</string>
+    <string name="faq_cat_all">Todas</string>
+    <string name="faq_cat_alarms">Alarmas</string>
+    <string name="faq_cat_privacy">Privacidad</string>
+    <string name="faq_cat_inventory">Inventario</string>
+    <string name="faq_cat_schedule">Horarios</string>
+    <string name="faq_cat_adhd">TDAH y seguridad</string>
+    <string name="faq_empty_search">No se encontraron preguntas para \"%1$s\"</string>
+    <string name="faq_online_docs_title">¿Buscas más detalles?</string>
+    <string name="faq_online_docs_desc">Consulta la documentación completa y las guías de usuario en GitHub.</string>
+    <string name="faq_online_docs_button">Abrir preguntas frecuentes en línea</string>
+
+    <string name="faq_q_battery">¿Por qué mi alarma no sonó o sonó tarde?</string>
+    <string name="faq_a_battery">La optimización de batería agresiva puede silenciar alarmas. Desactiva la optimización de batería para Dosezy y otorga permisos de alarmas exactas en Menú > Preferencias > Permisos.</string>
+
+    <string name="faq_q_privacy">¿Mis datos de salud se suben a la nube?</string>
+    <string name="faq_a_privacy">¡No! Dosezy es 100% local y fuera de línea. Tus medicamentos y registros se guardan exclusivamente en tu dispositivo sin rastreadores. La sincronización o el uso compartido solo ocurren cuando decides compartir y seleccionas qué deseas compartir.</string>
+
+    <string name="faq_q_grouped">¿Qué sucede si varios medicamentos coinciden a la misma hora?</string>
+    <string name="faq_a_grouped">Dosezy los agrupa en una única pantalla de alarma con una lista. Puedes pulsar \"Tomar todo\" o marcar cada medicamento de forma individual.</string>
+
+    <string name="faq_q_silence">¿Puedo silenciar una alarma con los botones de volumen?</string>
+    <string name="faq_a_silence">¡Sí! Presionar Subir o Bajar volumen silencia inmediatamente el sonido y la vibración sin descartar el recordatorio ni desbloquear la pantalla.</string>
+
+    <string name="faq_q_adhd">¿Qué es la protección de cuenta regresiva para la toma?</string>
+    <string name="faq_a_adhd">Al presionar \"Tomar\", se activa un temporizador de seguridad. Si te distraes antes de tomarla, Dosezy vuelve a sonar para no olvidar la dosis.</string>
+
+    <string name="faq_q_stock">¿Cómo funciona el control de inventario y las alertas de reposición?</string>
+    <string name="faq_a_stock">El stock disminuye automáticamente con cada toma. Cuando los comprimidos restantes llegan al umbral configurado, Dosezy muestra una alerta para reponer.</string>
+
+    <string name="faq_q_backup">¿Cómo hago una copia de seguridad o paso mis datos a otro teléfono?</string>
+    <string name="faq_a_backup">Ve a Menú > Copia de seguridad y restauración. Pulsa \"Crear copia de seguridad\" para generar un archivo .dosezy cifrado que puedes restaurar fácilmente.</string>
+
+    <string name="faq_q_retro">¿Puedo registrar una dosis olvidada de ayer?</string>
+    <string name="faq_a_retro">¡Sí! En la pantalla de Horarios, selecciona el día de ayer. Dosezy te permite registrar dosis dentro de una ventana de 48 horas, actualizando el inventario.</string>
+
+    <string name="faq_q_timezone">¿Qué pasa si viajo a otra zona horaria?</string>
+    <string name="faq_a_timezone">Dosezy mantiene tus horarios anclados a tu rutina local. Las alarmas se desplazan automáticamente a tu nueva zona horaria sin ajustes manuales.</string>
+
+    <string name="faq_q_profiles">¿Puedo gestionar medicamentos para familiares?</string>
+    <string name="faq_a_profiles">¡Sí! Toca tu icono de perfil o ve a Menú > Administrar perfiles para agregar perfiles para niños, adultos mayores o mascotas con horarios independientes.</string>
+
     <!-- Emergency Services -->
     <string name="emergency_title">Contactos de emergencia</string>
     <string name="emergency_services">Servicios de emergencia</string>

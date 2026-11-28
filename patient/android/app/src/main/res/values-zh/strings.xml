@@ -190,6 +190,49 @@
     <string name="help_phone_support_title">电话支持</string>
     <string name="help_phone_support_desc">致电我们获取即时帮助。</string>
 
+    <!-- Offline FAQs -->
+    <string name="faq_search_hint">搜索常见问题...</string>
+    <string name="faq_cat_all">全部</string>
+    <string name="faq_cat_alarms">提醒闹钟</string>
+    <string name="faq_cat_privacy">隐私安全</string>
+    <string name="faq_cat_inventory">药品库存</string>
+    <string name="faq_cat_schedule">用药日程</string>
+    <string name="faq_cat_adhd">安全与ADHD</string>
+    <string name="faq_empty_search">未找到与 \"%1$s\" 相关的常见问题</string>
+    <string name="faq_online_docs_title">需要更多详细信息？</string>
+    <string name="faq_online_docs_desc">在 GitHub 上浏览完整的在线文档和用户指南。</string>
+    <string name="faq_online_docs_button">打开在线常见问题</string>
+
+    <string name="faq_q_battery">为什么我的闹钟没有响或延迟响铃？</string>
+    <string name="faq_a_battery">部分设备激进的电池优化可能会压制闹钟。请在“菜单 > 偏好设置 > 权限”中关闭 Dosezy 的电池优化并授予“精准闹钟”和“悬浮窗”权限。</string>
+
+    <string name="faq_q_privacy">我的健康数据会被上传到云端吗？</string>
+    <string name="faq_a_privacy">不会！Dosezy 100% 本地离线运行。您的药品、服药记录和档案严格保存在手机本地数据库中，无任何追踪器。只有在您明确选择分享并挑选要分享的内容时，才会进行同步或分享。</string>
+
+    <string name="faq_q_grouped">如果同一时间有多种药物需要服用怎么办？</string>
+    <string name="faq_a_grouped">Dosezy 会将它们整合到一个闹钟界面中。您可以点击“全部服用”，也可以单独核对并勾选每种药物。</string>
+
+    <string name="faq_q_silence">我可以用手机音量键静音闹钟吗？</string>
+    <string name="faq_a_silence">可以！按下音量加或音量减键可立即静音并停止震动，且不会关闭提醒或需要解锁手机。</string>
+
+    <string name="faq_q_adhd">什么是服药倒计时安全防范机制？</string>
+    <string name="faq_a_adhd">当您点击“服用”时会启动安全倒计时。如果您在实际服药前分心走开，Dosezy 会自动再次提醒，避免漏服。</string>
+
+    <string name="faq_q_stock">药品库存追踪和补充提醒是如何工作的？</string>
+    <string name="faq_a_stock">每次记录服药后库存会自动扣减。当剩余药量低于设定的低库存阈值时，Dosezy 会显示补充提醒。</string>
+
+    <string name="faq_q_backup">如何备份数据或转移到新手机？</string>
+    <string name="faq_a_backup">前往“菜单 > 备份与恢复”，点击“创建备份”生成加密的 .dosezy 文件。在新设备上点击“恢复备份”即可无缝导入。</string>
+
+    <string name="faq_q_retro">我可以补记昨天的漏服记录吗？</string>
+    <string name="faq_a_retro">可以！在“用药日程”界面选择昨天的日期。Dosezy 允许在 48 小时临床窗口内补记漏服记录，并自动同步库存。</string>
+
+    <string name="faq_q_timezone">跨时区旅行时会发生什么？</string>
+    <string name="faq_a_timezone">Dosezy 会将用药计划固定在您当地的日常生活作息中，提醒时间会自动适应新时区，无需手动调整。</string>
+
+    <string name="faq_q_profiles">我可以为家庭成员管理用药吗？</string>
+    <string name="faq_a_profiles">可以！点击您的个人头像或前往“菜单 > 管理档案”，即可为孩子、父母或宠物添加独立的用药档案和日程。</string>
+
     <!-- Emergency Services -->
     <string name="emergency_title">紧急联系人</string>
     <string name="emergency_services">紧急救援服务</string>

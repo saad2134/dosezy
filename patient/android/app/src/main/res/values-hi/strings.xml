@@ -189,6 +189,49 @@
     <string name="help_phone_support_title">फ़ोन सहायता</string>
     <string name="help_phone_support_desc">तुरंत मदद के लिए हमें कॉल करें।</string>
 
+    <!-- Offline FAQs -->
+    <string name="faq_search_hint">सामान्य प्रश्न खोजें...</string>
+    <string name="faq_cat_all">सभी</string>
+    <string name="faq_cat_alarms">अलार्म</string>
+    <string name="faq_cat_privacy">गोपनीयता</string>
+    <string name="faq_cat_inventory">स्टॉक</string>
+    <string name="faq_cat_schedule">शेड्यूल</string>
+    <string name="faq_cat_adhd">सुरक्षा व ADHD</string>
+    <string name="faq_empty_search">\"%1$s\" के लिए कोई प्रश्न नहीं मिला</string>
+    <string name="faq_online_docs_title">क्या आप और विवरण चाहते हैं?</string>
+    <string name="faq_online_docs_desc">GitHub पर संपूर्ण ऑनलाइन दस्तावेज़ और उपयोगकर्ता मार्गदर्शिका देखें।</string>
+    <string name="faq_online_docs_button">ऑनलाइन प्रश्नोत्तरी खोलें</string>
+
+    <string name="faq_q_battery">मेरा अलार्म क्यों नहीं बजा या देर से बजा?</string>
+    <string name="faq_a_battery">कुछ फोनों में बैटरी अनुकूलन अलार्म रोक देता है। कृपया Dosezy के लिए बैटरी अनुकूलन अक्षम करें और मेनू > प्राथमिकताएं > अनुमतियां में जाकर सटीक अलार्म की अनुमति दें।</string>
+
+    <string name="faq_q_privacy">क्या मेरा स्वास्थ्य डेटा क्लाउड पर अपलोड होता है?</string>
+    <string name="faq_a_privacy">नहीं! Dosezy 100% ऑफ़लाइन है। आपकी दवाएं और रिकॉर्ड केवल आपके डिवाइस पर सुरक्षित रूप से संग्रहीत रहते हैं, बिना किसी ट्रैकर के। सिंकिंग या साझाकरण केवल तभी होता है जब आप स्पष्ट रूप से चुनते हैं कि आप क्या साझा करना चाहते हैं।</string>
+
+    <string name="faq_q_grouped">यदि एक ही समय पर कई दवाएं निर्धारित हों तो क्या होगा?</string>
+    <string name="faq_a_grouped">Dosezy उन्हें एक साझा सूची के साथ एक अलार्म स्क्रीन में जोड़ता है। आप \"सभी लें\" चुन सकते हैं या प्रत्येक दवा को अलग-अलग चिह्नित कर सकते हैं।</string>
+
+    <string name="faq_q_silence">क्या मैं फोन के बटन से अलार्म म्यूट कर सकता हूं?</string>
+    <string name="faq_a_silence">हाँ! वॉल्यूम अप या डाउन बटन दबाने से रिमाइंडर हटाए बिना ध्वनि और कंपन तुरंत बंद हो जाते हैं।</string>
+
+    <string name="faq_q_adhd">दवा सेवन उल्टी गिनती सुरक्षा क्या है?</string>
+    <string name="faq_a_adhd">जब आप \"लें\" दबाते हैं, तो एक टाइमर शुरू होता है। यदि आप दवा लेने से पहले विचलित हो जाते हैं, तो ऐप दोबारा अलार्म बजाता है ताकि कोई खुराक न छूटे।</string>
+
+    <string name="faq_q_stock">स्टॉक ट्रैकिंग और रीफिल अलर्ट कैसे काम करते हैं?</string>
+    <string name="faq_a_stock">हर खुराक लेने पर गोलियों की संख्या अपने आप कम हो जाती है। न्यूनतम सीमा तक पहुंचने पर Dosezy रीफिल रिमाइंडर प्रदर्शित करता है।</string>
+
+    <string name="faq_q_backup">मैं नए फोन में बैकअप कैसे लूं या डेटा ट्रांसफर कैसे करूं?</string>
+    <string name="faq_a_backup">मेनू > बैकअप और पुनर्स्थापना पर जाएं। एन्क्रिप्टेड .dosezy फ़ाइल बनाने के लिए \"बैकअप बनाएं\" पर टैप करें और नए डिवाइस पर रीस्टोर करें।</string>
+
+    <string name="faq_q_retro">क्या मैं कल की छूटी हुई खुराक दर्ज कर सकता हूँ?</string>
+    <string name="faq_a_retro">हाँ! शेड्यूल स्क्रीन पर कल की तारीख चुनें। Dosezy आपको 48 घंटे के भीतर छूटी हुई खुराक दर्ज करने की अनुमति देता है।</string>
+
+    <string name="faq_q_timezone">समय क्षेत्र (टाइम ज़ोन) बदलने पर क्या होता है?</string>
+    <string name="faq_a_timezone">Dosezy आपकी दवाओं को स्थानीय दिनचर्या के अनुसार रखता है। अलार्म नए टाइम ज़ोन में अपने आप समायोजित हो जाते हैं।</string>
+
+    <string name="faq_q_profiles">क्या मैं परिवार के सदस्यों की दवाएं प्रबंधित कर सकता हूँ?</string>
+    <string name="faq_a_profiles">हाँ! बच्चों, माता-पिता या पालतू जानवरों के लिए अलग प्रोफ़ाइल जोड़ने के लिए प्रोफ़ाइल आइकन या मेनू > प्रोफ़ाइल प्रबंधित करें पर जाएं।</string>
+
     <!-- Emergency Services -->
     <string name="emergency_title">आपातकालीन संपर्क</string>
     <string name="emergency_services">आपातकालीन सेवाएं</string>

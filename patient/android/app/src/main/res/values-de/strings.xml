@@ -175,6 +175,49 @@
     <string name="help_phone_support_title">Telefon-Support</string>
     <string name="help_phone_support_desc">Rufen Sie uns für sofortige Hilfe an.</string>
 
+    <!-- Offline FAQs -->
+    <string name="faq_search_hint">FAQs durchsuchen...</string>
+    <string name="faq_cat_all">Alle</string>
+    <string name="faq_cat_alarms">Alarme</string>
+    <string name="faq_cat_privacy">Datenschutz</string>
+    <string name="faq_cat_inventory">Vorrat</string>
+    <string name="faq_cat_schedule">Pläne</string>
+    <string name="faq_cat_adhd">ADHS &amp; Sicherheit</string>
+    <string name="faq_empty_search">Keine Fragen gefunden für \"%1$s\"</string>
+    <string name="faq_online_docs_title">Suchen Sie weitere Details?</string>
+    <string name="faq_online_docs_desc">Lesen Sie die vollständige Online-Dokumentation und Handbücher auf GitHub.</string>
+    <string name="faq_online_docs_button">Online-FAQs öffnen</string>
+
+    <string name="faq_q_battery">Warum hat mein Alarm nicht oder verspätet geklingelt?</string>
+    <string name="faq_a_battery">Aggressive Akkuoptimierungen können Alarme unterdrücken. Bitte deaktivieren Sie die Akkuoptimierung für Dosezy und erteilen Sie die Berechtigungen für genaue Alarme und Überlagerung unter Menü > Einstellungen > Berechtigungen.</string>
+
+    <string name="faq_q_privacy">Werden meine Gesundheitsdaten in die Cloud geladen?</string>
+    <string name="faq_a_privacy">Nein! Dosezy ist zu 100% offline. Ihre Medikamente, Protokolle und Profile werden ausschließlich lokal auf Ihrem Gerät ohne Tracker gespeichert. Eine Synchronisierung oder Freigabe erfolgt nur, wenn Sie dies ausdrücklich auswählen und festlegen, was geteilt wird.</string>
+
+    <string name="faq_q_grouped">Was passiert, wenn mehrere Medikamente zur gleichen Zeit anstehen?</string>
+    <string name="faq_a_grouped">Dosezy fasst diese in einem gemeinsamen Alarmfenster zusammen. Sie können \"Alle einnehmen\" wählen oder jedes Medikament einzeln abhaken.</string>
+
+    <string name="faq_q_silence">Kann ich einen Alarm mit den Lautstärketasten stummschalten?</string>
+    <string name="faq_a_silence">Ja! Durch Drücken der Lauter- oder Leiser-Taste werden Ton und Vibration sofort stummgeschaltet, ohne die Erinnerung zu verwerfen.</string>
+
+    <string name="faq_q_adhd">Was ist die Countdown-Schutzfunktion?</string>
+    <string name="faq_a_adhd">Wenn Sie auf \"Einnehmen\" tippen, startet ein Sicherheitstimer. Werden Sie abgelenkt, ertönt ein erneuter Alarm, damit keine Dosis vergessen wird.</string>
+
+    <string name="faq_q_stock">Wie funktionieren Vorratsverfolgung und Nachfüllwarnungen?</string>
+    <string name="faq_a_stock">Ihr Vorrat verringert sich automatisch bei jeder Einnahme. Erreicht der Bestand den Schwellenwert, zeigt Dosezy eine Nachfüll-Erinnerung an.</string>
+
+    <string name="faq_q_backup">Wie sichere oder übertrage ich Daten auf ein neues Smartphone?</string>
+    <string name="faq_a_backup">Gehen Sie zu Menü > Sicherung &amp; Wiederherstellung. Tippen Sie auf \"Sicherung erstellen\", um eine verschlüsselte .dosezy-Datei zu exportieren.</string>
+
+    <string name="faq_q_retro">Kann ich eine vergessene Dosis von gestern nachtragen?</string>
+    <string name="faq_a_retro">Ja! Wählen Sie im Zeitplan das gestrige Datum. Innerhalb von 48 Stunden können Sie Dosen nachtragen, wobei Bestand und Protokoll aktualisiert werden.</string>
+
+    <string name="faq_q_timezone">Was passiert bei Reisen in andere Zeitzonen?</string>
+    <string name="faq_a_timezone">Dosezy passt Ihre Erinnerungen automatisch an Ihren lokalen Tagesablauf an, ohne dass Sie Zeiten manuell neu einstellen müssen.</string>
+
+    <string name="faq_q_profiles">Kann ich Medikamente für Familienmitglieder verwalten?</string>
+    <string name="faq_a_profiles">Ja! Tippen Sie auf das Profilsymbol oder Menü > Profile verwalten, um separate Profile für Angehörige oder Haustiere mit eigenen Plänen anzulegen.</string>
+
     <!-- Emergency Services -->
     <string name="emergency_title">Notfallkontakte</string>
     <string name="emergency_services">Notdienste</string>

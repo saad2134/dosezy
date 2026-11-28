@@ -175,6 +175,49 @@
     <string name="help_phone_support_title">Поддержка по телефону</string>
     <string name="help_phone_support_desc">Позвоните нам для срочной помощи.</string>
 
+    <!-- Offline FAQs -->
+    <string name="faq_search_hint">Поиск по частым вопросам...</string>
+    <string name="faq_cat_all">Все</string>
+    <string name="faq_cat_alarms">Будильники</string>
+    <string name="faq_cat_privacy">Конфиденциальность</string>
+    <string name="faq_cat_inventory">Запас</string>
+    <string name="faq_cat_schedule">График</string>
+    <string name="faq_cat_adhd">Безопасность и СДВГ</string>
+    <string name="faq_empty_search">Вопросов по запросу \"%1$s\" не найдено</string>
+    <string name="faq_online_docs_title">Ищете больше подробностей?</string>
+    <string name="faq_online_docs_desc">Ознакомьтесь с полной документацией и руководствами на GitHub.</string>
+    <string name="faq_online_docs_button">Открыть онлайн-FAQ</string>
+
+    <string name="faq_q_battery">Почему будильник не сработал или сработал с опозданием?</string>
+    <string name="faq_a_battery">Агрессивная оптимизация батареи может глушить будильники. Отключите оптимизацию батареи для Dosezy и предоставьте разрешение на точные будильники в Меню > Настройки > Разрешения.</string>
+
+    <string name="faq_q_privacy">Загружаются ли мои медицинские данные в облако?</string>
+    <string name="faq_a_privacy">Нет! Dosezy работает на 100% оффлайн. Ваши лекарства и история хранятся исключительно на вашем устройстве без трекеров. Синхронизация или передача данных происходит только тогда, когда вы сами явно выбираете, чем хотите поделиться.</string>
+
+    <string name="faq_q_grouped">Что происходит, если несколько лекарств назначены на одно время?</string>
+    <string name="faq_a_grouped">Dosezy объединяет их в один экран будильника со списком. Вы можете нажать \"Принять все\" или отметить каждое лекарство отдельно.</string>
+
+    <string name="faq_q_silence">Можно ли заглушить будильник кнопками громкости?</string>
+    <string name="faq_a_silence">Да! Нажатие кнопки увеличения или уменьшения громкости мгновенно заглушает звук и вибрацию, не отменяя напоминание.</string>
+
+    <string name="faq_q_adhd">Что такое защита с обратным отсчетом приема?</string>
+    <string name="faq_a_adhd">При нажатии \"Принять\" запускается таймер безопасности. Если вы отвлечетесь до приема лекарства, приложение напомнит снова.</string>
+
+    <string name="faq_q_stock">Как работает учет запасов и напоминания о пополнении?</string>
+    <string name="faq_a_stock">Количество таблеток автоматически уменьшается при каждой отметке приема. При достижении порога Dosezy напомнит пополнить запас.</string>
+
+    <string name="faq_q_backup">Как создать резервную копию или перенести данные на новый телефон?</string>
+    <string name="faq_a_backup">Перейдите в Меню > Резервное копирование и восстановление. Нажмите \"Создать копию\", чтобы получить зашифрованный файл .dosezy.</string>
+
+    <string name="faq_q_retro">Могу ли я отметить пропущенный прием за вчерашний день?</string>
+    <string name="faq_a_retro">Да! На экране расписания выберите вчерашнюю дату. Dosezy позволяет отметить прием в течение 48 часов с пересчетом запаса.</string>
+
+    <string name="faq_q_timezone">Что происходит при смене часового пояса?</string>
+    <string name="faq_a_timezone">Dosezy сохраняет расписание привязанным к вашему местному распорядку дня. Напоминания плавно подстраиваются под новый пояс.</string>
+
+    <string name="faq_q_profiles">Могу ли я вести учет лекарств для членов семьи?</string>
+    <string name="faq_a_profiles">Да! Нажмите на значок профиля или перейдите в Меню > Управление профилями, чтобы создать отдельные профили для близких или питомцев.</string>
+
     <!-- Emergency Services -->
     <string name="emergency_title">Экстренные контакты</string>
     <string name="emergency_services">Экстренные службы</string>
