@@ -196,6 +196,10 @@
     <string name="unit_ampules">ampules</string>
     <string name="unit_spray">spray</string>
     <string name="unit_sprays">sprays</string>
+    <string name="unit_sachet">sachet</string>
+    <string name="unit_sachets">sachets</string>
+    <string name="unit_scoop">scoop</string>
+    <string name="unit_scoops">scoops</string>
 
     <!-- Help &amp; Support -->
     <string name="help_title">Help &amp; Support</string>
@@ -525,6 +529,7 @@ Do you want to continue?</string>
     <string name="pill_shape_drops">Drops</string>
     <string name="pill_shape_patch">Patch</string>
     <string name="pill_shape_spray">Spray</string>
+    <string name="pill_shape_sachet">Sachet</string>
 
     <!-- Doctor Notes (#46) -->
     <string name="med_notes_label">Doctor Notes &amp; Warnings</string>

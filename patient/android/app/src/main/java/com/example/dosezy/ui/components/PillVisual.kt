@@ -286,6 +286,57 @@ fun PillShapeVisual(
                     drawCircle(color = mistColor, radius = w * 0.03f, center = Offset(w * 0.80f, h * 0.16f))
                     drawCircle(color = mistColor, radius = w * 0.035f, center = Offset(w * 0.74f, h * 0.24f))
                 }
+                PillShape.SACHET -> {
+                    // Vertical sachet pouch with crimped seal edges and tear notch
+                    val pouchWidth = w * 0.56f
+                    val pouchHeight = h * 0.76f
+                    val left = (w - pouchWidth) / 2f
+                    val top = (h - pouchHeight) / 2f
+                    val cornerRadius = CornerRadius(w * 0.07f, w * 0.07f)
+
+                    // Pouch body
+                    drawRoundRect(
+                        color = pillColor,
+                        topLeft = Offset(left, top),
+                        size = Size(pouchWidth, pouchHeight),
+                        cornerRadius = cornerRadius
+                    )
+
+                    // Top and bottom crimped heat-seal bands
+                    drawRect(
+                        color = Color.White.copy(alpha = 0.28f),
+                        topLeft = Offset(left, top),
+                        size = Size(pouchWidth, h * 0.10f)
+                    )
+                    drawRect(
+                        color = Color.White.copy(alpha = 0.28f),
+                        topLeft = Offset(left, top + pouchHeight - h * 0.10f),
+                        size = Size(pouchWidth, h * 0.10f)
+                    )
+
+                    // Tear notch on upper right edge
+                    val notchPath = Path().apply {
+                        moveTo(left + pouchWidth, top + h * 0.20f)
+                        lineTo(left + pouchWidth - w * 0.08f, top + h * 0.24f)
+                        lineTo(left + pouchWidth, top + h * 0.28f)
+                        close()
+                    }
+                    drawPath(notchPath, color = Color.White.copy(alpha = 0.65f))
+
+                    // Center powder/sachet symbol indicator
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.6f),
+                        start = Offset(w * 0.36f, h * 0.48f),
+                        end = Offset(w * 0.64f, h * 0.48f),
+                        strokeWidth = w * 0.05f
+                    )
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.6f),
+                        start = Offset(w * 0.40f, h * 0.56f),
+                        end = Offset(w * 0.60f, h * 0.56f),
+                        strokeWidth = w * 0.05f
+                    )
+                }
             }
         }
     }
@@ -356,6 +407,10 @@ fun PillShapeSelector(
                                 )
                             }
                         }
+                    }
+                    // Guard: Pad incomplete rows with spacers so single items preserve consistent column width
+                    repeat(3 - rowShapes.size) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }

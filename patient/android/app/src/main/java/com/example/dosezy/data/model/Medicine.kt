@@ -185,7 +185,7 @@ data class Medicine(
             // Chemical strength units (MG, MCG, MEQ): stock is counted in physical dosage units (1 per intake)
             DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> 1.0
             // Unit containers/discrete items: deduct exact dose count if in reasonable single intake range (supporting fractional half doses e.g. 0.5, 1.5)
-            DosageUnit.TABLET, DosageUnit.CAPSULE, DosageUnit.AMPULE -> {
+            DosageUnit.TABLET, DosageUnit.CAPSULE, DosageUnit.AMPULE, DosageUnit.SACHET, DosageUnit.SCOOP -> {
                 if (targetDosage in 0.1..10.0) targetDosage else 1.0
             }
             // Continuous/metered quantities (drops, liquid mL, inhaler puffs, spray): deduct specified dose count
@@ -266,8 +266,8 @@ data class Medicine(
         val dosesPerIntake: Double = when (dosageUnit) {
             DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> 1.0
             DosageUnit.DROP -> 1.0
-            // Guard: Clamp countable units (TABLET, CAPSULE, AMPULE) to 0.1..10.0 range to preserve decimal doses (e.g. 0.5, 1.5, 2.5) while preventing 500x inflation when milligram strength is entered (#BUG-REFILL-STRENGTH-INFLATION)
-            DosageUnit.TABLET, DosageUnit.CAPSULE, DosageUnit.AMPULE -> {
+            // Guard: Clamp countable units (TABLET, CAPSULE, AMPULE, SACHET, SCOOP) to 0.1..10.0 range to preserve decimal doses (e.g. 0.5, 1.5, 2.5) while preventing 500x inflation when milligram strength is entered (#BUG-REFILL-STRENGTH-INFLATION)
+            DosageUnit.TABLET, DosageUnit.CAPSULE, DosageUnit.AMPULE, DosageUnit.SACHET, DosageUnit.SCOOP -> {
                 if (!customDosages.isNullOrEmpty() && scheduledTimes.isNotEmpty()) {
                     val totalCustom = scheduledTimes.sumOf {
                         val d = getDosageForTime(it)
@@ -303,7 +303,7 @@ data class Medicine(
 }
 
 enum class DosageUnit {
-    MG, MCG, ML, DROP, TABLET, CAPSULE, MEQ, PUFF, AMPULE, SPRAY
+    MG, MCG, ML, DROP, TABLET, CAPSULE, MEQ, PUFF, AMPULE, SPRAY, SACHET, SCOOP
 }
 
 @androidx.compose.runtime.Composable
@@ -319,6 +319,8 @@ fun DosageUnit.getLocalizedName(isPlural: Boolean = false): String {
         DosageUnit.PUFF -> androidx.compose.ui.res.stringResource(if (isPlural) com.example.dosezy.R.string.unit_puffs else com.example.dosezy.R.string.unit_puff)
         DosageUnit.AMPULE -> androidx.compose.ui.res.stringResource(if (isPlural) com.example.dosezy.R.string.unit_ampules else com.example.dosezy.R.string.unit_ampule)
         DosageUnit.SPRAY -> androidx.compose.ui.res.stringResource(if (isPlural) com.example.dosezy.R.string.unit_sprays else com.example.dosezy.R.string.unit_spray)
+        DosageUnit.SACHET -> androidx.compose.ui.res.stringResource(if (isPlural) com.example.dosezy.R.string.unit_sachets else com.example.dosezy.R.string.unit_sachet)
+        DosageUnit.SCOOP -> androidx.compose.ui.res.stringResource(if (isPlural) com.example.dosezy.R.string.unit_scoops else com.example.dosezy.R.string.unit_scoop)
     }
 }
 
@@ -334,11 +336,13 @@ fun DosageUnit.getLocalizedName(context: android.content.Context, isPlural: Bool
         DosageUnit.PUFF -> context.getString(if (isPlural) com.example.dosezy.R.string.unit_puffs else com.example.dosezy.R.string.unit_puff)
         DosageUnit.AMPULE -> context.getString(if (isPlural) com.example.dosezy.R.string.unit_ampules else com.example.dosezy.R.string.unit_ampule)
         DosageUnit.SPRAY -> context.getString(if (isPlural) com.example.dosezy.R.string.unit_sprays else com.example.dosezy.R.string.unit_spray)
+        DosageUnit.SACHET -> context.getString(if (isPlural) com.example.dosezy.R.string.unit_sachets else com.example.dosezy.R.string.unit_sachet)
+        DosageUnit.SCOOP -> context.getString(if (isPlural) com.example.dosezy.R.string.unit_scoops else com.example.dosezy.R.string.unit_scoop)
     }
 }
 
 enum class PillShape {
-    ROUND, CAPSULE, OVAL, LIQUID, INHALER, INJECTION, DROPS, PATCH, SPRAY
+    ROUND, CAPSULE, OVAL, LIQUID, INHALER, INJECTION, DROPS, PATCH, SPRAY, SACHET
 }
 
 @androidx.compose.runtime.Composable
@@ -353,6 +357,7 @@ fun PillShape.getLocalizedName(): String {
         PillShape.DROPS -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.pill_shape_drops)
         PillShape.PATCH -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.pill_shape_patch)
         PillShape.SPRAY -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.pill_shape_spray)
+        PillShape.SACHET -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.pill_shape_sachet)
     }
 }
 

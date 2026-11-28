@@ -324,8 +324,9 @@ fun DosageInputSection(
                 }
             }
 
-            // Quick fractional dose chips for discrete units (tablets and capsules)
-            if (selectedDosageUnit == DosageUnit.TABLET || selectedDosageUnit == DosageUnit.CAPSULE) {
+            // Quick fractional dose chips for discrete units (tablets, capsules, sachets, and scoops)
+            if (selectedDosageUnit == DosageUnit.TABLET || selectedDosageUnit == DosageUnit.CAPSULE ||
+                selectedDosageUnit == DosageUnit.SACHET || selectedDosageUnit == DosageUnit.SCOOP) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),

@@ -29,6 +29,15 @@ class DosageFormatUtilsTest {
 
         assertEquals("½", DosageFormatUtils.formatDosageAmount(0.5, DosageUnit.CAPSULE))
         assertEquals("1½", DosageFormatUtils.formatDosageAmount(1.5, DosageUnit.CAPSULE))
+
+        // Discrete units: SACHET and SCOOP use vulgar fractions
+        assertEquals("½", DosageFormatUtils.formatDosageAmount(0.5, DosageUnit.SACHET))
+        assertEquals("1½", DosageFormatUtils.formatDosageAmount(1.5, DosageUnit.SACHET))
+        assertEquals("1", DosageFormatUtils.formatDosageAmount(1.0, DosageUnit.SACHET))
+
+        assertEquals("½", DosageFormatUtils.formatDosageAmount(0.5, DosageUnit.SCOOP))
+        assertEquals("1½", DosageFormatUtils.formatDosageAmount(1.5, DosageUnit.SCOOP))
+        assertEquals("1", DosageFormatUtils.formatDosageAmount(1.0, DosageUnit.SCOOP))
     }
 
     @Test
@@ -83,6 +92,17 @@ class DosageFormatUtilsTest {
         assertEquals("2 ampules", DosageFormatUtils.formatDosageDisplay(2.0, DosageUnit.AMPULE))
         assertEquals("1 spray", DosageFormatUtils.formatDosageDisplay(1.0, DosageUnit.SPRAY))
         assertEquals("2 sprays", DosageFormatUtils.formatDosageDisplay(2.0, DosageUnit.SPRAY))
+
+        // Sachets and scoops
+        assertEquals("½ sachet", DosageFormatUtils.formatDosageDisplay(0.5, DosageUnit.SACHET))
+        assertEquals("1 sachet", DosageFormatUtils.formatDosageDisplay(1.0, DosageUnit.SACHET))
+        assertEquals("1½ sachets", DosageFormatUtils.formatDosageDisplay(1.5, DosageUnit.SACHET))
+        assertEquals("2 sachets", DosageFormatUtils.formatDosageDisplay(2.0, DosageUnit.SACHET))
+
+        assertEquals("½ scoop", DosageFormatUtils.formatDosageDisplay(0.5, DosageUnit.SCOOP))
+        assertEquals("1 scoop", DosageFormatUtils.formatDosageDisplay(1.0, DosageUnit.SCOOP))
+        assertEquals("1½ scoops", DosageFormatUtils.formatDosageDisplay(1.5, DosageUnit.SCOOP))
+        assertEquals("2 scoops", DosageFormatUtils.formatDosageDisplay(2.0, DosageUnit.SCOOP))
     }
 
     @Test

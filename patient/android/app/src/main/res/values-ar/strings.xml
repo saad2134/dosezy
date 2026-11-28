@@ -158,6 +158,10 @@
     <string name="unit_puff">بخة</string>
     <string name="unit_ampule">أمبولة</string>
     <string name="unit_spray">بخة</string>
+    <string name="unit_sachet">كيس</string>
+    <string name="unit_sachets">أكياس</string>
+    <string name="unit_scoop">مكيال</string>
+    <string name="unit_scoops">مكاييل</string>
 
     <string name="help_title">المساعدة والدعم</string>
     <string name="help_resources">الموارد</string>
@@ -483,6 +487,7 @@
     <string name="pill_shape_drops">قطرات</string>
     <string name="pill_shape_patch">لاصقة</string>
     <string name="pill_shape_spray">بخاخ</string>
+    <string name="pill_shape_sachet">كيس</string>
 
     <string name="med_notes_label">ملاحظات الطبيب والتحذيرات</string>
     <string name="med_notes_placeholder">مثال: يؤخذ مع الطعام، تجنب الجريب فروت، وصفة رقم 12345</string>

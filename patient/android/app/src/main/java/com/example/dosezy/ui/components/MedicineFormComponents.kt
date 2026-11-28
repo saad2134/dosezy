@@ -30,6 +30,8 @@ val DosageUnit.displayName: String
         DosageUnit.PUFF -> "puff"
         DosageUnit.AMPULE -> "ampule"
         DosageUnit.SPRAY -> "spray"
+        DosageUnit.SACHET -> "sachet"
+        DosageUnit.SCOOP -> "scoop"
     }
 
 fun isMedicineFormValid(

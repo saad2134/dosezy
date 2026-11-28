@@ -1044,6 +1044,8 @@ class BackupRestoreManager(
                     "PUFF", "PUFFS", "ACTUATION", "ACTUATIONS" -> DosageUnit.PUFF
                     "AMPULE", "AMPULES", "AMP", "AMPOULE", "AMPOULES" -> DosageUnit.AMPULE
                     "SPRAY", "SPRAYS" -> DosageUnit.SPRAY
+                    "SACHET", "SACHETS", "PACKET", "PACKETS" -> DosageUnit.SACHET
+                    "SCOOP", "SCOOPS" -> DosageUnit.SCOOP
                     else -> runCatching { DosageUnit.valueOf(normalized) }.getOrNull()
                 }
             } ?: DosageUnit.TABLET

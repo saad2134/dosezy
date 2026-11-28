@@ -44,7 +44,7 @@ class DosageUnitsTest {
 
     @Test
     fun testDosageUnitEnumCompleteness() {
-        val expectedUnits = listOf("MG", "MCG", "ML", "DROP", "TABLET", "CAPSULE", "MEQ", "PUFF", "AMPULE", "SPRAY")
+        val expectedUnits = listOf("MG", "MCG", "ML", "DROP", "TABLET", "CAPSULE", "MEQ", "PUFF", "AMPULE", "SPRAY", "SACHET", "SCOOP")
         val actualUnits = DosageUnit.values().map { it.name }
         assertEquals(expectedUnits.size, actualUnits.size)
         assertTrue(actualUnits.containsAll(expectedUnits))
@@ -62,6 +62,8 @@ class DosageUnitsTest {
         assertEquals("tablet", DosageUnit.TABLET.displayName)
         assertEquals("capsule", DosageUnit.CAPSULE.displayName)
         assertEquals("spray", DosageUnit.SPRAY.displayName)
+        assertEquals("sachet", DosageUnit.SACHET.displayName)
+        assertEquals("scoop", DosageUnit.SCOOP.displayName)
     }
 
     @Test
@@ -80,6 +82,16 @@ class DosageUnitsTest {
 
         val sprayMed = createMedicine(2.0, DosageUnit.SPRAY)
         assertEquals("2 sprays", sprayMed.getDosageDisplay())
+
+        val sachetMed = createMedicine(1.0, DosageUnit.SACHET)
+        assertEquals("1 sachet", sachetMed.getDosageDisplay())
+        val sachetPlural = createMedicine(2.0, DosageUnit.SACHET)
+        assertEquals("2 sachets", sachetPlural.getDosageDisplay())
+
+        val scoopMed = createMedicine(1.0, DosageUnit.SCOOP)
+        assertEquals("1 scoop", scoopMed.getDosageDisplay())
+        val scoopPlural = createMedicine(2.0, DosageUnit.SCOOP)
+        assertEquals("2 scoops", scoopPlural.getDosageDisplay())
     }
 
     @Test
@@ -111,6 +123,18 @@ class DosageUnitsTest {
         assertEquals(1.0, sprayMed1.getStockDeductionAmount(), 0.001)
         val sprayMed2 = createMedicine(2.0, DosageUnit.SPRAY)
         assertEquals(2.0, sprayMed2.getStockDeductionAmount(), 0.001)
+
+        // SACHET: discrete sachet packets, consume intake dosage count
+        val sachetMed1 = createMedicine(1.0, DosageUnit.SACHET)
+        assertEquals(1.0, sachetMed1.getStockDeductionAmount(), 0.001)
+        val sachetMed2 = createMedicine(2.0, DosageUnit.SACHET)
+        assertEquals(2.0, sachetMed2.getStockDeductionAmount(), 0.001)
+
+        // SCOOP: discrete measuring scoops, consume intake dosage count
+        val scoopMed1 = createMedicine(1.0, DosageUnit.SCOOP)
+        assertEquals(1.0, scoopMed1.getStockDeductionAmount(), 0.001)
+        val scoopMed2 = createMedicine(2.0, DosageUnit.SCOOP)
+        assertEquals(2.0, scoopMed2.getStockDeductionAmount(), 0.001)
     }
 
     @Test
@@ -131,6 +155,12 @@ class DosageUnitsTest {
         val sprayMed = createMedicine(2.0, DosageUnit.SPRAY, timesPerDay = 2)
         // SPRAY: 2 sprays per intake * 2 intakes * 30 days = 120 sprays
         assertEquals(120, sprayMed.calculateRefillQuantity(30))
+
+        val sachetMed = createMedicine(1.0, DosageUnit.SACHET, timesPerDay = 2)
+        assertEquals(60, sachetMed.calculateRefillQuantity(30))
+
+        val scoopMed = createMedicine(2.0, DosageUnit.SCOOP, timesPerDay = 1)
+        assertEquals(60, scoopMed.calculateRefillQuantity(30))
     }
 
     @Test
@@ -186,6 +216,13 @@ class DosageUnitsTest {
         assertEquals(DosageUnit.SPRAY, manager.parseMedicinesFromJson(createMedJson("SPRAY")).first().dosageUnit)
         assertEquals(DosageUnit.SPRAY, manager.parseMedicinesFromJson(createMedJson("spray")).first().dosageUnit)
         assertEquals(DosageUnit.SPRAY, manager.parseMedicinesFromJson(createMedJson("sprays")).first().dosageUnit)
+        assertEquals(DosageUnit.SACHET, manager.parseMedicinesFromJson(createMedJson("SACHET")).first().dosageUnit)
+        assertEquals(DosageUnit.SACHET, manager.parseMedicinesFromJson(createMedJson("sachets")).first().dosageUnit)
+        assertEquals(DosageUnit.SACHET, manager.parseMedicinesFromJson(createMedJson("packet")).first().dosageUnit)
+        assertEquals(DosageUnit.SACHET, manager.parseMedicinesFromJson(createMedJson("packets")).first().dosageUnit)
+        assertEquals(DosageUnit.SCOOP, manager.parseMedicinesFromJson(createMedJson("SCOOP")).first().dosageUnit)
+        assertEquals(DosageUnit.SCOOP, manager.parseMedicinesFromJson(createMedJson("scoop")).first().dosageUnit)
+        assertEquals(DosageUnit.SCOOP, manager.parseMedicinesFromJson(createMedJson("scoops")).first().dosageUnit)
 
         // Test fallback on unknown string
         assertEquals(DosageUnit.TABLET, manager.parseMedicinesFromJson(createMedJson("unknown_unit")).first().dosageUnit)
@@ -195,6 +232,7 @@ class DosageUnitsTest {
     fun testPillShapeSprayEnumCompleteness() {
         val shapes = PillShape.values().map { it.name }
         assertTrue(shapes.contains("SPRAY"))
-        assertEquals(9, PillShape.values().size)
+        assertTrue(shapes.contains("SACHET"))
+        assertEquals(10, PillShape.values().size)
     }
 }

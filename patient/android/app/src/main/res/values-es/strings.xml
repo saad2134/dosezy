@@ -181,6 +181,10 @@
     <string name="unit_ampules">ampollas</string>
     <string name="unit_spray">pulverización</string>
     <string name="unit_sprays">pulverizaciones</string>
+    <string name="unit_sachet">sobre</string>
+    <string name="unit_sachets">sobres</string>
+    <string name="unit_scoop">cucharada</string>
+    <string name="unit_scoops">cucharadas</string>
 
     <!-- Help &amp; Support -->
     <string name="help_title">Ayuda y soporte</string>
@@ -509,6 +513,7 @@
     <string name="pill_shape_drops">Gotas</string>
     <string name="pill_shape_patch">Parche</string>
     <string name="pill_shape_spray">Spray</string>
+    <string name="pill_shape_sachet">Sobre</string>
 
     <string name="med_notes_label">Notas del médico y advertencias</string>
     <string name="med_notes_placeholder">ej. Tomar con comida, Evitar pomelo, Receta #12345</string>

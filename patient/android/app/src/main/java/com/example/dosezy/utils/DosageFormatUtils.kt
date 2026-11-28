@@ -31,8 +31,8 @@ object DosageFormatUtils {
         // Guard: Handle NaN, infinite, and non-positive dosages gracefully to prevent runtime formatting crashes
         if (dosage <= 0.0 || dosage.isNaN() || dosage.isInfinite()) return "0"
 
-        // Discrete units: format common fractional tablet/capsule doses with vulgar fractions
-        if (unit == DosageUnit.TABLET || unit == DosageUnit.CAPSULE) {
+        // Discrete units: format common fractional tablet/capsule/sachet/scoop doses with vulgar fractions
+        if (unit == DosageUnit.TABLET || unit == DosageUnit.CAPSULE || unit == DosageUnit.SACHET || unit == DosageUnit.SCOOP) {
             val whole = dosage.toInt()
             val frac = dosage - whole
 
@@ -207,6 +207,8 @@ object DosageFormatUtils {
             DosageUnit.PUFF -> if (isPlural) "puffs" else "puff"
             DosageUnit.AMPULE -> if (isPlural) "ampules" else "ampule"
             DosageUnit.SPRAY -> if (isPlural) "sprays" else "spray"
+            DosageUnit.SACHET -> if (isPlural) "sachets" else "sachet"
+            DosageUnit.SCOOP -> if (isPlural) "scoops" else "scoop"
         }
     }
 

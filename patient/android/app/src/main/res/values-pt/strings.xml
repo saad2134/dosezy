@@ -158,6 +158,10 @@
     <string name="unit_puff">jato</string>
     <string name="unit_ampule">ampola</string>
     <string name="unit_spray">borrifo</string>
+    <string name="unit_sachet">sachê</string>
+    <string name="unit_sachets">sachês</string>
+    <string name="unit_scoop">medida</string>
+    <string name="unit_scoops">medidas</string>
 
     <string name="help_title">Ajuda e Suporte</string>
     <string name="help_resources">Recursos</string>
@@ -482,6 +486,7 @@ Deseja continuar?</string>
     <string name="pill_shape_drops">Gotas</string>
     <string name="pill_shape_patch">Adesivo (Patch)</string>
     <string name="pill_shape_spray">Spray</string>
+    <string name="pill_shape_sachet">Sachê</string>
 
     <string name="med_notes_label">Notas do médico e advertências</string>
     <string name="med_notes_placeholder">ex.: Tomar com alimentos, Evitar toranja, Receita #12345</string>
