@@ -118,7 +118,7 @@
     <string name="notif_sound_silent">Il telefono è in modalità silenziosa.</string>
     <string name="notif_sound_unknown">Modalità audio sconosciuta.</string>
         <string name="notif_bg_title">Ottimizzazione batteria</string>
-        <string name="notif_bg_desc">Disattiva l\'ottimizzazione della batteria per non interrompere gli allarmi.</string>
+        <string name="notif_bg_desc">Consenti a Dosezy di funzionare in background per far suonare sempre gli allarmi dei farmaci in orario.</string>
         <string name="notif_bg_granted">L\'app è esente da restrizioni della batteria in background.</string>
     <string name="ok">OK</string>
     <string name="close">Chiudi</string>
@@ -794,6 +794,7 @@ Vuoi continuare?</string>
     <string name="notif_overlay_prompt_title">Consenti Popup Allarme</string>
     <string name="notif_overlay_prompt_desc">Per mostrare immediatamente i promemoria sopra app come WhatsApp, attiva \'Mostra sopra altre applicazioni\'.</string>
     <string name="dialog_enable">Abilita</string>
+    <string name="dialog_allow">Consenti</string>
     <string name="dialog_later">Più tardi</string>
 
     <string name="pharmacy_order_include_stock">Includi la scorta attuale nel messaggio</string>

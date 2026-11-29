@@ -129,7 +129,7 @@
     <string name="notif_sound_silent">手机已静音。</string>
     <string name="notif_sound_unknown">未知声音模式。</string>
         <string name="notif_bg_title">电池优化与后台限制</string>
-        <string name="notif_bg_desc">关闭电池优化，防止系统在后台终止闹钟。</string>
+        <string name="notif_bg_desc">允许 Dosezy 在后台运行，确保用药闹钟始终准时响起。</string>
         <string name="notif_bg_granted">应用已被授予无限制后台运行。</string>
     <string name="ok">确定</string>
     <string name="close">关闭</string>
@@ -810,6 +810,7 @@
     <string name="notif_overlay_prompt_title">允许闹钟弹窗</string>
     <string name="notif_overlay_prompt_desc">为确保服药提醒在微信、WhatsApp等应用之上及时弹出，请开启“在其他应用上层显示”。</string>
     <string name="dialog_enable">开启</string>
+    <string name="dialog_allow">允许</string>
     <string name="dialog_later">稍后</string>
 
     <string name="pharmacy_order_include_stock">在清单中包含当前库存</string>

@@ -132,7 +132,7 @@
     <string name="notif_sound_silent">El teléfono está en silencio.</string>
     <string name="notif_sound_unknown">Modo de sonido desconocido.</string>
         <string name="notif_bg_title">Optimización de batería</string>
-        <string name="notif_bg_desc">Desactiva la optimización de batería para que las alarmas no se cierren en segundo plano.</string>
+        <string name="notif_bg_desc">Permite que Dosezy se ejecute en segundo plano para que las alarmas de medicamentos siempre suenen a tiempo.</string>
         <string name="notif_bg_granted">La app está exenta de restricciones de batería en segundo plano.</string>
     <string name="ok">Aceptar</string>
     <string name="close">Cerrar</string>
@@ -820,6 +820,7 @@
     <string name="notif_overlay_prompt_title">Permitir ventanas de alarma</string>
     <string name="notif_overlay_prompt_desc">Para asegurar que los recordatorios aparezcan sobre apps como WhatsApp, active \'Mostrar sobre otras aplicaciones\'.</string>
     <string name="dialog_enable">Activar</string>
+    <string name="dialog_allow">Permitir</string>
     <string name="dialog_later">Más tarde</string>
 
     <string name="pharmacy_order_include_stock">Incluir stock actual en el mensaje</string>

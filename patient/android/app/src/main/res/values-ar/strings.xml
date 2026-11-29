@@ -118,7 +118,7 @@
     <string name="notif_sound_silent">الهاتف في الوضع الصامت.</string>
     <string name="notif_sound_unknown">وضع الصوت غير معروف.</string>
         <string name="notif_bg_title">تحسين البطارية</string>
-        <string name="notif_bg_desc">عطّل تحسين البطارية حتى لا يتم إيقاف المنبهات في الخلفية.</string>
+        <string name="notif_bg_desc">اسمح لتطبيق دوزي بالعمل في الخلفية لضمان تشغيل منبهات الأدوية دائماً في الوقت المحدد.</string>
         <string name="notif_bg_granted">التطبيق مستثنى من قيود البطارية في الخلفية.</string>
     <string name="ok">موافق</string>
     <string name="close">إغلاق</string>
@@ -794,6 +794,7 @@
     <string name="notif_overlay_prompt_title">السماح بنوافذ المنبه المنبثقة</string>
     <string name="notif_overlay_prompt_desc">لضمان ظهور تنبيهات الأدوية فوراً فوق التطبيقات الأخرى مثل واتساب، يُرجى تمكين \'الظهور فوق التطبيقات الأخرى\'.</string>
     <string name="dialog_enable">تمكين</string>
+    <string name="dialog_allow">سماح</string>
     <string name="dialog_later">لاحقاً</string>
 
     <string name="pharmacy_order_include_stock">تضمين المخزون الحالي في الرسالة</string>

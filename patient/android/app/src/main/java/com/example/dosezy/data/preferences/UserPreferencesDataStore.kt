@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -29,7 +30,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
             SharedPreferencesMigration(
                 context = context,
                 sharedPreferencesName = "app_prefs",
-                keysToMigrate = setOf("theme", "selected_language", "timeline_mode_enabled", "thicker_calendar_day_highlight", "slide_actions_enabled", "battery_prompt_dismissed", "overlay_prompt_dismissed")
+                keysToMigrate = setOf("theme", "selected_language", "timeline_mode_enabled", "thicker_calendar_day_highlight", "slide_actions_enabled", "battery_prompt_dismissed", "overlay_prompt_dismissed", "battery_prompt_dismissed_at")
             )
         )
     }
@@ -51,6 +52,7 @@ class UserPreferencesDataStore @Inject constructor(
         val KEY_THICKER_CALENDAR = booleanPreferencesKey("thicker_calendar_day_highlight")
         val KEY_SLIDE_ACTIONS = booleanPreferencesKey("slide_actions_enabled")
         val KEY_BATTERY_PROMPT_DISMISSED = booleanPreferencesKey("battery_prompt_dismissed")
+        val KEY_BATTERY_PROMPT_DISMISSED_AT = longPreferencesKey("battery_prompt_dismissed_at")
         val KEY_OVERLAY_PROMPT_DISMISSED = booleanPreferencesKey("overlay_prompt_dismissed")
     }
 
@@ -85,6 +87,10 @@ class UserPreferencesDataStore @Inject constructor(
 
     val batteryPromptDismissedFlow: Flow<Boolean> = preferencesFlow.map { preferences ->
         preferences[KEY_BATTERY_PROMPT_DISMISSED] ?: false
+    }
+
+    val batteryPromptDismissedAtFlow: Flow<Long> = preferencesFlow.map { preferences ->
+        preferences[KEY_BATTERY_PROMPT_DISMISSED_AT] ?: 0L
     }
 
     val overlayPromptDismissedFlow: Flow<Boolean> = preferencesFlow.map { preferences ->
@@ -144,6 +150,19 @@ class UserPreferencesDataStore @Inject constructor(
             context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
                 .edit()
                 .putBoolean("battery_prompt_dismissed", dismissed)
+                .apply()
+        } catch (_: Exception) {}
+    }
+
+    suspend fun setBatteryPromptDismissedAt(timestamp: Long) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_BATTERY_PROMPT_DISMISSED_AT] = timestamp
+        }
+        // Guard: Mirror to legacy SharedPreferences for backwards compatibility
+        try {
+            context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putLong("battery_prompt_dismissed_at", timestamp)
                 .apply()
         } catch (_: Exception) {}
     }

@@ -118,7 +118,7 @@
     <string name="notif_sound_silent">Telefon ist stumm geschaltet.</string>
     <string name="notif_sound_unknown">Unbekannter Tonmodus.</string>
         <string name="notif_bg_title">Akku-Optimierung</string>
-        <string name="notif_bg_desc">Akku-Optimierung deaktivieren, damit Alarme im Hintergrund nicht beendet werden.</string>
+        <string name="notif_bg_desc">Erlauben Sie Dosezy die Ausführung im Hintergrund, damit Medikamentenalarme immer pünktlich klingeln.</string>
         <string name="notif_bg_granted">App ist von Hintergrund-Akkubeschränkungen ausgenommen.</string>
     <string name="ok">OK</string>
     <string name="close">Schließen</string>
@@ -794,6 +794,7 @@ Möchten Sie fortfahren?</string>
     <string name="notif_overlay_prompt_title">Alarm-Popups erlauben</string>
     <string name="notif_overlay_prompt_desc">Damit Erinnerungen zuverlässig über Apps wie WhatsApp erscheinen, aktivieren Sie bitte \'Über anderen Apps anzeigen\'.</string>
     <string name="dialog_enable">Aktivieren</string>
+    <string name="dialog_allow">Zulassen</string>
     <string name="dialog_later">Später</string>
 
     <string name="pharmacy_order_include_stock">Aktuellen Bestand in Nachricht einbeziehen</string>

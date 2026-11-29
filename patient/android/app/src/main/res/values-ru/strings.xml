@@ -118,7 +118,7 @@
     <string name="notif_sound_silent">Телефон в беззвучном режиме.</string>
     <string name="notif_sound_unknown">Неизвестный звуковой режим.</string>
         <string name="notif_bg_title">Оптимизация батареи</string>
-        <string name="notif_bg_desc">Отключите оптимизацию батареи, чтобы будильники не глушились в фоне.</string>
+        <string name="notif_bg_desc">Разрешите Dosezy работать в фоновом режиме, чтобы напоминания о лекарствах всегда срабатывали вовремя.</string>
         <string name="notif_bg_granted">Приложение исключено из ограничений расхода батареи в фоне.</string>
     <string name="ok">ОК</string>
     <string name="close">Закрыть</string>
@@ -794,6 +794,7 @@
     <string name="notif_overlay_prompt_title">Разрешить всплывающие окна будильника</string>
     <string name="notif_overlay_prompt_desc">Чтобы напоминания появлялись поверх таких приложений, как WhatsApp, включите \'Поверх других приложений\'.</string>
     <string name="dialog_enable">Включить</string>
+    <string name="dialog_allow">Разрешить</string>
     <string name="dialog_later">Позже</string>
 
     <string name="pharmacy_order_include_stock">Включать текущий остаток в сообщение</string>

@@ -146,7 +146,7 @@
     <string name="notif_sound_silent">Phone is silent.</string>
     <string name="notif_sound_unknown">Unknown sound mode.</string>
     <string name="notif_bg_title">Battery Optimization</string>
-    <string name="notif_bg_desc">Disable battery optimization so alarms aren\'t killed.</string>
+    <string name="notif_bg_desc">Allow Dosezy to run in the background so medication alarms always ring on time.</string>
     <string name="notif_bg_granted">App is exempted from battery restrictions.</string>
     <string name="notif_oem_setup_btn">Fix %1$s Background &amp; Pop-up Settings</string>
     <string name="ok">OK</string>
@@ -832,6 +832,7 @@ Do you want to continue?</string>
     <string name="notif_overlay_prompt_title">Allow Alarm Pop-ups</string>
     <string name="notif_overlay_prompt_desc">To ensure medication reminders pop up immediately over apps like WhatsApp, please enable \'Display over other apps\'.</string>
     <string name="dialog_enable">Enable</string>
+    <string name="dialog_allow">Allow</string>
     <string name="dialog_later">Later</string>
 
     <string name="pharmacy_order_include_stock">Include current stock in message</string>

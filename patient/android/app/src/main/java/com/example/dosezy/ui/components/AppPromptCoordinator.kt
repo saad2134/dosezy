@@ -50,7 +50,7 @@ fun AppPromptCoordinator(
         preferencesDataStore ?: UserPreferencesDataStore(context)
     }
 
-    val batteryPromptDismissed by prefsStore.batteryPromptDismissedFlow.collectAsState(initial = false)
+    val batteryPromptDismissedAt by prefsStore.batteryPromptDismissedAtFlow.collectAsState(initial = 0L)
     val overlayPromptDismissed by prefsStore.overlayPromptDismissedFlow.collectAsState(initial = false)
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -76,9 +76,26 @@ fun AppPromptCoordinator(
                     .getBoolean("battery_prompt_dismissed", false)
             } catch (_: Exception) { false }
 
-            val isBatteryDismissed = batteryPromptDismissed || legacyBatteryDismissed
+            val legacyBatteryDismissedAt = try {
+                context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
+                    .getLong("battery_prompt_dismissed_at", 0L)
+            } catch (_: Exception) { 0L }
 
-            if (!isBatteryDismissed && !NotificationUtils.isIgnoringBatteryOptimizations(context)) {
+            val effectiveDismissedAt = maxOf(batteryPromptDismissedAt, legacyBatteryDismissedAt)
+            val now = System.currentTimeMillis()
+            val cooldownDurationMs = 7L * 24L * 60L * 60L * 1000L // 7 days cooldown
+
+            // Guard: Migrate legacy permanent dismissal to a 7-day cooldown so existing users aren't silenced forever (#150)
+            if (legacyBatteryDismissed && effectiveDismissedAt == 0L) {
+                coroutineScope.launch {
+                    prefsStore.setBatteryPromptDismissed(false)
+                    prefsStore.setBatteryPromptDismissedAt(now)
+                }
+            }
+
+            val isWithinCooldown = effectiveDismissedAt > 0L && (now - effectiveDismissedAt) < cooldownDurationMs
+
+            if (!isWithinCooldown && !NotificationUtils.isIgnoringBatteryOptimizations(context)) {
                 delay(1200)
                 showBatteryPrompt = true
             } else if (com.example.dosezy.BuildConfig.SUPPORTS_OVERLAY_PERMISSION && !NotificationUtils.canDrawOverlays(context)) {
@@ -99,7 +116,8 @@ fun AppPromptCoordinator(
     if (showBatteryPrompt) {
         AlertDialog(
             onDismissRequest = {
-                coroutineScope.launch { prefsStore.setBatteryPromptDismissed(true) }
+                // Guard: Defer prompt for 7 days instead of permanently hiding on dismiss (#150)
+                coroutineScope.launch { prefsStore.setBatteryPromptDismissedAt(System.currentTimeMillis()) }
                 showBatteryPrompt = false
             },
             title = {
@@ -118,13 +136,14 @@ fun AppPromptCoordinator(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        coroutineScope.launch { prefsStore.setBatteryPromptDismissed(true) }
+                        // Guard: Record dismissal timestamp for cooldown in case user does not toggle setting in system (#150)
+                        coroutineScope.launch { prefsStore.setBatteryPromptDismissedAt(System.currentTimeMillis()) }
                         showBatteryPrompt = false
                         NotificationUtils.requestBatteryOptimizationExemption(context)
                     }
                 ) {
                     Text(
-                        text = stringResource(R.string.dialog_enable),
+                        text = stringResource(R.string.dialog_allow),
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF1193D4)
                     )
@@ -133,7 +152,8 @@ fun AppPromptCoordinator(
             dismissButton = {
                 TextButton(
                     onClick = {
-                        coroutineScope.launch { prefsStore.setBatteryPromptDismissed(true) }
+                        // Guard: Defer prompt for 7 days instead of permanently hiding on Later (#150)
+                        coroutineScope.launch { prefsStore.setBatteryPromptDismissedAt(System.currentTimeMillis()) }
                         showBatteryPrompt = false
                     }
                 ) {

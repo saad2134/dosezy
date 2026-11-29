@@ -118,7 +118,7 @@
     <string name="notif_sound_silent">ফোন সাইলেন্ট মুডে আছে।</string>
     <string name="notif_sound_unknown">অজানা সাউন্ড মুড।</string>
         <string name="notif_bg_title">ব্যাটারি অপ্টিমাইজেশান</string>
-        <string name="notif_bg_desc">ব্যাটারি সীমাবদ্ধতা নিষ্ক্রিয় করুন যাতে ব্যাকগ্রাউন্ডে অ্যালার্ম বন্ধ না হয়।</string>
+        <string name="notif_bg_desc">ব্যাকগ্রাউন্ডে ডোজ়ি চলতে দিন যাতে ওষুধের অ্যালার্ম সর্বদা সময়মতো বাজে।</string>
         <string name="notif_bg_granted">অ্যাপটি ব্যাকগ্রাউন্ড ব্যাটারি সীমাবদ্ধতা থেকে মুক্ত।</string>
     <string name="ok">ঠিক আছে</string>
     <string name="close">বন্ধ করুন</string>
@@ -790,6 +790,7 @@
     <string name="notif_overlay_prompt_title">অ্যালার্ম পপআপের অনুমতি দিন</string>
     <string name="notif_overlay_prompt_desc">হোয়াটসঅ্যাপের মতো অ্যাপের উপর তাৎক্ষণিকভাবে অ্যালার্ম প্রদর্শনের জন্য \'অন্যান্য অ্যাপের উপর প্রদর্শন\' সক্ষম করুন।</string>
     <string name="dialog_enable">সক্ষম করুন</string>
+    <string name="dialog_allow">অনুমতি দিন</string>
     <string name="dialog_later">পরে</string>
 
     <string name="pharmacy_order_include_stock">বার্তায় বর্তমান স্টক অন্তর্ভুক্ত করুন</string>

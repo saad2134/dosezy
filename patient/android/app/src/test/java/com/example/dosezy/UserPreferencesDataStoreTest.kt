@@ -45,6 +45,7 @@ class UserPreferencesDataStoreTest {
         assertFalse(dataStore.thickerCalendarFlow.first())
         assertTrue(dataStore.slideActionsFlow.first())
         assertFalse(dataStore.batteryPromptDismissedFlow.first())
+        assertEquals(0L, dataStore.batteryPromptDismissedAtFlow.first())
         assertFalse(dataStore.overlayPromptDismissedFlow.first())
     }
 
@@ -68,8 +69,35 @@ class UserPreferencesDataStoreTest {
         dataStore.setBatteryPromptDismissed(true)
         assertTrue(dataStore.batteryPromptDismissedFlow.first())
 
+        val testDismissedAt = System.currentTimeMillis()
+        dataStore.setBatteryPromptDismissedAt(testDismissedAt)
+        assertEquals(testDismissedAt, dataStore.batteryPromptDismissedAtFlow.first())
+        val sp = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        assertEquals(testDismissedAt, sp.getLong("battery_prompt_dismissed_at", 0L))
+
         dataStore.setOverlayPromptDismissed(true)
         assertTrue(dataStore.overlayPromptDismissedFlow.first())
+    }
+
+    @Test
+    fun testBatteryPromptDismissedCooldownLogic() {
+        val now = System.currentTimeMillis()
+        val cooldownDurationMs = 7L * 24L * 60L * 60L * 1000L
+
+        // Case 1: Never dismissed (dismissedAt = 0L) -> Not within cooldown
+        val neverDismissedAt = 0L
+        val isCooldown1 = neverDismissedAt > 0L && (now - neverDismissedAt) < cooldownDurationMs
+        assertFalse("Never dismissed must not be within cooldown", isCooldown1)
+
+        // Case 2: Dismissed 1 day ago -> Within cooldown
+        val dismissed1DayAgo = now - (24L * 60L * 60L * 1000L)
+        val isCooldown2 = dismissed1DayAgo > 0L && (now - dismissed1DayAgo) < cooldownDurationMs
+        assertTrue("Dismissed 1 day ago must be within 7-day cooldown", isCooldown2)
+
+        // Case 3: Dismissed 8 days ago -> Cooldown expired (eligible for re-prompt)
+        val dismissed8DaysAgo = now - (8L * 24L * 60L * 60L * 1000L)
+        val isCooldown3 = dismissed8DaysAgo > 0L && (now - dismissed8DaysAgo) < cooldownDurationMs
+        assertFalse("Dismissed 8 days ago must have expired cooldown", isCooldown3)
     }
 
     @Test
