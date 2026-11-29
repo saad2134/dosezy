@@ -83,6 +83,7 @@ fun ScheduleActionDialog(
 
     val isTaken = entry.status == MedicationStatus.TAKEN_ON_TIME || entry.status == MedicationStatus.TAKEN_LATE
     val isSkipped = entry.status == MedicationStatus.SKIPPED
+    val lateAfter = currentUser?.lateAfterMinutes ?: 180
     val missedAfter = currentUser?.missedAfterMinutes ?: 360
     val isPassed = now.isAfter(entry.scheduledDateTime)
     val isMissed = entry.status == MedicationStatus.MISSED || (!isTaken && !isSkipped && isPassed && TimeCalculationUtils.isMissed(
@@ -91,7 +92,9 @@ fun ScheduleActionDialog(
         missedAfter
     ))
     val isPartial = isTaken && (entry.doseNotes?.contains("[Partial Stock:") == true)
-    val isLate = (entry.status == MedicationStatus.TAKEN_LATE && !isPartial) || (!isTaken && !isSkipped && isPassed && !isMissed)
+    // Guard: Only flag pending doses as late after lateAfter grace threshold elapses; prevents 1-minute-old pending doses from prematurely showing as Late (#BUG-SCHEDULE-LATE)
+    val isLate = (entry.status == MedicationStatus.TAKEN_LATE && !isPartial) ||
+            (!isTaken && !isSkipped && isPassed && !isMissed && TimeCalculationUtils.isLate(entry.scheduledDateTime, now, lateAfter, missedAfter))
 
     // Clear set of states: Taken, Late, Missed, Partial, Upcoming (plus Skipped) with distinct icon, colour and word
     val (statusText, statusColor, statusIcon) = when {

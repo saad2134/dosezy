@@ -557,7 +557,9 @@ internal fun getDateStatusColor(entries: List<ScheduleEntry>, missedAfterMinutes
 fun ScheduleList(
     scheduleWithMedicine: List<ScheduleWithMedicine>,
     timeFormat: TimeFormat, // time format parameter
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    lateAfter: Int = 180,
+    missedAfter: Int = 360
 ) {
     LazyColumn(
         modifier = modifier
@@ -566,6 +568,8 @@ fun ScheduleList(
             ScheduleListItem(
                 scheduleWithMedicine = item,
                 timeFormat = timeFormat, // Pass to list item
+                lateAfter = lateAfter,
+                missedAfter = missedAfter,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -579,7 +583,8 @@ fun ScheduleListItem(
     scheduleWithMedicine: ScheduleWithMedicine,
     timeFormat: TimeFormat, // time format parameter
     targetLocale: java.util.Locale = java.util.Locale.getDefault(),
-    missedAfter: Int = 6,
+    lateAfter: Int = 180,
+    missedAfter: Int = 360,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -663,7 +668,9 @@ fun ScheduleListItem(
         val isSkipped = entry.status == MedicationStatus.SKIPPED
         val isMissed = entry.status == MedicationStatus.MISSED || (!isTaken && !isSkipped && isPassed && TimeCalculationUtils.isMissed(entry.scheduledDateTime, now, missedAfter))
         val isPartial = isTaken && (entry.doseNotes?.contains("[Partial Stock:") == true)
-        val isLate = (entry.status == MedicationStatus.TAKEN_LATE && !isPartial) || (!isTaken && !isSkipped && isPassed && !isMissed)
+        // Guard: Only flag pending doses as late after lateAfter grace threshold elapses; prevents 1-minute-old pending doses from prematurely showing as Late (#BUG-SCHEDULE-LATE)
+        val isLate = (entry.status == MedicationStatus.TAKEN_LATE && !isPartial) ||
+                (!isTaken && !isSkipped && isPassed && !isMissed && TimeCalculationUtils.isLate(entry.scheduledDateTime, now, lateAfter, missedAfter))
 
         val (icon, color, statusText) = when {
             isPartial -> Triple(

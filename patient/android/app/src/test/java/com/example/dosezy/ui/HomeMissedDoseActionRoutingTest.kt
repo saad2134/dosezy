@@ -750,4 +750,66 @@ class HomeMissedDoseActionRoutingTest {
         val isLowEvening = (threshold4 != null && stockTwo <= threshold4) || stockTwo < eveningDoseAmount || stockTwo <= 0.0
         assertTrue("Stock lower than evening dose override must trigger low-stock warning", isLowEvening)
     }
+
+    @Test
+    fun testScheduleStatusCalculation_respectsLateAfterGraceThreshold() {
+        val now = LocalDateTime.now()
+        val lateAfter = 180 // 3 hours
+        val missedAfter = 360 // 6 hours
+
+        // Case 1: Dose scheduled 1 minute ago (within 3-hour lateAfter grace window)
+        // Must NOT be flagged as isLate or isMissed (remains upcoming / pending)
+        val entry1MinAgo = ScheduleEntry(
+            entryId = "entry_1_min_ago",
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = now.minusMinutes(1),
+            status = MedicationStatus.PENDING
+        )
+        val isPassed1 = now.isAfter(entry1MinAgo.scheduledDateTime)
+        val isTaken1 = entry1MinAgo.status == MedicationStatus.TAKEN_ON_TIME || entry1MinAgo.status == MedicationStatus.TAKEN_LATE
+        val isSkipped1 = entry1MinAgo.status == MedicationStatus.SKIPPED
+        val isMissed1 = entry1MinAgo.status == MedicationStatus.MISSED || (!isTaken1 && !isSkipped1 && isPassed1 && TimeCalculationUtils.isMissed(entry1MinAgo.scheduledDateTime, now, missedAfter))
+        val isPartial1 = isTaken1 && (entry1MinAgo.doseNotes?.contains("[Partial Stock:") == true)
+        val isLate1 = (entry1MinAgo.status == MedicationStatus.TAKEN_LATE && !isPartial1) ||
+                (!isTaken1 && !isSkipped1 && isPassed1 && !isMissed1 && TimeCalculationUtils.isLate(entry1MinAgo.scheduledDateTime, now, lateAfter, missedAfter))
+
+        assertTrue("1 minute ago must be isPassed", isPassed1)
+        assertFalse("1 minute ago must NOT be missed", isMissed1)
+        assertFalse("1 minute ago must NOT be flagged as late within grace period", isLate1)
+
+        // Case 2: Dose scheduled 200 minutes ago (exceeded lateAfter 180m, but under missedAfter 360m)
+        val entry200MinAgo = entry1MinAgo.copy(
+            entryId = "entry_200_min_ago",
+            scheduledDateTime = now.minusMinutes(200)
+        )
+        val isPassed2 = now.isAfter(entry200MinAgo.scheduledDateTime)
+        val isTaken2 = entry200MinAgo.status == MedicationStatus.TAKEN_ON_TIME || entry200MinAgo.status == MedicationStatus.TAKEN_LATE
+        val isSkipped2 = entry200MinAgo.status == MedicationStatus.SKIPPED
+        val isMissed2 = entry200MinAgo.status == MedicationStatus.MISSED || (!isTaken2 && !isSkipped2 && isPassed2 && TimeCalculationUtils.isMissed(entry200MinAgo.scheduledDateTime, now, missedAfter))
+        val isPartial2 = isTaken2 && (entry200MinAgo.doseNotes?.contains("[Partial Stock:") == true)
+        val isLate2 = (entry200MinAgo.status == MedicationStatus.TAKEN_LATE && !isPartial2) ||
+                (!isTaken2 && !isSkipped2 && isPassed2 && !isMissed2 && TimeCalculationUtils.isLate(entry200MinAgo.scheduledDateTime, now, lateAfter, missedAfter))
+
+        assertTrue("200 minutes ago is passed", isPassed2)
+        assertFalse("200 minutes ago is not missed yet", isMissed2)
+        assertTrue("200 minutes ago must be flagged as late", isLate2)
+
+        // Case 3: Dose scheduled 400 minutes ago (exceeded missedAfter 360m)
+        val entry400MinAgo = entry1MinAgo.copy(
+            entryId = "entry_400_min_ago",
+            scheduledDateTime = now.minusMinutes(400)
+        )
+        val isPassed3 = now.isAfter(entry400MinAgo.scheduledDateTime)
+        val isTaken3 = entry400MinAgo.status == MedicationStatus.TAKEN_ON_TIME || entry400MinAgo.status == MedicationStatus.TAKEN_LATE
+        val isSkipped3 = entry400MinAgo.status == MedicationStatus.SKIPPED
+        val isMissed3 = entry400MinAgo.status == MedicationStatus.MISSED || (!isTaken3 && !isSkipped3 && isPassed3 && TimeCalculationUtils.isMissed(entry400MinAgo.scheduledDateTime, now, missedAfter))
+        val isPartial3 = isTaken3 && (entry400MinAgo.doseNotes?.contains("[Partial Stock:") == true)
+        val isLate3 = (entry400MinAgo.status == MedicationStatus.TAKEN_LATE && !isPartial3) ||
+                (!isTaken3 && !isSkipped3 && isPassed3 && !isMissed3 && TimeCalculationUtils.isLate(entry400MinAgo.scheduledDateTime, now, lateAfter, missedAfter))
+
+        assertTrue("400 minutes ago is passed", isPassed3)
+        assertTrue("400 minutes ago must be missed", isMissed3)
+        assertFalse("Missed dose must not evaluate as isLate", isLate3)
+    }
 }
