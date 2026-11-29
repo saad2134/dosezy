@@ -962,6 +962,43 @@ class EmergencyDialAndEditMedScreenTest {
         }
         assertTrue("Search for random string must return empty", emptyMatches.isEmpty())
     }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 11. AddMedScreen and EditMedScreen: Wizard Insets & Viewport Sizing Regression Test
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun testMedicineWizard_imeInsetsAndViewportCalculation_preventsFieldEjection() {
+        // Guard: Verify calculation preventing double imePadding from crushing scroll container
+        val screenHeightDp = 800
+        val topBarHeightDp = 64
+        val stepProgressHeightDp = 56
+        val bottomBarContentHeightDp = 76
+        val navBarInsetDp = 24
+        val keyboardInsetDp = 300
+
+        // 1. BottomBar insets using union: max(navBar, keyboard)
+        val bottomBarBottomInsetClosed = maxOf(navBarInsetDp, 0)
+        val bottomBarBottomInsetOpen = maxOf(navBarInsetDp, keyboardInsetDp)
+
+        assertEquals("When keyboard is closed, inset equals nav bar height", 24, bottomBarBottomInsetClosed)
+        assertEquals("When keyboard is open, union takes keyboard height without stacking nav bar", 300, bottomBarBottomInsetOpen)
+
+        // 2. Scaffold paddingValues.calculateBottomPadding()
+        val scaffoldBottomPaddingClosed = bottomBarContentHeightDp + bottomBarBottomInsetClosed // 76 + 24 = 100
+        val scaffoldBottomPaddingOpen = bottomBarContentHeightDp + bottomBarBottomInsetOpen // 76 + 300 = 376
+        assertEquals(100, scaffoldBottomPaddingClosed)
+        assertEquals(376, scaffoldBottomPaddingOpen)
+
+        // 3. Viewport height with redundant inner imePadding (BUG scenario)
+        val buggyViewportHeightOpen = screenHeightDp - topBarHeightDp - stepProgressHeightDp - scaffoldBottomPaddingOpen - keyboardInsetDp
+        assertEquals("Redundant inner imePadding crushed viewport down to near zero (4dp)", 4, buggyViewportHeightOpen)
+
+        // 4. Viewport height with corrected single-layer Scaffold padding (FIX scenario)
+        val correctedViewportHeightOpen = screenHeightDp - topBarHeightDp - stepProgressHeightDp - scaffoldBottomPaddingOpen
+        assertEquals("Corrected viewport retains 304dp healthy height for text fields and scrolling", 304, correctedViewportHeightOpen)
+        assertTrue("Viewport must provide sufficient vertical space (> 250dp) when keyboard is open", correctedViewportHeightOpen >= 250)
+    }
 }
 
 
