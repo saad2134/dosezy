@@ -144,7 +144,7 @@ The shield on the top bar is the **Notification Reliability Status** button. It 
 - **Notifications**: Checks if notifications are permitted.
 - **Battery Optimization**: Checks if background power restrictions are disabled so Android does not sleep Dosezy when your screen is turned off.
 
-If any system setting is preventing alarms, the shield displays a warning color and provides 1-tap links directly to your device settings (including manufacturer-specific guides for Samsung, Xiaomi, etc.).
+If any system setting is preventing alarms, the shield displays a warning color and provides 1-tap links directly to your device settings (including manufacturer-specific guides for Samsung, Xiaomi, Motorola, etc.).
 
 ---
 

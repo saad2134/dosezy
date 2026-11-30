@@ -299,7 +299,7 @@ To guarantee alarms ring reliably even during Android deep sleep (Doze mode):
   - **Exact Alarms**: Verifies precision alarm dispatch permission.
   - **Notifications**: Verifies notification channel status.
   - **Battery Optimization**: Checks if background power restrictions are disabled so Android does not kill Dosezy in the background.
-- Direct links provide 1-tap access to your device's settings, including manufacturer-specific guides for Samsung, Xiaomi, Huawei, OnePlus, and Oppo devices.
+- Direct links provide 1-tap access to your device's settings, including manufacturer-specific guides for Samsung, Xiaomi, Motorola, Huawei, OnePlus, and Oppo devices.
 
 ---
 

@@ -394,6 +394,7 @@ object NotificationUtils {
             manufacturer.contains("huawei") || manufacturer.contains("honor") -> "Huawei / Honor"
             manufacturer.contains("oppo") || manufacturer.contains("realme") || manufacturer.contains("oneplus") -> "OPPO / Realme / OnePlus"
             manufacturer.contains("vivo") || manufacturer.contains("iqoo") -> "Vivo / iQOO"
+            manufacturer.contains("motorola") || manufacturer.contains("moto") -> "Motorola"
             manufacturer.contains("transsion") || manufacturer.contains("infinix") || manufacturer.contains("tecno") || manufacturer.contains("itel") -> "Transsion / Infinix / Tecno"
             else -> Build.MANUFACTURER?.replaceFirstChar { it.uppercase() } ?: "Device"
         }
@@ -404,8 +405,9 @@ object NotificationUtils {
         return m.contains("xiaomi") || m.contains("redmi") || m.contains("poco") ||
                 m.contains("samsung") || m.contains("huawei") || m.contains("honor") ||
                 m.contains("oppo") || m.contains("realme") || m.contains("oneplus") ||
-                m.contains("vivo") || m.contains("iqoo") || m.contains("transsion") ||
-                m.contains("infinix") || m.contains("tecno")
+                m.contains("vivo") || m.contains("iqoo") || m.contains("motorola") ||
+                m.contains("moto") || m.contains("transsion") || m.contains("infinix") ||
+                m.contains("tecno")
     }
 
     /**
@@ -444,6 +446,11 @@ object NotificationUtils {
                 intentList.add(Intent().setComponent(android.content.ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK })
                 intentList.add(Intent().setComponent(android.content.ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK })
                 intentList.add(Intent().setComponent(android.content.ComponentName("com.iqoo.secure", "com.iqoo.secure.MainGuideActivity")).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK })
+            }
+            m.contains("motorola") || m.contains("moto") -> {
+                // Guard: Direct Motorola users to High Power Applications or Battery Usage settings to set "Unrestricted" mode (#150)
+                intentList.add(Intent().setComponent(android.content.ComponentName("com.android.settings", "com.android.settings.Settings\$HighPowerApplicationsActivity")).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK })
+                intentList.add(Intent().setComponent(android.content.ComponentName("com.motorola.batterycare", "com.motorola.batterycare.MainActivity")).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK })
             }
             m.contains("samsung") -> {
                 // Let Samsung fall back to standard ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS or ACTION_APPLICATION_DETAILS_SETTINGS

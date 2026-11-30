@@ -355,7 +355,10 @@ private fun createNotificationStatuses(
                 if (!backgroundPermStatus) {
                     val directSuccess = NotificationUtils.requestBatteryOptimizationExemption(context)
                     if (!directSuccess) {
-                        NotificationUtils.openBatteryOptimizationSettings(context)
+                        val oemSuccess = NotificationUtils.openOemBackgroundSettings(context)
+                        if (!oemSuccess) {
+                            NotificationUtils.openBatteryOptimizationSettings(context)
+                        }
                     }
                 }
             }
