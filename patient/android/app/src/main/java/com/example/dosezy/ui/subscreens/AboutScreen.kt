@@ -27,6 +27,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.ContentCopy
@@ -41,8 +43,6 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.dosezy.utils.AppSignature
 import androidx.compose.material3.Icon
@@ -82,9 +82,14 @@ fun AboutScreen(navController: NavController) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
 
-    val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-    val versionName = packageInfo.versionName
-    val versionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
+    // Guard: Safely retrieve package info with compile-time fallback to prevent crashes on OEM skins or NameNotFoundException
+    val packageInfo = try {
+        context.packageManager.getPackageInfo(context.packageName, 0)
+    } catch (e: Exception) {
+        null
+    }
+    val versionName = packageInfo?.versionName ?: com.example.dosezy.BuildConfig.VERSION_NAME
+    val versionCode = packageInfo?.let { PackageInfoCompat.getLongVersionCode(it) } ?: com.example.dosezy.BuildConfig.VERSION_CODE.toLong()
 
 
     Column(
@@ -143,7 +148,7 @@ fun AboutScreen(navController: NavController) {
                     )
 
                     Text(
-                        text = stringResource(R.string.about_version_build, versionName ?: "2.5.14", versionCode),
+                        text = stringResource(R.string.about_version_build, versionName, versionCode),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -253,8 +258,8 @@ fun AboutScreen(navController: NavController) {
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Developer avatar (Circle frame for individual)
-                        // Guard: Offline drawable fallback prevents network dependency while Coil caches avatar in cacheDir
+                        // Developer avatar (Circular frame per Issue #152)
+                        // Guard: AsyncImage fetches dynamic avatar with ETag conditional validation while local drawable serves as offline fallback
                         AsyncImage(
                             model = ImageRequest.Builder(context)
                                 .data(AppSignature.authorAvatarUrl)
@@ -320,8 +325,8 @@ fun AboutScreen(navController: NavController) {
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Partner logo (Squircle frame for organization)
-                        // Guard: Offline drawable fallback prevents network dependency while Coil caches logo in cacheDir
+                        // Partner logo (Squircle frame per Rule 12)
+                        // Guard: AsyncImage fetches dynamic logo with ETag conditional validation while local drawable serves as offline fallback
                         AsyncImage(
                             model = ImageRequest.Builder(context)
                                 .data(AppSignature.partnerAvatarUrl)

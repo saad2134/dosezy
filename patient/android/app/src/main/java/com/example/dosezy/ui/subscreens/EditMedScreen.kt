@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -46,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -310,9 +312,27 @@ fun EditMedScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        // Guard: Dedicated Delete button in bottom navigation bar like (Del) (Back) (Next) (#145 follow-up)
+                        if (medicineToEdit != null) {
+                            IconButton(
+                                onClick = { showDeleteDialog = true },
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(16.dp)) // Squircle per Rule 12
+                                    .background(Color(0xFFFEE2E2)),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.form_delete_medicine),
+                                    tint = Color(0xFFDC2626),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+
                         if (currentStep > 1) {
                             OutlinedButton(
                                 onClick = {
@@ -688,32 +708,6 @@ fun EditMedScreen(
                                         selectedReminderType = selectedReminderType,
                                         onReminderTypeChange = { selectedReminderType = it },
                                         profileDefaultType = currentUser?.reminderType ?: ReminderType.ALARM
-                                    )
-                                }
-                            }
-
-                            // Guard: Delete / Discontinue button visible on all stages of Edit Medicine (#145)
-                            if (medicineToEdit != null) {
-                                Spacer(modifier = Modifier.height(24.dp))
-                                Button(
-                                    onClick = {
-                                        showDeleteDialog = true
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(52.dp),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFFFEE2E2),
-                                        contentColor = Color(0xFFDC2626)
-                                    )
-                                ) {
-                                    Text(
-                                        stringResource(R.string.form_delete_medicine),
-                                        style = MaterialTheme.typography.bodyLarge.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 15.sp
-                                        )
                                     )
                                 }
                             }

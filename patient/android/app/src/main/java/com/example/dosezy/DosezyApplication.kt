@@ -54,7 +54,8 @@ class DosezyApplication : Application(), ImageLoaderFactory
                     .build()
             }
             .crossfade(true)
-            .respectCacheHeaders(false)
+            // Guard: Respect cache headers enables conditional HTTP validation (ETag) to dynamically update avatars when changed on remote (#152)
+            .respectCacheHeaders(true)
             .build()
     }
 

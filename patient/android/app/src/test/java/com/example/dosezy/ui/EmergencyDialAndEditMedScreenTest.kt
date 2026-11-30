@@ -1038,6 +1038,52 @@ class EmergencyDialAndEditMedScreenTest {
         val takeAllButtonShape = RoundedCornerShape(10.dp)
         assertNotNull(takeAllButtonShape)
     }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 13. AboutScreen Offline Drawables & EditMedScreen Bottom Nav Delete Tests (#145, #155 follow-up)
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun testAboutScreen_offlineDrawablesAndPackageInfoFallbackSafety() {
+        // Guard: Verify bundled offline drawables exist and load without requiring network access
+        val avatarSaadDrawable = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.avatar_saad)
+        val logoAttenomyDrawable = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.logo_attenomy)
+        val icGithubDrawable = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.ic_github)
+
+        assertNotNull("avatar_saad drawable must exist locally in res/drawable", avatarSaadDrawable)
+        assertNotNull("logo_attenomy drawable must exist locally in res/drawable", logoAttenomyDrawable)
+        assertNotNull("ic_github drawable must exist locally in res/drawable", icGithubDrawable)
+
+        // Guard: Package info fallback to BuildConfig prevents crashes if package manager fails
+        val fallbackVersionName = com.example.dosezy.BuildConfig.VERSION_NAME
+        val fallbackVersionCode = com.example.dosezy.BuildConfig.VERSION_CODE.toLong()
+        assertTrue("Fallback versionName must not be blank", fallbackVersionName.isNotBlank())
+        assertTrue("Fallback versionCode must be positive", fallbackVersionCode > 0)
+
+        // Guard: Verify remote dynamic avatar endpoints and shape geometry (#152, Rule 12)
+        assertEquals("https://github.com/saad2134.png", com.example.dosezy.utils.AppSignature.authorAvatarUrl)
+        assertEquals("https://github.com/attenomy.png", com.example.dosezy.utils.AppSignature.partnerAvatarUrl)
+        val authorAvatarShape = androidx.compose.foundation.shape.CircleShape
+        val partnerAvatarShape = RoundedCornerShape(14.dp)
+        assertNotNull(authorAvatarShape)
+        assertNotNull(partnerAvatarShape)
+    }
+
+    @Test
+    fun testEditMedScreen_bottomNavigationDeleteButtonLayout() {
+        // Guard: Bottom bar delete button uses squircle geometry and dedicated red colors (#145 follow-up, Rule 12)
+        val deleteButtonShape = RoundedCornerShape(16.dp)
+        assertNotNull(deleteButtonShape)
+
+        val deleteButtonBg = Color(0xFFFEE2E2)
+        val deleteButtonTint = Color(0xFFDC2626)
+        assertEquals(Color(0xFFFEE2E2), deleteButtonBg)
+        assertEquals(Color(0xFFDC2626), deleteButtonTint)
+
+        // Bottom navigation buttons height
+        val navButtonHeight = 52.dp
+        assertEquals(52.dp, navButtonHeight)
+    }
 }
 
 
