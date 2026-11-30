@@ -830,11 +830,13 @@ Deseja continuar?</string>
     <string name="pref_hide_add_nav_button_desc">Ocultar o botão \'+\' da barra de navegação inferior.</string>
 
     <!-- About Screen Expansion -->
-    <string name="about_developer_title">Sobre o desenvolvedor</string>
+    <string name="about_developer_title">Sobre os desenvolvedores</string>
     <string name="about_developer_name">Saad</string>
     <string name="about_developer_role">Criador e mantenedor principal</string>
-    <string name="about_developer_bio" formatted="false">Desenvolvido com carinho para tornar o controle de remédios acessível, privado e independente. Sem anúncios, sem rastreadores, 100% offline.</string>
     <string name="about_developer_github">Perfil no GitHub</string>
+    <string name="about_partner_name">Attenomy</string>
+    <string name="about_partner_role">Parceiro de publicação</string>
+    <string name="about_partner_website">Site oficial</string>
     <string name="about_features_title">Por que o Dosezy?</string>
     <string name="about_feat_offline_title" formatted="false">100% offline e privado</string>
     <string name="about_feat_offline_desc">Todos os dados ficam apenas no seu aparelho, sem nuvem e sem rastreamento.</string>

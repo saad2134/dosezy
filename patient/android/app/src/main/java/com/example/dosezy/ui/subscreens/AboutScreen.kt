@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -36,7 +37,12 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.outlined.ArrowOutward
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.dosezy.utils.AppSignature
 import androidx.compose.material3.Icon
@@ -231,6 +237,7 @@ fun AboutScreen(navController: NavController) {
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
+            // Author and Lead Maintainer Card (Saad)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -246,21 +253,22 @@ fun AboutScreen(navController: NavController) {
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Developer avatar (Squircle frame)
-                        Box(
+                        // Developer avatar (Circle frame for individual)
+                        // Guard: Offline drawable fallback prevents network dependency while Coil caches avatar in cacheDir
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(AppSignature.authorAvatarUrl)
+                                .crossfade(true)
+                                .placeholder(R.drawable.avatar_saad)
+                                .error(R.drawable.avatar_saad)
+                                .fallback(R.drawable.avatar_saad)
+                                .build(),
+                            contentDescription = AppSignature.authorName,
                             modifier = Modifier
                                 .size(48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
+                                .clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
 
                         Spacer(modifier = Modifier.width(14.dp))
 
@@ -280,24 +288,82 @@ fun AboutScreen(navController: NavController) {
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = stringResource(R.string.about_developer_bio),
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 18.sp
-                    )
-
                     Spacer(modifier = Modifier.height(14.dp))
 
                     AboutLinkCard(
-                        icon = Icons.Outlined.Star,
+                        painter = painterResource(R.drawable.ic_github),
                         iconTint = MaterialTheme.colorScheme.primary,
                         title = stringResource(R.string.about_developer_github),
                         description = "@${AppSignature.authorHandle}",
                         onClick = {
                             openUrl(context, AppSignature.githubProfileUrl)
+                        }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Publishing Partner Card (Attenomy)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 2.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Partner logo (Squircle frame for organization)
+                        // Guard: Offline drawable fallback prevents network dependency while Coil caches logo in cacheDir
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(AppSignature.partnerAvatarUrl)
+                                .crossfade(true)
+                                .placeholder(R.drawable.logo_attenomy)
+                                .error(R.drawable.logo_attenomy)
+                                .fallback(R.drawable.logo_attenomy)
+                                .build(),
+                            contentDescription = stringResource(R.string.about_partner_name),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+
+                        Spacer(modifier = Modifier.width(14.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.about_partner_name),
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(R.string.about_partner_role),
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    AboutLinkCard(
+                        icon = Icons.Outlined.Language,
+                        iconTint = MaterialTheme.colorScheme.primary,
+                        title = stringResource(R.string.about_partner_website),
+                        description = "attenomy.com",
+                        onClick = {
+                            openUrl(context, AppSignature.partnerWebsiteUrl)
                         }
                     )
                 }
@@ -466,6 +532,73 @@ fun AboutLinkCard(
             ) {
                 Icon(
                     imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = description,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 17.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Icon(
+                imageVector = Icons.Outlined.ArrowOutward,
+                contentDescription = "Open Link",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun AboutLinkCard(
+    painter: Painter,
+    iconTint: Color,
+    title: String,
+    description: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Link card icon (Squircle frame)
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconTint.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painter,
                     contentDescription = null,
                     tint = iconTint,
                     modifier = Modifier.size(24.dp)

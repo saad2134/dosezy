@@ -834,8 +834,10 @@
     <string name="about_developer_title">開発者について</string>
     <string name="about_developer_name">Saad</string>
     <string name="about_developer_role">開発者・主管理者</string>
-    <string name="about_developer_bio" formatted="false">服薬管理を手軽で完全にプライベート、かつ独立したものにするために丁寧に開発されました。広告なし、トラッカーなし、100%オフライン設計。</string>
     <string name="about_developer_github">GitHub プロフィール</string>
+    <string name="about_partner_name">Attenomy</string>
+    <string name="about_partner_role">パブリッシングパートナー</string>
+    <string name="about_partner_website">公式サイト</string>
     <string name="about_features_title">Dosezy の特長</string>
     <string name="about_feat_offline_title" formatted="false">100% オフライン＆プライベート</string>
     <string name="about_feat_offline_desc">すべてのデータはお手元の端末内にのみ保存され、クラウド送信や追跡は一切行われません。</string>

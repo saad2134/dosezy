@@ -859,11 +859,13 @@ Do you want to continue?</string>
     <string name="pref_hide_add_nav_button_desc">Hide \'+\' button from bottom navigation bar.</string>
 
     <!-- About Screen Expansion -->
-    <string name="about_developer_title">About the Developer</string>
+    <string name="about_developer_title">About the Developers</string>
     <string name="about_developer_name">Saad</string>
     <string name="about_developer_role">Creator &amp; Lead Maintainer</string>
-    <string name="about_developer_bio" formatted="false">Built with care to keep medication tracking accessible, completely private, and independent. Zero ads, zero trackers, 100% offline-first.</string>
     <string name="about_developer_github">GitHub Profile</string>
+    <string name="about_partner_name">Attenomy</string>
+    <string name="about_partner_role">Publishing Partner</string>
+    <string name="about_partner_website">Official Website</string>
     <string name="about_features_title">Why Dosezy?</string>
     <string name="about_feat_offline_title" formatted="false">100% Offline &amp; Private</string>
     <string name="about_feat_offline_desc">All data stays strictly on your device with zero cloud dependency and no trackers.</string>

@@ -831,11 +831,13 @@ Möchten Sie fortfahren?</string>
     <string name="pref_hide_add_nav_button_desc">„+“-Taste in der unteren Navigationsleiste ausblenden.</string>
 
     <!-- About Screen Expansion -->
-    <string name="about_developer_title">Über den Entwickler</string>
+    <string name="about_developer_title">Über die Entwickler</string>
     <string name="about_developer_name">Saad</string>
     <string name="about_developer_role">Schöpfer &amp; Hauptentwickler</string>
-    <string name="about_developer_bio" formatted="false">Mit Sorgfalt entwickelt, um Medikamentenverwaltung zugänglich, privat und unabhängig zu halten. Keine Werbung, keine Tracker, 100 % offline.</string>
     <string name="about_developer_github">GitHub-Profil</string>
+    <string name="about_partner_name">Attenomy</string>
+    <string name="about_partner_role">Publishing-Partner</string>
+    <string name="about_partner_website">Offizielle Website</string>
     <string name="about_features_title">Warum Dosezy?</string>
     <string name="about_feat_offline_title" formatted="false">100 % offline &amp; privat</string>
     <string name="about_feat_offline_desc">Alle Daten bleiben sicher auf Ihrem Gerät - ganz ohne Cloud oder Tracker.</string>

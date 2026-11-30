@@ -831,11 +831,13 @@
     <string name="pref_hide_add_nav_button_desc">Скрыть кнопку «+» на нижней панели навигации.</string>
 
     <!-- About Screen Expansion -->
-    <string name="about_developer_title">О разработчике</string>
+    <string name="about_developer_title">О разработчиках</string>
     <string name="about_developer_name">Saad</string>
     <string name="about_developer_role">Создатель и главный разработчик</string>
-    <string name="about_developer_bio" formatted="false">Создано с заботой, чтобы приём лекарств был удобным, приватным и независимым. Без рекламы, без трекеров, 100% офлайн.</string>
     <string name="about_developer_github">Профиль на GitHub</string>
+    <string name="about_partner_name">Attenomy</string>
+    <string name="about_partner_role">Издательский партнер</string>
+    <string name="about_partner_website">Официальный сайт</string>
     <string name="about_features_title">Почему Dosezy?</string>
     <string name="about_feat_offline_title" formatted="false">100% офлайн и конфиденциально</string>
     <string name="about_feat_offline_desc">Все данные хранятся только на вашем устройстве без облаков и отслеживания.</string>

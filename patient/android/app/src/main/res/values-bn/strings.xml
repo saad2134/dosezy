@@ -827,11 +827,13 @@
     <string name="pref_hide_add_nav_button_desc">নিচের নেভিগেশন বার থেকে \'+\' বোতাম লুকান।</string>
 
     <!-- About Screen Expansion -->
-    <string name="about_developer_title">ডেভেলপার সম্পর্কে</string>
+    <string name="about_developer_title">ডেভেলপারদের সম্পর্কে</string>
     <string name="about_developer_name">Saad</string>
     <string name="about_developer_role">স্রষ্টা ও প্রধান রক্ষণাবেক্ষণকারী</string>
-    <string name="about_developer_bio" formatted="false">ওষুধ ট্র্যাকিংকে সহজলভ্য, সম্পূর্ণ ব্যক্তিগত এবং স্বাধীন রাখার জন্য যত্ন সহকারে তৈরি। কোনো বিজ্ঞাপন নেই, কোনো ট্র্যাকার নেই, ১০০% অফলাইন।</string>
     <string name="about_developer_github">GitHub প্রোফাইল</string>
+    <string name="about_partner_name">Attenomy</string>
+    <string name="about_partner_role">পাবলিশিং পার্টনার</string>
+    <string name="about_partner_website">অফিসিয়াল ওয়েবসাইট</string>
     <string name="about_features_title">কেন ডোজেজি?</string>
     <string name="about_feat_offline_title" formatted="false">১০০% অফলাইন ও ব্যক্তিগত</string>
     <string name="about_feat_offline_desc">সমস্ত ডেটা আপনার ডিভাইসেই থাকে, ক্লাউডের কোনো নির্ভরতা বা ট্র্যাকার নেই।</string>
