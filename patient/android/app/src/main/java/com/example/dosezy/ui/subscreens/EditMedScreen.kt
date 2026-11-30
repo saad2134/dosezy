@@ -22,10 +22,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -61,7 +65,7 @@ import com.example.dosezy.ui.components.EditMedSkeletonView
 import com.example.dosezy.ui.components.GridTimePickerDialog
 import com.example.dosezy.ui.components.MedicineCourseDurationCard
 import com.example.dosezy.ui.components.MedicineDosageCard
-import com.example.dosezy.ui.components.MedicineFormStepProgress
+import com.example.dosezy.ui.components.form.MedicineFormStepProgress
 import com.example.dosezy.ui.components.MedicineIdentificationCard
 import com.example.dosezy.ui.components.MedicineNotesCard
 import com.example.dosezy.ui.components.MedicineReminderStyleCard
@@ -220,6 +224,43 @@ fun EditMedScreen(
         cycleRestDaysText = cycleRestDaysText
     )
     val isFormValid = validation.isValid
+    // Guard: Validate stages individually to prevent invalid stage skipping and auto-route on submit (#145)
+    val isStep1Valid = validation.isNameValid && (dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true)
+    val hasSlotErrors = hasDifferentDosages && scheduledTimesList.size > 1 && validation.invalidTimeSlotKeys.isNotEmpty()
+    val isStep2Valid = validation.isFrequencyValid && validation.isFiniteDurationValid && !hasSlotErrors
+
+    // Guard: Max step unlocked is strictly bounded by stage validity to prevent jumping across invalid stages (#145)
+    val effectiveMaxStepUnlocked = when {
+        !isStep1Valid -> 1
+        !isStep2Valid -> minOf(maxStepUnlocked, 2)
+        else -> maxStepUnlocked
+    }
+
+    val canNavigateToStep: (Int) -> Boolean = { targetStep ->
+        if (targetStep <= currentStep) {
+            true
+        } else {
+            if (targetStep >= 2 && !isStep1Valid) {
+                showValidationErrors = true
+                currentStep = 1
+                coroutineScope.launch {
+                    scrollState.scrollTo(0)
+                    snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                }
+                false
+            } else if (targetStep >= 3 && !isStep2Valid) {
+                showValidationErrors = true
+                currentStep = 2
+                coroutineScope.launch {
+                    scrollState.scrollTo(0)
+                    snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                }
+                false
+            } else {
+                true
+            }
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -236,6 +277,20 @@ fun EditMedScreen(
                         currentStep -= 1
                     } else {
                         navController.popBackStack()
+                    }
+                },
+                actions = {
+                    // Guard: Delete action in TopBar available on all stages of Edit Medicine (#145)
+                    if (medicineToEdit != null) {
+                        IconButton(
+                            onClick = { showDeleteDialog = true }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = stringResource(R.string.form_delete_medicine),
+                                tint = Color(0xFFDC2626)
+                            )
+                        }
                     }
                 }
             )
@@ -284,26 +339,9 @@ fun EditMedScreen(
                         if (currentStep < 3) {
                             Button(
                                 onClick = {
-                                    if (currentStep == 1) {
-                                        if (!validation.isNameValid || !validation.isDosageValid) {
-                                            showValidationErrors = true
-                                            coroutineScope.launch {
-                                                snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
-                                            }
-                                            return@Button
-                                        }
-                                        currentStep = 2
-                                        coroutineScope.launch { scrollState.scrollTo(0) }
-                                    } else if (currentStep == 2) {
-                                        val hasSlotErrors = hasDifferentDosages && scheduledTimesList.size > 1 && validation.invalidTimeSlotKeys.isNotEmpty()
-                                        if (!validation.isFrequencyValid || !validation.isFiniteDurationValid || hasSlotErrors) {
-                                            showValidationErrors = true
-                                            coroutineScope.launch {
-                                                snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
-                                            }
-                                            return@Button
-                                        }
-                                        currentStep = 3
+                                    if (canNavigateToStep(currentStep + 1)) {
+                                        currentStep += 1
+                                        maxStepUnlocked = maxOf(maxStepUnlocked, currentStep)
                                         coroutineScope.launch { scrollState.scrollTo(0) }
                                     }
                                 },
@@ -329,7 +367,15 @@ fun EditMedScreen(
                                 onClick = {
                                     if (!isFormValid) {
                                         showValidationErrors = true
+                                        // Guard: Automatically route user back to the first invalid stage on submit (#145)
+                                        val firstInvalidStep = when {
+                                            !isStep1Valid -> 1
+                                            !isStep2Valid -> 2
+                                            else -> 1
+                                        }
+                                        currentStep = firstInvalidStep
                                         coroutineScope.launch {
+                                            scrollState.scrollTo(0)
                                             snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
                                         }
                                         return@Button
@@ -482,11 +528,19 @@ fun EditMedScreen(
                         MedicineFormStepProgress(
                             currentStep = currentStep,
                             onStepClick = { step ->
-                                if (step <= maxStepUnlocked) {
+                                if (canNavigateToStep(step)) {
                                     currentStep = step
+                                    coroutineScope.launch { scrollState.scrollTo(0) }
                                 }
                             },
-                            maxStepUnlocked = maxStepUnlocked
+                            maxStepUnlocked = effectiveMaxStepUnlocked,
+                            isStepValid = { step ->
+                                when (step) {
+                                    1 -> isStep1Valid
+                                    2 -> isStep2Valid
+                                    else -> true
+                                }
+                            }
                         )
 
                         // Guard: Do not add .imePadding() here. Scaffold bottomBar already consumes keyboard insets in paddingValues; duplicate imePadding squashes viewport and ejects input fields off-screen.
@@ -635,31 +689,32 @@ fun EditMedScreen(
                                         onReminderTypeChange = { selectedReminderType = it },
                                         profileDefaultType = currentUser?.reminderType ?: ReminderType.ALARM
                                     )
+                                }
+                            }
 
-                                    if (medicineToEdit != null) {
-                                        Spacer(modifier = Modifier.height(24.dp))
-                                        Button(
-                                            onClick = {
-                                                showDeleteDialog = true
-                                            },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(52.dp),
-                                            shape = RoundedCornerShape(16.dp),
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = Color(0xFFFEE2E2),
-                                                contentColor = Color(0xFFDC2626)
-                                            )
-                                        ) {
-                                            Text(
-                                                stringResource(R.string.form_delete_medicine),
-                                                style = MaterialTheme.typography.bodyLarge.copy(
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 15.sp
-                                                )
-                                            )
-                                        }
-                                    }
+                            // Guard: Delete / Discontinue button visible on all stages of Edit Medicine (#145)
+                            if (medicineToEdit != null) {
+                                Spacer(modifier = Modifier.height(24.dp))
+                                Button(
+                                    onClick = {
+                                        showDeleteDialog = true
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFFFEE2E2),
+                                        contentColor = Color(0xFFDC2626)
+                                    )
+                                ) {
+                                    Text(
+                                        stringResource(R.string.form_delete_medicine),
+                                        style = MaterialTheme.typography.bodyLarge.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.sp
+                                        )
+                                    )
                                 }
                             }
 

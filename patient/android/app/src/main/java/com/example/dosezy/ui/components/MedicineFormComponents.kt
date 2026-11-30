@@ -346,12 +346,14 @@ fun MedicineFormStepProgress(
     currentStep: Int,
     onStepClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    maxStepUnlocked: Int = currentStep
+    maxStepUnlocked: Int = currentStep,
+    isStepValid: ((Int) -> Boolean)? = null
 ) = com.example.dosezy.ui.components.form.MedicineFormStepProgress(
     currentStep = currentStep,
     onStepClick = onStepClick,
     modifier = modifier,
-    maxStepUnlocked = maxStepUnlocked
+    maxStepUnlocked = maxStepUnlocked,
+    isStepValid = isStepValid
 )
 
 

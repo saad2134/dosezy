@@ -56,7 +56,7 @@ import com.example.dosezy.data.model.normalizeArabicDigits
 import com.example.dosezy.ui.components.GridTimePickerDialog
 import com.example.dosezy.ui.components.MedicineCourseDurationCard
 import com.example.dosezy.ui.components.MedicineDosageCard
-import com.example.dosezy.ui.components.MedicineFormStepProgress
+import com.example.dosezy.ui.components.form.MedicineFormStepProgress
 import com.example.dosezy.ui.components.MedicineIdentificationCard
 import com.example.dosezy.ui.components.MedicineNotesCard
 import com.example.dosezy.ui.components.MedicineReminderStyleCard
@@ -154,6 +154,43 @@ fun AddMedScreen(
         cycleRestDaysText = cycleRestDaysText
     )
     val isFormValid = validation.isValid
+    // Guard: Validate stages individually to prevent invalid stage skipping and auto-route on submit (#145)
+    val isStep1Valid = validation.isNameValid && (dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true)
+    val hasSlotErrors = hasDifferentDosages && scheduledTimesList.size > 1 && validation.invalidTimeSlotKeys.isNotEmpty()
+    val isStep2Valid = validation.isFrequencyValid && validation.isFiniteDurationValid && !hasSlotErrors
+
+    // Guard: Max step unlocked is dynamically constrained by stage validity (#145)
+    val effectiveMaxStepUnlocked = when {
+        !isStep1Valid -> 1
+        !isStep2Valid -> minOf(maxStepUnlocked, 2)
+        else -> maxStepUnlocked
+    }
+
+    val canNavigateToStep: (Int) -> Boolean = { targetStep ->
+        if (targetStep <= currentStep) {
+            true
+        } else {
+            if (targetStep >= 2 && !isStep1Valid) {
+                showValidationErrors = true
+                currentStep = 1
+                coroutineScope.launch {
+                    scrollState.scrollTo(0)
+                    snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                }
+                false
+            } else if (targetStep >= 3 && !isStep2Valid) {
+                showValidationErrors = true
+                currentStep = 2
+                coroutineScope.launch {
+                    scrollState.scrollTo(0)
+                    snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                }
+                false
+            } else {
+                true
+            }
+        }
+    }
     val isNameError = showValidationErrors && !validation.isNameValid
     val nameErrorMessage = if (isNameError) stringResource(R.string.form_error_med_name_required) else null
 
@@ -232,28 +269,9 @@ fun AddMedScreen(
                     if (currentStep < 3) {
                         Button(
                             onClick = {
-                                if (currentStep == 1) {
-                                    if (!validation.isNameValid || !validation.isDosageValid) {
-                                        showValidationErrors = true
-                                        coroutineScope.launch {
-                                            snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
-                                        }
-                                        return@Button
-                                    }
-                                    currentStep = 2
-                                    maxStepUnlocked = maxOf(maxStepUnlocked, 2)
-                                    coroutineScope.launch { scrollState.scrollTo(0) }
-                                } else if (currentStep == 2) {
-                                    val hasSlotErrors = hasDifferentDosages && scheduledTimesList.size > 1 && validation.invalidTimeSlotKeys.isNotEmpty()
-                                    if (!validation.isFrequencyValid || !validation.isFiniteDurationValid || hasSlotErrors) {
-                                        showValidationErrors = true
-                                        coroutineScope.launch {
-                                            snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
-                                        }
-                                        return@Button
-                                    }
-                                    currentStep = 3
-                                    maxStepUnlocked = maxOf(maxStepUnlocked, 3)
+                                if (canNavigateToStep(currentStep + 1)) {
+                                    currentStep += 1
+                                    maxStepUnlocked = maxOf(maxStepUnlocked, currentStep)
                                     coroutineScope.launch { scrollState.scrollTo(0) }
                                 }
                             },
@@ -279,7 +297,15 @@ fun AddMedScreen(
                             onClick = {
                                 if (!isFormValid) {
                                     showValidationErrors = true
+                                    // Guard: Automatically route user back to the first invalid stage on submit (#145)
+                                    val firstInvalidStep = when {
+                                        !isStep1Valid -> 1
+                                        !isStep2Valid -> 2
+                                        else -> 1
+                                    }
+                                    currentStep = firstInvalidStep
                                     coroutineScope.launch {
+                                        scrollState.scrollTo(0)
                                         snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
                                     }
                                     return@Button
@@ -384,11 +410,19 @@ fun AddMedScreen(
                 MedicineFormStepProgress(
                     currentStep = currentStep,
                     onStepClick = { step ->
-                        if (step <= maxStepUnlocked) {
+                        if (canNavigateToStep(step)) {
                             currentStep = step
+                            coroutineScope.launch { scrollState.scrollTo(0) }
                         }
                     },
-                    maxStepUnlocked = maxStepUnlocked
+                    maxStepUnlocked = effectiveMaxStepUnlocked,
+                    isStepValid = { step ->
+                        when (step) {
+                            1 -> isStep1Valid
+                            2 -> isStep2Valid
+                            else -> true
+                        }
+                    }
                 )
 
                 // Guard: Do not add .imePadding() here. Scaffold bottomBar already consumes keyboard insets in paddingValues; duplicate imePadding squashes viewport and ejects input fields off-screen.

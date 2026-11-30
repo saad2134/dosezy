@@ -53,7 +53,8 @@ fun MedicineFormStepProgress(
     currentStep: Int,
     onStepClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    maxStepUnlocked: Int = currentStep
+    maxStepUnlocked: Int = currentStep,
+    isStepValid: ((Int) -> Boolean)? = null
 ) {
     val targetProgress = when (currentStep) {
         1 -> 0.333f
@@ -128,8 +129,19 @@ fun MedicineFormStepProgress(
         ) {
             stepLabels.forEach { (step, label) ->
                 val isActive = step == currentStep
-                val isCompleted = step < currentStep
-                val isClickable = step <= maxStepUnlocked || isCompleted
+                // Guard: Only display completed check badge if step is actually valid; prevent false completion if user erased required info (#145)
+                val isCompleted = if (isStepValid != null) {
+                    step < currentStep && isStepValid(step)
+                } else {
+                    step < currentStep
+                }
+                // Guard: Step tabs are clickable to go backward, but jumping forward requires all preceding stages to be valid (#145)
+                val isClickable = if (isStepValid != null) {
+                    if (step <= currentStep) true
+                    else (step <= maxStepUnlocked && (1 until step).all { isStepValid(it) })
+                } else {
+                    step <= maxStepUnlocked || isCompleted
+                }
 
                 val backgroundColor = when {
                     isActive -> Color(0xFF1193D4).copy(alpha = 0.16f)
