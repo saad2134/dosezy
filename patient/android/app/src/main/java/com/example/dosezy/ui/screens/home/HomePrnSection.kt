@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.Medicine
+import com.example.dosezy.ui.components.MedicationNoteChip
 import com.example.dosezy.ui.screens.MedicineImage
 
 fun LazyListScope.homePrnSection(
@@ -143,11 +144,9 @@ fun LazyListScope.homePrnSection(
                                 )
                             }
                             if (!prnMed.notes.isNullOrBlank()) {
-                                // Guard: Use theme-aware high contrast amber (#9A4A00 on light giving >= 5.6:1, #FBBF24 on dark) to satisfy WCAG 2.2 AA (#F10)
-                                Text(
-                                    text = "📝 ${prnMed.notes}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = com.example.dosezy.ui.theme.getMedicationNoteColor(),
+                                MedicationNoteChip(
+                                    note = prnMed.notes,
+                                    modifier = Modifier.padding(top = 2.dp),
                                     maxLines = 1
                                 )
                             }

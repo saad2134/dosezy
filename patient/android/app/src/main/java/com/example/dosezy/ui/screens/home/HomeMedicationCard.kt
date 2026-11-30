@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -31,12 +32,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.ScheduleWithMedicine
 import com.example.dosezy.data.model.User
+import com.example.dosezy.ui.components.MedicationNoteChip
 import com.example.dosezy.ui.screens.MedicineImage
 import com.example.dosezy.utils.TimeCalculationUtils
 
@@ -151,18 +154,6 @@ fun HomeMedicationCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
-                // 3. Note
-                if (!medicine?.notes.isNullOrBlank()) {
-                    val noteText = com.example.dosezy.utils.DosageFormatUtils.normalizeNoteCapitalization(medicine?.notes)
-                    // Guard: Use theme-aware high contrast amber (#9A4A00 on light giving >= 5.6:1, #FBBF24 on dark) to satisfy WCAG 2.2 AA (#F10)
-                    Text(
-                        text = "📝 $noteText",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = com.example.dosezy.ui.theme.getMedicationNoteColor(),
-                        maxLines = 2
-                    )
-                }
 
                 // 3b. Skip reason if skipped
                 if (isSkipped && !entry.skipReason.isNullOrBlank()) {
@@ -280,6 +271,7 @@ fun HomeMedicationCard(
                         disabledContainerColor = buttonColor.copy(alpha = 0.5f),
                         disabledContentColor = textColor.copy(alpha = 0.5f)
                     ),
+                    shape = RoundedCornerShape(12.dp),
                     enabled = enabled,
                     modifier = Modifier
                         .height(44.dp)
@@ -292,10 +284,22 @@ fun HomeMedicationCard(
                     )
                 }
 
+                // Guard: Doctor's note squircle frame moved below the Take button (#157)
+                if (!medicine?.notes.isNullOrBlank()) {
+                    MedicationNoteChip(
+                        note = medicine?.notes,
+                        modifier = Modifier
+                            .widthIn(max = 120.dp)
+                            .padding(top = 2.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+
                 // Guard: Allow clinically skipping missed doses as well as pending doses (#105)
                 if (currentUser?.allowDoseSkipping == true && !isTaken && !isSkipped) {
                     TextButton(
                         onClick = { onSkip(entry.entryId) },
+                        shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.height(28.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                     ) {

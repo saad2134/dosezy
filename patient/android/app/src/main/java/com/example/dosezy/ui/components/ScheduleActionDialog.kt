@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
@@ -262,6 +263,16 @@ fun ScheduleActionDialog(
                                 Text(
                                     text = stringResource(R.string.schedule_action_take_dose),
                                     fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            // Guard: Doctor's note squircle frame below the Take button (#157)
+                            if (!medicine?.notes.isNullOrBlank()) {
+                                MedicationNoteChip(
+                                    note = medicine?.notes,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    maxLines = 2,
+                                    textAlign = TextAlign.Center
                                 )
                             }
 

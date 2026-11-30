@@ -625,12 +625,9 @@ fun ScheduleListItem(
                 color = MaterialTheme.colorScheme.onSurface
             )
             if (!medicine?.notes.isNullOrBlank()) {
-                val noteText = com.example.dosezy.utils.DosageFormatUtils.normalizeNoteCapitalization(medicine?.notes)
-                // Guard: Use theme-aware high contrast amber (#9A4A00 on light giving >= 5.6:1, #FBBF24 on dark) to satisfy WCAG 2.2 AA (#F10)
-                Text(
-                    text = "📝 $noteText",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = com.example.dosezy.ui.theme.getMedicationNoteColor(),
+                MedicationNoteChip(
+                    note = medicine?.notes,
+                    modifier = Modifier.padding(top = 2.dp),
                     maxLines = 1
                 )
             }

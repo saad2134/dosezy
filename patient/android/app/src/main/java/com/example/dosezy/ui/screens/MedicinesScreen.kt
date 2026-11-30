@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.dosezy.ui.components.MedicationNoteChip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
@@ -779,13 +780,9 @@ fun ArchivedMedicineItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (!medicine.notes.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    val noteText = com.example.dosezy.utils.DosageFormatUtils.normalizeNoteCapitalization(medicine.notes)
-                    // Guard: Use theme-aware high contrast amber (#9A4A00 on light giving >= 5.6:1, #FBBF24 on dark) to satisfy WCAG 2.2 AA (#F10)
-                    Text(
-                        text = "📝 $noteText",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = com.example.dosezy.ui.theme.getMedicationNoteColor(),
+                    Spacer(modifier = Modifier.height(4.dp))
+                    MedicationNoteChip(
+                        note = medicine.notes,
                         maxLines = 1
                     )
                 }
@@ -886,17 +883,12 @@ fun MedicineItem(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    // Notes / Warnings preview
+                    // Notes / Warnings preview in squircle chip frame
                     if (!medicine.notes.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(3.dp))
-                        val noteText = com.example.dosezy.utils.DosageFormatUtils.normalizeNoteCapitalization(medicine.notes)
-                        // Guard: Use theme-aware high contrast amber (#9A4A00 on light giving >= 5.6:1, #FBBF24 on dark) to satisfy WCAG 2.2 AA (#F10)
-                        Text(
-                            text = "📝 $noteText",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = com.example.dosezy.ui.theme.getMedicationNoteColor(),
-                            maxLines = 1,
-                            fontWeight = FontWeight.Medium
+                        Spacer(modifier = Modifier.height(4.dp))
+                        MedicationNoteChip(
+                            note = medicine.notes,
+                            maxLines = 1
                         )
                     }
 

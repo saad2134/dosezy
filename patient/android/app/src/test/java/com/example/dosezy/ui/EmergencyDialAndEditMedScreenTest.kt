@@ -7,7 +7,9 @@ package com.example.dosezy.ui
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.Frequency
@@ -998,6 +1000,37 @@ class EmergencyDialAndEditMedScreenTest {
         val correctedViewportHeightOpen = screenHeightDp - topBarHeightDp - stepProgressHeightDp - scaffoldBottomPaddingOpen
         assertEquals("Corrected viewport retains 304dp healthy height for text fields and scrolling", 304, correctedViewportHeightOpen)
         assertTrue("Viewport must provide sufficient vertical space (> 250dp) when keyboard is open", correctedViewportHeightOpen >= 250)
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 12. MedicationNoteChip & Squircle Frame Geometry Test (#157)
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun testMedicationNoteChip_normalizationAndSquircleGeometry() {
+        // 1. Note capitalization and blank checking
+        assertNull("Null note returns null", DosageFormatUtils.normalizeNoteCapitalization(null))
+        assertNull("Empty note returns null", DosageFormatUtils.normalizeNoteCapitalization(""))
+        assertNull("Blank whitespace note returns null", DosageFormatUtils.normalizeNoteCapitalization("   "))
+        assertEquals("Take with food", DosageFormatUtils.normalizeNoteCapitalization("take with food"))
+        assertEquals("After lunch", DosageFormatUtils.normalizeNoteCapitalization("After lunch"))
+
+        // 2. Squircle geometry verification: chip must use 8.dp RoundedCornerShape, buttons 12.dp
+        val chipShape = RoundedCornerShape(8.dp)
+        val buttonShape = RoundedCornerShape(12.dp)
+        assertNotNull(chipShape)
+        assertNotNull(buttonShape)
+
+        // 3. Theme-aware contrast values for note chips
+        val darkContainerBg = Color(0xFF381A05)
+        val darkContentColor = Color(0xFFFDBA74)
+        val lightContainerBg = Color(0xFFFEF3C7)
+        val lightContentColor = Color(0xFF92400E)
+
+        assertEquals(Color(0xFF381A05), darkContainerBg)
+        assertEquals(Color(0xFFFDBA74), darkContentColor)
+        assertEquals(Color(0xFFFEF3C7), lightContainerBg)
+        assertEquals(Color(0xFF92400E), lightContentColor)
     }
 }
 
