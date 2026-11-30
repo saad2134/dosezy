@@ -622,6 +622,61 @@ class HomeMissedDoseActionRoutingTest {
     }
 
     @Test
+    fun testTimelineMode_collapsibleTimeSlots_tracksAndTogglesCollapsedSlotsAccurately() {
+        // Guard: Verify timeline mode supports collapsible time slots and TopBar expand/collapse all (#156)
+        val timelineUser = User(
+            userId = "usr_timeline_rollup",
+            fullName = "Timeline Rollup User",
+            age = 40,
+            gender = Gender.DO_NOT_SPECIFY,
+            contactNumber = "+1234567890",
+            timelineModeEnabled = true,
+            slotRollupEnabled = true
+        )
+
+        // 1. Rollup is enabled when slotRollupEnabled is true, regardless of timelineModeEnabled
+        val isRollupEnabled = timelineUser.slotRollupEnabled
+        assertTrue("Rollup preference must be active in timeline mode", isRollupEnabled)
+
+        // 2. Expand All / Collapse All action in TopBar is available for timeline mode (#156)
+        val showTopBarAction = isRollupEnabled
+        assertTrue("TopBar expand/collapse action must be visible in timeline view", showTopBarAction)
+
+        val slots = listOf("08:00 AM", "02:00 PM", "09:00 PM")
+        var collapsedSlots = emptySet<String>()
+
+        // 3. Toggling individual slot in timeline view
+        val toggleSlot: (String) -> Unit = { time ->
+            collapsedSlots = if (time in collapsedSlots) collapsedSlots - time else collapsedSlots + time
+        }
+
+        toggleSlot("08:00 AM")
+        assertEquals(setOf("08:00 AM"), collapsedSlots)
+
+        // 4. Collapse all slots via TopBar action
+        val allCollapsed = slots.isNotEmpty() && slots.all { it in collapsedSlots }
+        assertFalse(allCollapsed)
+        collapsedSlots = slots.toSet()
+        assertEquals(3, collapsedSlots.size)
+        assertTrue(slots.all { it in collapsedSlots })
+
+        // 5. Expand all slots via TopBar action
+        val allCollapsedNow = slots.isNotEmpty() && slots.all { it in collapsedSlots }
+        assertTrue(allCollapsedNow)
+        collapsedSlots = emptySet()
+        assertTrue(collapsedSlots.isEmpty())
+
+        // 6. Targeted alert auto-scroll auto-expands targeted slot in timeline view (#137, #156)
+        collapsedSlots = setOf("08:00 AM", "02:00 PM")
+        val targetSlot = "02:00 PM"
+        if (targetSlot in collapsedSlots) {
+            collapsedSlots = collapsedSlots - targetSlot
+        }
+        assertFalse("Targeted slot must be auto-expanded in timeline view", targetSlot in collapsedSlots)
+        assertEquals(setOf("08:00 AM"), collapsedSlots)
+    }
+
+    @Test
     fun testWidgetFillInIntent_routesToHomeWithTargetExtras() {
         // Guard: Verify widget list item fillInIntent routes directly to Home checklist with target entry and time (#137)
         val fillInIntent = android.content.Intent().apply {

@@ -391,8 +391,8 @@ fun HomeScreen(
                 subtitle = "($dayOfWeek)",
                 actions = {
                     if (hasMedications) {
-                        // Guard: Show Expand All / Collapse All button only when slot rollup preference is enabled (#138)
-                        if (isRollupEnabled && currentUser?.timelineModeEnabled != true) {
+                        // Guard: Show Expand All / Collapse All button when slot rollup preference is enabled in either standard or timeline view (#138, #156)
+                        if (isRollupEnabled) {
                             val allCollapsed = groupedEntries.isNotEmpty() && groupedEntries.all { it.first in collapsedSlots }
                             IconButton(
                                 onClick = {
@@ -453,6 +453,15 @@ fun HomeScreen(
                                     groupedEntries = groupedEntries,
                                     currentDateTime = currentTime,
                                     currentUser = currentUser,
+                                    isCollapsible = isRollupEnabled,
+                                    collapsedSlots = collapsedSlots,
+                                    onToggleCollapse = { time ->
+                                        collapsedSlots = if (time in collapsedSlots) {
+                                            collapsedSlots - time
+                                        } else {
+                                            collapsedSlots + time
+                                        }
+                                    },
                                     onMarkAsTaken = handleMarkAsTaken,
                                     onMarkAsLate = handleMarkAsLate,
                                     onUndo = { entryId ->
