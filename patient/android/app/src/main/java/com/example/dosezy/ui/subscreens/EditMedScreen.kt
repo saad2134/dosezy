@@ -281,20 +281,7 @@ fun EditMedScreen(
                         navController.popBackStack()
                     }
                 },
-                actions = {
-                    // Guard: Delete action in TopBar available on all stages of Edit Medicine (#145)
-                    if (medicineToEdit != null) {
-                        IconButton(
-                            onClick = { showDeleteDialog = true }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = stringResource(R.string.form_delete_medicine),
-                                tint = Color(0xFFDC2626)
-                            )
-                        }
-                    }
-                }
+                actions = {}
             )
         },
         bottomBar = {

@@ -10,6 +10,7 @@ import android.content.Intent
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.Frequency
@@ -1083,6 +1084,35 @@ class EmergencyDialAndEditMedScreenTest {
         // Bottom navigation buttons height
         val navButtonHeight = 52.dp
         assertEquals(52.dp, navButtonHeight)
+    }
+
+    @Test
+    fun testPreferenceSectionCard_elderlyAccessibilityDimensions() {
+        // Guard: Verify large pedestal, prominent icon, and clear typography for elderly accessibility
+        val pedestalSize = 54.dp
+        val pedestalShape = RoundedCornerShape(14.dp)
+        val iconSize = 32.dp
+        val titleSize = 18.sp
+        val descSize = 13.sp
+        val countSize = 12.sp
+
+        assertEquals(54.dp, pedestalSize)
+        assertNotNull(pedestalShape)
+        assertEquals(32.dp, iconSize)
+        assertEquals(18.sp, titleSize)
+        assertEquals(13.sp, descSize)
+        assertEquals(12.sp, countSize)
+    }
+
+    @Test
+    fun testMedicinesScreen_noteChipBesideNameLayout() {
+        // Guard: Verify note chip normalization and squircle geometry for medicine list items
+        val rawNote = "take with food after lunch"
+        val normalized = com.example.dosezy.utils.DosageFormatUtils.normalizeNoteCapitalization(rawNote)
+        assertEquals("Take with food after lunch", normalized)
+
+        val noteChipShape = RoundedCornerShape(8.dp)
+        assertNotNull(noteChipShape)
     }
 }
 

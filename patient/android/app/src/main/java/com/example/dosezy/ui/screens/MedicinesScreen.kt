@@ -83,6 +83,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -769,23 +770,31 @@ fun ArchivedMedicineItem(
             Spacer(modifier = Modifier.width(14.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = medicine.medicationName,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = medicine.medicationName,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    // Guard: Notes / Warnings preview chip horizontally beside medication name (vertical center)
+                    if (!medicine.notes.isNullOrBlank()) {
+                        MedicationNoteChip(
+                            note = medicine.notes,
+                            maxLines = 1
+                        )
+                    }
+                }
                 Text(
                     text = medicine.getDosageDisplay(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (!medicine.notes.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    MedicationNoteChip(
-                        note = medicine.notes,
-                        maxLines = 1
-                    )
-                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -868,12 +877,28 @@ fun MedicineItem(
                 Spacer(modifier = Modifier.width(14.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = medicine.medicationName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = medicine.medicationName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+
+                        // Guard: Notes / Warnings preview chip horizontally beside medication name (vertical center)
+                        if (!medicine.notes.isNullOrBlank()) {
+                            MedicationNoteChip(
+                                note = medicine.notes,
+                                maxLines = 1
+                            )
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(2.dp))
 
@@ -882,15 +907,6 @@ fun MedicineItem(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
-                    // Notes / Warnings preview in squircle chip frame
-                    if (!medicine.notes.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        MedicationNoteChip(
-                            note = medicine.notes,
-                            maxLines = 1
-                        )
-                    }
 
                     // Finite course end date indicator
                     if (medicine.endDate != null) {
