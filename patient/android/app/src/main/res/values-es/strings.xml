@@ -1042,4 +1042,14 @@
     <string name="home_collapse_all">Colapsar todo</string>
     <string name="home_slot_expand">Expandir horario</string>
     <string name="home_slot_collapse">Colapsar horario</string>
+
+    <!-- Preferences Search and Section Hub (#154) -->
+    <string name="pref_search_hint">Buscar preferencias...</string>
+    <string name="pref_empty_search">No se encontraron preferencias para \"%1$s\"</string>
+    <string name="pref_section_general_desc">Idioma y localización</string>
+    <string name="pref_section_appearance_desc">Tema, línea de tiempo y navegación</string>
+    <string name="pref_section_notifications_desc">Alarmas, sonidos, posponer e insistencia</string>
+    <string name="pref_section_dose_tracking_desc">Formatos de hora, retrasos y protección</string>
+    <string name="pref_settings_count">%1$d ajustes</string>
+    <string name="pref_setting_count_single">1 ajuste</string>
 </resources>

@@ -1041,4 +1041,14 @@
     <string name="home_collapse_all">全部折叠</string>
     <string name="home_slot_expand">展开时间段</string>
     <string name="home_slot_collapse">折叠时间段</string>
+
+    <!-- Preferences Search and Section Hub (#154) -->
+    <string name="pref_search_hint">搜索偏好设置...</string>
+    <string name="pref_empty_search">未找到与 \"%1$s\" 匹配的设置</string>
+    <string name="pref_section_general_desc">语言和本地化</string>
+    <string name="pref_section_appearance_desc">主题、时间线与导航</string>
+    <string name="pref_section_notifications_desc">闹钟、声音、稍后提醒与防漏提醒</string>
+    <string name="pref_section_dose_tracking_desc">时间格式、超时与服药保障</string>
+    <string name="pref_settings_count">%1$d项设置</string>
+    <string name="pref_setting_count_single">1项设置</string>
 </resources>

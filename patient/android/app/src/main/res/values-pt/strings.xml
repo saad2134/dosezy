@@ -1024,4 +1024,14 @@ Deseja continuar?</string>
     <string name="home_collapse_all">Recolher tudo</string>
     <string name="home_slot_expand">Expandir horário</string>
     <string name="home_slot_collapse">Recolher horário</string>
+
+    <!-- Preferences Search and Section Hub (#154) -->
+    <string name="pref_search_hint">Pesquisar preferências...</string>
+    <string name="pref_empty_search">Nenhuma preferência encontrada para \"%1$s\"</string>
+    <string name="pref_section_general_desc">Idioma e localização</string>
+    <string name="pref_section_appearance_desc">Tema, linha do tempo e navegação</string>
+    <string name="pref_section_notifications_desc">Alarmes, sons, soneca e insistência</string>
+    <string name="pref_section_dose_tracking_desc">Formatos de hora, atrasos e salvaguardas</string>
+    <string name="pref_settings_count">%1$d configurações</string>
+    <string name="pref_setting_count_single">1 configuração</string>
 </resources>

@@ -1024,4 +1024,14 @@
     <string name="home_collapse_all">সব সংকোচন করুন</string>
     <string name="home_slot_expand">স্লট প্রসারিত করুন</string>
     <string name="home_slot_collapse">স্লট সংকোচন করুন</string>
+
+    <!-- Preferences Search and Section Hub (#154) -->
+    <string name="pref_search_hint">পছন্দসমূহ অনুসন্ধান করুন...</string>
+    <string name="pref_empty_search">\"%1$s\" এর সাথে মিলে যাওয়া কোনো পছন্দ পাওয়া যায়নি</string>
+    <string name="pref_section_general_desc">ভাষা এবং স্থানীয়করণ</string>
+    <string name="pref_section_appearance_desc">থিম, টাইমলাইন এবং নেভিগেশন</string>
+    <string name="pref_section_notifications_desc">অ্যালার্ম, শব্দ, স্নুজ এবং পুনরাবৃত্তি</string>
+    <string name="pref_section_dose_tracking_desc">সময় বিন্যাস, বিলম্ব এবং সুরক্ষা</string>
+    <string name="pref_settings_count">%1$dটি সেটিংস</string>
+    <string name="pref_setting_count_single">১টি সেটিংস</string>
 </resources>

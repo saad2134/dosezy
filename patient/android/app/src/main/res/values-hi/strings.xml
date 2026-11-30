@@ -1041,4 +1041,14 @@
     <string name="home_collapse_all">सभी संक्षिप्त करें</string>
     <string name="home_slot_expand">स्लॉट विस्तृत करें</string>
     <string name="home_slot_collapse">स्लॉट संक्षिप्त करें</string>
+
+    <!-- Preferences Search and Section Hub (#154) -->
+    <string name="pref_search_hint">प्राथमिकताएं खोजें...</string>
+    <string name="pref_empty_search">\"%1$s\" से मेल खाती कोई प्राथमिकता नहीं मिली</string>
+    <string name="pref_section_general_desc">भाषा और स्थानीयकरण</string>
+    <string name="pref_section_appearance_desc">थीम, टाइमलाइन और नेविगेशन</string>
+    <string name="pref_section_notifications_desc">अलार्म, ध्वनियां, स्नूज़ और अनुस्मारक</string>
+    <string name="pref_section_dose_tracking_desc">समय प्रारूप, देरी और सुरक्षा</string>
+    <string name="pref_settings_count">%1$d सेटिंग्स</string>
+    <string name="pref_setting_count_single">1 सेटिंग</string>
 </resources>

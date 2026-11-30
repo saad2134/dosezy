@@ -5,32 +5,66 @@
 
 package com.example.dosezy.ui.subscreens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.dosezy.R
 import com.example.dosezy.data.model.AlarmSound
 import com.example.dosezy.data.model.Language
 import com.example.dosezy.data.model.Theme
 import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.data.model.User
 import com.example.dosezy.ui.components.TopBar
 import com.example.dosezy.ui.subscreens.preferences.AlarmDurationSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.AlarmSoundSelectionDialog
@@ -38,6 +72,8 @@ import com.example.dosezy.ui.subscreens.preferences.IntakeDurationSelectionDialo
 import com.example.dosezy.ui.subscreens.preferences.LanguageSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.LateAfterSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.MissedAfterSelectionDialog
+import com.example.dosezy.ui.subscreens.preferences.PreferenceSection
+import com.example.dosezy.ui.subscreens.preferences.PreferenceSectionCard
 import com.example.dosezy.ui.subscreens.preferences.ReminderTypeSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.SnoozeSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.ThemeSelectionDialog
@@ -56,6 +92,20 @@ fun PreferencesScreen(navController: NavController) {
     val userViewModel: UserViewModel = sharedUserViewModel()
     val currentUser by userViewModel.currentUser.collectAsState()
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+
+    // Navigation and search states (#154)
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedSection by remember { mutableStateOf<PreferenceSection?>(null) }
+
+    // Intercept back navigation when zoomed into a section or searching
+    BackHandler(enabled = selectedSection != null || searchQuery.isNotEmpty()) {
+        if (searchQuery.isNotEmpty()) {
+            searchQuery = ""
+        } else {
+            selectedSection = null
+        }
+    }
 
     // State for showing dialogs
     var showThemeDialog by remember { mutableStateOf(false) }
@@ -77,135 +127,429 @@ fun PreferencesScreen(navController: NavController) {
             TopBar(
                 navController = navController,
                 currentUser = currentUser,
-                title = stringResource(R.string.pref_title),
+                title = if (selectedSection != null) {
+                    stringResource(selectedSection!!.titleRes)
+                } else {
+                    stringResource(R.string.pref_title)
+                },
                 showBackButton = true,
+                onBackClick = if (selectedSection != null || searchQuery.isNotEmpty()) {
+                    {
+                        if (searchQuery.isNotEmpty()) {
+                            searchQuery = ""
+                        } else {
+                            selectedSection = null
+                        }
+                    }
+                } else null,
                 actions = {}
             )
         }
     ) { paddingValues ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // ── General Section ──
-            generalPreferencesSection(
-                currentUser = currentUser,
-                onLanguageClick = { showLanguageDialog = true }
+            // Squircle Search Bar at the top (#154, Rule 12)
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.pref_search_hint),
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(
+                                imageVector = Icons.Default.Clear,
+                                contentDescription = stringResource(R.string.search_clear),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                )
             )
 
-            // ── Appearance Section ──
-            appearancePreferencesSection(
-                currentUser = currentUser,
-                onThemeClick = { showThemeDialog = true },
-                onTimelineModeChange = { isChecked ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(timelineModeEnabled = isChecked))
+            // When searching: search across all sections with section headings (#154)
+            if (searchQuery.isNotBlank()) {
+                val hasMatches = hasAnyPreferenceMatches(searchQuery, currentUser)
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    if (!hasMatches) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp, vertical = 48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.pref_empty_search, searchQuery),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    } else {
+                        // ── General Section ──
+                        generalPreferencesSection(
+                            currentUser = currentUser,
+                            onLanguageClick = { showLanguageDialog = true },
+                            searchQuery = searchQuery,
+                            showHeader = true
+                        )
+
+                        // ── Appearance Section ──
+                        appearancePreferencesSection(
+                            currentUser = currentUser,
+                            onThemeClick = { showThemeDialog = true },
+                            onTimelineModeChange = { isChecked ->
+                                currentUser?.let { user ->
+                                    userViewModel.updateUser(user.copy(timelineModeEnabled = isChecked))
+                                }
+                            },
+                            onThickerCalendarChange = { isChecked ->
+                                currentUser?.let { user ->
+                                    userViewModel.updateUser(user.copy(thickerCalendarDayHighlight = isChecked))
+                                }
+                            },
+                            onHideAddNavButtonChange = { isChecked ->
+                                currentUser?.let { user ->
+                                    userViewModel.updateUser(user.copy(hideAddMedicineNavButton = isChecked))
+                                }
+                            },
+                            onSlotRollupChange = { isChecked ->
+                                currentUser?.let { user ->
+                                    userViewModel.updateUser(user.copy(slotRollupEnabled = isChecked))
+                                }
+                            },
+                            searchQuery = searchQuery,
+                            showHeader = true
+                        )
+
+                        // ── Notifications & Alarms Section ──
+                        notificationAlarmPreferencesSection(
+                            currentUser = currentUser,
+                            onReminderTypeClick = { showReminderTypeDialog = true },
+                            onSlideActionsChange = { isChecked ->
+                                currentUser?.let { user ->
+                                    userViewModel.updateUser(user.copy(slideActionsEnabled = isChecked))
+                                }
+                            },
+                            onLockscreenDetailsChange = { isChecked ->
+                                currentUser?.let { user ->
+                                    userViewModel.updateUser(user.copy(lockscreenDetailsEnabled = isChecked))
+                                }
+                                context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
+                                    .edit()
+                                    .putBoolean("lockscreen_details_enabled", isChecked)
+                                    .commit()
+                            },
+                            onCustomSnoozePopupChange = { isChecked ->
+                                currentUser?.let { user ->
+                                    userViewModel.updateUser(user.copy(customSnoozePopupEnabled = isChecked))
+                                }
+                            },
+                            onAlarmSoundClick = { showAlarmSoundDialog = true },
+                            onAlarmDurationClick = { showAlarmDurationDialog = true },
+                            onSnoozeClick = { showSnoozeDialog = true },
+                            onNaggingEnabledChange = { isChecked ->
+                                currentUser?.let { user ->
+                                    userViewModel.updateUser(user.copy(naggingRemindersEnabled = isChecked))
+                                }
+                            },
+                            onNaggingIntervalClick = { showNaggingIntervalDialog = true },
+                            onNaggingRepeatsClick = { showNaggingRepeatsDialog = true },
+                            searchQuery = searchQuery,
+                            showHeader = true
+                        )
+
+                        // ── Dose Tracking Section ──
+                        doseTrackingPreferencesSection(
+                            currentUser = currentUser,
+                            onAllowDoseSkippingChange = { isChecked ->
+                                currentUser?.let { user ->
+                                    userViewModel.updateUser(user.copy(allowDoseSkipping = isChecked))
+                                }
+                            },
+                            onAllowCustomDoseTimeChange = { isChecked ->
+                                currentUser?.let { user ->
+                                    userViewModel.updateUser(user.copy(allowCustomDoseTime = isChecked))
+                                }
+                            },
+                            onAllowDoseUndoChange = { isChecked ->
+                                currentUser?.let { user ->
+                                    userViewModel.updateUser(user.copy(allowDoseUndo = isChecked))
+                                }
+                            },
+                            onAllowDoseNotesChange = { isChecked ->
+                                currentUser?.let { user ->
+                                    val updated = if (!isChecked) {
+                                        user.copy(allowDoseNotes = false, promptDoseNotes = false)
+                                    } else {
+                                        user.copy(allowDoseNotes = true)
+                                    }
+                                    userViewModel.updateUser(updated)
+                                }
+                            },
+                            onPromptDoseNotesChange = { isChecked ->
+                                currentUser?.let { user ->
+                                    userViewModel.updateUser(user.copy(promptDoseNotes = isChecked))
+                                }
+                            },
+                            onIntakeSafeguardChange = { isChecked ->
+                                currentUser?.let { user ->
+                                    userViewModel.updateUser(user.copy(intakeSafeguardEnabled = isChecked))
+                                }
+                                if (!isChecked) {
+                                    com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+                                }
+                            },
+                            onIntakeDurationClick = { showIntakeDurationDialog = true },
+                            onLateAfterClick = { showLateAfterDialog = true },
+                            onMissedAfterClick = { showMissedAfterDialog = true },
+                            onTimeFormatClick = { showTimeFormatDialog = true },
+                            searchQuery = searchQuery,
+                            showHeader = true
+                        )
                     }
-                },
-                onThickerCalendarChange = { isChecked ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(thickerCalendarDayHighlight = isChecked))
-                    }
-                },
-                onHideAddNavButtonChange = { isChecked ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(hideAddMedicineNavButton = isChecked))
-                    }
-                },
-                onSlotRollupChange = { isChecked ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(slotRollupEnabled = isChecked))
+
+                    item {
+                        Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                        Spacer(modifier = Modifier.height(32.dp))
                     }
                 }
-            )
-
-            // ── Notifications & Alarms Section ──
-            notificationAlarmPreferencesSection(
-                currentUser = currentUser,
-                onSlideActionsChange = { isChecked ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(slideActionsEnabled = isChecked))
-                    }
-                },
-                onLockscreenDetailsChange = { isChecked ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(lockscreenDetailsEnabled = isChecked))
-                    }
-                    context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
-                        .edit()
-                        .putBoolean("lockscreen_details_enabled", isChecked)
-                        .commit()
-                },
-                onReminderTypeClick = { showReminderTypeDialog = true },
-                onCustomSnoozePopupChange = { isChecked ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(customSnoozePopupEnabled = isChecked))
-                    }
-                },
-                onAlarmSoundClick = { showAlarmSoundDialog = true },
-                onAlarmDurationClick = { showAlarmDurationDialog = true },
-                onSnoozeClick = { showSnoozeDialog = true },
-                onNaggingEnabledChange = { isChecked ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(naggingRemindersEnabled = isChecked))
-                    }
-                },
-                onNaggingIntervalClick = { showNaggingIntervalDialog = true },
-                onNaggingRepeatsClick = { showNaggingRepeatsDialog = true }
-            )
-
-            // ── Dose Tracking Section ──
-            doseTrackingPreferencesSection(
-                currentUser = currentUser,
-                onAllowDoseSkippingChange = { isChecked ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(allowDoseSkipping = isChecked))
-                    }
-                },
-                onAllowCustomDoseTimeChange = { isChecked ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(allowCustomDoseTime = isChecked))
-                    }
-                },
-                onAllowDoseUndoChange = { isChecked ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(allowDoseUndo = isChecked))
-                    }
-                },
-                onAllowDoseNotesChange = { isChecked ->
-                    currentUser?.let { user ->
-                        val updated = if (!isChecked) {
-                            user.copy(allowDoseNotes = false, promptDoseNotes = false)
+            } else {
+                // When not searching: Zoom navigation between 2x2 squircle grid and section details (#154)
+                AnimatedContent(
+                    targetState = selectedSection,
+                    transitionSpec = {
+                        if (targetState != null) {
+                            (fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+                             scaleIn(initialScale = 0.88f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)))
+                                .togetherWith(fadeOut() + scaleOut(targetScale = 1.08f))
                         } else {
-                            user.copy(allowDoseNotes = true)
+                            (fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+                             scaleIn(initialScale = 1.08f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)))
+                                .togetherWith(fadeOut() + scaleOut(targetScale = 0.88f))
                         }
-                        userViewModel.updateUser(updated)
+                    },
+                    label = "preferences_section_zoom",
+                    modifier = Modifier.fillMaxSize()
+                ) { activeSection ->
+                    when (activeSection) {
+                        null -> {
+                            // 2-column square squircle buttons with large icon and title each (#154)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    PreferenceSectionCard(
+                                        section = PreferenceSection.GENERAL,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { selectedSection = PreferenceSection.GENERAL }
+                                    )
+                                    PreferenceSectionCard(
+                                        section = PreferenceSection.APPEARANCE,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { selectedSection = PreferenceSection.APPEARANCE }
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    PreferenceSectionCard(
+                                        section = PreferenceSection.NOTIFICATIONS,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { selectedSection = PreferenceSection.NOTIFICATIONS }
+                                    )
+                                    PreferenceSectionCard(
+                                        section = PreferenceSection.DOSE_TRACKING,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { selectedSection = PreferenceSection.DOSE_TRACKING }
+                                    )
+                                }
+                                Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                                Spacer(modifier = Modifier.height(32.dp))
+                            }
+                        }
+                        PreferenceSection.GENERAL -> {
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                generalPreferencesSection(
+                                    currentUser = currentUser,
+                                    onLanguageClick = { showLanguageDialog = true },
+                                    showHeader = false
+                                )
+                                item {
+                                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                                    Spacer(modifier = Modifier.height(32.dp))
+                                }
+                            }
+                        }
+                        PreferenceSection.APPEARANCE -> {
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                appearancePreferencesSection(
+                                    currentUser = currentUser,
+                                    onThemeClick = { showThemeDialog = true },
+                                    onTimelineModeChange = { isChecked ->
+                                        currentUser?.let { user ->
+                                            userViewModel.updateUser(user.copy(timelineModeEnabled = isChecked))
+                                        }
+                                    },
+                                    onThickerCalendarChange = { isChecked ->
+                                        currentUser?.let { user ->
+                                            userViewModel.updateUser(user.copy(thickerCalendarDayHighlight = isChecked))
+                                        }
+                                    },
+                                    onHideAddNavButtonChange = { isChecked ->
+                                        currentUser?.let { user ->
+                                            userViewModel.updateUser(user.copy(hideAddMedicineNavButton = isChecked))
+                                        }
+                                    },
+                                    onSlotRollupChange = { isChecked ->
+                                        currentUser?.let { user ->
+                                            userViewModel.updateUser(user.copy(slotRollupEnabled = isChecked))
+                                        }
+                                    },
+                                    showHeader = false
+                                )
+                                item {
+                                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                                    Spacer(modifier = Modifier.height(32.dp))
+                                }
+                            }
+                        }
+                        PreferenceSection.NOTIFICATIONS -> {
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                notificationAlarmPreferencesSection(
+                                    currentUser = currentUser,
+                                    onReminderTypeClick = { showReminderTypeDialog = true },
+                                    onSlideActionsChange = { isChecked ->
+                                        currentUser?.let { user ->
+                                            userViewModel.updateUser(user.copy(slideActionsEnabled = isChecked))
+                                        }
+                                    },
+                                    onLockscreenDetailsChange = { isChecked ->
+                                        currentUser?.let { user ->
+                                            userViewModel.updateUser(user.copy(lockscreenDetailsEnabled = isChecked))
+                                        }
+                                        context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
+                                            .edit()
+                                            .putBoolean("lockscreen_details_enabled", isChecked)
+                                            .commit()
+                                    },
+                                    onCustomSnoozePopupChange = { isChecked ->
+                                        currentUser?.let { user ->
+                                            userViewModel.updateUser(user.copy(customSnoozePopupEnabled = isChecked))
+                                        }
+                                    },
+                                    onAlarmSoundClick = { showAlarmSoundDialog = true },
+                                    onAlarmDurationClick = { showAlarmDurationDialog = true },
+                                    onSnoozeClick = { showSnoozeDialog = true },
+                                    onNaggingEnabledChange = { isChecked ->
+                                        currentUser?.let { user ->
+                                            userViewModel.updateUser(user.copy(naggingRemindersEnabled = isChecked))
+                                        }
+                                    },
+                                    onNaggingIntervalClick = { showNaggingIntervalDialog = true },
+                                    onNaggingRepeatsClick = { showNaggingRepeatsDialog = true },
+                                    showHeader = false
+                                )
+                                item {
+                                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                                    Spacer(modifier = Modifier.height(32.dp))
+                                }
+                            }
+                        }
+                        PreferenceSection.DOSE_TRACKING -> {
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                doseTrackingPreferencesSection(
+                                    currentUser = currentUser,
+                                    onAllowDoseSkippingChange = { isChecked ->
+                                        currentUser?.let { user ->
+                                            userViewModel.updateUser(user.copy(allowDoseSkipping = isChecked))
+                                        }
+                                    },
+                                    onAllowCustomDoseTimeChange = { isChecked ->
+                                        currentUser?.let { user ->
+                                            userViewModel.updateUser(user.copy(allowCustomDoseTime = isChecked))
+                                        }
+                                    },
+                                    onAllowDoseUndoChange = { isChecked ->
+                                        currentUser?.let { user ->
+                                            userViewModel.updateUser(user.copy(allowDoseUndo = isChecked))
+                                        }
+                                    },
+                                    onAllowDoseNotesChange = { isChecked ->
+                                        currentUser?.let { user ->
+                                            val updated = if (!isChecked) {
+                                                user.copy(allowDoseNotes = false, promptDoseNotes = false)
+                                            } else {
+                                                user.copy(allowDoseNotes = true)
+                                            }
+                                            userViewModel.updateUser(updated)
+                                        }
+                                    },
+                                    onPromptDoseNotesChange = { isChecked ->
+                                        currentUser?.let { user ->
+                                            userViewModel.updateUser(user.copy(promptDoseNotes = isChecked))
+                                        }
+                                    },
+                                    onIntakeSafeguardChange = { isChecked ->
+                                        currentUser?.let { user ->
+                                            userViewModel.updateUser(user.copy(intakeSafeguardEnabled = isChecked))
+                                        }
+                                        if (!isChecked) {
+                                            com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+                                        }
+                                    },
+                                    onIntakeDurationClick = { showIntakeDurationDialog = true },
+                                    onLateAfterClick = { showLateAfterDialog = true },
+                                    onMissedAfterClick = { showMissedAfterDialog = true },
+                                    onTimeFormatClick = { showTimeFormatDialog = true },
+                                    showHeader = false
+                                )
+                                item {
+                                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                                    Spacer(modifier = Modifier.height(32.dp))
+                                }
+                            }
+                        }
                     }
-                },
-                onPromptDoseNotesChange = { isChecked ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(promptDoseNotes = isChecked))
-                    }
-                },
-                onIntakeSafeguardChange = { isChecked ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(intakeSafeguardEnabled = isChecked))
-                    }
-                    // Guard: Cancel active intake countdown notification and scheduled re-alert alarm if user disables safeguard preference
-                    if (!isChecked) {
-                        com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
-                    }
-                },
-                onIntakeDurationClick = { showIntakeDurationDialog = true },
-                onLateAfterClick = { showLateAfterDialog = true },
-                onMissedAfterClick = { showMissedAfterDialog = true },
-                onTimeFormatClick = { showTimeFormatDialog = true }
-            )
-
-            item {
-                Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-                Spacer(modifier = Modifier.height(32.dp))
+                }
             }
         }
 
@@ -418,4 +762,80 @@ fun PreferencesScreen(navController: NavController) {
             )
         }
     }
+}
+
+/**
+ * Checks whether any preference item matches the given search query string (#154).
+ */
+@Composable
+private fun hasAnyPreferenceMatches(
+    query: String,
+    currentUser: User?
+): Boolean {
+    val q = query.trim()
+    if (q.isEmpty()) return true
+
+    val context = LocalContext.current
+    val sysLangName = LocaleHelper.getSystemLanguageDisplayName(context)
+
+    // General
+    val langTitle = stringResource(R.string.pref_language)
+    val langVal = currentUser?.language?.let {
+        when (it) {
+            Language.SYSTEM -> "${stringResource(R.string.system_default)} ($sysLangName)"
+            Language.ENGLISH -> "English"
+            Language.SPANISH -> "Español"
+            Language.HINDI -> "हिन्दी"
+            Language.CHINESE -> "中文"
+            Language.PORTUGUESE -> "Português"
+            Language.ARABIC -> "العربية"
+            Language.FRENCH -> "Français"
+            Language.GERMAN -> "Deutsch"
+            Language.JAPANESE -> "日本語"
+            Language.RUSSIAN -> "Русский"
+            Language.ITALIAN -> "Italiano"
+            Language.BENGALI -> "বাংলা"
+        }
+    } ?: "${stringResource(R.string.system_default)} ($sysLangName)"
+    if (langTitle.contains(q, ignoreCase = true) || langVal.contains(q, ignoreCase = true)) return true
+
+    // Appearance
+    val themeTitle = stringResource(R.string.pref_theme)
+    val themeVal = when (currentUser?.theme ?: Theme.SYSTEM) {
+        Theme.SYSTEM -> stringResource(R.string.theme_system)
+        Theme.LIGHT -> stringResource(R.string.theme_light)
+        Theme.DARK -> stringResource(R.string.theme_dark)
+    }
+    if (themeTitle.contains(q, ignoreCase = true) || themeVal.contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_timeline_mode_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_timeline_mode_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_calendar_thicker_highlight_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_calendar_thicker_highlight_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_hide_add_nav_button_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_hide_add_nav_button_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_slot_rollup_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_slot_rollup_desc).contains(q, ignoreCase = true)) return true
+
+    // Notifications
+    val currentReminderType = currentUser?.reminderType ?: com.example.dosezy.data.model.ReminderType.ALARM
+    if (stringResource(R.string.pref_reminder_type_title).contains(q, ignoreCase = true) || stringResource(currentReminderType.titleRes).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_slide_actions_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_slide_actions_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_lockscreen_details_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_lockscreen_details_desc).contains(q, ignoreCase = true)) return true
+    val soundTitle = stringResource(R.string.pref_alarm_sound)
+    val currentSound = currentUser?.alarmSound ?: AlarmSound.SYSTEM_DEFAULT
+    val customTitle = currentUser?.customAlarmSoundTitle
+    val soundDisplayValue = if (currentSound == AlarmSound.CUSTOM && !customTitle.isNullOrBlank()) customTitle else stringResource(currentSound.getTitleRes())
+    if (soundTitle.contains(q, ignoreCase = true) || soundDisplayValue.contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_alarm_duration_title).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_snooze_duration).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_custom_snooze_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_custom_snooze_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_nagging_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_nagging_desc).contains(q, ignoreCase = true) || stringResource(R.string.pref_nagging_interval).contains(q, ignoreCase = true) || stringResource(R.string.pref_nagging_max_repeats).contains(q, ignoreCase = true)) return true
+
+    // Dose Tracking
+    if (stringResource(R.string.pref_allow_skip_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_skip_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_manually_record_dose_time_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_manually_record_dose_time_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_allow_undo_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_undo_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_allow_dose_notes_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_dose_notes_desc).contains(q, ignoreCase = true) || stringResource(R.string.pref_prompt_dose_notes_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_prompt_dose_notes_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_intake_safeguard_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_intake_safeguard_desc).contains(q, ignoreCase = true) || stringResource(R.string.pref_intake_duration_title).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_late_after).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_missed_after).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_time_format).contains(q, ignoreCase = true)) return true
+
+    return false
 }

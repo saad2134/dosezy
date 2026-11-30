@@ -1025,4 +1025,14 @@ Möchten Sie fortfahren?</string>
     <string name="home_collapse_all">Alle einklappen</string>
     <string name="home_slot_expand">Zeitfenster ausklappen</string>
     <string name="home_slot_collapse">Zeitfenster einklappen</string>
+
+    <!-- Preferences Search and Section Hub (#154) -->
+    <string name="pref_search_hint">Einstellungen durchsuchen...</string>
+    <string name="pref_empty_search">Keine Einstellungen für \"%1$s\" gefunden</string>
+    <string name="pref_section_general_desc">Sprache &amp; Lokalisierung</string>
+    <string name="pref_section_appearance_desc">Design, Zeitachse &amp; Navigation</string>
+    <string name="pref_section_notifications_desc">Alarme, Töne, Schlummer &amp; Erinnerungen</string>
+    <string name="pref_section_dose_tracking_desc">Zeitformate, Verspätung &amp; Schutz</string>
+    <string name="pref_settings_count">%1$d Einstellungen</string>
+    <string name="pref_setting_count_single">1 Einstellung</string>
 </resources>

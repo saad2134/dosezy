@@ -21,42 +21,54 @@ import com.example.dosezy.utils.LocaleHelper
 
 fun LazyListScope.generalPreferencesSection(
     currentUser: User?,
-    onLanguageClick: () -> Unit
+    onLanguageClick: () -> Unit,
+    searchQuery: String = "",
+    showHeader: Boolean = true
 ) {
-    item {
-        Text(
-            text = stringResource(R.string.pref_section_general),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
-        )
-    }
+    val query = searchQuery.trim()
 
     item {
         val context = androidx.compose.ui.platform.LocalContext.current
         val sysLangName = LocaleHelper.getSystemLanguageDisplayName(context)
-        PreferenceItem(
-            title = stringResource(R.string.pref_language),
-            currentValue = currentUser?.language?.let {
-                when (it) {
-                    Language.SYSTEM -> "${stringResource(R.string.system_default)} ($sysLangName)"
-                    Language.ENGLISH -> "English"
-                    Language.SPANISH -> "Español"
-                    Language.HINDI -> "हिन्दी"
-                    Language.CHINESE -> "中文"
-                    Language.PORTUGUESE -> "Português"
-                    Language.ARABIC -> "العربية"
-                    Language.FRENCH -> "Français"
-                    Language.GERMAN -> "Deutsch"
-                    Language.JAPANESE -> "日本語"
-                    Language.RUSSIAN -> "Русский"
-                    Language.ITALIAN -> "Italiano"
-                    Language.BENGALI -> "বাংলা"
-                }
-            } ?: "${stringResource(R.string.system_default)} ($sysLangName)",
-            iconName = "language",
-            onClick = onLanguageClick
-        )
+        val langTitle = stringResource(R.string.pref_language)
+        val langValue = currentUser?.language?.let {
+            when (it) {
+                Language.SYSTEM -> "${stringResource(R.string.system_default)} ($sysLangName)"
+                Language.ENGLISH -> "English"
+                Language.SPANISH -> "Español"
+                Language.HINDI -> "हिन्दी"
+                Language.CHINESE -> "中文"
+                Language.PORTUGUESE -> "Português"
+                Language.ARABIC -> "العربية"
+                Language.FRENCH -> "Français"
+                Language.GERMAN -> "Deutsch"
+                Language.JAPANESE -> "日本語"
+                Language.RUSSIAN -> "Русский"
+                Language.ITALIAN -> "Italiano"
+                Language.BENGALI -> "বাংলা"
+            }
+        } ?: "${stringResource(R.string.system_default)} ($sysLangName)"
+
+        val matches = query.isEmpty() ||
+            langTitle.contains(query, ignoreCase = true) ||
+            langValue.contains(query, ignoreCase = true)
+
+        if (matches) {
+            if (showHeader) {
+                Text(
+                    text = stringResource(R.string.pref_section_general),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+                )
+            }
+            PreferenceItem(
+                title = langTitle,
+                currentValue = langValue,
+                iconName = "language",
+                onClick = onLanguageClick
+            )
+        }
     }
 }

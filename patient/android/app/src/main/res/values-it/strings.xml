@@ -1025,4 +1025,14 @@ Vuoi continuare?</string>
     <string name="home_collapse_all">Comprimi tutto</string>
     <string name="home_slot_expand">Espandi fascia</string>
     <string name="home_slot_collapse">Comprimi fascia</string>
+
+    <!-- Preferences Search and Section Hub (#154) -->
+    <string name="pref_search_hint">Cerca preferenze...</string>
+    <string name="pref_empty_search">Nessuna preferenza trovata per \"%1$s\"</string>
+    <string name="pref_section_general_desc">Lingua e localizzazione</string>
+    <string name="pref_section_appearance_desc">Tema, cronologia e navigazione</string>
+    <string name="pref_section_notifications_desc">Allarmi, suoni, posticipo e promemoria</string>
+    <string name="pref_section_dose_tracking_desc">Formati ora, ritardo e salvaguardie</string>
+    <string name="pref_settings_count">%1$d impostazioni</string>
+    <string name="pref_setting_count_single">1 impostazione</string>
 </resources>

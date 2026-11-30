@@ -1025,4 +1025,14 @@
     <string name="home_collapse_all">すべて折りたたむ</string>
     <string name="home_slot_expand">時間枠を展開</string>
     <string name="home_slot_collapse">時間枠を折りたたむ</string>
+
+    <!-- Preferences Search and Section Hub (#154) -->
+    <string name="pref_search_hint">設定を検索...</string>
+    <string name="pref_empty_search">\"%1$s\" に一致する設定が見つかりません</string>
+    <string name="pref_section_general_desc">言語と地域設定</string>
+    <string name="pref_section_appearance_desc">テーマ、タイムライン、ナビゲーション</string>
+    <string name="pref_section_notifications_desc">アラーム、サウンド、スヌーズ、リマインダー</string>
+    <string name="pref_section_dose_tracking_desc">時間形式、遅延、服用保護</string>
+    <string name="pref_settings_count">%1$d個の設定</string>
+    <string name="pref_setting_count_single">1個の設定</string>
 </resources>
