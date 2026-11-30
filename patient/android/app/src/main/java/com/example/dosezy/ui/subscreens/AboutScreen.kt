@@ -59,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -456,14 +457,20 @@ fun AboutScreen(navController: NavController) {
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
-            val isDark = isSystemInDarkTheme()
+            // Guard: Evaluate active Compose surface luminance for theme awareness; use dedicated light/dark drawables for X and TikTok
+            val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            val xIconRes = if (isDark) R.drawable.ic_brand_x else R.drawable.ic_brand_x_light
+            val xBrandColor = if (isDark) Color.White else Color(0xFF0F1419)
+            val tiktokIconRes = if (isDark) R.drawable.ic_brand_tiktok else R.drawable.ic_brand_tiktok_light
+            val tiktokBrandColor = if (isDark) Color.White else Color(0xFF010101)
+
             val socials = listOf(
-                SocialMediaItem("X (Twitter)", "@dosezyapp", "https://x.com/dosezyapp", if (isDark) Color.White else Color(0xFF14171A), R.drawable.ic_brand_x),
+                SocialMediaItem("X (Twitter)", "@dosezyapp", "https://x.com/dosezyapp", xBrandColor, xIconRes),
                 SocialMediaItem("YouTube", "@dosezyapp", "https://www.youtube.com/@dosezyapp", Color(0xFFFF0000), R.drawable.ic_brand_youtube),
                 SocialMediaItem("Reddit", "r/Dosezy", "https://www.reddit.com/r/Dosezy/", Color(0xFFFF4500), R.drawable.ic_brand_reddit),
                 SocialMediaItem("Facebook", "@dosezyapp", "https://www.facebook.com/dosezyapp", Color(0xFF1877F2), R.drawable.ic_brand_facebook),
                 SocialMediaItem("Instagram", "@dosezyapp", "https://www.instagram.com/dosezyapp", Color(0xFFE4405F), R.drawable.ic_brand_instagram),
-                SocialMediaItem("TikTok", "@dosezyapp", "https://www.tiktok.com/@dosezyapp", if (isDark) Color.White else Color(0xFF111827), R.drawable.ic_brand_tiktok)
+                SocialMediaItem("TikTok", "@dosezyapp", "https://www.tiktok.com/@dosezyapp", tiktokBrandColor, tiktokIconRes)
             )
 
             Column(

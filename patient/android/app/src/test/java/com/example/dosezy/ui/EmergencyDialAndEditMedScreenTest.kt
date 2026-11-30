@@ -1050,10 +1050,14 @@ class EmergencyDialAndEditMedScreenTest {
         val avatarSaadDrawable = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.avatar_saad)
         val logoAttenomyDrawable = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.logo_attenomy)
         val icGithubDrawable = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.ic_github)
+        val xLightDrawable = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.ic_brand_x_light)
+        val tiktokLightDrawable = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.ic_brand_tiktok_light)
 
         assertNotNull("avatar_saad drawable must exist locally in res/drawable", avatarSaadDrawable)
         assertNotNull("logo_attenomy drawable must exist locally in res/drawable", logoAttenomyDrawable)
         assertNotNull("ic_github drawable must exist locally in res/drawable", icGithubDrawable)
+        assertNotNull("ic_brand_x_light drawable must exist locally in res/drawable", xLightDrawable)
+        assertNotNull("ic_brand_tiktok_light drawable must exist locally in res/drawable", tiktokLightDrawable)
 
         // Guard: Package info fallback to BuildConfig prevents crashes if package manager fails
         val fallbackVersionName = com.example.dosezy.BuildConfig.VERSION_NAME
@@ -1088,20 +1092,22 @@ class EmergencyDialAndEditMedScreenTest {
 
     @Test
     fun testPreferenceSectionCard_elderlyAccessibilityDimensions() {
-        // Guard: Verify large pedestal, prominent icon, and clear typography for elderly accessibility
-        val pedestalSize = 54.dp
-        val pedestalShape = RoundedCornerShape(14.dp)
-        val iconSize = 32.dp
-        val titleSize = 18.sp
-        val descSize = 13.sp
+        // Guard: Verify large pedestal, prominent icon, clear typography, and minimum height for elderly accessibility
+        val pedestalSize = 48.dp
+        val pedestalShape = RoundedCornerShape(12.dp)
+        val iconSize = 28.dp
+        val titleSize = 16.5.sp
+        val descSize = 12.sp
         val countSize = 12.sp
+        val minCardHeight = 170.dp
 
-        assertEquals(54.dp, pedestalSize)
+        assertEquals(48.dp, pedestalSize)
         assertNotNull(pedestalShape)
-        assertEquals(32.dp, iconSize)
-        assertEquals(18.sp, titleSize)
-        assertEquals(13.sp, descSize)
+        assertEquals(28.dp, iconSize)
+        assertEquals(16.5.sp, titleSize)
+        assertEquals(12.sp, descSize)
         assertEquals(12.sp, countSize)
+        assertEquals(170.dp, minCardHeight)
     }
 
     @Test

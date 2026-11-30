@@ -17,9 +17,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -373,32 +375,44 @@ fun PreferencesScreen(navController: NavController) {
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Max),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     PreferenceSectionCard(
                                         section = PreferenceSection.GENERAL,
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
                                         onClick = { selectedSection = PreferenceSection.GENERAL }
                                     )
                                     PreferenceSectionCard(
                                         section = PreferenceSection.APPEARANCE,
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
                                         onClick = { selectedSection = PreferenceSection.APPEARANCE }
                                     )
                                 }
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Max),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     PreferenceSectionCard(
                                         section = PreferenceSection.NOTIFICATIONS,
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
                                         onClick = { selectedSection = PreferenceSection.NOTIFICATIONS }
                                     )
                                     PreferenceSectionCard(
                                         section = PreferenceSection.DOSE_TRACKING,
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
                                         onClick = { selectedSection = PreferenceSection.DOSE_TRACKING }
                                     )
                                 }

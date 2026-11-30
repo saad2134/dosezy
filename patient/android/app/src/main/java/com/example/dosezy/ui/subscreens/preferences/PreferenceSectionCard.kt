@@ -12,8 +12,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -84,7 +85,7 @@ fun PreferenceSectionCard(
 ) {
     Surface(
         modifier = modifier
-            .aspectRatio(1f)
+            .defaultMinSize(minHeight = 170.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp), // Guard: Strict squircle geometry (Rule 12)
         color = MaterialTheme.colorScheme.surface,
@@ -95,48 +96,51 @@ fun PreferenceSectionCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Guard: High-visibility 54dp squircle icon pedestal for enhanced elderly accessibility (#154 follow-up, Rule 12)
+            // Guard: High-visibility 48dp squircle icon pedestal for enhanced elderly accessibility (Rule 12)
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(54.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = section.icon,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(28.dp)
                     )
                 }
             }
 
-            Column {
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Guard: Dynamic layout prevents content cutoff across all screen widths and accessibility text scales
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = stringResource(section.titleRes),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        lineHeight = 22.sp
+                        fontSize = 16.5.sp,
+                        lineHeight = 20.sp
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = stringResource(section.descRes),
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 13.sp,
-                        lineHeight = 17.sp
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(5.dp))
                 val countText = if (section.settingsCount == 1) {
                     stringResource(R.string.pref_setting_count_single)
                 } else {
