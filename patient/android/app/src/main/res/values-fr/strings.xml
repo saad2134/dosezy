@@ -770,7 +770,7 @@ Voulez-vous continuer ?</string>
     <string name="pharmacy_order_footer_brand">Généré via Dosezy (Votre compagnon de traitement)</string>
     <string name="menu_pharmacy_order">Commande pharmacie</string>
     <string name="menu_pharmacy_order_desc">Créer et partager des commandes de médicaments par WhatsApp</string>
-    <string name="pharmacy_order_markdown_preview">Aperçu Markdown</string>
+    <string name="pharmacy_order_markdown_preview">Aperçu du message</string>
 
     <string name="about_community_open_source">Communauté &amp; Open Source</string>
     <string name="about_version_build">Version %1$s (Build %2$s)</string>

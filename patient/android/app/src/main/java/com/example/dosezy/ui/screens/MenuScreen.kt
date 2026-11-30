@@ -90,11 +90,8 @@ import java.io.File
 @Composable
 fun MenuScreen(navController: NavController) {
     val userViewModel: UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
-    val medicineViewModel: com.example.dosezy.ui.viewmodels.MedicineViewModel = com.example.dosezy.utils.sharedMedicineViewModel()
-    val medicines by medicineViewModel.medicines.collectAsState()
     val users by userViewModel.users.collectAsState()
     val currentUser by userViewModel.currentUser.collectAsState()
-    var showPharmacyOrderDialog by remember { mutableStateOf(false) }
     var showExportFormatDialog by remember { mutableStateOf(false) }
     var selectedExportFormat by remember { mutableStateOf(com.example.dosezy.ui.components.ExportFormat.CSV) }
     var shouldShareDirectly by remember { mutableStateOf(false) }
@@ -264,7 +261,7 @@ fun MenuScreen(navController: NavController) {
                     title = androidx.compose.ui.res.stringResource(R.string.menu_pharmacy_order),
                     color = MaterialTheme.colorScheme.onSurface,
                     onClick = {
-                        showPharmacyOrderDialog = true
+                        navController.navigate("pharmacy_order")
                     }
                 )
             }
@@ -391,16 +388,6 @@ fun MenuScreen(navController: NavController) {
                     Text(stringResource(R.string.cancel))
                 }
             }
-        )
-    }
-
-    if (showPharmacyOrderDialog && currentUser != null) {
-        com.example.dosezy.ui.components.PharmacyOrderDialog(
-            user = currentUser!!,
-            allUsers = users,
-            medicines = medicines,
-            dataExporter = dataExporter,
-            onDismiss = { showPharmacyOrderDialog = false }
         )
     }
 

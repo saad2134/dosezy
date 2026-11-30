@@ -786,7 +786,7 @@
     <string name="pharmacy_order_footer_brand">Generado a través de Dosezy (Tu compañero de medicación)</string>
     <string name="menu_pharmacy_order">Pedido de farmacia</string>
     <string name="menu_pharmacy_order_desc">Generar y compartir pedidos de medicamentos por WhatsApp</string>
-    <string name="pharmacy_order_markdown_preview">Vista previa de Markdown</string>
+    <string name="pharmacy_order_markdown_preview">Vista previa del mensaje</string>
 
     <string name="about_community_open_source">Comunidad y código abierto</string>
     <string name="about_version_build">Versión %1$s (Compilación %2$s)</string>

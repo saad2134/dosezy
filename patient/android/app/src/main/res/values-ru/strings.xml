@@ -770,7 +770,7 @@
     <string name="pharmacy_order_footer_brand">Сформировано в Dosezy (Ваш помощник по приему лекарств)</string>
     <string name="menu_pharmacy_order">Заказ в аптеку</string>
     <string name="menu_pharmacy_order_desc">Создать и отправить заказ лекарств через WhatsApp</string>
-    <string name="pharmacy_order_markdown_preview">Предпросмотр Markdown</string>
+    <string name="pharmacy_order_markdown_preview">Предпросмотр сообщения</string>
 
     <string name="about_community_open_source">Сообщество и открытый исходный код</string>
     <string name="about_version_build">Версия %1$s (Сборка %2$s)</string>

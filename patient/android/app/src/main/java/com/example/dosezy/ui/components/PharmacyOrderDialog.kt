@@ -120,7 +120,16 @@ fun PharmacyOrderDialog(
         }
     }
 
-    var onlyLowStock by remember { mutableStateOf(lowStockMedicines.isNotEmpty()) }
+    // Guard: By default the filter opens on a list that already has items (#155 Idea 4)
+    var onlyLowStock by remember { mutableStateOf(false) }
+    var hasAutoSelectedFilter by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.LaunchedEffect(activeMedicines, lowStockMedicines) {
+        if (!hasAutoSelectedFilter && activeMedicines.isNotEmpty()) {
+            onlyLowStock = lowStockMedicines.isNotEmpty()
+            hasAutoSelectedFilter = true
+        }
+    }
     var supplyDays by remember { mutableIntStateOf(30) }
     var isCustomDays by remember { mutableStateOf(false) }
     var customDaysInput by remember { mutableStateOf("28") }
@@ -879,19 +888,26 @@ fun PharmacyOrderDialog(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // Bottom Action Buttons
+                // Bottom Action Buttons with consistent grayed-out disabled states (#155 Idea 3)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
+                    Button(
                         onClick = {
                             if (orderText.isNotBlank()) {
                                 dataExporter.copyToClipboard(orderText)
+                                android.widget.Toast.makeText(context, R.string.pharmacy_order_copied, android.widget.Toast.LENGTH_SHORT).show()
                             }
                         },
                         enabled = orderText.isNotBlank(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(14.dp), // Squircle per Rule 12
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
@@ -918,9 +934,12 @@ fun PharmacyOrderDialog(
                             }
                         },
                         enabled = orderText.isNotBlank(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(14.dp), // Squircle per Rule 12
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                         ),
                         modifier = Modifier
                             .weight(1.3f)

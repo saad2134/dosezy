@@ -786,7 +786,7 @@
     <string name="pharmacy_order_footer_brand">Dosezy द्वारा तैयार (आपका दवा साथी)</string>
     <string name="menu_pharmacy_order">फार्मेसी रीफ़िल ऑर्डर</string>
     <string name="menu_pharmacy_order_desc">व्हाट्सएप के ज़रिये दवा ऑर्डर बनाएं और शेयर करें</string>
-    <string name="pharmacy_order_markdown_preview">मार्कडाउन पूर्वावलोकन</string>
+    <string name="pharmacy_order_markdown_preview">संदेश पूर्वावलोकन</string>
 
     <string name="about_community_open_source">समुदाय और ओपन सोर्स</string>
     <string name="about_version_build">संस्करण %1$s (बिल्ड %2$s)</string>

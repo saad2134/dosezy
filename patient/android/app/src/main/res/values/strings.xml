@@ -798,7 +798,7 @@ Do you want to continue?</string>
     <string name="pharmacy_order_footer_brand">Generated via Dosezy (Your Medication companion)</string>
     <string name="menu_pharmacy_order">Pharmacy Refill Order</string>
     <string name="menu_pharmacy_order_desc">Generate and share medication orders via WhatsApp</string>
-    <string name="pharmacy_order_markdown_preview">Markdown Preview</string>
+    <string name="pharmacy_order_markdown_preview">Message Preview</string>
 
     <string name="about_community_open_source">Community &amp; Open Source</string>
     <string name="about_version_build">Version %1$s (Build %2$s)</string>

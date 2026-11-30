@@ -51,6 +51,7 @@ import com.example.dosezy.ui.subscreens.EmergencyScreen
 import com.example.dosezy.ui.subscreens.FaqScreen
 import com.example.dosezy.ui.subscreens.HelpSupportScreen
 import com.example.dosezy.ui.subscreens.ManageProfileScreen
+import com.example.dosezy.ui.subscreens.PharmacyOrderScreen
 import com.example.dosezy.ui.subscreens.PreferencesScreen
 import com.example.dosezy.ui.subscreens.SwitchProfileScreen
 import com.example.dosezy.ui.components.AppPromptCoordinator
@@ -445,6 +446,11 @@ fun DosezyApp(
 
             composable("backup_restore") {
                 BackupRestoreScreen(navController)
+            }
+
+            // Dedicated Pharmacy Refill Order Subscreen (#155)
+            composable("pharmacy_order") {
+                PharmacyOrderScreen(navController)
             }
 
             // New User Onboarding Flow

@@ -786,7 +786,7 @@
     <string name="pharmacy_order_footer_brand">由 Dosezy 生成 (您的贴身用药管家)</string>
     <string name="menu_pharmacy_order">药店补药清单</string>
     <string name="menu_pharmacy_order_desc">生成药品订单并通过微信或WhatsApp分享</string>
-    <string name="pharmacy_order_markdown_preview">Markdown 预览</string>
+    <string name="pharmacy_order_markdown_preview">消息预览</string>
 
     <string name="about_community_open_source">社区与开源</string>
     <string name="about_version_build">版本 %1$s (构建 %2$s)</string>

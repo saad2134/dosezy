@@ -769,7 +769,7 @@ Deseja continuar?</string>
     <string name="pharmacy_order_footer_brand">Gerado via Dosezy (Seu companheiro de medicação)</string>
     <string name="menu_pharmacy_order">Pedido para farmácia</string>
     <string name="menu_pharmacy_order_desc">Gerar e compartilhar pedidos de medicamentos pelo WhatsApp</string>
-    <string name="pharmacy_order_markdown_preview">Prévia em Markdown</string>
+    <string name="pharmacy_order_markdown_preview">Prévia da mensagem</string>
 
     <string name="about_community_open_source">Comunidade e Código Aberto</string>
     <string name="about_version_build">Versão %1$s (Build %2$s)</string>

@@ -770,7 +770,7 @@
     <string name="pharmacy_order_footer_brand">Dosezy で生成 (あなたの服薬パートナー)</string>
     <string name="menu_pharmacy_order">薬局への注文リスト</string>
     <string name="menu_pharmacy_order_desc">医薬品の注文リストを作成してWhatsAppで共有</string>
-    <string name="pharmacy_order_markdown_preview">Markdownプレビュー</string>
+    <string name="pharmacy_order_markdown_preview">メッセージプレビュー</string>
 
     <string name="about_community_open_source">コミュニティとオープンソース</string>
     <string name="about_version_build">バージョン %1$s (ビルド %2$s)</string>
