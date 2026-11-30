@@ -224,7 +224,7 @@ class DataExportFormattingTest {
         assertEquals("½ tablet", formattedDose)
 
         val schOneAndHalf = schFractional.copy(dosage = 1.5)
-        assertEquals("1½ tablet", med.getDosageDisplay(schOneAndHalf.scheduledDateTime.toLocalTime(), schOneAndHalf.dosage))
+        assertEquals("1½ tablets", med.getDosageDisplay(schOneAndHalf.scheduledDateTime.toLocalTime(), schOneAndHalf.dosage))
 
         val liquidMed = sampleMed(name = "Cough Syrup", dosage = 5.0, unit = DosageUnit.ML)
         val schLiquid = schFractional.copy(dosage = 2.5)

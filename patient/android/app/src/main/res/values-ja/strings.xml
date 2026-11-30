@@ -65,8 +65,11 @@
     <string name="day_fri">金</string>
     <string name="day_sat">土</string>
     <string name="day_sun">日</string>
+    <string name="time_per_day_format">1日%1$d回</string>
     <string name="times_per_day_format">1日 %1$d 回</string>
+    <string name="time_per_week_format">週%1$d回</string>
     <string name="times_per_week_format">1週間 %1$d 回</string>
+    <string name="time_per_month_format">月%1$d回</string>
     <string name="times_per_month_format">1ヶ月 %1$d 回</string>
 
     <string name="menu_title">メニュー</string>
@@ -97,6 +100,7 @@
     <string name="time_format_24">24時間表示</string>
 
     <string name="pref_mark_missed_after">飲み忘れ判定時間</string>
+    <string name="hour_format">%1$d時間</string>
     <string name="hours_format">%1$d 時間後</string>
 
         <string name="notif_check_title">通知の信頼性</string>
@@ -152,12 +156,18 @@
     <string name="unit_mcg">mcg</string>
     <string name="unit_ml">mL</string>
     <string name="unit_drop">滴</string>
+    <string name="unit_drops">滴</string>
     <string name="unit_tablet">錠</string>
+    <string name="unit_tablets">錠</string>
     <string name="unit_capsule">カプセル</string>
+    <string name="unit_capsules">カプセル</string>
     <string name="unit_meq">mEq</string>
     <string name="unit_puff">吸入</string>
+    <string name="unit_puffs">吸入</string>
     <string name="unit_ampule">アンプル</string>
+    <string name="unit_ampules">アンプル</string>
     <string name="unit_spray">噴霧</string>
+    <string name="unit_sprays">スプレー</string>
     <string name="unit_sachet">包</string>
     <string name="unit_sachets">包</string>
     <string name="unit_scoop">さじ</string>
@@ -936,6 +946,10 @@
     <string name="disclaimer_link_medical">医療免責事項</string>
     <string name="disclaimer_link_privacy">プライバシーポリシー</string>
     <string name="disclaimer_link_terms">利用規約</string>
+    <string name="about_legal_policies_title">法的情報とポリシー</string>
+    <string name="about_legal_medical_desc">非臨床用ユーティリティ免責事項</string>
+    <string name="about_legal_privacy_desc">データ保護およびプライバシーポリシー</string>
+    <string name="about_legal_terms_desc">利用規約およびソフトウェアライセンス</string>
     <string name="emergency_dispatch_warning_title">緊急連絡に関する注意事項</string>
     <string name="emergency_dispatch_warning_desc">Dosezyは緊急通報機関ではなく、110/119等の代替手段ではありません。生命の危険がある場合は直ちに地域の緊急通報を行ってください。表示番号が現在地に対応しているかご確認ください。</string>
     <string name="pdf_report_disclaimer_footer">Dosezy 服薬トラッカー • 自己申告情報ログ（非臨床記録）</string>

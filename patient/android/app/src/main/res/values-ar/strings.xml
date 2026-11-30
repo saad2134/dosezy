@@ -65,8 +65,11 @@
     <string name="day_fri">الجمعة</string>
     <string name="day_sat">السبت</string>
     <string name="day_sun">الأحد</string>
+    <string name="time_per_day_format">%1$d مرة في اليوم</string>
     <string name="times_per_day_format">%1$d مرة في اليوم</string>
+    <string name="time_per_week_format">%1$d مرة في الأسبوع</string>
     <string name="times_per_week_format">%1$d مرة في الأسبوع</string>
+    <string name="time_per_month_format">%1$d مرة في الشهر</string>
     <string name="times_per_month_format">%1$d مرة في الشهر</string>
 
     <string name="menu_title">القائمة</string>
@@ -97,6 +100,7 @@
     <string name="time_format_24">24 ساعة</string>
 
     <string name="pref_mark_missed_after">اعتبار الجرعة فائتة بعد</string>
+    <string name="hour_format">%1$d ساعة</string>
     <string name="hours_format">%1$d ساعة</string>
 
         <string name="notif_check_title">فحص موثوقية الإشعارات</string>
@@ -152,12 +156,18 @@
     <string name="unit_mcg">ميكروغرام</string>
     <string name="unit_ml">مليلتر</string>
     <string name="unit_drop">قطرة</string>
+    <string name="unit_drops">قطرات</string>
     <string name="unit_tablet">قرص</string>
+    <string name="unit_tablets">أقراص</string>
     <string name="unit_capsule">كبسولة</string>
+    <string name="unit_capsules">كبسولات</string>
     <string name="unit_meq">مكافئ (mEq)</string>
     <string name="unit_puff">بخة</string>
+    <string name="unit_puffs">بخات</string>
     <string name="unit_ampule">أمبولة</string>
+    <string name="unit_ampules">أمبولات</string>
     <string name="unit_spray">بخة</string>
+    <string name="unit_sprays">بخاخات</string>
     <string name="unit_sachet">كيس</string>
     <string name="unit_sachets">أكياس</string>
     <string name="unit_scoop">مكيال</string>
@@ -936,6 +946,10 @@
     <string name="disclaimer_link_medical">إخلاء المسؤولية الطبية</string>
     <string name="disclaimer_link_privacy">سياسة الخصوصية</string>
     <string name="disclaimer_link_terms">شروط الخدمة</string>
+    <string name="about_legal_policies_title">الشروط والسياسات</string>
+    <string name="about_legal_medical_desc">إخلاء مسؤولية للبرامج غير السريرية</string>
+    <string name="about_legal_privacy_desc">سياسة حماية البيانات والخصوصية</string>
+    <string name="about_legal_terms_desc">شروط الخدمة وترخيص البرنامج</string>
     <string name="emergency_dispatch_warning_title">تنبيه الطوارئ</string>
     <string name="emergency_dispatch_warning_desc">دوزيزي ليس خدمة طوارئ أو بديلاً عن أرقام الطوارئ 911/112. في الحالات الحرجة، اتصل بخدمات الطوارئ المحلية مباشرة. يرجى التحقق من مطابقة الرقم لمنطقتك.</string>
     <string name="pdf_report_disclaimer_footer">متتبع الأدوية دوزيزي • سجل معلوماتي مسجل ذاتياً (غير سريري)</string>

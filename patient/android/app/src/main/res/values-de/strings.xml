@@ -65,8 +65,11 @@
     <string name="day_fri">Fr</string>
     <string name="day_sat">Sa</string>
     <string name="day_sun">So</string>
+    <string name="time_per_day_format">%1$d-mal täglich</string>
     <string name="times_per_day_format">%1$d Mal am Tag</string>
+    <string name="time_per_week_format">%1$d-mal pro Woche</string>
     <string name="times_per_week_format">%1$d Mal pro Woche</string>
+    <string name="time_per_month_format">%1$d-mal pro Monat</string>
     <string name="times_per_month_format">%1$d Mal pro Monat</string>
 
     <string name="menu_title">Menü</string>
@@ -97,6 +100,7 @@
     <string name="time_format_24">24-Stunden</string>
 
     <string name="pref_mark_missed_after">Als versäumt gelten nach</string>
+    <string name="hour_format">%1$d Stunde</string>
     <string name="hours_format">%1$d Stunde(n)</string>
 
         <string name="notif_check_title">Benachrichtigungs-Zuverlässigkeit</string>
@@ -152,12 +156,18 @@
     <string name="unit_mcg">mcg</string>
     <string name="unit_ml">mL</string>
     <string name="unit_drop">Tropfen</string>
+    <string name="unit_drops">Tropfen</string>
     <string name="unit_tablet">Tablette</string>
+    <string name="unit_tablets">Tabletten</string>
     <string name="unit_capsule">Kapsel</string>
+    <string name="unit_capsules">Kapseln</string>
     <string name="unit_meq">mEq</string>
     <string name="unit_puff">Hub</string>
+    <string name="unit_puffs">Hübe</string>
     <string name="unit_ampule">Ampulle</string>
+    <string name="unit_ampules">Ampullen</string>
     <string name="unit_spray">Sprühstoß</string>
+    <string name="unit_sprays">Sprühstöße</string>
     <string name="unit_sachet">Beutel</string>
     <string name="unit_sachets">Beutel</string>
     <string name="unit_scoop">Messlöffel</string>
@@ -936,6 +946,10 @@ Möchten Sie fortfahren?</string>
     <string name="disclaimer_link_medical">Medizinischer Haftungsausschluss</string>
     <string name="disclaimer_link_privacy">Datenschutzerklärung</string>
     <string name="disclaimer_link_terms">Nutzungsbedingungen</string>
+    <string name="about_legal_policies_title">Rechtliches &amp; Richtlinien</string>
+    <string name="about_legal_medical_desc">Haftungsausschluss für nicht-klinische Software</string>
+    <string name="about_legal_privacy_desc">Datenschutz- und Privatsphäre-Richtlinie</string>
+    <string name="about_legal_terms_desc">Nutzungsbedingungen und Softwarelizenz</string>
     <string name="emergency_dispatch_warning_title">Notfallhinweis</string>
     <string name="emergency_dispatch_warning_desc">Dosezy ist kein Notrufdienst und kein Ersatz für 112/911. Wählen Sie in lebensbedrohlichen Situationen direkt den örtlichen Notruf. Prüfen Sie, ob die angezeigte Nummer für Ihre Region gilt.</string>
     <string name="pdf_report_disclaimer_footer">Dosezy Medikamenten-Tracker • Selbstauskunft-Informationsprotokoll (Nicht-Klinisch)</string>

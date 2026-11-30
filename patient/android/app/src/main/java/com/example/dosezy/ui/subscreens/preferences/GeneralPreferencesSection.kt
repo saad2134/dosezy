@@ -34,7 +34,8 @@ fun LazyListScope.generalPreferencesSection(
     }
 
     item {
-        val sysLangName = LocaleHelper.getSystemLanguageDisplayName()
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val sysLangName = LocaleHelper.getSystemLanguageDisplayName(context)
         PreferenceItem(
             title = stringResource(R.string.pref_language),
             currentValue = currentUser?.language?.let {

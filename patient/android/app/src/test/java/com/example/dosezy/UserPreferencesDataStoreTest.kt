@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -116,5 +117,30 @@ class UserPreferencesDataStoreTest {
 
         prefs.edit().putString("selected_language", "unknown_invalid").apply()
         assertEquals(com.example.dosezy.data.model.Language.SYSTEM, com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context))
+    }
+
+    @Test
+    fun testLanguageCycle_systemToJapaneseToEnglishToSystem_resolvesCleanly() {
+        val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+
+        // Step 1: Initial state is SYSTEM
+        prefs.edit().putString("selected_language", com.example.dosezy.data.model.Language.SYSTEM.name).commit()
+        assertEquals(com.example.dosezy.data.model.Language.SYSTEM, com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context))
+
+        // Step 2: Switch to JAPANESE
+        prefs.edit().putString("selected_language", com.example.dosezy.data.model.Language.JAPANESE.name).commit()
+        assertEquals(com.example.dosezy.data.model.Language.JAPANESE, com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context))
+        assertEquals(java.util.Locale.forLanguageTag("ja"), com.example.dosezy.utils.LocaleHelper.getLocale(com.example.dosezy.data.model.Language.JAPANESE, context))
+
+        // Step 3: Switch to ENGLISH
+        prefs.edit().putString("selected_language", com.example.dosezy.data.model.Language.ENGLISH.name).commit()
+        assertEquals(com.example.dosezy.data.model.Language.ENGLISH, com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context))
+        assertEquals(java.util.Locale.forLanguageTag("en"), com.example.dosezy.utils.LocaleHelper.getLocale(com.example.dosezy.data.model.Language.ENGLISH, context))
+
+        // Step 4: Revert to SYSTEM default (#151)
+        prefs.edit().putString("selected_language", com.example.dosezy.data.model.Language.SYSTEM.name).commit()
+        assertEquals(com.example.dosezy.data.model.Language.SYSTEM, com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context))
+        val systemLocale = com.example.dosezy.utils.LocaleHelper.getLocale(com.example.dosezy.data.model.Language.SYSTEM, context)
+        assertNotNull(systemLocale)
     }
 }

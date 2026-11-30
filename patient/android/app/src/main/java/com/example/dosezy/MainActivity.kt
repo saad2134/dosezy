@@ -72,12 +72,15 @@ class MainActivity : ComponentActivity() {
     override fun applyOverrideConfiguration(overrideConfiguration: android.content.res.Configuration?) {
         if (overrideConfiguration != null) {
             val savedLanguage = com.example.dosezy.utils.LocaleHelper.getSavedLanguage(this)
-            val targetLocale = com.example.dosezy.utils.LocaleHelper.getLocale(savedLanguage)
-            overrideConfiguration.setLocale(targetLocale)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-                overrideConfiguration.setLocales(android.os.LocaleList(targetLocale))
+            // Guard: Only override configuration if user explicitly set a non-system language; let system-provided configuration pass through cleanly for Language.SYSTEM (#151)
+            if (savedLanguage != com.example.dosezy.data.model.Language.SYSTEM) {
+                val targetLocale = com.example.dosezy.utils.LocaleHelper.getLocale(savedLanguage, this)
+                overrideConfiguration.setLocale(targetLocale)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                    overrideConfiguration.setLocales(android.os.LocaleList(targetLocale))
+                }
+                overrideConfiguration.setLayoutDirection(targetLocale)
             }
-            overrideConfiguration.setLayoutDirection(targetLocale)
         }
         super.applyOverrideConfiguration(overrideConfiguration)
     }

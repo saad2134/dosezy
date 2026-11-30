@@ -65,8 +65,11 @@
     <string name="day_fri">Sex</string>
     <string name="day_sat">Sáb</string>
     <string name="day_sun">Dom</string>
+    <string name="time_per_day_format">%1$d vez ao dia</string>
     <string name="times_per_day_format">%1$d vez(es) ao dia</string>
+    <string name="time_per_week_format">%1$d vez por semana</string>
     <string name="times_per_week_format">%1$d vez(es) por semana</string>
+    <string name="time_per_month_format">%1$d vez por mês</string>
     <string name="times_per_month_format">%1$d vez(es) por mês</string>
 
     <string name="menu_title">Menu</string>
@@ -97,6 +100,7 @@
     <string name="time_format_24">24 horas</string>
 
     <string name="pref_mark_missed_after">Considerar atrasado após</string>
+    <string name="hour_format">%1$d hora</string>
     <string name="hours_format">%1$d hora(s)</string>
 
         <string name="notif_check_title">Confiabilidade de Notificações</string>
@@ -152,12 +156,18 @@
     <string name="unit_mcg">mcg</string>
     <string name="unit_ml">mL</string>
     <string name="unit_drop">gota</string>
+    <string name="unit_drops">gotas</string>
     <string name="unit_tablet">comprimido</string>
+    <string name="unit_tablets">comprimidos</string>
     <string name="unit_capsule">cápsula</string>
+    <string name="unit_capsules">cápsulas</string>
     <string name="unit_meq">mEq</string>
     <string name="unit_puff">jato</string>
+    <string name="unit_puffs">inalações</string>
     <string name="unit_ampule">ampola</string>
+    <string name="unit_ampules">ampolas</string>
     <string name="unit_spray">borrifo</string>
+    <string name="unit_sprays">borrifos</string>
     <string name="unit_sachet">sachê</string>
     <string name="unit_sachets">sachês</string>
     <string name="unit_scoop">medida</string>
@@ -935,6 +945,10 @@ Deseja continuar?</string>
     <string name="disclaimer_link_medical">Aviso médico</string>
     <string name="disclaimer_link_privacy">Política de privacidade</string>
     <string name="disclaimer_link_terms">Termos de serviço</string>
+    <string name="about_legal_policies_title">Legal e políticas</string>
+    <string name="about_legal_medical_desc">Aviso legal de utilitário de software não clínico</string>
+    <string name="about_legal_privacy_desc">Proteção de dados e política de privacidade</string>
+    <string name="about_legal_terms_desc">Termos de serviço e licença de software</string>
     <string name="emergency_dispatch_warning_title">Aviso de emergência</string>
     <string name="emergency_dispatch_warning_desc">O Dosezy não é um serviço de emergência nem substituto do 192/112/911. Em situações críticas, ligue diretamente para os serviços de emergência locais. Verifique se o número exibido corresponde à sua região.</string>
     <string name="pdf_report_disclaimer_footer">Dosezy Rastreador de Medicamentos • Registro informativo autorrelatado (Não clínico)</string>

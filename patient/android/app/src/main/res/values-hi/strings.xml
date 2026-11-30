@@ -71,8 +71,11 @@
     <string name="day_fri">शुक्र</string>
     <string name="day_sat">शनि</string>
     <string name="day_sun">रवि</string>
+    <string name="time_per_day_format">दिन में %1$d बार</string>
     <string name="times_per_day_format">दिन में %1$d बार</string>
+    <string name="time_per_week_format">प्रति सप्ताह %1$d बार</string>
     <string name="times_per_week_format">सप्ताह में %1$d बार</string>
+    <string name="time_per_month_format">प्रति माह %1$d बार</string>
     <string name="times_per_month_format">महीने में %1$d बार</string>
 
     <!-- Menu Screen -->
@@ -106,6 +109,7 @@
     <string name="time_format_24">24 घंटे</string>
 
     <string name="pref_mark_missed_after">इसके बाद छूटा हुआ मानें</string>
+    <string name="hour_format">%1$d घंटा</string>
     <string name="hours_format">%1$d घंटे</string>
 
     <!-- Notification Check Dialog -->
@@ -165,12 +169,18 @@
     <string name="unit_mcg">माइक्रोग्राम (mcg)</string>
     <string name="unit_ml">मिली (mL)</string>
     <string name="unit_drop">बूंद</string>
+    <string name="unit_drops">बूंदें</string>
     <string name="unit_tablet">गोली (tablet)</string>
+    <string name="unit_tablets">गोलियां</string>
     <string name="unit_capsule">कैप्सूल (capsule)</string>
+    <string name="unit_capsules">कैप्सूल</string>
     <string name="unit_meq">mEq</string>
     <string name="unit_puff">पफ (puff)</string>
+    <string name="unit_puffs">पफ</string>
     <string name="unit_ampule">एम्पुल (ampule)</string>
+    <string name="unit_ampules">एम्पुल</string>
     <string name="unit_spray">स्प्रे (Spray)</string>
+    <string name="unit_sprays">स्प्रे</string>
     <string name="unit_sachet">पाउच (Sachet)</string>
     <string name="unit_sachets">पाउच (Sachets)</string>
     <string name="unit_scoop">स्कूप (Scoop)</string>
@@ -952,6 +962,10 @@
     <string name="disclaimer_link_medical">चिकित्सा अस्वीकरण</string>
     <string name="disclaimer_link_privacy">गोपनीयता नीति</string>
     <string name="disclaimer_link_terms">सेवा की शर्तें</string>
+    <string name="about_legal_policies_title">कानूनी एवं नीतियां</string>
+    <string name="about_legal_medical_desc">गैर-चिकित्सीय सॉफ्टवेयर उपयोग अस्वीकरण</string>
+    <string name="about_legal_privacy_desc">डेटा सुरक्षा और गोपनीयता नीति</string>
+    <string name="about_legal_terms_desc">सेवा की शर्तें और सॉफ्टवेयर लाइसेंस</string>
     <string name="emergency_dispatch_warning_title">आपातकालीन सूचना</string>
     <string name="emergency_dispatch_warning_desc">डोज़ीज़ी कोई आपातकालीन सेवा प्रदाता नहीं है और 112/911 का विकल्प नहीं है। गंभीर स्थिति में सीधे स्थानीय आपातकालीन सेवाओं को कॉल करें। जांचें कि नंबर आपके क्षेत्र से मेल खाता है।</string>
     <string name="pdf_report_disclaimer_footer">डोज़ीज़ी दवा ट्रैकर • स्व-रिपोर्टेड सूचनात्मक लॉग (गैर-चिकित्सकीय)</string>

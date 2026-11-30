@@ -35,7 +35,11 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
-        resourceConfigurations.addAll(listOf("en", "ar", "bn", "de", "es", "fr", "hi", "it", "ja", "pt", "ru", "zh"))
+    }
+
+    androidResources {
+        generateLocaleConfig = true
+        localeFilters += listOf("en", "ar", "bn", "de", "es", "fr", "hi", "it", "ja", "pt", "ru", "zh")
     }
 
     flavorDimensions += "distribution"

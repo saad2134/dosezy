@@ -59,11 +59,11 @@ class MedicineLogicTest {
         assertEquals("100 mg", med(100.0, DosageUnit.MG).getDosageDisplay())
         assertEquals("1 tablet", med(1.0, DosageUnit.TABLET).getDosageDisplay())
         assertEquals("5 mL", med(5.0, DosageUnit.ML).getDosageDisplay())
-        assertEquals("2 drop", med(2.0, DosageUnit.DROP).getDosageDisplay())
-        assertEquals("3 capsule", med(3.0, DosageUnit.CAPSULE).getDosageDisplay())
+        assertEquals("2 drops", med(2.0, DosageUnit.DROP).getDosageDisplay())
+        assertEquals("3 capsules", med(3.0, DosageUnit.CAPSULE).getDosageDisplay())
         assertEquals("50 mcg", med(50.0, DosageUnit.MCG).getDosageDisplay())
         assertEquals("20 mEq", med(20.0, DosageUnit.MEQ).getDosageDisplay())
-        assertEquals("2 puff", med(2.0, DosageUnit.PUFF).getDosageDisplay())
+        assertEquals("2 puffs", med(2.0, DosageUnit.PUFF).getDosageDisplay())
         assertEquals("1 ampule", med(1.0, DosageUnit.AMPULE).getDosageDisplay())
     }
 

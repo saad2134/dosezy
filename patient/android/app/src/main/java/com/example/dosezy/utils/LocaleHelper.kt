@@ -16,31 +16,56 @@ object LocaleHelper {
     private val supportedLanguageCodes = setOf("en", "es", "hi", "zh", "pt", "ar", "fr", "de", "ja", "ru", "it", "bn")
 
     /**
-     * Gets the true device-level system locale from Android OS Resources,
-     * immune to any app-level configuration or Locale.setDefault() mutations.
+     * Gets the true device-level system locale from Android OS Resources or LocaleManager,
+     * immune to any app-level configuration, OEM resource caching, or Locale.setDefault() mutations.
      */
-    fun getSystemDefaultLocale(): Locale {
+    fun getSystemDefaultLocale(context: Context? = null): Locale {
+        // Guard: On Android 13+ (API 33+), query LocaleManager.systemLocales to obtain the true system-configured
+        // locales, immune to OEM-level resource caching (e.g. Xiaomi MIUI / HyperOS) or app-level configuration overrides (#151)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && context != null) {
+            try {
+                val localeManager = context.getSystemService(android.app.LocaleManager::class.java)
+                val systemLocales = localeManager?.systemLocales
+                if (systemLocales != null && !systemLocales.isEmpty) {
+                    val primary = systemLocales.get(0)
+                    if (primary != null) return primary
+                }
+            } catch (_: Throwable) {}
+        }
+
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            val locales = android.content.res.Resources.getSystem().configuration.locales
-            if (!locales.isEmpty) locales.get(0) else Locale.getDefault()
+            try {
+                val locales = android.content.res.Resources.getSystem().configuration.locales
+                if (!locales.isEmpty && locales.get(0) != null) locales.get(0) else Locale.getDefault()
+            } catch (_: Throwable) {
+                Locale.getDefault()
+            }
         } else {
             @Suppress("DEPRECATION")
-            android.content.res.Resources.getSystem().configuration.locale ?: Locale.getDefault()
+            try {
+                android.content.res.Resources.getSystem().configuration.locale ?: Locale.getDefault()
+            } catch (_: Throwable) {
+                Locale.getDefault()
+            }
         }
     }
 
-    fun isSystemLanguageSupported(): Boolean {
-        return isLanguageSupported(getSystemDefaultLocale().language)
+    fun getSystemDefaultLocale(): Locale = getSystemDefaultLocale(null)
+
+    fun isSystemLanguageSupported(context: Context? = null): Boolean {
+        return isLanguageSupported(getSystemDefaultLocale(context).language)
     }
+
+    fun isSystemLanguageSupported(): Boolean = isSystemLanguageSupported(null)
 
     private fun isLanguageSupported(langCode: String): Boolean {
         return supportedLanguageCodes.contains(langCode.lowercase(Locale.ROOT))
     }
 
-    fun getLocale(language: Language): Locale {
+    fun getLocale(language: Language, context: Context? = null): Locale {
         return when (language) {
             Language.SYSTEM -> {
-                val sysLocale = getSystemDefaultLocale()
+                val sysLocale = getSystemDefaultLocale(context)
                 if (isLanguageSupported(sysLocale.language)) {
                     sysLocale
                 } else {
@@ -64,15 +89,19 @@ object LocaleHelper {
         }
     }
 
-    fun getSystemLanguageDisplayName(): String {
-        val sysLocale = getSystemDefaultLocale()
+    fun getLocale(language: Language): Locale = getLocale(language, null)
+
+    fun getSystemLanguageDisplayName(context: Context? = null): String {
+        val sysLocale = getSystemDefaultLocale(context)
         val langName = sysLocale.getDisplayLanguage(Locale.ENGLISH).replaceFirstChar { it.titlecase(Locale.ROOT) }
-        return if (isSystemLanguageSupported()) {
+        return if (isSystemLanguageSupported(context)) {
             langName
         } else {
             "$langName - English Fallback"
         }
     }
+
+    fun getSystemLanguageDisplayName(): String = getSystemLanguageDisplayName(null)
 
     // Guard: Trim and uppercase langName to prevent IllegalArgumentException resetting language to SYSTEM on lowercased or padded preference values
     fun getSavedLanguage(context: Context): Language {
@@ -86,24 +115,25 @@ object LocaleHelper {
     }
 
     fun getCurrentLocale(context: Context): Locale {
-        return getLocale(getSavedLanguage(context))
+        return getLocale(getSavedLanguage(context), context)
     }
 
     fun applyLanguage(context: Context, language: Language, forceRecreate: Boolean = false) {
         try {
-            // Persist selection so attachBaseContext uses it on subsequent launches
+            // Guard: Persist selection synchronously with commit() so attachBaseContext reads it immediately (#151)
             try {
                 context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
                     .edit()
                     .putString("selected_language", language.name)
-                    .apply()
+                    .commit()
             } catch (_: Throwable) {}
 
-            val targetLocale = getLocale(language)
+            val targetLocale = getLocale(language, context)
             if (language != Language.SYSTEM) {
                 Locale.setDefault(targetLocale)
             } else {
-                Locale.setDefault(getSystemDefaultLocale())
+                val sysDefault = getSystemDefaultLocale(context)
+                Locale.setDefault(sysDefault)
             }
 
             val resources = context.resources
@@ -149,19 +179,34 @@ object LocaleHelper {
                 Language.BENGALI -> "bn"
             }
 
+            val currentAppLocales = AppCompatDelegate.getApplicationLocales()
             if (languageTag.isEmpty()) {
                 AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
             } else {
                 AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(languageTag))
             }
 
-            // On Android 13+ (API 33+), AppCompatDelegate / LocaleManager natively handles activity recreation.
-            // Calling activity.recreate() on top of setApplicationLocales causes a double-destroy race condition that kicks the user out of the app.
-            if (forceRecreate && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            // Guard: On Android 13+ (API 33+), AppCompatDelegate / LocaleManager natively handles activity recreation
+            // when changing between distinct languages. However, when resetting to SYSTEM and the previous app locale
+            // already matches the system default language (e.g. English -> System Default English), the OS skips
+            // recreation, leaving views in a stale state. Explicitly recreate in that scenario (#151)
+            if (forceRecreate) {
                 if (activity != null && !activity.isFinishing && !activity.isDestroyed) {
-                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        if (!activity.isFinishing && !activity.isDestroyed) {
-                            activity.recreate()
+                    val shouldRecreate = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val sysLocale = getSystemDefaultLocale(context)
+                        val currentLangTag = if (!currentAppLocales.isEmpty) {
+                            currentAppLocales.get(0)?.language
+                        } else null
+                        language == Language.SYSTEM && (currentLangTag == null || currentLangTag.equals(sysLocale.language, ignoreCase = true))
+                    } else {
+                        true
+                    }
+
+                    if (shouldRecreate) {
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            if (!activity.isFinishing && !activity.isDestroyed) {
+                                activity.recreate()
+                            }
                         }
                     }
                 }
@@ -172,7 +217,7 @@ object LocaleHelper {
                 context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
                     .edit()
                     .putString("selected_language", Language.SYSTEM.name)
-                    .apply()
+                    .commit()
                 AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
             } catch (_: Throwable) {}
         }
@@ -189,11 +234,12 @@ object LocaleHelper {
     fun updateContextLocale(context: Context, language: Language): Context {
         return try {
             val base = getBaseContext(context)
-            val locale = getLocale(language)
+            val locale = getLocale(language, context)
             if (language != Language.SYSTEM) {
                 Locale.setDefault(locale)
             } else {
-                Locale.setDefault(getSystemDefaultLocale())
+                val sysDefault = getSystemDefaultLocale(context)
+                Locale.setDefault(sysDefault)
             }
 
             val config = Configuration(base.resources.configuration)

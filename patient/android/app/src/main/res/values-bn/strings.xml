@@ -65,8 +65,11 @@
     <string name="day_fri">শুক্রবার</string>
     <string name="day_sat">শনি</string>
     <string name="day_sun">রবি</string>
+    <string name="time_per_day_format">দিনে %1$d বার</string>
     <string name="times_per_day_format">দিনে %1$d বার</string>
+    <string name="time_per_week_format">সপ্তাহে %1$d বার</string>
     <string name="times_per_week_format">সপ্তাহে %1$d বার</string>
+    <string name="time_per_month_format">মাসে %1$d বার</string>
     <string name="times_per_month_format">মাসে %1$d বার</string>
 
     <string name="menu_title">মেনু</string>
@@ -97,6 +100,7 @@
     <string name="time_format_24">২৪ ঘণ্টা</string>
 
     <string name="pref_mark_missed_after">মিস বিবেচনা করার সময়</string>
+    <string name="hour_format">%1$d ঘণ্টা</string>
     <string name="hours_format">%1$d ঘণ্টা পর</string>
 
         <string name="notif_check_title">নোটিফিকেশন নির্ভরযোগ্যতা</string>
@@ -152,12 +156,18 @@
     <string name="unit_mcg">মাইক্রোগ্রাম</string>
     <string name="unit_ml">মিলি</string>
     <string name="unit_drop">ফোটা</string>
+    <string name="unit_drops">ড্রপ</string>
     <string name="unit_tablet">ট্যাবলেট</string>
+    <string name="unit_tablets">ট্যাবলেট</string>
     <string name="unit_capsule">ক্যাপসুল</string>
+    <string name="unit_capsules">ক্যাপসুল</string>
     <string name="unit_meq">mEq</string>
     <string name="unit_puff">পাফ</string>
+    <string name="unit_puffs">পাফ</string>
     <string name="unit_ampule">অ্যাম্পুল</string>
+    <string name="unit_ampules">অ্যাম্পুল</string>
     <string name="unit_spray">স্প্রে</string>
+    <string name="unit_sprays">স্প্রে</string>
     <string name="unit_sachet">স্যাচে</string>
     <string name="unit_sachets">স্যাচে</string>
     <string name="unit_scoop">স্কুপ</string>
@@ -935,6 +945,10 @@
     <string name="disclaimer_link_medical">চিকিৎসা দাবিত্যাগ</string>
     <string name="disclaimer_link_privacy">গোপনীয়তা নীতি</string>
     <string name="disclaimer_link_terms">পরিষেবার শর্তাবলী</string>
+    <string name="about_legal_policies_title">আইন ও নীতি</string>
+    <string name="about_legal_medical_desc">অ-ক্লিনিকাল সফ্টওয়্যার সম্পর্কিত দাবিত্যাগ</string>
+    <string name="about_legal_privacy_desc">উপাত্ত সুরক্ষা এবং গোপনীয়তা নীতি</string>
+    <string name="about_legal_terms_desc">ব্যবহারের শর্তাবলী এবং সফ্টওয়্যার লাইসেন্স</string>
     <string name="emergency_dispatch_warning_title">জরুরী নোটিশ</string>
     <string name="emergency_dispatch_warning_desc">ডোজইজি কোনো জরুরী পরিষেবা প্রদানকারী বা ৯১১/১১২ এর বিকল্প নয়। জীবন-হুমকিপূর্ণ পরিস্থিতিতে সরাসরি আপনার স্থানীয় জরুরী সেবায় কল করুন। প্রদর্শিত নম্বরটি আপনার এলাকার সাথে মিলছে কিনা তা যাচাই করুন।</string>
     <string name="pdf_report_disclaimer_footer">ডোজইজি মেডিসিন ট্র্যাকার • স্ব-প্রতিবেদিত তথ্যমূলক লগ (নন-ক্লিনিকাল)</string>
