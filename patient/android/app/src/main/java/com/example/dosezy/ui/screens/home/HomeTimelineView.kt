@@ -229,8 +229,9 @@ fun HomeTimelineView(
                             }
                         }
 
+                        // Guard: Squircle badge frame for relative time and status note to the right of the time header (#158, Rule 12)
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = nodeColor.copy(alpha = 0.14f),
                             border = BorderStroke(1.dp, nodeColor.copy(alpha = 0.35f))
                         ) {
@@ -255,7 +256,7 @@ fun HomeTimelineView(
                             ) {
                                 FilledTonalButton(
                                     onClick = { onMarkAllTaken(pendingEntries) },
-                                    shape = RoundedCornerShape(20.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.filledTonalButtonColors(
                                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer

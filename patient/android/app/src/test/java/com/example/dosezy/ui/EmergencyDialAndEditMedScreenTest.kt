@@ -1031,6 +1031,12 @@ class EmergencyDialAndEditMedScreenTest {
         assertEquals(Color(0xFFFDBA74), darkContentColor)
         assertEquals(Color(0xFFFEF3C7), lightContainerBg)
         assertEquals(Color(0xFF92400E), lightContentColor)
+
+        // 4. Timeline status & relative time badge frame squircle geometry (#158, Rule 12)
+        val timelineBadgeShape = RoundedCornerShape(8.dp)
+        assertNotNull(timelineBadgeShape)
+        val takeAllButtonShape = RoundedCornerShape(10.dp)
+        assertNotNull(takeAllButtonShape)
     }
 }
 

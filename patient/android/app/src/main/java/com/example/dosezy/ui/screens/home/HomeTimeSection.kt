@@ -158,7 +158,7 @@ fun HomeTimeSection(
                 Spacer(modifier = Modifier.height(10.dp))
                 FilledTonalButton(
                     onClick = { onMarkAllTaken(pendingEntries) },
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
