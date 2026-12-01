@@ -19,7 +19,7 @@ pytest -q
 
 ## Run the API
 ```
-uvicorn adherence.api:app --port 8000
+uvicorn adherence.api:app --app-dir src --port 8000
 ```
 Docs at http://127.0.0.1:8000/docs. Endpoint: `POST /api/v1/adherence/score`.
 
