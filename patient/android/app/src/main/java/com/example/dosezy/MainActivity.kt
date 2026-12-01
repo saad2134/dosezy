@@ -92,33 +92,42 @@ class MainActivity : ComponentActivity() {
     private val pendingTargetEntryIdState = androidx.compose.runtime.mutableStateOf<String?>(null)
     private val pendingTargetTimeState = androidx.compose.runtime.mutableStateOf<String?>(null)
 
-    override fun onNewIntent(intent: android.content.Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        // Guard: Stop ringing alarm sound and vibration if brought to foreground from notification tap or while alarm is playing (#BUG-ALARM-TAP-STOP)
-        if (intent.getBooleanExtra("from_alarm", false) || AlarmAudioPlayer.isPlaying()) {
+    private fun consumeLaunchIntentExtras(targetIntent: android.content.Intent, isNewIntent: Boolean) {
+        // Guard: Stop ringing alarm sound and vibration if launched from notification tap or while alarm is playing (#BUG-ALARM-TAP-STOP)
+        if (targetIntent.getBooleanExtra("from_alarm", false) || AlarmAudioPlayer.isPlaying()) {
             AlarmActivity.stopActiveAlarm()
         }
-        val targetUserId = intent.getStringExtra("switch_to_user_id")
+        val targetUserId = targetIntent.getStringExtra("switch_to_user_id")
         val switchedProfile = !targetUserId.isNullOrBlank()
         if (switchedProfile) {
             userViewModel.setCurrentUserById(targetUserId!!)
         }
-        val targetEntryId = intent.getStringExtra("target_entry_id")
-        val targetTime = intent.getStringExtra("target_time")
+        val targetEntryId = targetIntent.getStringExtra("target_entry_id")
+        val targetTime = targetIntent.getStringExtra("target_time")
         if (!targetEntryId.isNullOrBlank()) {
             pendingTargetEntryIdState.value = targetEntryId
         }
         if (!targetTime.isNullOrBlank()) {
             pendingTargetTimeState.value = targetTime
         }
-        // Guard: Route to target screen or reset to "home" when switching profiles via widget/notification (#137)
-        val targetFragment = intent.getStringExtra("fragment")
+        val targetFragment = targetIntent.getStringExtra("fragment")
         if (targetFragment in listOf("home", "schedule", "medicines")) {
             pendingRouteState.value = targetFragment
-        } else if (switchedProfile) {
+        } else if (isNewIntent && switchedProfile) {
             pendingRouteState.value = "home"
         }
+        // Guard: Clear consumed notification/widget extras so dark-mode, locale, or font-scale recreation never replays them
+        targetIntent.removeExtra("from_alarm")
+        targetIntent.removeExtra("switch_to_user_id")
+        targetIntent.removeExtra("target_entry_id")
+        targetIntent.removeExtra("target_time")
+        targetIntent.removeExtra("fragment")
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeLaunchIntentExtras(intent, isNewIntent = true)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -129,29 +138,8 @@ class MainActivity : ComponentActivity() {
         // Guard: Record initial install epoch timestamp on cold start to gate review prompt eligibility (#146)
         ReviewPreferences.recordAppLaunch(applicationContext)
 
-        // Guard: Stop ringing alarm sound and vibration if cold-started from notification tap or while alarm is playing (#BUG-ALARM-TAP-STOP)
-        if (intent.getBooleanExtra("from_alarm", false) || AlarmAudioPlayer.isPlaying()) {
-            AlarmActivity.stopActiveAlarm()
-        }
-
-        // Guard: Synchronously handle profile switch intent extra on cold start to prevent profile jumpiness and initial state flickering
-        val targetUserId = intent.getStringExtra("switch_to_user_id")
-        if (!targetUserId.isNullOrBlank()) {
-            userViewModel.setCurrentUserById(targetUserId)
-        }
-
-        val targetEntryId = intent.getStringExtra("target_entry_id")
-        val targetTime = intent.getStringExtra("target_time")
-        if (!targetEntryId.isNullOrBlank()) {
-            pendingTargetEntryIdState.value = targetEntryId
-        }
-        if (!targetTime.isNullOrBlank()) {
-            pendingTargetTimeState.value = targetTime
-        }
-        // Guard: Parse initial launch intent extras to route directly to target screen on cold start (#137)
-        val targetFragment = intent.getStringExtra("fragment")
-        if (targetFragment in listOf("home", "schedule", "medicines")) {
-            pendingRouteState.value = targetFragment
+        if (savedInstanceState == null) {
+            consumeLaunchIntentExtras(intent, isNewIntent = false)
         }
 
         // Safety fallback: if an uncaught locale/formatting error occurs, reset language to SYSTEM so app opens cleanly on next launch
@@ -165,10 +153,15 @@ class MainActivity : ComponentActivity() {
 
             if (isLocaleOrFormatError) {
                 try {
+                    // Guard: Use synchronous commit() and reset Android 13+ LocaleManager before process crash
                     getSharedPreferences("app_prefs", MODE_PRIVATE)
                         .edit()
                         .putString("selected_language", com.example.dosezy.data.model.Language.SYSTEM.name)
-                        .apply()
+                        .commit()
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                        getSystemService(android.app.LocaleManager::class.java)?.applicationLocales =
+                            android.os.LocaleList.getEmptyLocaleList()
+                    }
                     androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(androidx.core.os.LocaleListCompat.getEmptyLocaleList())
                 } catch (_: Throwable) {}
             }
@@ -179,13 +172,6 @@ class MainActivity : ComponentActivity() {
             val userViewModel: UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
             val currentUser by userViewModel.currentUser.collectAsState()
             val context = androidx.compose.ui.platform.LocalContext.current
-
-            LaunchedEffect(intent) {
-                val launchUserId = intent.getStringExtra("switch_to_user_id")
-                if (!launchUserId.isNullOrBlank()) {
-                    userViewModel.setCurrentUserById(launchUserId)
-                }
-            }
 
             // Read theme from SharedPreferences synchronously to prevent launch flash
             val prefs = remember { context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE) }
@@ -223,7 +209,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val currentLang = currentUser?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
-            val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(currentLang)
+            val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(currentLang, context)
             val isRtl = currentLocale.language == "ar"
             val layoutDirection = if (isRtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr
 

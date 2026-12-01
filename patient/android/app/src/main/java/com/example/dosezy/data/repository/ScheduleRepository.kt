@@ -118,15 +118,21 @@ class ScheduleRepository(private val database: DosezyDatabase) {
 
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun cancelAlarmsForMedicine(medicineId: String, context: Context) {
+        cancelAlarmsForMedicine(medicineId, context, null)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    suspend fun cancelAlarmsForMedicine(medicineId: String, context: Context, fromTimestamp: LocalDateTime?) {
         val alarmScheduler = AlarmScheduler(context)
         val scheduleEntries = database.scheduleDao().getScheduleEntriesByMedicine(medicineId)
         val now = LocalDateTime.now()
         val activeWindowStart = now.minusHours(24)
         val activeWindowEnd = now.plusDays(8)
-        // Guard: Only cancel alarms within the active window; looping over months of past history triggers thousands of redundant Binder IPC calls
+        // Guard: Only cancel alarms within the active window (and >= fromTimestamp when TOMORROW is chosen) to preserve today's snoozes/safeguards
         val entriesToCancel = scheduleEntries.filter { entry ->
             entry.scheduledDateTime.isAfter(activeWindowStart) &&
-            entry.scheduledDateTime.isBefore(activeWindowEnd)
+            entry.scheduledDateTime.isBefore(activeWindowEnd) &&
+            (fromTimestamp == null || !entry.scheduledDateTime.isBefore(fromTimestamp))
         }
         val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
         entriesToCancel.forEach { entry ->
@@ -140,23 +146,25 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             // Guard: Dismiss active reminder notifications from shade when cancelling medicine alarms
             nManager?.cancel(entry.entryId.hashCode())
         }
-        // Guard: Dismiss any active refill alert notification for deleted/archived medicine
-        nManager?.cancel((medicineId + "_refill").hashCode())
-        // Guard: Cancel PRN next dose eligible alarm and dismiss shade notification for deleted/archived medicine (#142)
-        alarmScheduler.cancelPrnEligibleNotification(medicineId)
-        nManager?.cancel((medicineId + "_prn_eligible").hashCode())
-        // Guard: Reconcile active ADHD intake countdown notification if active countdown references deleted medicine (#BUG-SAFEGUARD-PARTIAL-COHORT)
+        if (fromTimestamp == null) {
+            // Guard: Dismiss any active refill alert notification for deleted/archived medicine
+            nManager?.cancel((medicineId + "_refill").hashCode())
+            // Guard: Cancel PRN next dose eligible alarm and dismiss shade notification for deleted/archived medicine (#142)
+            alarmScheduler.cancelPrnEligibleNotification(medicineId)
+            nManager?.cancel((medicineId + "_prn_eligible").hashCode())
+        }
+        // Guard: Reconcile active ADHD intake countdown notification if cancelled entries reference active countdown (#BUG-SAFEGUARD-PARTIAL-COHORT)
         try {
             val activeCountdown = com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
-            if (activeCountdown != null && (scheduleEntries.any { it.entryId == activeCountdown.entryId } || activeCountdown.entryIds.any { id -> scheduleEntries.any { it.entryId == id } })) {
-                val matchingIds = scheduleEntries.map { it.entryId }.filter { activeCountdown.entryIds.contains(it) || it == activeCountdown.entryId }
+            if (activeCountdown != null && (entriesToCancel.any { it.entryId == activeCountdown.entryId } || activeCountdown.entryIds.any { id -> entriesToCancel.any { it.entryId == id } })) {
+                val matchingIds = entriesToCancel.map { it.entryId }.filter { activeCountdown.entryIds.contains(it) || it == activeCountdown.entryId }
                 com.example.dosezy.notifications.IntakeSafeguardManager.reconcileCountdown(context, matchingIds)
             }
         } catch (_: Exception) {}
-        Log.d(TAG, "Cancelled active alarms for medicine ID: $medicineId (${entriesToCancel.size} active entries)")
+        Log.d(TAG, "Cancelled active alarms for medicine ID: $medicineId (${entriesToCancel.size} active entries, fromTimestamp=$fromTimestamp)")
     }
 
-    // Guard: Re-sync active today cohort notifications when a sibling medication is archived or deleted so surviving pending doses keep their shade notification
+    // Guard: Re-sync active today cohort notifications when a sibling medication is archived, updated, or deleted so surviving active pending doses keep their shade notification
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun resyncDueCohortNotificationsForSlots(
         userId: String,
@@ -167,6 +175,8 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         val today = LocalDate.now()
         val now = LocalDateTime.now()
         val user = database.userDao().getUserByIdDirect(userId) ?: return
+        // Guard: Exclude archived medicines so archiving a med with a due-today entry never re-posts its notification
+        val activeMedIds = database.medicineDao().getActiveMedicinesByUserDirect(userId).map { it.medicineId }.toSet()
         affectedSlotTimes
             .map { it.withSecond(0).withNano(0) }
             .distinct()
@@ -177,7 +187,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     val slotMillis = slotTime.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
                     val remaining = database.scheduleDao()
                         .getScheduleForDateRangeDirect(userId, slotMillis, slotMillis + 59999L)
-                        .filter { !it.entryId.startsWith("PRN_") && it.status == MedicationStatus.PENDING }
+                        .filter { !it.entryId.startsWith("PRN_") && it.status == MedicationStatus.PENDING && it.medicineId in activeMedIds }
                     val survivor = remaining.firstOrNull()
                     if (survivor != null) {
                         syncSlotNotificationAndAlarms(survivor.entryId, survivor, context)
@@ -223,8 +233,8 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             val userTimeFormat = user?.timeFormat
             val userLanguage = user?.language
             val defaultReminderType = user?.reminderType ?: com.example.dosezy.data.model.ReminderType.ALARM
-            // Guard: Preload medicines map once per user to eliminate per-slot blocking DB queries inside AlarmScheduler
-            val medicinesById = database.medicineDao().getMedicinesByUserDirect(userId).associateBy { it.medicineId }
+            // Guard: Preload ONLY non-archived active medicines once per user so restored/archived meds never arm alarms
+            val medicinesById = database.medicineDao().getActiveMedicinesByUserDirect(userId).associateBy { it.medicineId }
 
             // Group entries by exact scheduled time slot
             val groupedByTime = pendingEntries.groupBy { it.scheduledDateTime.withSecond(0).withNano(0) }
@@ -479,6 +489,12 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     .setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
                     .setContentIntent(contentIntent)
                     .setAutoCancel(true)
+                    .apply {
+                        // Guard: Android 7.0/7.1 (API 24-25) lacks NotificationChannel; set DEFAULT_ALL so refill warnings ring/vibrate
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                            setDefaults(androidx.core.app.NotificationCompat.DEFAULT_ALL)
+                        }
+                    }
                 nManager.notify((prevForNotif.medicineId + "_refill").hashCode(), builder.build())
             } catch (ex: Exception) {
                 Log.e(TAG, "Error posting refill notification in recordDoseTaken", ex)
@@ -544,9 +560,12 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         entryId: String,
         context: Context? = null
     ) {
-        // 1. Update schedule entry status in database
+        // Guard: Transition strictly from PENDING so concurrent autoMarkMissed never overwrites a just-taken or skipped dose
         val entry = database.scheduleDao().getScheduleEntryById(entryId)
-        database.scheduleDao().updateMedicationStatus(entryId, "MISSED", null as Long?)
+        val rowsUpdated = database.scheduleDao().markScheduleEntryMissedIfPending(entryId)
+        if (rowsUpdated == 0) {
+            return
+        }
 
         // 2. Stop any active alarm sound / popup
         com.example.dosezy.notifications.AlarmActivity.stopActiveAlarm()
@@ -600,8 +619,15 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     val slotMillis = entry.scheduledDateTime.withSecond(0).withNano(0)
                         .atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
                     val slotEntries = database.scheduleDao().getScheduleForDateRangeDirect(entry.userId, slotMillis, slotMillis + 59999L)
+                    // Guard: Load active medicines map so entries belonging to archived medicines never keep notifications or nagging alarms alive
+                    val activeMedsById = database.medicineDao().getActiveMedicinesByUserDirect(entry.userId).associateBy { it.medicineId }
                     // Guard: Include entry in remainingPending if its status is PENDING (e.g. on undo) so cohort notification is restored (#BUG-03)
-                    val remainingPending = slotEntries.filter { !it.entryId.startsWith("PRN_") && it.status == MedicationStatus.PENDING && (entry.status == MedicationStatus.PENDING || it.entryId != entryId) }
+                    val remainingPending = slotEntries.filter {
+                        !it.entryId.startsWith("PRN_") &&
+                        it.status == MedicationStatus.PENDING &&
+                        it.medicineId in activeMedsById &&
+                        (entry.status == MedicationStatus.PENDING || it.entryId != entryId)
+                    }
 
                     if (remainingPending.isEmpty()) {
                         // Guard: Cancel exact slot alarm and entry alarms from AlarmManager when all slot doses are resolved to remove lockscreen alarm icon and prevent phantom CPU wakeups
@@ -671,7 +697,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
 
                             // Guard: Derive locale from user's explicit profile language so scheduled time matches profile preferences (#BUG-NOTIF-LOCALE)
                             val targetLanguage = user?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
-                            val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLanguage)
+                            val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLanguage, context)
                             val formattedScheduledTime = if (user != null) {
                                 try {
                                     com.example.dosezy.utils.TimeFormatUtils.formatTime(newPrimary.scheduledDateTime, user.timeFormat, currentLocale)
@@ -986,6 +1012,12 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     .setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
                     .setContentIntent(contentIntent)
                     .setAutoCancel(true)
+                    .apply {
+                        // Guard: Android 7.0/7.1 (API 24-25) lacks NotificationChannel; set DEFAULT_ALL so refill warnings ring/vibrate
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                            setDefaults(androidx.core.app.NotificationCompat.DEFAULT_ALL)
+                        }
+                    }
                 nManager.notify((freshMedicine.medicineId + "_refill").hashCode(), builder.build())
             }
         }

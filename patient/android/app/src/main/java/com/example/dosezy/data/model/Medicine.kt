@@ -225,9 +225,9 @@ data class Medicine(
                 totalDoseDays * timesPerDay.coerceAtLeast(1)
             }
             FrequencyPattern.EVERY_X_HOURS -> {
-                val interval = (frequency.intervalHours ?: 4).coerceIn(1, 23)
-                val dosesPerDay = (24 / interval).coerceAtLeast(1)
-                (dosesPerDay * days).toDouble()
+                // Guard: Use continuous ceiling division across hours in window so non-divisors of 24 (e.g. 5h, 10h, 16h, 24h) do not underestimate supply
+                val interval = (frequency.intervalHours ?: 4).coerceIn(1, 24)
+                kotlin.math.ceil((days.toDouble() * 24.0) / interval.toDouble())
             }
             FrequencyPattern.AS_NEEDED -> {
                 // PRN estimate: safe non-overdose estimate (~1 dose per 3 days)

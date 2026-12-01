@@ -348,4 +348,57 @@ class AlarmViewModelTest {
         }
         com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
     }
+
+    @Test
+    fun resetForIncomingUser_cancelsSlowPriorLoadCohort_preventingCrossProfilePhiRace() = runTest(testDispatcher) {
+        val secondUser = User(userId = "user_456", fullName = "Incoming User", age = 31, gender = Gender.FEMALE, contactNumber = "555")
+        val secondMed = Medicine(medicineId = "med_456", userId = "user_456", medicationName = "Metformin", dosage = 500.0, dosageUnit = DosageUnit.MG, timesPerDay = 1, frequency = Frequency(FrequencyPattern.DAILY), scheduledTimes = listOf(LocalTime.of(8, 0)))
+        val secondEntry = ScheduleEntry(entryId = "entry_456", medicineId = "med_456", userId = "user_456", scheduledDateTime = LocalDateTime.now().minusMinutes(5), status = MedicationStatus.PENDING)
+
+        coEvery { scheduleDao.getScheduleEntryById("entry_123") } coAnswers {
+            kotlinx.coroutines.delay(500L)
+            testEntry
+        }
+        coEvery { medicineDao.getMedicineByIdDirect("med_123") } returns testMedicine
+        coEvery { userDao.getUserByIdDirect("user_123") } returns testUser
+
+        coEvery { scheduleDao.getScheduleEntryById("entry_456") } returns secondEntry
+        coEvery { medicineDao.getMedicineByIdDirect("med_456") } returns secondMed
+        coEvery { userDao.getUserByIdDirect("user_456") } returns secondUser
+
+        val viewModel = AlarmViewModel(database, scheduleRepository, context, testDispatcher)
+        viewModel.loadCohort(listOf("entry_123"))
+        testScheduler.advanceTimeBy(100L)
+
+        // Incoming cross-profile alarm arrives before user_123 DB lookup completes
+        viewModel.resetForIncomingUser()
+        viewModel.loadCohort(listOf("entry_456"))
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("user_456", state.user?.userId)
+        assertEquals(listOf("entry_456"), state.medicinesList.map { it.first.entryId })
+    }
+
+    @Test
+    fun cancelPendingPlayback_cancelsDelayedStartPlaybackJob_beforeAudioStarts() = runTest(testDispatcher) {
+        coEvery { scheduleDao.getScheduleEntryById("entry_slow_audio") } coAnswers {
+            kotlinx.coroutines.delay(500L)
+            testEntry.copy(entryId = "entry_slow_audio")
+        }
+        coEvery { userDao.getUserByIdDirect("user_123") } returns testUser
+
+        com.example.dosezy.notifications.AlarmAudioPlayer.stop()
+        val viewModel = AlarmViewModel(database, scheduleRepository, context, testDispatcher)
+        viewModel.startPlaybackIfNeeded("entry_slow_audio")
+        testScheduler.advanceTimeBy(100L)
+
+        viewModel.cancelPendingPlayback()
+        advanceUntilIdle()
+
+        assertFalse(
+            "Audio player must remain silent when cancelPendingPlayback cancels an in-flight lookup",
+            com.example.dosezy.notifications.AlarmAudioPlayer.isPlaying()
+        )
+    }
 }

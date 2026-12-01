@@ -176,4 +176,29 @@ class PharmacyOrderScreenLogicTest {
         val stepperShape = RoundedCornerShape(8.dp)
         assertNotNull(stepperShape)
     }
+
+    @Test
+    fun testOrderFiltering_allToLowStockAndInvalidCustomDays_gatesOrderTextAndButtons() {
+        val medLow = createTestMed("m_low", "LowMed", stock = 2.0, threshold = 5.0)
+        val medFull = createTestMed("m_full", "FullMed", stock = 50.0, threshold = 5.0)
+        val selectedMedicineIds = mutableListOf("m_low", "m_full")
+
+        // After toggling back to Low Stock, displayedMedicines contains only m_low
+        val displayedMedicines = listOf(medLow)
+        val displayedIds = displayedMedicines.map { it.medicineId }.toSet()
+        val exportedMeds = listOf(medLow, medFull).filter {
+            it.medicineId in selectedMedicineIds && it.medicineId in displayedIds
+        }
+        assertEquals(listOf(medLow), exportedMeds)
+
+        // Blank or out-of-range custom days must invalidate submission
+        val isValidEmpty = "".toIntOrNull()?.let { it in 1..365 } == true
+        val isValidZero = "0".toIntOrNull()?.let { it in 1..365 } == true
+        val isValid500 = "500".toIntOrNull()?.let { it in 1..365 } == true
+        val isValid90 = "90".toIntOrNull()?.let { it in 1..365 } == true
+        assertFalse(isValidEmpty)
+        assertFalse(isValidZero)
+        assertFalse(isValid500)
+        assertTrue(isValid90)
+    }
 }

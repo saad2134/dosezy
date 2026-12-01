@@ -49,7 +49,8 @@ fun MedicineIdentificationCard(
     onMedicationNameChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     isNameError: Boolean = false,
-    nameErrorMessage: String? = null
+    nameErrorMessage: String? = null,
+    onDraftImageCreated: ((String) -> Unit)? = null
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -87,7 +88,8 @@ fun MedicineIdentificationCard(
                     pillShape = selectedPillShape,
                     pillColor = selectedPillColor,
                     onImageSelected = onImageSelected,
-                    onVisualSelected = onVisualSelected
+                    onVisualSelected = onVisualSelected,
+                    onDraftImageCreated = onDraftImageCreated
                 )
             }
 

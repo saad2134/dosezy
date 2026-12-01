@@ -1038,4 +1038,27 @@
     <string name="form_error_interval_days">ব্যবধান কমপক্ষে ১ দিন হতে হবে</string>
     <string name="form_error_cycle_days">সঠিক সক্রিয় দিন (&gt; 0) ও বিশ্রামের দিন (&gt;= 0) দিন</string>
     <string name="edit_med_not_found">ওষুধটি খুঁজে পাওয়া যায়নি বা মুছে ফেলা হয়েছে</string>
+
+    <!-- Localized UI Labels & Fallbacks (Deep-Dive Audit Fixes) -->
+    <string name="dose_note_tag_with_food">🍽️ খাবারের সাথে</string>
+    <string name="dose_note_tag_empty_stomach">⚡ খালি পেটে</string>
+    <string name="dose_note_tag_mild_nausea">🤢 হালকা বমি ভাব</string>
+    <string name="dose_note_tag_headache">🤕 মাথাব্যথা</string>
+    <string name="dose_note_tag_normal">✨ স্বাভাবিক</string>
+    <string name="prn_min_interval_badge">⏱️ ন্যূনতম %1$d ঘণ্টা বিরতি</string>
+    <string name="unknown_medicine">অজানা ওষুধ</string>
+    <string name="unknown_dosage">অজানা ডোজ</string>
+    <string name="image_picker_error_load_gallery">গ্যালারি থেকে ছবি লোড করা যায়নি</string>
+    <string name="image_picker_error_save_captured">তোলা ছবি সংরক্ষণ করা যায়নি</string>
+    <string name="image_picker_error_camera_failed">ক্যামেরা ক্যাপচার ব্যর্থ হয়েছে</string>
+    <string name="image_picker_error_temp_file">ক্যামেরার জন্য অস্থায়ী ফাইল তৈরি করা যায়নি</string>
+    <string name="image_picker_error_open_camera">ক্যামেরা খোলা যায়নি</string>
+    <string name="image_picker_error_access_camera">ক্যামেরায় অ্যাক্সেস করা যায়নি</string>
+    <string name="image_picker_error_open_gallery">গ্যালারি খোলা যায়নি</string>
+    <string name="cd_profile_picture">প্রোফাইল ছবি</string>
+    <string name="cd_add_profile_picture">প্রোফাইল ছবি যোগ করুন</string>
+    <string name="cd_change_profile_picture">প্রোফাইল ছবি পরিবর্তন করুন</string>
+    <string name="cd_medicine_image">ওষুধের ছবি</string>
+    <string name="cd_success">সফল</string>
+    <string name="cd_error">ত্রুটি</string>
 </resources>

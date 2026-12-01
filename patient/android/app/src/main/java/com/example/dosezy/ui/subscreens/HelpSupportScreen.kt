@@ -204,9 +204,10 @@ fun CornerVersion() {
 @Composable
 fun BottomVersion() {
     val context = LocalContext.current
-    val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-    val versionName = packageInfo.versionName
-    val versionCode = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(packageInfo)
+    val packageInfo = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+    val versionName = packageInfo?.versionName ?: com.example.dosezy.BuildConfig.VERSION_NAME
+    val versionCode = packageInfo?.let { androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(it) }
+        ?: com.example.dosezy.BuildConfig.VERSION_CODE.toLong()
 
     Column(
         modifier = Modifier

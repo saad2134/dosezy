@@ -485,5 +485,23 @@ class ScheduleViewModelTest {
             )
         }
     }
+
+    @Test
+    fun markAsMissed_whileSameEntryIsInFlightTaken_isSkippedSafely() = runTest {
+        val viewModel = createViewModel()
+        val overdueEntry = testScheduleEntry.copy(scheduledDateTime = LocalDateTime.now().minusHours(2))
+        coEvery { scheduleRepository.getPendingEntriesBefore(any(), any()) } returns listOf(overdueEntry)
+        coEvery { scheduleRepository.recordDoseTaken(any(), any(), any<String>(), any(), any(), any()) } coAnswers {
+            kotlinx.coroutines.delay(500L)
+        }
+
+        // Start in-flight markAsTaken
+        viewModel.markAsTaken("entry_1", LocalDateTime.now().toString(), null)
+        viewModel.autoMarkMissedMedications("user_123", 60)
+
+        coVerify(exactly = 0) {
+            scheduleRepository.recordDoseMissed("entry_1", any())
+        }
+    }
 }
 

@@ -138,7 +138,11 @@ fun AlarmSoundSelectionDialog(
                                 setAudioStreamType(android.media.AudioManager.STREAM_ALARM)
                             }
                             setDataSource(cleanPath)
-                            setOnCompletionListener {
+                            setOnCompletionListener { player ->
+                                try { player.release() } catch (_: Exception) {}
+                                if (mediaPlayer === player) {
+                                    mediaPlayer = null
+                                }
                                 previewingSound = null
                             }
                             prepare()
@@ -172,7 +176,11 @@ fun AlarmSoundSelectionDialog(
                                 setAudioStreamType(android.media.AudioManager.STREAM_ALARM)
                             }
                             setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                            setOnCompletionListener {
+                            setOnCompletionListener { player ->
+                                try { player.release() } catch (_: Exception) {}
+                                if (mediaPlayer === player) {
+                                    mediaPlayer = null
+                                }
                                 previewingSound = null
                             }
                             prepare()
@@ -190,18 +198,23 @@ fun AlarmSoundSelectionDialog(
             } else {
                 val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                     ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                val r = RingtoneManager.getRingtone(context, alarmUri)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    r?.audioAttributes = AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
+                val r = alarmUri?.let { RingtoneManager.getRingtone(context, it) }
+                if (r == null) {
+                    ringtone = null
+                    previewingSound = null
                 } else {
-                    @Suppress("DEPRECATION")
-                    r?.streamType = android.media.AudioManager.STREAM_ALARM
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        r.audioAttributes = AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    } else {
+                        @Suppress("DEPRECATION")
+                        r.streamType = android.media.AudioManager.STREAM_ALARM
+                    }
+                    ringtone = r
+                    r.play()
                 }
-                ringtone = r
-                r?.play()
             }
         } catch (_: Exception) {
             previewingSound = null
@@ -237,6 +250,15 @@ fun AlarmSoundSelectionDialog(
         AlarmSound.CALM_BELL,
         AlarmSound.CUSTOM
     )
+
+    fun launchAudioPicker() {
+        try {
+            audioPickerLauncher.launch("audio/*")
+        } catch (e: Exception) {
+            android.util.Log.e("AlarmSoundDialog", "No audio picker found", e)
+            android.widget.Toast.makeText(context, R.string.alarm_sound_select_file, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
 
     AlertDialog(
         onDismissRequest = {
@@ -292,7 +314,7 @@ fun AlarmSoundSelectionDialog(
                                 selected = isSelected,
                                 onClick = {
                                     if (isCustom && currentCustomPath == null) {
-                                        audioPickerLauncher.launch("audio/*")
+                                        launchAudioPicker()
                                     } else {
                                         selectedSound = sound
                                         playPreview(sound)
@@ -308,7 +330,7 @@ fun AlarmSoundSelectionDialog(
                                 if (isCustom) {
                                     IconButton(
                                         onClick = {
-                                            audioPickerLauncher.launch("audio/*")
+                                            launchAudioPicker()
                                         }
                                     ) {
                                         Icon(
@@ -345,7 +367,7 @@ fun AlarmSoundSelectionDialog(
                             .clip(RoundedCornerShape(8.dp))
                             .clickable {
                                 if (isCustom && currentCustomPath == null) {
-                                    audioPickerLauncher.launch("audio/*")
+                                    launchAudioPicker()
                                 } else {
                                     selectedSound = sound
                                     playPreview(sound)

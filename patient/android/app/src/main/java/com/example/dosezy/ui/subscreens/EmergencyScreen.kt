@@ -97,18 +97,19 @@ fun detectDeviceEmergencyCountry(context: android.content.Context, userLanguage:
     // 1. Try Telephony Network or SIM Country ISO
     val tm = context.getSystemService(android.content.Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
     val telephonyIso = try {
-        val netIso = tm?.networkCountryIso?.uppercase()
-        val simIso = tm?.simCountryIso?.uppercase()
+        // Guard: Use Locale.ROOT so Turkish/Azerbaijani locales do not turn "in"/"it" into "İN"/"İT"
+        val netIso = tm?.networkCountryIso?.uppercase(java.util.Locale.ROOT)
+        val simIso = tm?.simCountryIso?.uppercase(java.util.Locale.ROOT)
         if (!netIso.isNullOrBlank()) netIso else if (!simIso.isNullOrBlank()) simIso else null
     } catch (_: Exception) { null }
 
     // 2. Try System Locale Country ISO
     val localeIso = try {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-            context.resources.configuration.locales[0]?.country?.uppercase()
+            context.resources.configuration.locales[0]?.country?.uppercase(java.util.Locale.ROOT)
         } else {
             @Suppress("DEPRECATION")
-            context.resources.configuration.locale?.country?.uppercase()
+            context.resources.configuration.locale?.country?.uppercase(java.util.Locale.ROOT)
         }
     } catch (_: Exception) { null }
 
@@ -190,12 +191,20 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
     // Persist emergency country selection in SharedPreferences
     val emergencyPrefs = remember { context.getSharedPreferences("emergency_prefs", android.content.Context.MODE_PRIVATE) }
     val userCountryKey = "selected_country_code_${currentUser?.userId ?: "default"}"
-    // Guard: Reactive state namespaced per profile prevents locale/recomposition from overriding user's chosen country
+    // Guard: Migrate legacy un-namespaced selected_country_code once per first profile without leaking active selections across family profiles
     var savedCountryCode by remember(currentUser?.userId) {
-        mutableStateOf(
-            emergencyPrefs.getString(userCountryKey, null)
-                ?: emergencyPrefs.getString("selected_country_code", null)
-        )
+        val currentId = currentUser?.userId
+        var code = emergencyPrefs.getString(userCountryKey, null)
+        if (currentId != null && code == null) {
+            val legacyCode = emergencyPrefs.getString("selected_country_code", null)
+            if (legacyCode != null) {
+                emergencyPrefs.edit().putString(userCountryKey, legacyCode).remove("selected_country_code").apply()
+                code = legacyCode
+            }
+        } else if (currentId == null && code == null) {
+            code = emergencyPrefs.getString("selected_country_code", null)
+        }
+        mutableStateOf(code)
     }
 
     val defaultCountry = remember(userLanguage, context, savedCountryCode) {
@@ -443,9 +452,9 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                         onClick = {
                             selectedCountry = country
                             savedCountryCode = country.code
-                            // Guard: Save namespaced preference, and only update global fallback for primary user to prevent secondary profiles from polluting default emergency country
+                            // Guard: Save only to active user's namespaced preference so switching profiles never leaks into new/other profiles
                             val editor = emergencyPrefs.edit().putString(userCountryKey, country.code)
-                            if (currentUser == null || currentUser.isCurrentUser) {
+                            if (currentUser == null) {
                                 editor.putString("selected_country_code", country.code)
                             }
                             editor.apply()

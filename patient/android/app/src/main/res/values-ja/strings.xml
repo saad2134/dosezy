@@ -1039,4 +1039,27 @@
     <string name="form_error_interval_days">間隔は1日以上である必要があります</string>
     <string name="form_error_cycle_days">有効な服用日数 (&gt; 0) と休薬日数 (&gt;= 0) を入力してください</string>
     <string name="edit_med_not_found">お薬が見つからないか削除されました</string>
+
+    <!-- Localized UI Labels & Fallbacks (Deep-Dive Audit Fixes) -->
+    <string name="dose_note_tag_with_food">🍽️ 食後</string>
+    <string name="dose_note_tag_empty_stomach">⚡ 空腹時</string>
+    <string name="dose_note_tag_mild_nausea">🤢 軽い吐き気</string>
+    <string name="dose_note_tag_headache">🤕 頭痛</string>
+    <string name="dose_note_tag_normal">✨ 異常なし</string>
+    <string name="prn_min_interval_badge">⏱️ 最小 %1$d時間間隔</string>
+    <string name="unknown_medicine">不明な薬</string>
+    <string name="unknown_dosage">不明な用量</string>
+    <string name="image_picker_error_load_gallery">ギャラリーから画像を読み込めませんでした</string>
+    <string name="image_picker_error_save_captured">撮影した画像を保存できませんでした</string>
+    <string name="image_picker_error_camera_failed">カメラ撮影に失敗しました</string>
+    <string name="image_picker_error_temp_file">カメラ用の一時ファイルを作成できません</string>
+    <string name="image_picker_error_open_camera">カメラを開けません</string>
+    <string name="image_picker_error_access_camera">カメラにアクセスできません</string>
+    <string name="image_picker_error_open_gallery">ギャラリーを開けません</string>
+    <string name="cd_profile_picture">プロフィール画像</string>
+    <string name="cd_add_profile_picture">プロフィール画像を追加</string>
+    <string name="cd_change_profile_picture">プロフィール画像を変更</string>
+    <string name="cd_medicine_image">薬の画像</string>
+    <string name="cd_success">成功</string>
+    <string name="cd_error">エラー</string>
 </resources>

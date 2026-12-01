@@ -1556,6 +1556,128 @@ class AlarmAndNotificationRegressionTest {
             java.util.Locale.setDefault(originalDefault)
         }
     }
+
+    @Test
+    fun showNotification_attachesDeleteIntent_andDismissActionSilencesAudioWithoutTakingDose() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        nm.cancelAll()
+
+        MedicineAlarmReceiver.createNotificationChannels(context)
+        MedicineAlarmReceiver.updateCohortNotification(
+            context = context,
+            entryId = "e_swipe_1",
+            entryIds = arrayListOf("e_swipe_1"),
+            medicineName = "Aspirin",
+            medicineNames = arrayListOf("Aspirin"),
+            scheduledTime = "08:00 AM",
+            userId = "u_swipe",
+            isAlarmMode = true
+        )
+
+        val deadline = System.currentTimeMillis() + 3000L
+        var posted = nm.activeNotifications.firstOrNull { it.id == "e_swipe_1".hashCode() }?.notification
+        while (posted == null && System.currentTimeMillis() < deadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+            posted = nm.activeNotifications.firstOrNull { it.id == "e_swipe_1".hashCode() }?.notification
+        }
+        assertNotNull("Posted alarm notification must exist", posted)
+        assertNotNull("Notification must attach deleteIntent so swiping silences alarm audio", posted!!.deleteIntent)
+
+        val deleteSavedIntent = org.robolectric.Shadows.shadowOf(posted.deleteIntent).savedIntent
+        assertEquals(MedicineAlarmReceiver.ACTION_DISMISS_ALARM, deleteSavedIntent.action)
+
+        // Attach active MediaPlayer instance via reflection (Robolectric has no audio hardware output)
+        val mpField = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer")
+        mpField.isAccessible = true
+        val mockPlayer = mockk<android.media.MediaPlayer>(relaxed = true)
+        every { mockPlayer.isPlaying } returns true
+        mpField.set(AlarmAudioPlayer, mockPlayer)
+
+        assertTrue(AlarmAudioPlayer.isPlaying())
+        NotificationActionReceiver().onReceive(context, deleteSavedIntent)
+        assertFalse("Swiping notification must stop AlarmAudioPlayer", AlarmAudioPlayer.isPlaying())
+        verify(exactly = 1) { mockPlayer.release() }
+    }
+
+    @Test
+    fun receiverExportSecurity_medicineAlarmReceiverNotExported_andBootReceiverRejectsSpoofedActions() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val pm = context.packageManager
+        val medReceiverInfo = pm.getReceiverInfo(
+            android.content.ComponentName(context, MedicineAlarmReceiver::class.java),
+            0
+        )
+        val bootReceiverInfo = pm.getReceiverInfo(
+            android.content.ComponentName(context, SystemBootAlarmReceiver::class.java),
+            0
+        )
+        assertFalse("MedicineAlarmReceiver must not be exported to third-party apps", medReceiverInfo.exported)
+        assertTrue("SystemBootAlarmReceiver must be exported to receive OS broadcasts", bootReceiverInfo.exported)
+        assertTrue(SystemBootAlarmReceiver.ALLOWED_SYSTEM_ACTIONS.contains(Intent.ACTION_BOOT_COMPLETED))
+        assertFalse(SystemBootAlarmReceiver.ALLOWED_SYSTEM_ACTIONS.contains(MedicineAlarmReceiver.ACTION_PRN_ELIGIBLE_ALERT))
+        assertFalse(SystemBootAlarmReceiver.ALLOWED_SYSTEM_ACTIONS.contains(MedicineAlarmReceiver.ACTION_INTAKE_SAFEGUARD_EXPIRED))
+    }
+
+    @Test
+    @Config(sdk = [24])
+    fun api24_requestDeviceUnlock_cancelledPromptClearsPendingActionAndRestoresShowWhenLocked() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+        val shadowKm = org.robolectric.Shadows.shadowOf(km)
+        shadowKm.setKeyguardLocked(true)
+
+        val controller = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java)
+        val activity = controller.get()
+
+        var executed = false
+        activity.requestDeviceUnlock { executed = true }
+
+        // User opens/focus-loses to keyguard prompt and hits Back (still locked)
+        activity.onWindowFocusChanged(false)
+        activity.onWindowFocusChanged(true)
+
+        assertFalse("Cancelled unlock must not invoke callback", executed)
+        val flags = activity.window.attributes.flags
+        assertTrue(
+            "Cancelling unlock on API 24 must restore FLAG_SHOW_WHEN_LOCKED",
+            (flags and android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED) != 0
+        )
+
+        // Later unrelated unlock must NOT execute stale pendingUnlockAction
+        shadowKm.setKeyguardLocked(false)
+        activity.onWindowFocusChanged(true)
+        assertFalse("Stale pendingUnlockAction must stay cleared after cancellation", executed)
+    }
+
+    @Test
+    fun turkishLocale_savedLanguageAndIsoDetection_avoidDottedICorruption() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val originalDefault = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale("tr", "TR"))
+            val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+            prefs.edit().putString("selected_language", "hindi").commit()
+            assertEquals(
+                Language.HINDI,
+                com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
+            )
+
+            val tm = mockk<android.telephony.TelephonyManager>()
+            every { tm.networkCountryIso } returns "in"
+            every { tm.simCountryIso } returns ""
+            val wrappedContext = object : android.content.ContextWrapper(context) {
+                override fun getSystemService(name: String): Any? {
+                    return if (name == Context.TELEPHONY_SERVICE) tm else super.getSystemService(name)
+                }
+            }
+            val detected = com.example.dosezy.ui.subscreens.detectDeviceEmergencyCountry(wrappedContext, Language.SYSTEM)
+            assertEquals("IN", detected.code)
+        } finally {
+            java.util.Locale.setDefault(originalDefault)
+        }
+    }
 }
 
 

@@ -456,10 +456,10 @@ fun MenuScreen(navController: NavController) {
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Error",
+                        contentDescription = stringResource(R.string.cd_error),
                         modifier = Modifier
                             .size(48.dp)
-                            .background(Color(0xFFFEE2E2), RoundedCornerShape(24.dp))
+                            .background(Color(0xFFFEE2E2), RoundedCornerShape(14.dp))
                             .padding(12.dp),
                         tint = Color(0xFFDC2626)
                     )
@@ -770,13 +770,13 @@ fun ExportDataDialog(
                 Box(
                     modifier = Modifier
                         .size(64.dp)
-                        .clip(RoundedCornerShape(32.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .background(Color(0xFFDBEAFE)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Download,
-                        contentDescription = "Success",
+                        contentDescription = stringResource(R.string.cd_success),
                         modifier = Modifier.size(32.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )

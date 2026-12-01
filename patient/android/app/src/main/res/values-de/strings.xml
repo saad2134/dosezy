@@ -1039,4 +1039,27 @@ Möchten Sie fortfahren?</string>
     <string name="form_error_interval_days">Das Intervall muss mindestens 1 Tag betragen</string>
     <string name="form_error_cycle_days">Geben Sie gültige aktive Tage (&gt; 0) und Ruhetage (&gt;= 0) ein</string>
     <string name="edit_med_not_found">Medikament nicht gefunden oder wurde gelöscht</string>
+
+    <!-- Localized UI Labels & Fallbacks (Deep-Dive Audit Fixes) -->
+    <string name="dose_note_tag_with_food">🍽️ Zum Essen</string>
+    <string name="dose_note_tag_empty_stomach">⚡ Auf nüchternen Magen</string>
+    <string name="dose_note_tag_mild_nausea">🤢 Leichte Übelkeit</string>
+    <string name="dose_note_tag_headache">🤕 Kopfschmerzen</string>
+    <string name="dose_note_tag_normal">✨ Normal</string>
+    <string name="prn_min_interval_badge">⏱️ Min. %1$d Std. Abstand</string>
+    <string name="unknown_medicine">Unbekanntes Medikament</string>
+    <string name="unknown_dosage">Unbekannte Dosis</string>
+    <string name="image_picker_error_load_gallery">Bild konnte nicht aus Galerie geladen werden</string>
+    <string name="image_picker_error_save_captured">Aufgenommenes Bild konnte nicht gespeichert werden</string>
+    <string name="image_picker_error_camera_failed">Kameraaufnahme fehlgeschlagen</string>
+    <string name="image_picker_error_temp_file">Temporäre Kameradatei konnte nicht erstellt werden</string>
+    <string name="image_picker_error_open_camera">Kamera kann nicht geöffnet werden</string>
+    <string name="image_picker_error_access_camera">Zugriff auf Kamera nicht möglich</string>
+    <string name="image_picker_error_open_gallery">Galerie kann nicht geöffnet werden</string>
+    <string name="cd_profile_picture">Profilbild</string>
+    <string name="cd_add_profile_picture">Profilbild hinzufügen</string>
+    <string name="cd_change_profile_picture">Profilbild ändern</string>
+    <string name="cd_medicine_image">Medikamentenbild</string>
+    <string name="cd_success">Erfolg</string>
+    <string name="cd_error">Fehler</string>
 </resources>

@@ -1881,6 +1881,71 @@ class IntakeSafeguardManagerLifecycleTest {
             nm.activeNotifications.firstOrNull { it.id == futureEntry.entryId.hashCode() }
         )
     }
+
+    @Test
+    fun reconcileCountdown_samePrimaryId_updatesAlarmManagerExtrasAndIgnoresStaleExpiration() = runBlocking {
+        IntakeSafeguardManager.cancelCountdown(context)
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancelAll()
+
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "e1",
+            entryIds = listOf("e1", "e2"),
+            medicineName = "Med1, Med2",
+            medicineNames = listOf("Med1", "Med2"),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 120,
+            userId = testUser.userId
+        )
+
+        // Resolve only secondary entry e2 while primary e1 stays the same
+        IntakeSafeguardManager.reconcileCountdown(context, listOf("e2"))
+
+        val am = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val matchingAlarm = org.robolectric.Shadows.shadowOf(am).scheduledAlarms.lastOrNull { scheduled ->
+            org.robolectric.Shadows.shadowOf(scheduled.operation).savedIntent.action ==
+                MedicineAlarmReceiver.ACTION_INTAKE_SAFEGUARD_EXPIRED
+        }
+        assertNotNull("Safeguard alarm must remain scheduled for primary e1", matchingAlarm)
+        val extrasIds = org.robolectric.Shadows.shadowOf(matchingAlarm!!.operation).savedIntent
+            .getStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS)
+        assertEquals("AlarmManager PendingIntent extras must drop resolved e2 even when primary stays e1", arrayListOf("e1"), extrasIds)
+
+        // A newer countdown for e_new preempts the active state; stale expiration for e1 must NOT clear e_new
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "e_new",
+            entryIds = listOf("e_new"),
+            medicineName = "NewMed",
+            medicineNames = listOf("NewMed"),
+            scheduledTime = "09:00 AM",
+            durationSeconds = 120,
+            userId = testUser.userId
+        )
+        var done = false
+        IntakeSafeguardManager.handleCountdownExpired(
+            context = context,
+            entryId = "e1",
+            medicineName = "Med1",
+            entryIds = listOf("e1"),
+            medicineNames = listOf("Med1"),
+            scheduledTime = "08:00 AM",
+            userId = testUser.userId,
+            onComplete = { done = true }
+        )
+        assertTrue(done)
+        assertEquals(
+            "Stale expiration for e1 must not wipe active countdown e_new",
+            "e_new",
+            IntakeSafeguardManager.activeCountdown.value?.entryId
+        )
+        assertNotNull(
+            "Stale expiration for e1 must not dismiss newer safeguard notification",
+            nm.activeNotifications.firstOrNull { it.id == 900000 }
+        )
+        IntakeSafeguardManager.cancelCountdown(context)
+    }
 }
 
 

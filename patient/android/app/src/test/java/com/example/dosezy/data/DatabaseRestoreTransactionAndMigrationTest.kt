@@ -1704,11 +1704,25 @@ class DatabaseRestoreTransactionAndMigrationTest {
         )
 
         val result = backupManager.executeSelectiveRestore(tempDir, listOf(decision))
-        assertFalse("Corrupt OVERWRITE restore must fail safely", result.success)
+        assertTrue("Corrupt OVERWRITE restore must fail safely", result.success.not())
         assertTrue("Pre-existing local avatar must remain intact when OVERWRITE fails before commit", oldAvatar.exists())
         assertEquals("old_avatar_bytes", oldAvatar.readText())
         oldAvatar.delete()
         tempDir.deleteRecursively()
+    }
+
+    @Test
+    fun soundUtils_saveCustomAudio_nullInputStreamReturnsNullFile() {
+        val mockResolver = io.mockk.mockk<android.content.ContentResolver>(relaxed = true)
+        io.mockk.every { mockResolver.openInputStream(any()) } returns null
+        val wrapped = object : android.content.ContextWrapper(context) {
+            override fun getContentResolver(): android.content.ContentResolver = mockResolver
+        }
+        val (savedFile, _) = com.example.dosezy.utils.SoundUtils.saveCustomAudio(
+            wrapped,
+            android.net.Uri.parse("content://com.example.missing/audio.mp3")
+        )
+        assertNull("Unreadable audio URI must return null File instead of a non-existent path", savedFile)
     }
 }
 

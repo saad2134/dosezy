@@ -176,7 +176,8 @@ fun MedicineIdentificationCard(
     onMedicationNameChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     isNameError: Boolean = false,
-    nameErrorMessage: String? = null
+    nameErrorMessage: String? = null,
+    onDraftImageCreated: ((String) -> Unit)? = null
 ) = com.example.dosezy.ui.components.form.MedicineIdentificationCard(
     medicineImagePath = medicineImagePath,
     selectedPillShape = selectedPillShape,
@@ -187,7 +188,8 @@ fun MedicineIdentificationCard(
     onMedicationNameChange = onMedicationNameChange,
     modifier = modifier,
     isNameError = isNameError,
-    nameErrorMessage = nameErrorMessage
+    nameErrorMessage = nameErrorMessage,
+    onDraftImageCreated = onDraftImageCreated
 )
 
 @RequiresApi(Build.VERSION_CODES.O)

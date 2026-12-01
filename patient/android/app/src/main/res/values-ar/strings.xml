@@ -1039,4 +1039,27 @@
     <string name="form_error_interval_days">يجب أن يكون الفاصل يوماً واحداً على الأقل</string>
     <string name="form_error_cycle_days">أدخل أيام النشاط (&gt; 0) وأيام الراحة (&gt;= 0) بشكل صحيح</string>
     <string name="edit_med_not_found">الدواء غير موجود أو تم حذفه</string>
+
+    <!-- Localized UI Labels & Fallbacks (Deep-Dive Audit Fixes) -->
+    <string name="dose_note_tag_with_food">🍽️ مع الطعام</string>
+    <string name="dose_note_tag_empty_stomach">⚡ على معدة فارغة</string>
+    <string name="dose_note_tag_mild_nausea">🤢 غثيان خفيف</string>
+    <string name="dose_note_tag_headache">🤕 صداع</string>
+    <string name="dose_note_tag_normal">✨ طبيعي</string>
+    <string name="prn_min_interval_badge">⏱️ فاصل %1$d ساعة كحد أدنى</string>
+    <string name="unknown_medicine">دواء غير معروف</string>
+    <string name="unknown_dosage">جرعة غير معروفة</string>
+    <string name="image_picker_error_load_gallery">فشل تحميل الصورة من المعرض</string>
+    <string name="image_picker_error_save_captured">فشل حفظ الصورة الملتقطة</string>
+    <string name="image_picker_error_camera_failed">فشل التقاط الكاميرا</string>
+    <string name="image_picker_error_temp_file">تعذر إنشاء ملف مؤقت للكاميرا</string>
+    <string name="image_picker_error_open_camera">تعذر فتح الكاميرا</string>
+    <string name="image_picker_error_access_camera">تعذر الوصول إلى الكاميرا</string>
+    <string name="image_picker_error_open_gallery">تعذر فتح المعرض</string>
+    <string name="cd_profile_picture">صورة الملف الشخصي</string>
+    <string name="cd_add_profile_picture">إضافة صورة الملف الشخصي</string>
+    <string name="cd_change_profile_picture">تغيير صورة الملف الشخصي</string>
+    <string name="cd_medicine_image">صورة الدواء</string>
+    <string name="cd_success">نجاح</string>
+    <string name="cd_error">خطأ</string>
 </resources>

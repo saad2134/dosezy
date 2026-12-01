@@ -231,13 +231,18 @@ fun PharmacyOrderScreen(
         displayedMedicines.filter { it.medicineId in selectedMedicineIds }
     }
 
-    val orderText = remember(allProfilesMedicines, selectedMedicinesList, supplyDays, customQuantities.toMap(), includeStockInOrder, includeDosageInOrder) {
+    val isCustomDaysValid = !isCustomDays ||
+        (customDaysInput.normalizeArabicDigits().toIntOrNull()?.let { it in 1..365 } == true)
+
+    val orderText = remember(allProfilesMedicines, displayedMedicines, selectedMedicinesList, supplyDays, customQuantities.toMap(), includeStockInOrder, includeDosageInOrder) {
         if (selectedMedicinesList.isEmpty()) ""
         else {
             val selectedUsers = allUsers.filter { it.userId in selectedUserIds }
+            // Guard: Restrict generated order text strictly to currently filtered/displayed medicines so Low-Stock filter matches exported lines
+            val displayedIds = displayedMedicines.map { it.medicineId }.toSet()
             val profilesWithMeds = selectedUsers.map { u ->
                 val userMeds = (allProfilesMedicines[u.userId] ?: emptyList()).filter { med ->
-                    med.medicineId in selectedMedicineIds
+                    med.medicineId in selectedMedicineIds && med.medicineId in displayedIds
                 }
                 u to userMeds
             }.filter { it.second.isNotEmpty() }
@@ -540,7 +545,7 @@ fun PharmacyOrderScreen(
                             },
                             placeholder = { Text(stringResource(R.string.pharmacy_order_custom_days_placeholder)) },
                             singleLine = true,
-                            isError = customDaysInput.isNotEmpty() && (customDaysInput.normalizeArabicDigits().toIntOrNull() !in 1..365),
+                            isError = isCustomDays && !isCustomDaysValid,
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = ImeAction.Done
@@ -942,12 +947,12 @@ fun PharmacyOrderScreen(
                     // Copy Text button: Filled with secondaryContainer when enabled, grayed out when disabled
                     Button(
                         onClick = {
-                            if (orderText.isNotBlank()) {
+                            if (orderText.isNotBlank() && isCustomDaysValid) {
                                 dataExporter.copyToClipboard(orderText)
                                 Toast.makeText(context, R.string.pharmacy_order_copied, Toast.LENGTH_SHORT).show()
                             }
                         },
-                        enabled = orderText.isNotBlank(),
+                        enabled = orderText.isNotBlank() && isCustomDaysValid,
                         shape = RoundedCornerShape(14.dp), // Squircle per Rule 12
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -976,11 +981,11 @@ fun PharmacyOrderScreen(
                     // Share via Chat button: Filled with primary when enabled, grayed out when disabled
                     Button(
                         onClick = {
-                            if (orderText.isNotBlank()) {
+                            if (orderText.isNotBlank() && isCustomDaysValid) {
                                 dataExporter.shareText(orderText, context.getString(R.string.pharmacy_order_title))
                             }
                         },
-                        enabled = orderText.isNotBlank(),
+                        enabled = orderText.isNotBlank() && isCustomDaysValid,
                         shape = RoundedCornerShape(14.dp), // Squircle per Rule 12
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,

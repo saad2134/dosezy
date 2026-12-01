@@ -1291,4 +1291,47 @@ class RecordDoseMissedAndUndoTest {
         assertTrue("Existing clinical notes must be preserved", updated!!.doseNotes?.contains("Take with food") == true)
         assertTrue("Partial stock audit tag must be appended", updated.doseNotes?.contains("[Partial Stock: Took 1 of 2]") == true)
     }
+
+    @Test
+    fun recordDoseMissed_doesNotOverwriteAlreadyTakenEntry() = runBlocking {
+        val takenEntry = ScheduleEntry(
+            entryId = "entry_already_taken",
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = LocalDateTime.now().minusMinutes(30),
+            status = MedicationStatus.TAKEN_ON_TIME,
+            takenAt = LocalDateTime.now().minusMinutes(25),
+            dosage = 1.0
+        )
+        db.scheduleDao().insertScheduleEntry(takenEntry)
+
+        scheduleRepository.recordDoseMissed(takenEntry.entryId, context = context)
+
+        val after = db.scheduleDao().getScheduleEntryById(takenEntry.entryId)
+        assertNotNull(after)
+        assertEquals(MedicationStatus.TAKEN_ON_TIME, after!!.status)
+        assertNotNull("takenAt must remain preserved when recordDoseMissed skips non-PENDING entry", after.takenAt)
+    }
+
+    @Test
+    fun archiveMedicine_doesNotRepostDueTodayNotificationOrArmFutureAlarm() = runBlocking {
+        MedicineAlarmReceiver.createNotificationChannels(context)
+        notificationManager.cancelAll()
+
+        val archivedDueEntry = ScheduleEntry(
+            entryId = "entry_archived_due_today",
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = LocalDateTime.now().withSecond(0).withNano(0),
+            status = MedicationStatus.PENDING,
+            dosage = 1.0
+        )
+        db.scheduleDao().insertScheduleEntry(archivedDueEntry)
+
+        val medRepo = com.example.dosezy.data.repository.MedicineRepository(db, scheduleRepository, context)
+        medRepo.archiveMedicine(testMedicine)
+
+        val posted = notificationManager.activeNotifications.firstOrNull { it.id == archivedDueEntry.entryId.hashCode() }
+        assertNull("Archiving a medicine must not re-post due-today shade notifications for it", posted)
+    }
 }

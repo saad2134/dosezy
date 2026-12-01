@@ -46,12 +46,20 @@ object AlarmAudioPlayer {
         if (isPlaying()) {
             Log.d(TAG, "Alarm sound is already playing, refreshing auto-silence timeout if needed")
             if (autoSilenceSeconds > 0) {
+                // Guard: Re-acquire WakeLock for the refreshed duration so a longer incoming timeout is not cut short by the prior lock
+                try {
+                    wakeLock?.let { if (it.isHeld) it.release() }
+                    val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                    wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Dosezy:AlarmAudioWakeLock")?.apply {
+                        acquire(((autoSilenceSeconds + 30) * 1000L).coerceAtLeast(30_000L))
+                    }
+                } catch (_: Exception) {}
                 autoSilenceJob?.cancel()
                 autoSilenceJob = scope.launch {
                     delay(autoSilenceSeconds * 1000L)
                     Log.d(TAG, "Auto-silencing alarm after $autoSilenceSeconds seconds")
+                    // Guard: Stop audio/vibration only; keep AlarmActivity open so the user can still confirm Take, Snooze, or Skip
                     stop()
-                    AlarmActivity.stopActiveAlarm()
                 }
             } else if (autoSilenceSeconds == 0) {
                 // Guard: Upgrade player to continuous looping, detach single-play listener, and extend WakeLock to 10 minutes
@@ -92,8 +100,8 @@ object AlarmAudioPlayer {
                         elapsed += 500L
                     }
                     Log.d(TAG, "Single-play alarm completed or timed out after $elapsed ms")
+                    // Guard: Stop audio/vibration only; leave AlarmActivity open silently for user action
                     stop()
-                    AlarmActivity.stopActiveAlarm()
                 }
             }
             return
@@ -167,7 +175,6 @@ object AlarmAudioPlayer {
                         setOnCompletionListener {
                             Log.d(TAG, "Single-play custom audio finished")
                             stop()
-                            AlarmActivity.stopActiveAlarm()
                         }
                     }
                     prepare()
@@ -201,7 +208,6 @@ object AlarmAudioPlayer {
                             setOnCompletionListener {
                                 Log.d(TAG, "Single-play raw audio finished")
                                 stop()
-                                AlarmActivity.stopActiveAlarm()
                             }
                         }
                         prepare()
@@ -240,7 +246,6 @@ object AlarmAudioPlayer {
                             setOnCompletionListener {
                                 Log.d(TAG, "Single-play fallback ringtone finished")
                                 stop()
-                                AlarmActivity.stopActiveAlarm()
                             }
                         }
                         prepare()
@@ -280,16 +285,16 @@ object AlarmAudioPlayer {
                     elapsed += 500L
                 }
                 Log.d(TAG, "Single-play alarm completed or timed out after $elapsed ms")
+                // Guard: Stop audio/vibration only; leave AlarmActivity open silently for user action
                 stop()
-                AlarmActivity.stopActiveAlarm()
             }
         } else if (autoSilenceSeconds > 0) {
             autoSilenceJob?.cancel()
             autoSilenceJob = scope.launch {
                 delay(autoSilenceSeconds * 1000L)
                 Log.d(TAG, "Auto-silencing alarm after $autoSilenceSeconds seconds")
+                // Guard: Stop audio/vibration only; leave AlarmActivity open silently for user action
                 stop()
-                AlarmActivity.stopActiveAlarm()
             }
         }
     }

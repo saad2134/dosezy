@@ -93,7 +93,6 @@ fun ManageProfileScreen(navController: NavController) {
     val focusManager = LocalFocusManager.current
 
     var showDeleteDialog by remember { mutableStateOf(false) }
-    var showSuccessMessage by remember { mutableStateOf(false) }
 
     // Form state
     var fullName by remember { mutableStateOf("") }
@@ -103,6 +102,20 @@ fun ManageProfileScreen(navController: NavController) {
     var allergies by remember { mutableStateOf("") }
     var medicalConditions by remember { mutableStateOf("") }
     var profilePicPath by remember { mutableStateOf<String?>(null) }
+    val createdDraftImages = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    var isSaved by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.DisposableEffect(currentUser?.userId) {
+        onDispose {
+            // Guard: Delete uncommitted profile picture drafts if navigating back without saving
+            val keepPath = if (isSaved) profilePicPath else currentUser?.profilePicPath
+            createdDraftImages.forEach { draft ->
+                if (draft != keepPath && draft != currentUser?.profilePicPath) {
+                    com.example.dosezy.ui.components.deleteOldImage(context, draft)
+                }
+            }
+        }
+    }
     var showGenderDropdown by remember { mutableStateOf(false) }
 
     // Validation states
@@ -192,27 +205,15 @@ fun ManageProfileScreen(navController: NavController) {
                             ProfilePicturePicker(
                                 profilePicPath = profilePicPath,
                                 onProfilePictureSelected = { path ->
+                                    createdDraftImages.filter { it != path && it != currentUser?.profilePicPath }.forEach { draft ->
+                                        com.example.dosezy.ui.components.deleteOldImage(context, draft)
+                                    }
+                                    createdDraftImages.removeAll { it != path }
                                     profilePicPath = path
                                 },
-                                modifier = Modifier.size(128.dp)
+                                modifier = Modifier.size(128.dp),
+                                onDraftImageCreated = { draftPath -> createdDraftImages.add(draftPath) }
                             )
-
-                            // Edit icon overlay (Squircle frame)
-                            Box(
-                                modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primary)
-                                .align(Alignment.BottomEnd),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = "Edit Profile Picture",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -420,6 +421,7 @@ fun ManageProfileScreen(navController: NavController) {
                             }
 
                             currentUser?.let { user ->
+                                isSaved = true
                                 // Guard: Clean up previous active profile picture file when saving a new picture to prevent disk storage leaks and avoid deleting during uncommitted drafts
                                 if (!user.profilePicPath.isNullOrBlank() && user.profilePicPath != profilePicPath) {
                                     com.example.dosezy.ui.components.deleteOldImage(context, user.profilePicPath)
@@ -573,15 +575,6 @@ fun ManageProfileScreen(navController: NavController) {
                 }
             }
         )
-    }
-
-    // Success Message
-    if (showSuccessMessage) {
-        val updatedStr = stringResource(R.string.profile_updated_success)
-        LaunchedEffect(showSuccessMessage) {
-            snackbarHostState.showSnackbar(updatedStr)
-            showSuccessMessage = false
-        }
     }
 }
 

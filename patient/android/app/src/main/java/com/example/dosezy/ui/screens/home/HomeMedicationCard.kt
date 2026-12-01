@@ -39,6 +39,7 @@ import com.example.dosezy.R
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.ScheduleWithMedicine
 import com.example.dosezy.data.model.User
+import com.example.dosezy.data.model.getLocalizedDosageDisplay
 import com.example.dosezy.ui.components.MedicationNoteChip
 import com.example.dosezy.ui.screens.MedicineImage
 import com.example.dosezy.utils.TimeCalculationUtils
@@ -142,7 +143,7 @@ fun HomeMedicationCard(
             ) {
                 // 1. Name
                 Text(
-                    text = medicine?.medicationName ?: "Unknown Medicine",
+                    text = medicine?.medicationName ?: stringResource(R.string.unknown_medicine),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -150,7 +151,8 @@ fun HomeMedicationCard(
 
                 // 2. Qty / Dosage
                 Text(
-                    text = medicine?.getDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage) ?: "Unknown dosage",
+                    text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage)
+                        ?: stringResource(R.string.unknown_dosage),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

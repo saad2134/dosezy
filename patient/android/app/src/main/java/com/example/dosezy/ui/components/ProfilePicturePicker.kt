@@ -66,7 +66,8 @@ import java.util.Locale
 fun ProfilePicturePicker(
     profilePicPath: String?,
     onProfilePictureSelected: (String?) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDraftImageCreated: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     var showImageSourceDialog by remember { mutableStateOf(false) }
@@ -89,10 +90,11 @@ fun ProfilePicturePicker(
                         deleteOldImage(context, draft)
                     }
                     uncommittedDraftPath = savedPath
+                    onDraftImageCreated?.invoke(savedPath)
                     onProfilePictureSelected(savedPath)
                 } catch (e: Exception) {
                     Log.e("ProfilePicturePicker", "Gallery error: ${e.message}", e)
-                    errorMessage = "Failed to load image from gallery"
+                    errorMessage = context.getString(R.string.image_picker_error_load_gallery)
                     showError = true
                 }
             }
@@ -112,16 +114,17 @@ fun ProfilePicturePicker(
                             deleteOldImage(context, draft)
                         }
                         uncommittedDraftPath = savedPath
+                        onDraftImageCreated?.invoke(savedPath)
                         onProfilePictureSelected(savedPath)
                     } catch (e: Exception) {
                         Log.e("ProfilePicturePicker", "Camera save error: ${e.message}", e)
-                        errorMessage = "Failed to save captured image"
+                        errorMessage = context.getString(R.string.image_picker_error_save_captured)
                         showError = true
                     }
                 }
             } else {
                 Log.e("ProfilePicturePicker", "Camera capture failed")
-                errorMessage = "Camera capture failed"
+                errorMessage = context.getString(R.string.image_picker_error_camera_failed)
                 showError = true
             }
             // Guard: Clean up temporary camera capture file from cache on both success and cancellation to prevent storage leaks
@@ -144,12 +147,12 @@ fun ProfilePicturePicker(
                 tempFile = fileResult.second
                 cameraLauncher.launch(fileResult.first)
             } else {
-                errorMessage = "Cannot create temporary file for camera"
+                errorMessage = context.getString(R.string.image_picker_error_temp_file)
                 showError = true
             }
         } catch (e: Exception) {
             Log.e("ProfilePicturePicker", "Camera open error: ${e.message}", e)
-            errorMessage = "Cannot open camera: ${e.message}"
+            errorMessage = "${context.getString(R.string.image_picker_error_open_camera)}: ${e.message}"
             showError = true
         }
     }
@@ -185,7 +188,7 @@ fun ProfilePicturePicker(
             }
         } catch (e: Exception) {
             Log.e("ProfilePicturePicker", "Camera permission check error: ${e.message}", e)
-            errorMessage = "Cannot access camera: ${e.message}"
+            errorMessage = "${context.getString(R.string.image_picker_error_access_camera)}: ${e.message}"
             showError = true
         }
     }
@@ -195,7 +198,7 @@ fun ProfilePicturePicker(
             galleryLauncher.launch("image/*")
         } catch (e: Exception) {
             Log.e("ProfilePicturePicker", "Gallery open error: ${e.message}", e)
-            errorMessage = "Cannot open gallery"
+            errorMessage = context.getString(R.string.image_picker_error_open_gallery)
             showError = true
         }
     }
@@ -214,7 +217,7 @@ fun ProfilePicturePicker(
                     .data(modelData)
                     .crossfade(true)
                     .build(),
-                contentDescription = "Profile Picture",
+                contentDescription = stringResource(R.string.cd_profile_picture),
                 modifier = Modifier
                     .size(128.dp)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)),
@@ -259,7 +262,7 @@ fun ProfilePicturePicker(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Add,
-                        contentDescription = "Add Profile Picture",
+                        contentDescription = stringResource(R.string.cd_add_profile_picture),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(32.dp)
                     )
@@ -279,7 +282,7 @@ fun ProfilePicturePicker(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Default.CameraAlt,
-                    contentDescription = "Change Profile Picture",
+                    contentDescription = stringResource(R.string.cd_change_profile_picture),
                     tint = Color.White,
                     modifier = Modifier.size(20.dp)
                 )
@@ -439,7 +442,8 @@ fun MedicinePhotoVisualPicker(
     pillColor: String,
     onImageSelected: (String?) -> Unit,
     onVisualSelected: (PillShape, String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDraftImageCreated: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     var showImageSourceDialog by remember { mutableStateOf(false) }
@@ -462,10 +466,11 @@ fun MedicinePhotoVisualPicker(
                         deleteOldImage(context, draft)
                     }
                     uncommittedDraftPath = savedPath
+                    onDraftImageCreated?.invoke(savedPath)
                     onImageSelected(savedPath)
                 } catch (e: Exception) {
                     Log.e("ProfilePicturePicker", "Gallery error: ${e.message}", e)
-                    errorMessage = "Failed to load image from gallery"
+                    errorMessage = context.getString(R.string.image_picker_error_load_gallery)
                     showError = true
                 }
             }
@@ -484,10 +489,11 @@ fun MedicinePhotoVisualPicker(
                             deleteOldImage(context, draft)
                         }
                         uncommittedDraftPath = savedPath
+                        onDraftImageCreated?.invoke(savedPath)
                         onImageSelected(savedPath)
                     } catch (e: Exception) {
                         Log.e("ProfilePicturePicker", "Camera save error: ${e.message}", e)
-                        errorMessage = "Failed to save captured image"
+                        errorMessage = context.getString(R.string.image_picker_error_save_captured)
                         showError = true
                     }
                 }
@@ -511,11 +517,11 @@ fun MedicinePhotoVisualPicker(
                 tempFile = fileResult.second
                 cameraLauncher.launch(fileResult.first)
             } else {
-                errorMessage = "Cannot create temporary file for camera"
+                errorMessage = context.getString(R.string.image_picker_error_temp_file)
                 showError = true
             }
         } catch (e: Exception) {
-            errorMessage = "Cannot open camera: ${e.message}"
+            errorMessage = "${context.getString(R.string.image_picker_error_open_camera)}: ${e.message}"
             showError = true
         }
     }
@@ -575,7 +581,7 @@ fun MedicinePhotoVisualPicker(
                                 .data(modelData)
                                 .crossfade(true)
                                 .build(),
-                            contentDescription = "Medicine Image",
+                            contentDescription = stringResource(R.string.cd_medicine_image),
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(RoundedCornerShape(24.dp)),
@@ -708,7 +714,13 @@ fun MedicinePhotoVisualPicker(
             },
             onGallerySelected = {
                 showImageSourceDialog = false
-                galleryLauncher.launch("image/*")
+                try {
+                    galleryLauncher.launch("image/*")
+                } catch (e: Exception) {
+                    Log.e("MedicinePhotoVisualPicker", "Gallery launch error: ${e.message}", e)
+                    errorMessage = context.getString(R.string.image_picker_error_open_gallery)
+                    showError = true
+                }
             }
         )
     }

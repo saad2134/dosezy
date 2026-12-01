@@ -40,7 +40,16 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        updateAppWidgets(context)
+        // Guard: Hold goAsync() without a 150ms sleep so background/freezer OS policies do not abort APPWIDGET_UPDATE before Room loads
+        val pendingResult = try { goAsync() } catch (_: Exception) { null }
+        val appContext = context.applicationContext
+        widgetScope.launch {
+            try {
+                performUpdateAllWidgets(appContext)
+            } finally {
+                try { pendingResult?.finish() } catch (_: Exception) {}
+            }
+        }
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -215,7 +224,7 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
                     }
                     // Guard: Derive target language from user profile or fallback to global saved language so header date and status messages match app locale even if user is null (#BUG-WIDGET-LOCALE)
                     val targetLang = user?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
-                    val widgetLocale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang)
+                    val widgetLocale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang, context)
                     val dateFormat = SimpleDateFormat("EEE, MMM d", widgetLocale)
                     val dateString = dateFormat.format(System.currentTimeMillis())
                     views.setTextViewText(R.id.widget_title_text, titleText)

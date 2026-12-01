@@ -24,10 +24,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
@@ -84,13 +86,25 @@ class AlarmViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(AlarmUiState())
     val uiState: StateFlow<AlarmUiState> = _uiState.asStateFlow()
 
-    // Guard: Synchronously reset user/loading state on cross-profile onNewIntent so prior user's lockscreenDetailsEnabled cannot unmask incoming user's PHI
+    private var loadCohortJob: Job? = null
+    private var playbackJob: Job? = null
+
+    fun cancelPendingPlayback() {
+        playbackJob?.cancel()
+        playbackJob = null
+    }
+
+    // Guard: Synchronously reset user/loading state and cancel prior load/playback jobs on cross-profile onNewIntent to prevent PHI race
     fun resetForIncomingUser() {
+        loadCohortJob?.cancel()
+        loadCohortJob = null
+        cancelPendingPlayback()
         _uiState.value = AlarmUiState(isLoaded = false, medicinesList = emptyList(), user = null)
     }
 
     fun loadCohort(entryIds: List<String>) {
-        viewModelScope.launch(ioDispatcher) {
+        loadCohortJob?.cancel()
+        loadCohortJob = viewModelScope.launch(ioDispatcher) {
             val list = mutableListOf<Pair<ScheduleEntry, Medicine>>()
             var targetUser: User? = null
             val foundIds = mutableSetOf<String>()
@@ -152,6 +166,7 @@ class AlarmViewModel @Inject constructor(
                 val users = database.userDao().getAllUsersDirect()
                 targetUser = users.find { it.isCurrentUser } ?: users.firstOrNull()
             }
+            if (!isActive) return@launch
             _uiState.value = AlarmUiState(
                 isLoaded = true,
                 medicinesList = filteredList,
@@ -162,7 +177,8 @@ class AlarmViewModel @Inject constructor(
 
     fun startPlaybackIfNeeded(entryId: String) {
         if (AlarmAudioPlayer.isPlaying()) return
-        viewModelScope.launch(ioDispatcher) {
+        playbackJob?.cancel()
+        playbackJob = viewModelScope.launch(ioDispatcher) {
             var targetSound: AlarmSound = AlarmSound.SYSTEM_DEFAULT
             var customSoundPath: String? = null
             var autoSilenceSeconds: Int? = null
@@ -191,6 +207,8 @@ class AlarmViewModel @Inject constructor(
                 }
             } catch (_: Exception) {}
 
+            // Guard: Do not start playback if stopAlarm() or a newer profile cancelled this pending lookup
+            if (!isActive) return@launch
             AlarmAudioPlayer.play(
                 context = context,
                 sound = targetSound,

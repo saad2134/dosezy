@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import coil.compose.AsyncImage
@@ -259,7 +258,7 @@ fun AboutScreen(navController: NavController) {
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Developer avatar (Circular frame per Issue #152)
+                        // Developer avatar (Squircle frame per Rule 12)
                         // Guard: AsyncImage fetches dynamic avatar with ETag conditional validation while local drawable serves as offline fallback
                         AsyncImage(
                             model = ImageRequest.Builder(context)
@@ -272,7 +271,7 @@ fun AboutScreen(navController: NavController) {
                             contentDescription = AppSignature.authorName,
                             modifier = Modifier
                                 .size(48.dp)
-                                .clip(CircleShape),
+                                .clip(RoundedCornerShape(14.dp)),
                             contentScale = ContentScale.Crop
                         )
 

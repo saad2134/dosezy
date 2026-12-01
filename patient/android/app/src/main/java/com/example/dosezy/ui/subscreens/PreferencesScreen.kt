@@ -130,7 +130,7 @@ fun PreferencesScreen(navController: NavController) {
             TopBar(
                 navController = navController,
                 currentUser = currentUser,
-                title = if (selectedSection != null) {
+                title = if (selectedSection != null && searchQuery.isBlank()) {
                     stringResource(selectedSection!!.titleRes)
                 } else {
                     stringResource(R.string.pref_title)

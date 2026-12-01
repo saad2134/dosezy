@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.Medicine
+import com.example.dosezy.data.model.getLocalizedDosageDisplay
 import com.example.dosezy.ui.components.MedicationNoteChip
 import com.example.dosezy.ui.screens.MedicineImage
 
@@ -131,13 +132,13 @@ fun LazyListScope.homePrnSection(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = prnMed.getDosageDisplay(),
+                                text = prnMed.getLocalizedDosageDisplay(),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             if (prnMed.frequency.asNeededIntervalHours != null && prnMed.frequency.asNeededIntervalHours > 0) {
                                 Text(
-                                    text = "⏱️ Min ${prnMed.frequency.asNeededIntervalHours}h interval",
+                                    text = stringResource(R.string.prn_min_interval_badge, prnMed.frequency.asNeededIntervalHours),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color(0xFF1193D4),
                                     maxLines = 1

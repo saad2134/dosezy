@@ -46,11 +46,11 @@ fun DoseNoteDialog(
     var noteText by remember { mutableStateOf(initialNote) }
 
     val quickTags = listOf(
-        "🍽️ With food",
-        "⚡ Empty stomach",
-        "🤢 Mild nausea",
-        "🤕 Headache",
-        "✨ Normal"
+        stringResource(R.string.dose_note_tag_with_food),
+        stringResource(R.string.dose_note_tag_empty_stomach),
+        stringResource(R.string.dose_note_tag_mild_nausea),
+        stringResource(R.string.dose_note_tag_headache),
+        stringResource(R.string.dose_note_tag_normal)
     )
 
     AlertDialog(

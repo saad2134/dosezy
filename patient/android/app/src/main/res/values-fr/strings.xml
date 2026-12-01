@@ -1039,4 +1039,27 @@ Voulez-vous continuer ?</string>
     <string name="form_error_interval_days">L\'intervalle doit être d\'au moins 1 jour</string>
     <string name="form_error_cycle_days">Entrez des jours actifs (&gt; 0) et jours de repos (&gt;= 0) valides</string>
     <string name="edit_med_not_found">Médicament introuvable ou supprimé</string>
+
+    <!-- Localized UI Labels & Fallbacks (Deep-Dive Audit Fixes) -->
+    <string name="dose_note_tag_with_food">🍽️ Avec repas</string>
+    <string name="dose_note_tag_empty_stomach">⚡ À jeun</string>
+    <string name="dose_note_tag_mild_nausea">🤢 Nausée légère</string>
+    <string name="dose_note_tag_headache">🤕 Maux de tête</string>
+    <string name="dose_note_tag_normal">✨ Normal</string>
+    <string name="prn_min_interval_badge">⏱️ Intervalle min. %1$d h</string>
+    <string name="unknown_medicine">Médicament inconnu</string>
+    <string name="unknown_dosage">Dosage inconnu</string>
+    <string name="image_picker_error_load_gallery">Impossible de charger l\'image depuis la galerie</string>
+    <string name="image_picker_error_save_captured">Impossible d\'enregistrer la photo prise</string>
+    <string name="image_picker_error_camera_failed">Échec de la capture photo</string>
+    <string name="image_picker_error_temp_file">Impossible de créer un fichier temporaire pour la caméra</string>
+    <string name="image_picker_error_open_camera">Impossible d\'ouvrir la caméra</string>
+    <string name="image_picker_error_access_camera">Impossible d\'accéder à la caméra</string>
+    <string name="image_picker_error_open_gallery">Impossible d\'ouvrir la galerie</string>
+    <string name="cd_profile_picture">Photo de profil</string>
+    <string name="cd_add_profile_picture">Ajouter une photo de profil</string>
+    <string name="cd_change_profile_picture">Changer la photo de profil</string>
+    <string name="cd_medicine_image">Image du médicament</string>
+    <string name="cd_success">Succès</string>
+    <string name="cd_error">Erreur</string>
 </resources>

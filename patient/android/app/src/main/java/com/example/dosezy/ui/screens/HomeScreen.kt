@@ -111,14 +111,18 @@ fun HomeScreen(
 
     val userMedicines by medicineViewModel.medicines.collectAsState()
     val currentUser by userViewModel.currentUser.collectAsState()
-    val todayEntries by scheduleViewModel.todayScheduleWithMedicine.collectAsState()
+    val rawTodayEntries by scheduleViewModel.todayScheduleWithMedicine.collectAsState()
+    // Guard: Filter ad-hoc PRN doses out of today's scheduled dose groups so PRN intake never creates phantom time slots or false "All Good" completion
+    val todayEntries = remember(rawTodayEntries) {
+        rawTodayEntries.filter { !it.scheduleEntry.entryId.startsWith("PRN_") }
+    }
     val isTodayLoading by scheduleViewModel.isTodayLoading.collectAsState()
 
     val context = LocalContext.current
     val database = remember { DosezyDatabase.getInstance(context) }
     val activeIntake by IntakeSafeguardManager.activeCountdown.collectAsState()
     val currentLang = currentUser?.language ?: LocaleHelper.getSavedLanguage(context)
-    val activeLocale = remember(currentLang) { LocaleHelper.getLocale(currentLang) }
+    val activeLocale = remember(currentLang, context) { LocaleHelper.getLocale(currentLang, context) }
     // State for real-time updates
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     // Guard: Key dayOfWeek on active date so TopBar updates immediately upon crossing midnight

@@ -106,13 +106,22 @@ class MedicineRepository @Inject constructor(
                     oldMedicine.durationDays != medicine.durationDays
 
             if (scheduleChanged) {
-                // Cancel existing alarms for this medicine BEFORE modifying or deleting schedule entries
-                scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context)
+                val today = LocalDate.now()
+                val now = LocalDateTime.now()
+                val tomorrowStart = today.plusDays(1).atStartOfDay()
+                val affectedDueSlots = if (effectiveDate == ScheduleEffectiveDate.TODAY) {
+                    database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
+                        .filter { !it.entryId.startsWith("PRN_") && it.scheduledDateTime.toLocalDate() == today && !it.scheduledDateTime.isAfter(now) }
+                        .map { it.scheduledDateTime }
+                } else {
+                    emptyList()
+                }
 
+                // Guard: When applying schedule change from TOMORROW, scope alarm cancellation to >= tomorrowStart so today's snoozes/nagging/safeguards remain intact
                 if (effectiveDate == ScheduleEffectiveDate.TOMORROW) {
+                    scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context, tomorrowStart)
                     // Guard: When applying schedule change starting tomorrow, keep today's schedule entries intact and atomically delete untaken entries from tomorrow 00:00 onwards in a Room transaction
                     database.withTransaction {
-                        val tomorrowStart = LocalDate.now().plusDays(1).atStartOfDay()
                         val tomorrowEpochMillis = tomorrowStart.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
                         database.scheduleDao().deleteUntakenScheduleEntriesFrom(medicine.medicineId, tomorrowEpochMillis)
 
@@ -121,6 +130,8 @@ class MedicineRepository @Inject constructor(
                         database.scheduleDao().insertScheduleEntries(newEntries)
                     }
                 } else {
+                    // Cancel existing alarms for this medicine BEFORE modifying or deleting schedule entries
+                    scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context)
                     // Guard: Clamp deletion cutoff to start of today and atomically regenerate entries in a Room transaction to prevent wiped schedules (#BUG-MIDNIGHT-CUTOFF)
                     database.withTransaction {
                         val startOfToday = LocalDate.now().atStartOfDay()
@@ -136,6 +147,13 @@ class MedicineRepository @Inject constructor(
                         database.scheduleDao().insertScheduleEntries(newEntries)
                     }
                 }
+
+                scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
+                if (affectedDueSlots.isNotEmpty()) {
+                    scheduleRepository.resyncDueCohortNotificationsForSlots(medicine.userId, affectedDueSlots, this.context)
+                }
+            } else {
+                scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
             }
         } else {
             // Fallback if old medicine wasn't in DB: cancel existing alarms first
@@ -148,10 +166,8 @@ class MedicineRepository @Inject constructor(
                 val scheduleEntries = medicine.generateScheduleEntries(LocalDate.now(), 30)
                 database.scheduleDao().insertScheduleEntries(scheduleEntries)
             }
+            scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
         }
-
-        // Reschedule alarms for user (reconstructs grouped alarms for all active medications)
-        scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
 
         // Update home screen widget
         try {
@@ -313,15 +329,11 @@ class MedicineRepository @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun updateMedicineWithAlarms(
         medicine: Medicine,
-        context: Context,
+        @Suppress("UNUSED_PARAMETER") context: Context,
         effectiveDate: ScheduleEffectiveDate = ScheduleEffectiveDate.TODAY
     ) {
-        // Update the medicine
+        // Guard: Delegate solely to updateMedicine so today's alarms/snoozes/safeguards are not wiped after TOMORROW updates
         updateMedicine(medicine, effectiveDate)
-
-        // Cancel existing alarms and reschedule
-        scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, context)
-        scheduleRepository.scheduleAlarmsForMedicine(medicine.medicineId, context)
     }
 
     @RequiresApi(Build.VERSION_CODES.O)

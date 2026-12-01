@@ -182,16 +182,26 @@ fun NewUserScreen(
                         // Guard: Persist via activity-scoped UserViewModel and await completion before popping NavBackStackEntry so NewUserViewModel scope cancellation and double-inserts cannot occur
                         if (!isSavingProfile) {
                             isSavingProfile = true
-                            userViewModel.addUser(user) {
-                                isSavingProfile = false
-                                if (isCreatingNewProfile) {
-                                    navController.popBackStack("switch_profile", false)
-                                } else {
-                                    navController.navigate("home") {
-                                        popUpTo("newuser/1") { inclusive = true }
+                            userViewModel.addUser(
+                                user = user,
+                                onComplete = {
+                                    isSavingProfile = false
+                                    if (isCreatingNewProfile) {
+                                        navController.popBackStack("switch_profile", false)
+                                    } else {
+                                        navController.navigate("home") {
+                                            popUpTo("newuser/1") { inclusive = true }
+                                        }
+                                    }
+                                },
+                                onError = {
+                                    // Guard: Unlock Save button and surface error if DB write fails
+                                    isSavingProfile = false
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
                                     }
                                 }
-                            }
+                            )
                         }
                     },
                     onValidationChange = { isValid ->

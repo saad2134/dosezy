@@ -67,6 +67,7 @@ import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.ScheduleEntry
 import com.example.dosezy.data.model.ScheduleWithMedicine
 import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.data.model.getLocalizedDosageDisplay
 import com.example.dosezy.ui.screens.MedicineImage
 import com.example.dosezy.utils.TimeFormatUtils
 import com.example.dosezy.utils.TimeCalculationUtils
@@ -620,7 +621,7 @@ fun ScheduleListItem(
             modifier = Modifier.weight(1f)
         ) {
             Text(
-                text = medicine?.medicationName ?: "Unknown Medicine",
+                text = medicine?.medicationName ?: stringResource(R.string.unknown_medicine),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -645,7 +646,8 @@ fun ScheduleListItem(
                 )
             }
             Text(
-                text = medicine?.getDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage) ?: "Unknown dosage",
+                text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage)
+                    ?: stringResource(R.string.unknown_dosage),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

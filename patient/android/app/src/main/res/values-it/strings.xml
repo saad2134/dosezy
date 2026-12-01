@@ -1039,4 +1039,27 @@ Vuoi continuare?</string>
     <string name="form_error_interval_days">L\'intervalle deve essere di almeno 1 giorno</string>
     <string name="form_error_cycle_days">Inserisci giorni attivi (&gt; 0) e di riposo (&gt;= 0) validi</string>
     <string name="edit_med_not_found">Medicinale non trovato o eliminato</string>
+
+    <!-- Localized UI Labels & Fallbacks (Deep-Dive Audit Fixes) -->
+    <string name="dose_note_tag_with_food">🍽️ Con cibo</string>
+    <string name="dose_note_tag_empty_stomach">⚡ A stomaco vuoto</string>
+    <string name="dose_note_tag_mild_nausea">🤢 Nausea lieve</string>
+    <string name="dose_note_tag_headache">🤕 Mal di testa</string>
+    <string name="dose_note_tag_normal">✨ Normale</string>
+    <string name="prn_min_interval_badge">⏱️ Intervallo min %1$dh</string>
+    <string name="unknown_medicine">Medicinale sconosciuto</string>
+    <string name="unknown_dosage">Dosaggio sconosciuto</string>
+    <string name="image_picker_error_load_gallery">Impossibile caricare l\'immagine dalla galleria</string>
+    <string name="image_picker_error_save_captured">Impossibile salvare l\'immagine acquisita</string>
+    <string name="image_picker_error_camera_failed">Acquisizione fotocamera non riuscita</string>
+    <string name="image_picker_error_temp_file">Impossibile creare file temporaneo per la fotocamera</string>
+    <string name="image_picker_error_open_camera">Impossibile aprire la fotocamera</string>
+    <string name="image_picker_error_access_camera">Impossibile accedere alla fotocamera</string>
+    <string name="image_picker_error_open_gallery">Impossibile aprire la galleria</string>
+    <string name="cd_profile_picture">Immagine profilo</string>
+    <string name="cd_add_profile_picture">Aggiungi immagine profilo</string>
+    <string name="cd_change_profile_picture">Cambia immagine profilo</string>
+    <string name="cd_medicine_image">Immagine medicinale</string>
+    <string name="cd_success">Operazione riuscita</string>
+    <string name="cd_error">Errore</string>
 </resources>

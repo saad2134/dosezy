@@ -108,6 +108,20 @@ fun EditMedScreen(
     var selectedTime by remember { mutableStateOf(LocalTime.of(8, 0)) }
     var selectedFrequency by remember { mutableStateOf(FrequencyPattern.DAILY) }
     var medicineImagePath by remember { mutableStateOf<String?>(null) }
+    val createdDraftImages = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    var isSaved by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.DisposableEffect(medicineToEdit?.medicineId) {
+        onDispose {
+            // Guard: Clean up newly picked draft photos if navigating back without saving, while preserving persisted medicineToEdit.imageUri
+            val keepPath = if (isSaved) medicineImagePath else medicineToEdit?.imageUri
+            createdDraftImages.forEach { draft ->
+                if (draft != keepPath && draft != medicineToEdit?.imageUri) {
+                    com.example.dosezy.ui.components.deleteOldImage(context, draft)
+                }
+            }
+        }
+    }
     var showTimePicker by remember { mutableStateOf(false) }
     var editingTimeIndex by remember { mutableStateOf<Int?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -228,7 +242,8 @@ fun EditMedScreen(
         intervalWeeksText = intervalWeeksText,
         isFiniteCourse = isFiniteCourse,
         durationDaysText = durationDaysText,
-        hasExistingEndDate = medicineToEdit?.endDate?.let { !selectedStartDate.isAfter(it) } == true,
+        // Guard: Require non-empty durationDaysText when startDate/durationDays already exist so clearing duration field shows validation error
+        hasExistingEndDate = medicineToEdit?.let { it.endDate != null && it.startDate == null && !selectedStartDate.isAfter(it.endDate) } == true,
         cycleActiveDaysText = cycleActiveDaysText,
         cycleRestDaysText = cycleRestDaysText,
         intervalHoursText = intervalHoursText,
@@ -482,6 +497,7 @@ fun EditMedScreen(
                                             return@Button
                                         }
 
+                                        isSaved = true
                                         if (!medicineToEdit.imageUri.isNullOrBlank() && medicineToEdit.imageUri != medicineImagePath) {
                                             com.example.dosezy.ui.components.deleteOldImage(context, medicineToEdit.imageUri)
                                         }
@@ -491,6 +507,7 @@ fun EditMedScreen(
                                             context.getString(R.string.medication_updated_success)
                                         )
                                     } else {
+                                        isSaved = true
                                         medicineViewModel.addMedicine(updatedMedicine)
                                         navController.previousBackStackEntry?.savedStateHandle?.set(
                                             "snackbar_message",
@@ -605,24 +622,32 @@ fun EditMedScreen(
                                         selectedPillShape = selectedPillShape,
                                         selectedPillColor = selectedPillColor,
                                         medicationName = medicationName,
-                                        onImageSelected = { path -> medicineImagePath = path },
+                                        onImageSelected = { path ->
+                                            createdDraftImages.filter { it != path && it != medicineToEdit?.imageUri }.forEach { draft ->
+                                                com.example.dosezy.ui.components.deleteOldImage(context, draft)
+                                            }
+                                            createdDraftImages.removeAll { it != path }
+                                            medicineImagePath = path
+                                        },
                                         onVisualSelected = { shape, color ->
                                             selectedPillShape = shape
                                             selectedPillColor = color
                                         },
                                         onMedicationNameChange = { medicationName = it },
                                         isNameError = showValidationErrors && !validation.isNameValid,
-                                        nameErrorMessage = stringResource(R.string.form_error_med_name_required)
+                                        nameErrorMessage = stringResource(R.string.form_error_med_name_required),
+                                        onDraftImageCreated = { draftPath -> createdDraftImages.add(draftPath) }
                                     )
 
                                     Spacer(modifier = Modifier.height(16.dp))
 
+                                    val isBaseDosageValid = dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true
                                     MedicineDosageCard(
                                         dosage = dosage,
                                         onDosageChange = { dosage = it },
                                         selectedDosageUnit = selectedDosageUnit,
                                         onDosageUnitChange = { selectedDosageUnit = it },
-                                        isDosageError = showValidationErrors && !validation.isDosageValid,
+                                        isDosageError = showValidationErrors && (!isBaseDosageValid || !validation.isDosageValid),
                                         dosageErrorMessage = stringResource(
                                             if (dosage.isBlank() && perTimeDosages.isEmpty()) R.string.form_error_dosage_required
                                             else R.string.form_error_dosage_invalid
@@ -943,6 +968,7 @@ fun EditMedScreen(
             onConfirm = { effectiveDate ->
                 val medToSave = targetMedicine
                 pendingScheduleUpdateMedicine = null
+                isSaved = true
 
                 if (medicineToEdit != null && !medicineToEdit.imageUri.isNullOrBlank() && medicineToEdit.imageUri != medicineImagePath) {
                     com.example.dosezy.ui.components.deleteOldImage(context, medicineToEdit.imageUri)

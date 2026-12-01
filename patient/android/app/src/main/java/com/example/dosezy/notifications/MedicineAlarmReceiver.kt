@@ -48,9 +48,30 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_NAGGING_COUNT = "nagging_count"
         const val EXTRA_IS_INTAKE_SAFEGUARD = "is_intake_safeguard"
         const val ACTION_INTAKE_SAFEGUARD_EXPIRED = "com.example.dosezy.INTAKE_SAFEGUARD_EXPIRED"
+        const val ACTION_DISMISS_ALARM = "com.example.dosezy.DISMISS_ALARM"
         const val EXTRA_IS_INTAKE_REALERT = "is_intake_realert"
         const val EXTRA_SNOOZE_MINUTES = "extra_snooze_minutes"
         const val EXTRA_USER_ID = "user_id"
+
+        internal suspend fun rescheduleAllAlarmsGlobal(context: Context) {
+            val database = DosezyDatabase.getInstance(context)
+            val userRepository = UserRepository(database)
+            val scheduleRepository = ScheduleRepository(database)
+
+            try {
+                val allUsers = userRepository.getAllUsersList()
+                allUsers.forEach { user ->
+                    Log.d(TAG, "Rescheduling alarms for user: ${user.fullName} (${user.userId})")
+                    scheduleRepository.rescheduleAllAlarms(user.userId, context)
+                }
+                Log.d(TAG, "Successfully rescheduled alarms for ${allUsers.size} users after boot/timezone change")
+                // Guard: Reconcile in-progress ADHD intake countdown timer state after reboot or timezone change
+                IntakeSafeguardManager.initialize(context)
+                com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error rescheduling alarms after boot/timezone change", e)
+            }
+        }
 
         fun createNotificationChannels(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -422,7 +443,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
 
                     // Guard: Derive locale from user's explicit profile language so scheduled time matches profile preferences (#BUG-NOTIF-LOCALE)
                     val targetLanguage = user?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
-                    val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLanguage)
+                    val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLanguage, context)
 
                     // Guard: Core library desugaring enables java.time on API 24+; format scheduled time with user's preferred 12h/24h mode and locale across all supported OS versions
                     val formattedScheduledTime = if (user != null) {
@@ -642,6 +663,17 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             putExtra(EXTRA_SNOOZE_MINUTES, alternateSnoozeMinutes)
         }
 
+        val dismissIntent = Intent(context, NotificationActionReceiver::class.java).apply {
+            action = ACTION_DISMISS_ALARM
+            putExtra(EXTRA_ENTRY_ID, entryId)
+        }
+        val dismissPendingIntent = PendingIntent.getBroadcast(
+            context,
+            entryId.hashCode() + 4,
+            dismissIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val takenPendingIntent = PendingIntent.getBroadcast(
             context,
             entryId.hashCode() + 1,
@@ -806,8 +838,15 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             .setPriority(targetPriority)
             .setCategory(targetCategory)
             .setAutoCancel(true)
+            .setDeleteIntent(dismissPendingIntent)
             .setOnlyAlertOnce(isUpdateOnly)
             .setSilent(isAlarmMode || isUpdateOnly)
+            .apply {
+                // Guard: Android 7.0/7.1 (API 24-25) lacks NotificationChannel; set DEFAULT_ALL for notification-mode reminders so sound and vibration fire
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && !isAlarmMode && !isUpdateOnly) {
+                    setDefaults(NotificationCompat.DEFAULT_ALL)
+                }
+            }
 
         // Guard: Mask sensitive medication names/dosages on lock screen by default to prevent PHI leakage (#HIPAA, #GDPR)
         if (effectiveAllowLockscreen) {
@@ -934,6 +973,12 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
+            .apply {
+                // Guard: Android 7.0/7.1 (API 24-25) lacks NotificationChannel; enable default sound and vibration for PRN alerts
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                    setDefaults(NotificationCompat.DEFAULT_ALL)
+                }
+            }
             .build()
 
         try {
@@ -949,26 +994,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
 
 
     private suspend fun rescheduleAllAlarms(context: Context) {
-        val userRepository = UserRepository(database)
-        val scheduleRepository = ScheduleRepository(database)
-
-        try {
-            // Get all users
-            val allUsers = userRepository.getAllUsersList()
-
-            // Reschedule alarms for each user
-            allUsers.forEach { user ->
-                Log.d(TAG, "Rescheduling alarms for user: ${user.fullName} (${user.userId})")
-                scheduleRepository.rescheduleAllAlarms(user.userId, context)
-            }
-
-            Log.d(TAG, "Successfully rescheduled alarms for ${allUsers.size} users after boot/timezone change")
-            // Guard: Reconcile in-progress ADHD intake countdown timer state after reboot or timezone change
-            IntakeSafeguardManager.initialize(context)
-            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error rescheduling alarms after boot/timezone change", e)
-        }
+        rescheduleAllAlarmsGlobal(context)
     }
 
     // Helper function to convert Compose icons to NotificationCompat.Action

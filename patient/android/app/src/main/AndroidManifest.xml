@@ -65,6 +65,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="false"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:theme="@style/Theme.Dosezy" />
@@ -82,9 +83,15 @@
             android:theme="@style/Theme.Dosezy" />
 
 
-        <!-- Alarm Receiver for scheduled medicines -->
+        <!-- Internal Alarm Receiver (non-exported so third-party apps cannot spoof alarms or PRN alerts) -->
         <receiver
             android:name=".notifications.MedicineAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- Exported System Receiver strictly allowlisting OS boot, time, and exact-alarm broadcasts -->
+        <receiver
+            android:name=".notifications.SystemBootAlarmReceiver"
             android:enabled="true"
             android:exported="true">
             <intent-filter>

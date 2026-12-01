@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -33,6 +34,7 @@ import com.example.dosezy.data.preferences.UserPreferencesDataStore
 import com.example.dosezy.utils.NotificationUtils
 import com.example.dosezy.utils.StorageUtils
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -50,9 +52,6 @@ fun AppPromptCoordinator(
         preferencesDataStore ?: UserPreferencesDataStore(context)
     }
 
-    val batteryPromptDismissedAt by prefsStore.batteryPromptDismissedAtFlow.collectAsState(initial = 0L)
-    val overlayPromptDismissed by prefsStore.overlayPromptDismissedFlow.collectAsState(initial = false)
-
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = {}
@@ -61,15 +60,25 @@ fun AppPromptCoordinator(
     var showBatteryPrompt by remember { mutableStateOf(false) }
     var showOverlayPrompt by remember { mutableStateOf(false) }
     var showLowStorageDialog by remember { mutableStateOf(false) }
+    var hasPromptedNotificationsSession by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(currentUser) {
+    // Guard: Key on userId rather than full User object so toggling preferences in Room never restarts prompts
+    LaunchedEffect(currentUser?.userId) {
         if (StorageUtils.isStorageCriticallyLow(context)) {
             showLowStorageDialog = true
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !hasPromptedNotificationsSession &&
+            !NotificationUtils.hasNotificationPermission(context)
+        ) {
+            hasPromptedNotificationsSession = true
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         if (currentUser != null) {
+            // Guard: Read initial DataStore values via .first() so cold-start composition does not evaluate stale defaults before DataStore loads
+            val dsBatteryDismissedAt = try { prefsStore.batteryPromptDismissedAtFlow.first() } catch (_: Exception) { 0L }
+            val dsOverlayDismissed = try { prefsStore.overlayPromptDismissedFlow.first() } catch (_: Exception) { false }
+
             // Guard: Check legacy SharedPreferences as immediate synchronous fallback
             val legacyBatteryDismissed = try {
                 context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
@@ -81,7 +90,7 @@ fun AppPromptCoordinator(
                     .getLong("battery_prompt_dismissed_at", 0L)
             } catch (_: Exception) { 0L }
 
-            val effectiveDismissedAt = maxOf(batteryPromptDismissedAt, legacyBatteryDismissedAt)
+            val effectiveDismissedAt = maxOf(dsBatteryDismissedAt, legacyBatteryDismissedAt)
             val now = System.currentTimeMillis()
             val cooldownDurationMs = 7L * 24L * 60L * 60L * 1000L // 7 days cooldown
 
@@ -104,7 +113,7 @@ fun AppPromptCoordinator(
                         .getBoolean("overlay_prompt_dismissed", false)
                 } catch (_: Exception) { false }
 
-                val isOverlayDismissed = overlayPromptDismissed || legacyOverlayDismissed
+                val isOverlayDismissed = dsOverlayDismissed || legacyOverlayDismissed
                 if (!isOverlayDismissed) {
                     delay(1200)
                     showOverlayPrompt = true
@@ -167,7 +176,11 @@ fun AppPromptCoordinator(
 
     if (showOverlayPrompt) {
         AlertDialog(
-            onDismissRequest = { showOverlayPrompt = false },
+            onDismissRequest = {
+                // Guard: Persist overlay dismissal even when dismissed via back press or outside tap
+                coroutineScope.launch { prefsStore.setOverlayPromptDismissed(true) }
+                showOverlayPrompt = false
+            },
             title = {
                 Text(
                     text = stringResource(R.string.notif_overlay_prompt_title),

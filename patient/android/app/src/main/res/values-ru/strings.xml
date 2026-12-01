@@ -1039,4 +1039,27 @@
     <string name="form_error_interval_days">Интервал должен быть не менее 1 дня</string>
     <string name="form_error_cycle_days">Введите корректные активные дни (&gt; 0) и дни перерыва (&gt;= 0)</string>
     <string name="edit_med_not_found">Лекарство не найдено или было удалено</string>
+
+    <!-- Localized UI Labels & Fallbacks (Deep-Dive Audit Fixes) -->
+    <string name="dose_note_tag_with_food">🍽️ Во время еды</string>
+    <string name="dose_note_tag_empty_stomach">⚡ Натощак</string>
+    <string name="dose_note_tag_mild_nausea">🤢 Лёгкая тошнота</string>
+    <string name="dose_note_tag_headache">🤕 Головная боль</string>
+    <string name="dose_note_tag_normal">✨ Нормально</string>
+    <string name="prn_min_interval_badge">⏱️ Мин. интервал %1$d ч</string>
+    <string name="unknown_medicine">Неизвестный препарат</string>
+    <string name="unknown_dosage">Неизвестная доза</string>
+    <string name="image_picker_error_load_gallery">Не удалось загрузить фото из галереи</string>
+    <string name="image_picker_error_save_captured">Не удалось сохранить снимок</string>
+    <string name="image_picker_error_camera_failed">Ошибка съёмки с камеры</string>
+    <string name="image_picker_error_temp_file">Не удалось создать временный файл для камеры</string>
+    <string name="image_picker_error_open_camera">Не удалось открыть камеру</string>
+    <string name="image_picker_error_access_camera">Нет доступа к камере</string>
+    <string name="image_picker_error_open_gallery">Не удалось открыть галерею</string>
+    <string name="cd_profile_picture">Фото профиля</string>
+    <string name="cd_add_profile_picture">Добавить фото профиля</string>
+    <string name="cd_change_profile_picture">Изменить фото профиля</string>
+    <string name="cd_medicine_image">Изображение препарата</string>
+    <string name="cd_success">Успешно</string>
+    <string name="cd_error">Ошибка</string>
 </resources>

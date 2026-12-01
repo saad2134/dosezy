@@ -322,29 +322,39 @@ class ScheduleViewModel @Inject constructor(
     }
 
     fun markAsMissed(entryId: String) {
+        if (!inFlightEntryIds.add(entryId)) return
         viewModelScope.launch {
-            // Guard: Use recordDoseMissed to dismiss notification, disarm snooze/nagging alarms, and update app widgets
-            scheduleRepository.recordDoseMissed(entryId, context)
-            currentCalendarUserId = null
-            // Refresh the schedule after updating status
-            _currentUserId.value?.let { userId ->
-                loadScheduleForDate(userId, _selectedDate.value)
+            try {
+                // Guard: Use recordDoseMissed to dismiss notification, disarm snooze/nagging alarms, and update app widgets
+                scheduleRepository.recordDoseMissed(entryId, context)
+                currentCalendarUserId = null
+                // Refresh the schedule after updating status
+                _currentUserId.value?.let { userId ->
+                    loadScheduleForDate(userId, _selectedDate.value)
+                }
+            } finally {
+                inFlightEntryIds.remove(entryId)
             }
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun markAsSkipped(entryId: String, reason: String) {
+        if (!inFlightEntryIds.add(entryId)) return
         viewModelScope.launch {
-            if (skipCohortUseCase != null) {
-                skipCohortUseCase.invoke(listOf(entryId), reason)
-            } else {
-                scheduleRepository.recordDoseSkipped(entryId, reason, context)
-            }
-            currentCalendarUserId = null
-            // Refresh the schedule after updating status
-            _currentUserId.value?.let { userId ->
-                loadScheduleForDate(userId, _selectedDate.value)
+            try {
+                if (skipCohortUseCase != null) {
+                    skipCohortUseCase.invoke(listOf(entryId), reason)
+                } else {
+                    scheduleRepository.recordDoseSkipped(entryId, reason, context)
+                }
+                currentCalendarUserId = null
+                // Refresh the schedule after updating status
+                _currentUserId.value?.let { userId ->
+                    loadScheduleForDate(userId, _selectedDate.value)
+                }
+            } finally {
+                inFlightEntryIds.remove(entryId)
             }
         }
     }
@@ -362,15 +372,21 @@ class ScheduleViewModel @Inject constructor(
 
                 var hasUpdated = false
                 overdueEntries.forEach { entry ->
-                    val isMissed = TimeCalculationUtils.isMissed(
-                        entry.scheduledDateTime,
-                        currentTime,
-                        missedAfterMinutes
-                    )
-                    if (isMissed) {
-                        // Guard: Use recordDoseMissed to clear notification shade and disarm Doze wakeups via AlarmManager
-                        scheduleRepository.recordDoseMissed(entry.entryId, context)
-                        hasUpdated = true
+                    // Guard: Skip entries currently being mutated by Take/Late/Skip/Undo to prevent overwriting in-flight transitions
+                    if (!inFlightEntryIds.add(entry.entryId)) return@forEach
+                    try {
+                        val isMissed = TimeCalculationUtils.isMissed(
+                            entry.scheduledDateTime,
+                            currentTime,
+                            missedAfterMinutes
+                        )
+                        if (isMissed) {
+                            // Guard: Use recordDoseMissed to clear notification shade and disarm Doze wakeups via AlarmManager
+                            scheduleRepository.recordDoseMissed(entry.entryId, context)
+                            hasUpdated = true
+                        }
+                    } finally {
+                        inFlightEntryIds.remove(entry.entryId)
                     }
                 }
 

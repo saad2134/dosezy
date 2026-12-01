@@ -108,7 +108,8 @@ object LocaleHelper {
         return try {
             val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
             val langName = prefs.getString("selected_language", Language.SYSTEM.name) ?: Language.SYSTEM.name
-            Language.valueOf(langName.trim().uppercase())
+            // Guard: Use Locale.ROOT so Turkish/Azerbaijani system locales do not map 'i' to 'İ' during enum lookup
+            Language.valueOf(langName.trim().uppercase(Locale.ROOT))
         } catch (e: Exception) {
             Language.SYSTEM
         }
@@ -221,6 +222,10 @@ object LocaleHelper {
                     .edit()
                     .putString("selected_language", Language.SYSTEM.name)
                     .commit()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.getSystemService(android.app.LocaleManager::class.java)?.applicationLocales =
+                        android.os.LocaleList.getEmptyLocaleList()
+                }
                 AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
             } catch (_: Throwable) {}
         }

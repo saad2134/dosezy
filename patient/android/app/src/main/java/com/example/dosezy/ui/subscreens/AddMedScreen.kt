@@ -92,6 +92,20 @@ fun AddMedScreen(
     var selectedDosageUnit by remember { mutableStateOf(DosageUnit.MG) }
     var selectedFrequency by remember { mutableStateOf(FrequencyPattern.DAILY) }
     var medicineImagePath by remember { mutableStateOf<String?>(null) }
+    val createdDraftImages = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    var isSaved by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            // Guard: Delete uncommitted draft medication photos when cancelling or navigating back without saving
+            val keepPath = if (isSaved) medicineImagePath else null
+            createdDraftImages.forEach { draft ->
+                if (draft != keepPath) {
+                    com.example.dosezy.ui.components.deleteOldImage(context, draft)
+                }
+            }
+        }
+    }
     var showTimePicker by remember { mutableStateOf(false) }
     var editingTimeIndex by remember { mutableStateOf<Int?>(null) }
     var selectedDaysOfWeek by remember { mutableStateOf(listOf<Int>()) }
@@ -196,7 +210,8 @@ fun AddMedScreen(
     val isNameError = showValidationErrors && !validation.isNameValid
     val nameErrorMessage = if (isNameError) stringResource(R.string.form_error_med_name_required) else null
 
-    val isDosageError = showValidationErrors && !validation.isDosageValid
+    val isBaseDosageValid = dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true
+    val isDosageError = showValidationErrors && (!isBaseDosageValid || !validation.isDosageValid)
     val dosageErrorMessage = when {
         !isDosageError -> null
         dosage.isBlank() && (!hasDifferentDosages || scheduledTimesList.size <= 1) -> stringResource(R.string.form_error_dosage_required)
@@ -380,6 +395,7 @@ fun AddMedScreen(
                                     customDosages = if (selectedFrequency == FrequencyPattern.AS_NEEDED) null else finalCustomDosages,
                                     reminderType = selectedReminderType
                                 )
+                                isSaved = true
                                 medicineViewModel.addMedicine(newMedicine)
                                 navController.previousBackStackEntry?.savedStateHandle?.set("snackbar_message", context.getString(R.string.medication_added_success))
                                 navController.popBackStack()
@@ -455,14 +471,22 @@ fun AddMedScreen(
                                 selectedPillShape = selectedPillShape,
                                 selectedPillColor = selectedPillColor,
                                 medicationName = medicationName,
-                                onImageSelected = { path -> medicineImagePath = path },
+                                onImageSelected = { path ->
+                                    // Guard: Delete prior uncommitted drafts when picking a replacement or clearing image across wizard steps
+                                    createdDraftImages.filter { it != path }.forEach { draft ->
+                                        com.example.dosezy.ui.components.deleteOldImage(context, draft)
+                                    }
+                                    createdDraftImages.removeAll { it != path }
+                                    medicineImagePath = path
+                                },
                                 onVisualSelected = { shape, color ->
                                     selectedPillShape = shape
                                     selectedPillColor = color
                                 },
                                 onMedicationNameChange = { medicationName = it },
                                 isNameError = isNameError,
-                                nameErrorMessage = nameErrorMessage
+                                nameErrorMessage = nameErrorMessage,
+                                onDraftImageCreated = { draftPath -> createdDraftImages.add(draftPath) }
                             )
 
                             Spacer(modifier = Modifier.height(16.dp))

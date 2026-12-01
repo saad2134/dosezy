@@ -160,7 +160,7 @@ class AlarmScheduler(private val context: Context) {
         val primaryUserId = entries.firstOrNull()?.userId
         // Guard: Use preloaded userLanguage when available to eliminate blocking DB queries inside BroadcastReceiver goAsync windows
         val targetLang = userLanguage ?: resolveUserLanguage(primaryUserId)
-        val locale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang)
+        val locale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang, context)
         val timeFormatted = cleanDateTime.format(java.time.format.DateTimeFormatter.ofPattern(pattern, locale))
         val slotKey = "${entries.first().userId}_${cleanDateTime}"
 
@@ -254,7 +254,7 @@ class AlarmScheduler(private val context: Context) {
         // Guard: Resolve profile language when userId or entryId is available so snooze time formatting matches profile locale (#BUG-SNOOZE-TIME-LOCALE)
         val targetUserId = userId ?: resolveUserId(primaryId)
         val targetLang = resolveUserLanguage(targetUserId)
-        val locale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang)
+        val locale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang, context)
         val snoozeTimeFormatted = java.text.SimpleDateFormat(pattern, locale).format(java.util.Date(triggerTime))
 
         val intent = Intent(context, MedicineAlarmReceiver::class.java).apply {
@@ -550,7 +550,7 @@ class AlarmScheduler(private val context: Context) {
                         val pattern = if (is24) "HH:mm" else "h:mm a"
                         // Guard: Format snooze time with target profile language rather than global app language to prevent locale flipping on partial snooze cancellation (#BUG-SNOOZE-CANCEL-LOCALE)
                         val targetLang = targetUser?.language ?: resolveUserLanguage(savedUserId)
-                        val locale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang)
+                        val locale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang, context)
                         val snoozeTimeFormatted = java.text.SimpleDateFormat(pattern, locale).format(java.util.Date(triggerTime))
                         val updateIntent = Intent(context, MedicineAlarmReceiver::class.java).apply {
                             putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, primaryId)

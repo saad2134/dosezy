@@ -112,18 +112,19 @@ class AnalyticsViewModel @Inject constructor(
     }
 
     init {
+        val currentUserFlow = userRepository.getAllUsers()
+            .map { users -> users.firstOrNull { it.isCurrentUser } }
+            .distinctUntilChanged()
+
         viewModelScope.launch {
-            userRepository.getAllUsers()
-                .distinctUntilChanged()
-                .collect { users ->
-                    val user = users.firstOrNull { it.isCurrentUser }
-                    _currentUser.value = user
-                }
+            currentUserFlow.collect { user ->
+                _currentUser.value = user
+            }
         }
 
         viewModelScope.launch {
-            // Guard: Decouple range selection from database re-queries while reacting to refresh() on screen entry
-            kotlinx.coroutines.flow.combine(_currentUser, _refreshTrigger) { user, _ -> user }
+            // Guard: Drive analytics directly from currentUserFlow so Room startup does not flash isEmpty = true before the active user loads
+            kotlinx.coroutines.flow.combine(currentUserFlow, _refreshTrigger) { user, _ -> user }
                 .flatMapLatest { user ->
                     if (user == null) {
                         flowOf(AnalyticsUiState(isLoading = false, isEmpty = true, selectedRange = _selectedRange.value))

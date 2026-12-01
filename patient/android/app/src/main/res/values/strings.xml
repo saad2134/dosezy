@@ -1068,4 +1068,27 @@ Do you want to continue?</string>
     <string name="pref_section_dose_tracking_desc">Time formats, lateness &amp; safeguards</string>
     <string name="pref_settings_count">%1$d settings</string>
     <string name="pref_setting_count_single">1 setting</string>
+
+    <!-- Localized UI Labels & Fallbacks (Deep-Dive Audit Fixes) -->
+    <string name="dose_note_tag_with_food">🍽️ With food</string>
+    <string name="dose_note_tag_empty_stomach">⚡ Empty stomach</string>
+    <string name="dose_note_tag_mild_nausea">🤢 Mild nausea</string>
+    <string name="dose_note_tag_headache">🤕 Headache</string>
+    <string name="dose_note_tag_normal">✨ Normal</string>
+    <string name="prn_min_interval_badge">⏱️ Min %1$dh interval</string>
+    <string name="unknown_medicine">Unknown Medicine</string>
+    <string name="unknown_dosage">Unknown dosage</string>
+    <string name="image_picker_error_load_gallery">Failed to load image from gallery</string>
+    <string name="image_picker_error_save_captured">Failed to save captured image</string>
+    <string name="image_picker_error_camera_failed">Camera capture failed</string>
+    <string name="image_picker_error_temp_file">Cannot create temporary file for camera</string>
+    <string name="image_picker_error_open_camera">Cannot open camera</string>
+    <string name="image_picker_error_access_camera">Cannot access camera</string>
+    <string name="image_picker_error_open_gallery">Cannot open gallery</string>
+    <string name="cd_profile_picture">Profile picture</string>
+    <string name="cd_add_profile_picture">Add profile picture</string>
+    <string name="cd_change_profile_picture">Change profile picture</string>
+    <string name="cd_medicine_image">Medicine image</string>
+    <string name="cd_success">Success</string>
+    <string name="cd_error">Error</string>
 </resources>

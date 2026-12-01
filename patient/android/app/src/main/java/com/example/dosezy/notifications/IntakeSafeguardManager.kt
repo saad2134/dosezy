@@ -417,17 +417,18 @@ object IntakeSafeguardManager {
             val scheduler = AlarmScheduler(context)
             if (current.entryId != newPrimary) {
                 scheduler.cancelIntakeSafeguardAlarm(current.entryId)
-                scheduler.scheduleIntakeSafeguardAlarm(
-                    entryId = newPrimary,
-                    triggerTime = current.targetTimestamp,
-                    medicineName = newMedName,
-                    entryIds = ArrayList(remainingIds),
-                    medicineNames = ArrayList(remainingMedNames),
-                    scheduledTime = current.scheduledTime,
-                    userId = resolvedUserId
-                )
                 dismissIntakeNotification(context, current.entryId)
             }
+            // Guard: Always update AlarmManager PendingIntent extras even when primary ID is unchanged so snoozed siblings are not re-alerted
+            scheduler.scheduleIntakeSafeguardAlarm(
+                entryId = newPrimary,
+                triggerTime = current.targetTimestamp,
+                medicineName = newMedName,
+                entryIds = ArrayList(remainingIds),
+                medicineNames = ArrayList(remainingMedNames),
+                scheduledTime = current.scheduledTime,
+                userId = resolvedUserId
+            )
             showIntakeNotification(context, updatedState)
         } catch (e: Exception) {
             Log.e(TAG, "Error updating safeguard alarm or notification during reconcile: ${e.message}", e)
@@ -461,10 +462,15 @@ object IntakeSafeguardManager {
             lastExpiredElapsedAt = nowMs
         }
 
-        dismissIntakeNotification(context, entryId)
-        // Guard: Only clear active persisted countdown state if it matches the expired entryId so late broadcasts never wipe a newer active countdown
+        // Guard: Verify countdown ownership BEFORE dismissing shared notification ID so stale expirations never wipe a newer active countdown
         val currentActive = _activeCountdown.value ?: restoreState(context)
-        if (currentActive == null || currentActive.entryId == entryId || currentActive.entryIds.contains(entryId)) {
+        if (currentActive != null && currentActive.entryId != entryId && !currentActive.entryIds.contains(entryId)) {
+            onComplete?.invoke()
+            return
+        }
+
+        dismissIntakeNotification(context, entryId)
+        if (currentActive != null) {
             clearState(context)
             _activeCountdown.value = null
             try {

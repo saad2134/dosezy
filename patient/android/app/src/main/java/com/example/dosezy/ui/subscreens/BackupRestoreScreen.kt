@@ -590,14 +590,16 @@ fun BackupRestoreScreen(
 
                                         Button(
                                             onClick = {
-                                                importLauncher.launch(
-                                                    arrayOf(
-                                                        "application/zip",
-                                                        "application/x-zip-compressed",
-                                                        "application/octet-stream",
-                                                        "*/*"
+                                                try {
+                                                    importLauncher.launch(
+                                                        arrayOf(
+                                                            "application/zip",
+                                                            "application/x-zip-compressed",
+                                                            "application/octet-stream",
+                                                            "*/*"
+                                                        )
                                                     )
-                                                )
+                                                } catch (_: Exception) {}
                                             },
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -766,13 +768,13 @@ fun BackupRestoreScreen(
                     Box(
                         modifier = Modifier
                             .size(64.dp)
-                            .clip(RoundedCornerShape(32.dp))
+                            .clip(RoundedCornerShape(18.dp))
                             .background(Color(0xFFDBEAFE)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Download,
-                            contentDescription = "Success",
+                            contentDescription = stringResource(R.string.cd_success),
                             modifier = Modifier.size(32.dp),
                             tint = MaterialTheme.colorScheme.primary
                         )

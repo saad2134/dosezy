@@ -791,7 +791,7 @@ fun ArchivedMedicineItem(
                     }
                 }
                 Text(
-                    text = medicine.getDosageDisplay(),
+                    text = medicine.getLocalizedDosageDisplay(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

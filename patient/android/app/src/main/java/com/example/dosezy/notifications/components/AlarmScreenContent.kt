@@ -231,8 +231,9 @@ fun AlarmScreenContent(
                 val displayTime = remember(initialScheduledTime, medicinesList, user) {
                     val firstDt = medicinesList.firstOrNull()?.first?.scheduledDateTime
                     val tf = user?.timeFormat ?: TimeFormat.HOUR_12
-                    val savedLang = LocaleHelper.getSavedLanguage(context)
-                    val activeLocale = LocaleHelper.getLocale(savedLang)
+                    // Guard: Use alarm owner's profile language (and context for Android 13+ LocaleManager) rather than global app language
+                    val userLang = user?.language ?: LocaleHelper.getSavedLanguage(context)
+                    val activeLocale = LocaleHelper.getLocale(userLang, context)
                     if (firstDt != null) {
                         TimeFormatUtils.formatTime(firstDt, tf, activeLocale)
                     } else if (initialScheduledTime.isNotBlank()) {

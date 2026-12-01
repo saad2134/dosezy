@@ -29,6 +29,13 @@ class NotificationActionReceiver : BroadcastReceiver() {
         database = DosezyDatabase.getInstance(context)
         val action = intent?.action
 
+        // Guard: Silence looping alarm audio, vibration, and WakeLock when user swipes away an active alarm notification
+        if (action == MedicineAlarmReceiver.ACTION_DISMISS_ALARM) {
+            AlarmAudioPlayer.stop()
+            AlarmActivity.stopActiveAlarm()
+            return
+        }
+
         // Guard: Handle ADHD intake countdown safeguard notification interactions (#104)
         when (action) {
             IntakeSafeguardManager.ACTION_INTAKE_CONFIRM -> {
@@ -166,7 +173,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     val timePattern = if (is24) "HH:mm" else "h:mm a"
                     // Guard: Derive locale from user's explicit profile language to ensure safeguard notification time matches profile locale (#BUG-NOTIF-LOCALE)
                     val targetLang = user.language
-                    val locale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang)
+                    val locale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang, context)
                     val scheduledTimeStr = intent?.getStringExtra(MedicineAlarmReceiver.EXTRA_SCHEDULED_TIME)
                         ?.takeIf { it.isNotBlank() }
                         ?: firstEntry.scheduledDateTime.let { it.format(java.time.format.DateTimeFormatter.ofPattern(timePattern, locale)) }

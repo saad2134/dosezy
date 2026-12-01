@@ -372,4 +372,17 @@ class PdfReportGeneratorTest {
         assertTrue("Truncated frequency must fit column width 195f", paint.measureText(truncFreq) <= 195f)
         assertTrue("Ellipsis must be appended on truncated frequency", truncFreq.endsWith("..."))
     }
+
+    @Test
+    fun buildPdfDocument_longAllergiesAndConditions_breaksPageBeforeAdherenceSummaryCard() {
+        // After long allergies/conditions push y close to 780f, Adherence Summary (82f height) must require a page break
+        assertTrue(
+            "Adherence Summary section near bottom of page 1 must trigger checkPageBreak before y=800f footer",
+            PdfReportGenerator.needsPageBreak(720f, PdfReportGenerator.ADHERENCE_SUMMARY_NEEDED_HEIGHT)
+        )
+        assertFalse(
+            "Adherence Summary section with ample remaining space should stay on current page",
+            PdfReportGenerator.needsPageBreak(300f, PdfReportGenerator.ADHERENCE_SUMMARY_NEEDED_HEIGHT)
+        )
+    }
 }

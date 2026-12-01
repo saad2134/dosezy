@@ -172,7 +172,12 @@ class UserViewModel @Inject constructor(
         }
     }
 
-    fun addUser(user: User, onComplete: (() -> Unit)? = null) {
+    @JvmOverloads
+    fun addUser(
+        user: User,
+        onComplete: (() -> Unit)? = null,
+        onError: ((Throwable) -> Unit)? = null
+    ) {
         viewModelScope.launch {
             var currentInsertedUser: User? = null
             profileMutationMutex.withLock {
@@ -207,6 +212,7 @@ class UserViewModel @Inject constructor(
                 } catch (e: Exception) {
                     _isLoading.value = false
                     android.util.Log.e("UserViewModel", "Error adding user", e)
+                    onError?.invoke(e)
                 }
             }
             currentInsertedUser?.let { userToInsert ->
@@ -225,37 +231,42 @@ class UserViewModel @Inject constructor(
 
     fun updateUser(user: User, onComplete: (() -> Unit)? = null) {
         // Guard: Update _currentUser optimistically on Main before IO write so rapid back-to-back updates/recreates see updated state
-        if (user.isCurrentUser) {
+        if (user.isCurrentUser && _currentUser.value?.userId == user.userId) {
             _currentUser.value = user
         }
         viewModelScope.launch {
-            profileMutationMutex.withLock {
-                withContext(Dispatchers.IO) {
-                    userRepository.updateUser(user)
-                    if (user.isCurrentUser) {
+            val effectiveUser = profileMutationMutex.withLock {
+                val resolved = withContext(Dispatchers.IO) {
+                    // Guard: Preserve latest persisted isCurrentUser under mutex so concurrent profile switches cannot be reverted by a stale UI snapshot
+                    val latest = userRepository.getUserByIdSync(user.userId)
+                    val mergedUser = if (latest != null) user.copy(isCurrentUser = latest.isCurrentUser) else user
+                    userRepository.updateUser(mergedUser)
+                    if (mergedUser.isCurrentUser) {
                         try {
                             // Guard: Persist lock screen privacy toggle synchronously to app_prefs for receivers
                             context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
                                 .edit()
-                                .putBoolean("lockscreen_details_enabled", user.lockscreenDetailsEnabled)
+                                .putBoolean("lockscreen_details_enabled", mergedUser.lockscreenDetailsEnabled)
                                 .commit()
                         } catch (_: Exception) {}
                     }
+                    mergedUser
                 }
-                if (user.isCurrentUser) {
-                    _currentUser.value = user
+                if (resolved.isCurrentUser) {
+                    _currentUser.value = resolved
                 }
                 onComplete?.invoke()
+                resolved
             }
             // Guard: Run alarm rescheduling, DataStore theme sync, and widget refresh outside mutex lock
-            medicineNotificationManager.scheduleAlarmsForUser(user.userId)
-            if (user.isCurrentUser) {
+            medicineNotificationManager.scheduleAlarmsForUser(effectiveUser.userId)
+            if (effectiveUser.isCurrentUser) {
                 try {
-                    syncAppTheme(user.theme.name.lowercase())
+                    syncAppTheme(effectiveUser.theme.name.lowercase())
                 } catch (_: Exception) {}
             }
             try {
-                com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, user.userId, user.theme.name.lowercase(), isCurrentProfile = user.isCurrentUser)
+                com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, effectiveUser.userId, effectiveUser.theme.name.lowercase(), isCurrentProfile = effectiveUser.isCurrentUser)
                 com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
             } catch (_: Exception) {}
         }

@@ -660,6 +660,19 @@ class MedicineLogicTest {
         // Every 6 hours = 4 doses/day, 1 tablet, 30 days -> 120 tablets
         val m2 = med(dosage = 1.0, unit = DosageUnit.TABLET, freq = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 6))
         assertEquals(120, m2.calculateRefillQuantity(30))
+
+        // Non-divisor hourly intervals must use ceiling division:
+        // Every 16 hours for 30 days = ceil(720 / 16.0) = 45 doses (not 30!)
+        val m16 = med(dosage = 1.0, unit = DosageUnit.TABLET, freq = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 16))
+        assertEquals(45, m16.calculateRefillQuantity(30))
+
+        // Every 10 hours for 30 days = ceil(720 / 10.0) = 72 doses (not 60!)
+        val m10 = med(dosage = 1.0, unit = DosageUnit.TABLET, freq = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 10))
+        assertEquals(72, m10.calculateRefillQuantity(30))
+
+        // Every 24 hours must not clamp to 23 -> 30 doses
+        val m24 = med(dosage = 1.0, unit = DosageUnit.TABLET, freq = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 24))
+        assertEquals(30, m24.calculateRefillQuantity(30))
     }
 
     @Test

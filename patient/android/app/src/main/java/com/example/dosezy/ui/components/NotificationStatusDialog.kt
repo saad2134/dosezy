@@ -353,12 +353,10 @@ private fun createNotificationStatuses(
             },
             onFixClick = {
                 if (!backgroundPermStatus) {
-                    val directSuccess = NotificationUtils.requestBatteryOptimizationExemption(context)
-                    if (!directSuccess) {
-                        val oemSuccess = NotificationUtils.openOemBackgroundSettings(context)
-                        if (!oemSuccess) {
-                            NotificationUtils.openBatteryOptimizationSettings(context)
-                        }
+                    // Guard: Try OEM autostart/background screen before generic Android settings so openOemBackgroundSettings is reachable
+                    val oemSuccess = NotificationUtils.openOemBackgroundSettings(context)
+                    if (!oemSuccess && !NotificationUtils.requestBatteryOptimizationExemption(context)) {
+                        NotificationUtils.openBatteryOptimizationSettings(context)
                     }
                 }
             }

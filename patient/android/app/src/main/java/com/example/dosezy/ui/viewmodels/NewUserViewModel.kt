@@ -59,17 +59,36 @@ class NewUserViewModel @Inject constructor(
         onResult: (ZipInspectionResult) -> Unit
     ) {
         viewModelScope.launch {
+            // Guard: Delete previous unpacked backup tempDir before inspecting a new archive so cacheDir does not leak PHI
+            val previousTempDir = _inspectionResult.value?.tempDir
+            _inspectionResult.value = null
             _isImporting.value = true
             _loadingMessage.value = inspectingMessage
             val result = withContext(Dispatchers.IO) {
+                try { previousTempDir?.deleteRecursively() } catch (_: Exception) {}
                 backupManager.inspectBackupZip(uri)
             }
             _isImporting.value = false
             _loadingMessage.value = null
             if (result.success && result.profiles.isNotEmpty()) {
                 _inspectionResult.value = result
+            } else {
+                withContext(Dispatchers.IO) {
+                    try { result.tempDir?.deleteRecursively() } catch (_: Exception) {}
+                }
             }
             onResult(result)
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        // Guard: Delete unpacked backup directory when ViewModel is cleared to prevent stranded health data in cacheDir
+        val strayTempDir = _inspectionResult.value?.tempDir
+        if (strayTempDir != null) {
+            Thread {
+                try { strayTempDir.deleteRecursively() } catch (_: Exception) {}
+            }.start()
         }
     }
 

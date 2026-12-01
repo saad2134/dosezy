@@ -1055,4 +1055,27 @@
     <string name="form_error_interval_days">间隔必须至少为 1 天</string>
     <string name="form_error_cycle_days">请输入有效的服药天数 (&gt; 0) 和停药天数 (&gt;= 0)</string>
     <string name="edit_med_not_found">未找到药物或已被删除</string>
+
+    <!-- Localized UI Labels & Fallbacks (Deep-Dive Audit Fixes) -->
+    <string name="dose_note_tag_with_food">🍽️ 随餐服用</string>
+    <string name="dose_note_tag_empty_stomach">⚡ 空腹</string>
+    <string name="dose_note_tag_mild_nausea">🤢 轻微恶心</string>
+    <string name="dose_note_tag_headache">🤕 头痛</string>
+    <string name="dose_note_tag_normal">✨ 正常</string>
+    <string name="prn_min_interval_badge">⏱️ 最短间隔 %1$d 小时</string>
+    <string name="unknown_medicine">未知药物</string>
+    <string name="unknown_dosage">未知剂量</string>
+    <string name="image_picker_error_load_gallery">从相册加载图片失败</string>
+    <string name="image_picker_error_save_captured">保存拍摄的图片失败</string>
+    <string name="image_picker_error_camera_failed">相机拍摄失败</string>
+    <string name="image_picker_error_temp_file">无法为相机创建临时文件</string>
+    <string name="image_picker_error_open_camera">无法打开相机</string>
+    <string name="image_picker_error_access_camera">无法访问相机</string>
+    <string name="image_picker_error_open_gallery">无法打开相册</string>
+    <string name="cd_profile_picture">头像</string>
+    <string name="cd_add_profile_picture">添加头像</string>
+    <string name="cd_change_profile_picture">更换头像</string>
+    <string name="cd_medicine_image">药物图片</string>
+    <string name="cd_success">成功</string>
+    <string name="cd_error">错误</string>
 </resources>

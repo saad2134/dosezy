@@ -39,6 +39,14 @@ data class AdherenceSummary(
 
 class PdfReportGenerator(private val context: Context) {
 
+    internal companion object {
+        internal const val PAGE_BREAK_LIMIT_Y = 780f
+        internal const val ADHERENCE_SUMMARY_NEEDED_HEIGHT = 82f
+
+        internal fun needsPageBreak(currentY: Float, neededHeight: Float): Boolean =
+            currentY + neededHeight > PAGE_BREAK_LIMIT_Y
+    }
+
     internal fun isEntryMissed(
         entry: ScheduleEntry,
         evalNow: LocalDateTime,
@@ -251,7 +259,7 @@ class PdfReportGenerator(private val context: Context) {
 
         // Guard: Support re-rendering table headers on page breaks to maintain column labels on multi-page reports (#BUG-PDF-MULTI-PAGE-HEADERS)
         fun checkPageBreak(neededHeight: Float, onNewPage: (() -> Unit)? = null) {
-            if (y + neededHeight > 780f) {
+            if (needsPageBreak(y, neededHeight)) {
                 drawFooter(canvas, pageNumber)
                 pdfDocument.finishPage(page)
                 pageNumber++
@@ -320,6 +328,8 @@ class PdfReportGenerator(private val context: Context) {
 
         val adherence = calculateAdherence(schedules, evalNow, evalToday, missedAfterHours)
 
+        // Guard: Check page break for full summary section (header + 46f card + padding) so long allergy/condition blocks never draw over the page footer
+        checkPageBreak(ADHERENCE_SUMMARY_NEEDED_HEIGHT)
         canvas.drawText("Adherence & Analytics Summary", 40f, y, headerPaint)
         y += 16f
 

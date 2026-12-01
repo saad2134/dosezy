@@ -288,5 +288,42 @@ class MedicineRepositoryAlarmLifecycleTest {
         repository.deleteMedicinePermanently(med)
         coVerify(exactly = 2) { scheduleRepository.resyncDueCohortNotificationsForSlots("user_cohort", listOf(dueSlot), context) }
     }
+
+    @Test
+    fun updateMedicine_tomorrow_scopesCancelFromTomorrowAndPreservesToday() = runBlocking {
+        val medicineDao = mockk<MedicineDao>(relaxed = true)
+        val scheduleDao = mockk<ScheduleDao>(relaxed = true)
+        val database = createMockDatabase(medicineDao, scheduleDao)
+        val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
+        val context = mockk<Context>(relaxed = true)
+
+        val medId = "med_tomorrow_scope"
+        val userId = "user_tomorrow_scope"
+        val oldMed = Medicine(
+            medicineId = medId,
+            userId = userId,
+            medicationName = "Metformin",
+            dosage = 500.0,
+            dosageUnit = com.example.dosezy.data.model.DosageUnit.MG,
+            frequency = Frequency(pattern = FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            startDate = LocalDate.now(),
+            timesPerDay = 1
+        )
+        val updatedMed = oldMed.copy(scheduledTimes = listOf(LocalTime.of(9, 0)))
+        coEvery { medicineDao.getMedicineByIdDirect(medId) } returns oldMed
+
+        val repository = MedicineRepository(database, scheduleRepository, context)
+        repository.updateMedicineWithAlarms(updatedMed, context, ScheduleEffectiveDate.TOMORROW)
+
+        val expectedTomorrowStart = LocalDate.now().plusDays(1).atStartOfDay()
+        coVerify(exactly = 1) {
+            scheduleRepository.cancelAlarmsForMedicine(medId, context, expectedTomorrowStart)
+        }
+        // 2-arg full cancelAlarmsForMedicine must NOT be invoked when TOMORROW is chosen
+        coVerify(exactly = 0) {
+            scheduleRepository.cancelAlarmsForMedicine(medId, context)
+        }
+    }
 }
 

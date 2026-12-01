@@ -1038,4 +1038,27 @@ Deseja continuar?</string>
     <string name="form_error_interval_days">O intervalo deve ser de pelo menos 1 dia</string>
     <string name="form_error_cycle_days">Insira dias ativos (&gt; 0) e dias de pausa (&gt;= 0) válidos</string>
     <string name="edit_med_not_found">Medicamento não encontrado ou excluído</string>
+
+    <!-- Localized UI Labels & Fallbacks (Deep-Dive Audit Fixes) -->
+    <string name="dose_note_tag_with_food">🍽️ Com alimentos</string>
+    <string name="dose_note_tag_empty_stomach">⚡ Estômago vazio</string>
+    <string name="dose_note_tag_mild_nausea">🤢 Náusea leve</string>
+    <string name="dose_note_tag_headache">🤕 Dor de cabeça</string>
+    <string name="dose_note_tag_normal">✨ Normal</string>
+    <string name="prn_min_interval_badge">⏱️ Intervalo mín. %1$dh</string>
+    <string name="unknown_medicine">Medicamento desconhecido</string>
+    <string name="unknown_dosage">Dosagem desconhecida</string>
+    <string name="image_picker_error_load_gallery">Falha ao carregar imagem da galeria</string>
+    <string name="image_picker_error_save_captured">Falha ao salvar imagem capturada</string>
+    <string name="image_picker_error_camera_failed">Falha na captura da câmera</string>
+    <string name="image_picker_error_temp_file">Não foi possível criar arquivo temporário para a câmera</string>
+    <string name="image_picker_error_open_camera">Não foi possível abrir a câmera</string>
+    <string name="image_picker_error_access_camera">Não foi possível acessar a câmera</string>
+    <string name="image_picker_error_open_gallery">Não foi possível abrir a galeria</string>
+    <string name="cd_profile_picture">Foto do perfil</string>
+    <string name="cd_add_profile_picture">Adicionar foto do perfil</string>
+    <string name="cd_change_profile_picture">Alterar foto do perfil</string>
+    <string name="cd_medicine_image">Imagem do medicamento</string>
+    <string name="cd_success">Sucesso</string>
+    <string name="cd_error">Erro</string>
 </resources>

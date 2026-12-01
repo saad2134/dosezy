@@ -38,7 +38,7 @@ class DosezyWidgetService : RemoteViewsService() {
 class DosezyRemoteViewsFactory(
     private val context: Context,
     private val appWidgetId: Int,
-    private var isDark: Boolean = false
+    isDark: Boolean = false
 ) : RemoteViewsService.RemoteViewsFactory {
 
     data class WidgetItem(
@@ -49,17 +49,23 @@ class DosezyRemoteViewsFactory(
         val userId: String
     )
 
-    // Guard: Maintain items via volatile reference and atomic list assignment to prevent ConcurrentModificationException or IndexOutOfBoundsException during concurrent binder reads (#BUG-WIDGET-FACTORY-CONCURRENCY)
+    private data class WidgetSnapshot(
+        val isDark: Boolean,
+        val items: List<WidgetItem>
+    )
+
+    // Guard: Encapsulate isDark and items into one volatile snapshot swapped atomically so binder reads never mismatch theme against list rows
     @Volatile
-    private var items: List<WidgetItem> = emptyList()
+    private var snapshot: WidgetSnapshot = WidgetSnapshot(isDark = isDark, items = emptyList())
 
     override fun onCreate() {}
 
     override fun onDataSetChanged() {
         val newItems = mutableListOf<WidgetItem>()
+        var nextIsDark = snapshot.isDark
         try {
             val targetUserId = DosezyWidgetPrefs.getWidgetProfile(context, appWidgetId)
-            isDark = DosezyAppWidgetProvider.isWidgetDark(context, targetUserId)
+            nextIsDark = DosezyAppWidgetProvider.isWidgetDark(context, targetUserId)
             kotlinx.coroutines.runBlocking {
                 kotlinx.coroutines.withTimeoutOrNull(2500L) {
                     val db = DosezyDatabase.getInstance(context)
@@ -71,7 +77,7 @@ class DosezyRemoteViewsFactory(
                     } ?: return@withTimeoutOrNull
 
                 // Guard: Use user's selected locale and DateTimeFormatter directly to prevent timezone drift and incorrect language formatting on home widget
-                val targetLocale = LocaleHelper.getLocale(user.language)
+                val targetLocale = LocaleHelper.getLocale(user.language, context)
                 val is24Hour = user.timeFormat == TimeFormat.HOUR_24
                 val timePattern = if (is24Hour) "HH:mm" else "h:mm a"
                 val userTimeFormatter = DateTimeFormatter.ofPattern(timePattern, targetLocale)
@@ -154,21 +160,21 @@ class DosezyRemoteViewsFactory(
         } catch (e: Exception) {
             e.printStackTrace()
         }
-        items = newItems
+        snapshot = WidgetSnapshot(isDark = nextIsDark, items = newItems)
     }
 
     override fun onDestroy() {
-        items = emptyList()
+        snapshot = WidgetSnapshot(isDark = snapshot.isDark, items = emptyList())
     }
 
-    override fun getCount(): Int = items.size
+    override fun getCount(): Int = snapshot.items.size
 
     override fun getViewAt(position: Int): RemoteViews? {
-        val currentItems = items
-        if (position !in currentItems.indices) return null
-        val item = currentItems[position]
+        val currentSnapshot = snapshot
+        if (position !in currentSnapshot.items.indices) return null
+        val item = currentSnapshot.items[position]
 
-        val layoutId = if (isDark) R.layout.widget_medicine_item_dark else R.layout.widget_medicine_item_light
+        val layoutId = if (currentSnapshot.isDark) R.layout.widget_medicine_item_dark else R.layout.widget_medicine_item_light
         val views = RemoteViews(context.packageName, layoutId)
         views.setTextViewText(R.id.widget_item_time, item.timeLabel)
         views.setTextViewText(R.id.widget_item_name, item.medName)
@@ -191,7 +197,7 @@ class DosezyRemoteViewsFactory(
 
     override fun getViewTypeCount(): Int = 2
 
-    override fun getItemId(position: Int): Long = (position + if (isDark) 10000 else 0).toLong()
+    override fun getItemId(position: Int): Long = (position + if (snapshot.isDark) 10000 else 0).toLong()
 
     override fun hasStableIds(): Boolean = false
 }

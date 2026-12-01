@@ -74,17 +74,31 @@ class AlarmActivity : ComponentActivity() {
     private val isKeyguardLockedState = mutableStateOf(false)
     // Guard: Defer API 24-25 unlock actions until OS keyguard is actually dismissed (#BUG-KEYGUARD-API24)
     private var pendingUnlockAction: (() -> Unit)? = null
+    private var awaitingLegacyUnlock: Boolean = false
+    private var legacyUnlockFocusLost: Boolean = false
 
     private fun checkKeyguardState() {
         val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         val locked = keyguardManager?.isKeyguardLocked == true
         isKeyguardLockedState.value = locked
         if (!locked) {
+            awaitingLegacyUnlock = false
+            legacyUnlockFocusLost = false
             pendingUnlockAction?.let { action ->
                 pendingUnlockAction = null
                 action.invoke()
             }
+        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && awaitingLegacyUnlock && legacyUnlockFocusLost) {
+            // Guard: API 24-25 unlock prompt was cancelled while still locked; clear deferred action and restore lockscreen flags
+            cancelLegacyUnlockPrompt()
         }
+    }
+
+    private fun cancelLegacyUnlockPrompt() {
+        pendingUnlockAction = null
+        awaitingLegacyUnlock = false
+        legacyUnlockFocusLost = false
+        setupWindowFlags()
     }
 
     fun requestDeviceUnlock(onSuccess: (() -> Unit)? = null) {
@@ -116,6 +130,8 @@ class AlarmActivity : ComponentActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
             if (keyguardManager?.isKeyguardLocked == true) {
                 pendingUnlockAction = onSuccess
+                awaitingLegacyUnlock = true
+                legacyUnlockFocusLost = false
                 @Suppress("DEPRECATION")
                 window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
             } else {
@@ -128,12 +144,15 @@ class AlarmActivity : ComponentActivity() {
     override fun applyOverrideConfiguration(overrideConfiguration: Configuration?) {
         if (overrideConfiguration != null) {
             val savedLanguage = LocaleHelper.getSavedLanguage(this)
-            val targetLocale = LocaleHelper.getLocale(savedLanguage)
-            overrideConfiguration.setLocale(targetLocale)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                overrideConfiguration.setLocales(LocaleList(targetLocale))
+            // Guard: Skip overriding configuration for Language.SYSTEM so Android 13+ system configuration passes through untouched
+            if (savedLanguage != com.example.dosezy.data.model.Language.SYSTEM) {
+                val targetLocale = LocaleHelper.getLocale(savedLanguage, this)
+                overrideConfiguration.setLocale(targetLocale)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    overrideConfiguration.setLocales(LocaleList(targetLocale))
+                }
+                overrideConfiguration.setLayoutDirection(targetLocale)
             }
-            overrideConfiguration.setLayoutDirection(targetLocale)
         }
         super.applyOverrideConfiguration(overrideConfiguration)
     }
@@ -185,8 +204,21 @@ class AlarmActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && awaitingLegacyUnlock) {
+            legacyUnlockFocusLost = true
+        }
         if (hasFocus) {
             checkKeyguardState()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && awaitingLegacyUnlock) {
+            val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            if (keyguardManager?.isKeyguardLocked == true) {
+                cancelLegacyUnlockPrompt()
+            }
         }
     }
 
@@ -246,7 +278,7 @@ class AlarmActivity : ComponentActivity() {
             }
 
             val currentLang = user?.language ?: LocaleHelper.getSavedLanguage(context)
-            val currentLocale = LocaleHelper.getLocale(currentLang)
+            val currentLocale = LocaleHelper.getLocale(currentLang, context)
             val isRtl = currentLocale.language == "ar"
             val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
@@ -375,6 +407,7 @@ class AlarmActivity : ComponentActivity() {
     }
 
     fun stopAlarm() {
+        runCatching { alarmViewModel.cancelPendingPlayback() }
         AlarmAudioPlayer.stop()
     }
 

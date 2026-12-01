@@ -1059,5 +1059,48 @@ class UserViewModelProfileAlarmTest {
         assertTrue("First rapid toggle must be preserved", saved.timelineModeEnabled)
         assertTrue("Second rapid toggle must also be persisted", saved.slotRollupEnabled)
     }
+
+    @Test
+    fun addUser_whenInsertThrows_invokesOnErrorCallbackAndUnlocksState() = runTest(testDispatcher) {
+        val failingUserRepo = io.mockk.spyk(userRepository)
+        io.mockk.coEvery { failingUserRepo.insertUser(any()) } throws RuntimeException("Disk full")
+        val vm = UserViewModel(failingUserRepo, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        advanceUntilIdle()
+
+        var errorCalled = false
+        var completeCalled = false
+        vm.addUser(
+            user = testUser.copy(userId = "user_err_1"),
+            onComplete = { completeCalled = true },
+            onError = { errorCalled = true }
+        )
+        awaitCondition { errorCalled }
+        advanceUntilIdle()
+
+        assertTrue("onError must fire when insertUser throws", errorCalled)
+        assertFalse("onComplete must not fire on DB write error", completeCalled)
+        assertFalse("isLoading must be cleared after error", vm.isLoading.value)
+    }
+
+    @Test
+    fun updateUser_afterConcurrentSwitch_preservesPersistedIsCurrentUserFlag() = runTest(testDispatcher) {
+        userRepository.insertUser(testUser.copy(isCurrentUser = true))
+        userRepository.insertUser(secondUser.copy(isCurrentUser = false))
+        val vm = UserViewModel(userRepository, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        awaitCondition { vm.currentUser.value?.userId == testUser.userId }
+
+        val staleSnapshotOfUserA = testUser.copy(isCurrentUser = true)
+        vm.setCurrentUser(secondUser)
+        vm.updateUser(staleSnapshotOfUserA.copy(fullName = "Renamed A"))
+        awaitCondition {
+            userRepository.getUserByIdSync(testUser.userId)?.fullName == "Renamed A"
+        }
+        advanceUntilIdle()
+
+        val freshA = userRepository.getUserByIdSync(testUser.userId)!!
+        val freshB = userRepository.getUserByIdSync(secondUser.userId)!!
+        assertFalse("Stale snapshot must not revert isCurrentUser = false in SQLite", freshA.isCurrentUser)
+        assertTrue("Newly switched active profile must stay isCurrentUser = true", freshB.isCurrentUser)
+    }
 }
 

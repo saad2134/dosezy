@@ -117,7 +117,7 @@ object DosageFormatUtils {
             DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> {
                 context.getString(R.string.unit_units)
             }
-            else -> unit.getLocalizedName(context)
+            else -> unit.getLocalizedName(context, isPlural = quantity > 1.0)
         }
     }
 
@@ -137,7 +137,7 @@ object DosageFormatUtils {
             DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> {
                 stringResource(R.string.unit_units)
             }
-            else -> unit.getLocalizedName()
+            else -> unit.getLocalizedName(isPlural = quantity > 1.0)
         }
     }
 
@@ -155,7 +155,7 @@ object DosageFormatUtils {
             DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> {
                 context.getString(R.string.unit_units)
             }
-            else -> unit.getLocalizedName(context)
+            else -> unit.getLocalizedName(context, isPlural = quantity > 1)
         }
     }
 
@@ -174,7 +174,7 @@ object DosageFormatUtils {
             DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> {
                 stringResource(R.string.unit_units)
             }
-            else -> unit.getLocalizedName()
+            else -> unit.getLocalizedName(isPlural = quantity > 1)
         }
     }
 

@@ -143,4 +143,33 @@ class UserPreferencesDataStoreTest {
         val systemLocale = com.example.dosezy.utils.LocaleHelper.getLocale(com.example.dosezy.data.model.Language.SYSTEM, context)
         assertNotNull(systemLocale)
     }
+
+    @Test
+    fun testLegacyMigrationOnce_preservesSynchronousAppPrefsMirrorsAcrossReads() = runBlocking {
+        try {
+            dataStore.setTheme("dark")
+            dataStore.setLanguage("FRENCH")
+            dataStore.setBatteryPromptDismissedAt(123456789L)
+            dataStore.setOverlayPromptDismissed(true)
+
+            // Fresh UserPreferencesDataStore wrapper simulating new reader initialization
+            val secondReader = UserPreferencesDataStore(context)
+            assertEquals("dark", secondReader.themeFlow.first())
+            assertEquals("FRENCH", secondReader.languageFlow.first())
+
+            // Synchronous mirrors in app_prefs must remain intact for MainActivity, LocaleHelper, and widgets
+            val sp = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+            assertEquals("dark", sp.getString("theme", null))
+            assertEquals("FRENCH", sp.getString("selected_language", null))
+            assertEquals(123456789L, sp.getLong("battery_prompt_dismissed_at", 0L))
+            assertTrue(sp.getBoolean("overlay_prompt_dismissed", false))
+        } finally {
+            // Reset shared DataStore singleton defaults so JUnit method ordering never flakes testDefaultPreferences
+            dataStore.setTheme("system")
+            dataStore.setLanguage("SYSTEM")
+            dataStore.setBatteryPromptDismissed(false)
+            dataStore.setBatteryPromptDismissedAt(0L)
+            dataStore.setOverlayPromptDismissed(false)
+        }
+    }
 }

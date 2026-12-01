@@ -6,6 +6,7 @@
 package com.example.dosezy.data.preferences
 
 import android.content.Context
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.Preferences
@@ -23,15 +24,34 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private val KEY_LEGACY_PREFS_MIGRATED = booleanPreferencesKey("legacy_prefs_migrated")
+
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
     name = "dosezy_preferences",
     produceMigrations = { context ->
+        val legacyDelegate = SharedPreferencesMigration(
+            context = context,
+            sharedPreferencesName = "app_prefs",
+            keysToMigrate = setOf("theme", "selected_language", "timeline_mode_enabled", "thicker_calendar_day_highlight", "slide_actions_enabled", "battery_prompt_dismissed", "overlay_prompt_dismissed", "battery_prompt_dismissed_at")
+        )
         listOf(
-            SharedPreferencesMigration(
-                context = context,
-                sharedPreferencesName = "app_prefs",
-                keysToMigrate = setOf("theme", "selected_language", "timeline_mode_enabled", "thicker_calendar_day_highlight", "slide_actions_enabled", "battery_prompt_dismissed", "overlay_prompt_dismissed", "battery_prompt_dismissed_at")
-            )
+            // Guard: Run legacy migration once without cleanUp() so synchronous mirrors in app_prefs (theme, locale, cooldowns) are never wiped on process restart
+            object : DataMigration<Preferences> {
+                override suspend fun shouldMigrate(currentData: Preferences): Boolean {
+                    if (currentData[KEY_LEGACY_PREFS_MIGRATED] == true) return false
+                    return legacyDelegate.shouldMigrate(currentData)
+                }
+
+                override suspend fun migrate(currentData: Preferences): Preferences {
+                    val migrated = legacyDelegate.migrate(currentData).toMutablePreferences()
+                    migrated[KEY_LEGACY_PREFS_MIGRATED] = true
+                    return migrated.toPreferences()
+                }
+
+                override suspend fun cleanUp() {
+                    // Intentionally keep app_prefs mirrors intact for MainActivity, LocaleHelper, and widgets
+                }
+            }
         )
     }
 )

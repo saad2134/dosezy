@@ -47,7 +47,7 @@ fun ProgressDot(active: Boolean) {
         modifier = Modifier
             .height(12.dp)
             .width(if (active) 32.dp else 12.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(4.dp))
             .background(
                 if (active) LightBlue40
                 else Color.Gray.copy(alpha = 0.3f)

@@ -563,5 +563,27 @@ class AdherenceAndAnalyticsTest {
             kotlinx.coroutines.Dispatchers.resetMain()
         }
     }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun analyticsViewModel_keepsIsLoadingTrueBeforeUsersFlowEmits_noPrematureEmptyFlash() = kotlinx.coroutines.test.runTest {
+        val testDispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)
+        kotlinx.coroutines.Dispatchers.setMain(testDispatcher)
+        try {
+            val userRepo = io.mockk.mockk<com.example.dosezy.data.repository.UserRepository>()
+            val scheduleRepo = io.mockk.mockk<com.example.dosezy.data.repository.ScheduleRepository>()
+            val usersFlow = kotlinx.coroutines.flow.MutableSharedFlow<List<com.example.dosezy.data.model.User>>()
+            io.mockk.every { userRepo.getAllUsers() } returns usersFlow
+
+            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo)
+            testScheduler.advanceTimeBy(50L)
+
+            val initialState = vm.uiState.value
+            assertTrue("isLoading must remain true before Room emits initial users", initialState.isLoading)
+            org.junit.Assert.assertFalse("isEmpty must stay false before Room emits initial users", initialState.isEmpty)
+        } finally {
+            kotlinx.coroutines.Dispatchers.resetMain()
+        }
+    }
 }
 

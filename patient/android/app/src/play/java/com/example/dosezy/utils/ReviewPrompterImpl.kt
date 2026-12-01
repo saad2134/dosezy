@@ -23,30 +23,36 @@ import com.google.android.play.core.review.ReviewManagerFactory
 class ReviewPrompterImpl(private val context: Context) : ReviewPrompter {
 
     override fun maybePromptReview(activity: Activity, triggerReason: String) {
+        val appContext = context.applicationContext
         // Guard: Check engagement threshold and cooldown before requesting review to avoid exceeding Google Play quota or annoying users
-        if (!ReviewPreferences.isEligibleForPrompt(context)) return
+        if (!ReviewPreferences.isEligibleForPrompt(appContext)) return
 
         val manager = try {
-            ReviewManagerFactory.create(context)
+            // Guard: Pass applicationContext to Play Core ReviewManagerFactory so IPC service connections never leak Activity instances
+            ReviewManagerFactory.create(appContext)
         } catch (e: Exception) {
             // Guard: Fall back to direct marketplace intent if ReviewManagerFactory initialization fails on non-GMS devices
-            ReviewPreferences.recordPromptShown(context)
-            launchStoreFallback(activity)
+            ReviewPreferences.recordPromptShown(appContext)
+            if (!activity.isFinishing && !activity.isDestroyed) {
+                launchStoreFallback(activity)
+            }
             return
         }
 
         val request = manager.requestReviewFlow()
         request.addOnCompleteListener { task ->
+            // Guard: Do not launch dialog or store fallback if Activity closed or destroyed while requestReviewFlow was in flight
+            if (activity.isFinishing || activity.isDestroyed) return@addOnCompleteListener
             if (task.isSuccessful) {
                 val reviewInfo = task.result
                 val flow = manager.launchReviewFlow(activity, reviewInfo)
                 flow.addOnCompleteListener {
                     // Guard: Google Play in-app review flow completes regardless of whether the user rated or dismissed
-                    ReviewPreferences.recordPromptShown(context)
+                    ReviewPreferences.recordPromptShown(appContext)
                 }
             } else {
                 // Guard: If In-App Review API fails (e.g. non-GMS device, Samsung Galaxy Store, or Huawei), route to appropriate marketplace
-                ReviewPreferences.recordPromptShown(context)
+                ReviewPreferences.recordPromptShown(appContext)
                 launchStoreFallback(activity)
             }
         }

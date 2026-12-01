@@ -1055,4 +1055,27 @@
     <string name="form_error_interval_days">अंतराल कम से कम 1 दिन होना चाहिए</string>
     <string name="form_error_cycle_days">मान्य सक्रिय दिन (&gt; 0) और विश्राम दिन (&gt;= 0) दर्ज करें</string>
     <string name="edit_med_not_found">दवा नहीं मिली या हटा दी गई थी</string>
+
+    <!-- Localized UI Labels & Fallbacks (Deep-Dive Audit Fixes) -->
+    <string name="dose_note_tag_with_food">🍽️ भोजन के साथ</string>
+    <string name="dose_note_tag_empty_stomach">⚡ खाली पेट</string>
+    <string name="dose_note_tag_mild_nausea">🤢 हल्की मतली</string>
+    <string name="dose_note_tag_headache">🤕 सिरदर्द</string>
+    <string name="dose_note_tag_normal">✨ सामान्य</string>
+    <string name="prn_min_interval_badge">⏱️ न्यूनतम %1$d घंटे का अंतराल</string>
+    <string name="unknown_medicine">अज्ञात दवा</string>
+    <string name="unknown_dosage">अज्ञात खुराक</string>
+    <string name="image_picker_error_load_gallery">गैलरी से छवि लोड करने में विफल</string>
+    <string name="image_picker_error_save_captured">कैप्चर की गई छवि सहेजने में विफल</string>
+    <string name="image_picker_error_camera_failed">कैमरा कैप्चर विफल रहा</string>
+    <string name="image_picker_error_temp_file">कैमरे के लिए अस्थायी फ़ाइल नहीं बन सकी</string>
+    <string name="image_picker_error_open_camera">कैमरा नहीं खुल सका</string>
+    <string name="image_picker_error_access_camera">कैमरे तक पहुँच नहीं हो सकी</string>
+    <string name="image_picker_error_open_gallery">गैलरी नहीं खुल सकी</string>
+    <string name="cd_profile_picture">प्रोफ़ाइल फ़ोटो</string>
+    <string name="cd_add_profile_picture">प्रोफ़ाइल फ़ोटो जोड़ें</string>
+    <string name="cd_change_profile_picture">प्रोफ़ाइल फ़ोटो बदलें</string>
+    <string name="cd_medicine_image">दवा की छवि</string>
+    <string name="cd_success">सफल</string>
+    <string name="cd_error">त्रुटि</string>
 </resources>

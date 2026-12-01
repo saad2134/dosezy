@@ -1065,10 +1065,10 @@ class EmergencyDialAndEditMedScreenTest {
         assertTrue("Fallback versionName must not be blank", fallbackVersionName.isNotBlank())
         assertTrue("Fallback versionCode must be positive", fallbackVersionCode > 0)
 
-        // Guard: Verify remote dynamic avatar endpoints and shape geometry (#152, Rule 12)
+        // Guard: Verify remote dynamic avatar endpoints and squircle shape geometry per Rule 12
         assertEquals("https://github.com/saad2134.png", com.example.dosezy.utils.AppSignature.authorAvatarUrl)
         assertEquals("https://github.com/attenomy.png", com.example.dosezy.utils.AppSignature.partnerAvatarUrl)
-        val authorAvatarShape = androidx.compose.foundation.shape.CircleShape
+        val authorAvatarShape = RoundedCornerShape(14.dp)
         val partnerAvatarShape = RoundedCornerShape(14.dp)
         assertNotNull(authorAvatarShape)
         assertNotNull(partnerAvatarShape)

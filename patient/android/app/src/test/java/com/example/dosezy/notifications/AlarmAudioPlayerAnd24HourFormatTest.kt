@@ -407,5 +407,35 @@ class AlarmAudioPlayerAnd24HourFormatTest {
             assertNull("audioFocusRequest must be null after stop()", reqField.get(AlarmAudioPlayer))
         }
     }
+
+    @Test
+    fun alarmAudioPlayer_timedAutoSilence_stopsAudioWithoutFinishingAlarmActivity() {
+        val controller = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java)
+        val activity = controller.get()
+        val instanceField = AlarmActivity::class.java.getDeclaredField("activeInstance")
+        instanceField.isAccessible = true
+        instanceField.set(null, java.lang.ref.WeakReference(activity))
+
+        val mpField = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer")
+        mpField.isAccessible = true
+        val mockPlayer = mockk<MediaPlayer>(relaxed = true)
+        every { mockPlayer.isPlaying } returns true
+        mpField.set(AlarmAudioPlayer, mockPlayer)
+
+        try {
+            // Re-entrant play with 1s autoSilenceSeconds schedules the auto-silence coroutine cleanly on Dispatchers.Main
+            AlarmAudioPlayer.play(context, com.example.dosezy.data.model.AlarmSound.SYSTEM_DEFAULT, autoSilenceSeconds = 1)
+            assertFalse("AlarmActivity must not finish immediately on play", activity.isFinishing)
+
+            // Advance Robolectric main looper past the 1s delay so Dispatchers.Main auto-silence coroutine executes deterministically
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(1100L, java.util.concurrent.TimeUnit.MILLISECONDS)
+            assertFalse("Audio must silence after 1 second", AlarmAudioPlayer.isPlaying())
+            assertFalse("Auto-silence must keep AlarmActivity open for user dose confirmation", activity.isFinishing)
+        } finally {
+            AlarmAudioPlayer.stop()
+            instanceField.set(null, null)
+            activity.finish()
+        }
+    }
 }
 
