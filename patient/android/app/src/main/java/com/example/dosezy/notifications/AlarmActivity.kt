@@ -68,12 +68,23 @@ class AlarmActivity : ComponentActivity() {
     private val activeScheduledTimeState = mutableStateOf("")
     private val activeSnoozeMinutesState = mutableStateOf(10)
     private val activeUserIdState = mutableStateOf<String?>(null)
+    // Guard: Keep re-alert flag in Compose state so onNewIntent updates the warning badge even when entry IDs are identical
+    private val isIntakeReAlertState = mutableStateOf(false)
 
     private val isKeyguardLockedState = mutableStateOf(false)
+    // Guard: Defer API 24-25 unlock actions until OS keyguard is actually dismissed (#BUG-KEYGUARD-API24)
+    private var pendingUnlockAction: (() -> Unit)? = null
 
     private fun checkKeyguardState() {
         val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        isKeyguardLockedState.value = keyguardManager?.isKeyguardLocked == true
+        val locked = keyguardManager?.isKeyguardLocked == true
+        isKeyguardLockedState.value = locked
+        if (!locked) {
+            pendingUnlockAction?.let { action ->
+                pendingUnlockAction = null
+                action.invoke()
+            }
+        }
     }
 
     fun requestDeviceUnlock(onSuccess: (() -> Unit)? = null) {
@@ -100,11 +111,17 @@ class AlarmActivity : ComponentActivity() {
                 onSuccess?.invoke()
             }
         } else {
-            // Guard: Android 7.0/7.1 (API 24/25) lacks requestDismissKeyguard; apply FLAG_DISMISS_KEYGUARD and update state directly (#BUG-KEYGUARD-API24)
+            // Guard: On Android 7.0/7.1 (API 24-25), only invoke callback immediately if keyguard is unlocked; otherwise defer until onResume/onWindowFocusChanged verifies unlock
             @Suppress("DEPRECATION")
             window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
-            isKeyguardLockedState.value = false
-            onSuccess?.invoke()
+            if (keyguardManager?.isKeyguardLocked == true) {
+                pendingUnlockAction = onSuccess
+                @Suppress("DEPRECATION")
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+            } else {
+                isKeyguardLockedState.value = false
+                onSuccess?.invoke()
+            }
         }
     }
 
@@ -142,6 +159,8 @@ class AlarmActivity : ComponentActivity() {
         val targetIds = if (isSameUser) {
             (activeEntryIdsState.value + incomingIds).distinct()
         } else {
+            // Guard: Immediately clear prior user state when cross-profile alarm arrives so PHI lockscreen mask stays active until new profile loads
+            alarmViewModel.resetForIncomingUser()
             incomingIds
         }
 
@@ -149,6 +168,7 @@ class AlarmActivity : ComponentActivity() {
         activeMedicineNameState.value = newMedName
         activeScheduledTimeState.value = newSchedTime
         activeSnoozeMinutesState.value = newSnoozeMinutes
+        isIntakeReAlertState.value = intent.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_INTAKE_REALERT, false)
         if (newUserId != null) {
             activeUserIdState.value = newUserId
         }
@@ -195,6 +215,7 @@ class AlarmActivity : ComponentActivity() {
         activeScheduledTimeState.value = initialScheduledTime
         activeSnoozeMinutesState.value = initialSnoozeMinutes
         activeUserIdState.value = initialUserId
+        isIntakeReAlertState.value = intent.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_INTAKE_REALERT, false)
 
         // Start playback and load medication cohort via ViewModel
         alarmViewModel.startPlaybackIfNeeded(entryId)
@@ -232,8 +253,10 @@ class AlarmActivity : ComponentActivity() {
             val localizedContext = remember(currentLang) {
                 LocaleHelper.updateContextLocale(context, currentLang)
             }
-            val localizedConfig = remember(currentLang) {
-                val config = Configuration(context.resources.configuration)
+            // Guard: Key on LocalConfiguration.current so orientation/resize changes propagate screenWidthDp to DosezyTheme (#BUG-CONFIG-FREEZE)
+            val baseConfig = LocalConfiguration.current
+            val localizedConfig = remember(currentLang, baseConfig) {
+                val config = Configuration(baseConfig)
                 config.setLocale(currentLocale)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     config.setLocales(LocaleList(currentLocale))
@@ -246,6 +269,7 @@ class AlarmActivity : ComponentActivity() {
             val currentMedName by activeMedicineNameState
             val currentSchedTime by activeScheduledTimeState
             val currentSnoozeMinutes by activeSnoozeMinutesState
+            val currentIsIntakeReAlert by isIntakeReAlertState
 
             val dismissAction: () -> Unit = {
                 val allTargetIds = (currentEntryIds + uiState.medicinesList.map { it.first.entryId }).filter { it.isNotEmpty() }.distinct()
@@ -262,31 +286,16 @@ class AlarmActivity : ComponentActivity() {
             }
 
             val executeTakeAction: () -> Unit = {
-                // Guard: Silence alarm audio immediately upon take confirmation so audio never screams while async database operations run (#BUG-ALARM-SCREAMING-LOCKSCREEN)
+                // Guard: Silence alarm audio immediately upon take confirmation and resolve IntakeSafeguard via ViewModel so rapid taps before loadCohort cannot bypass ADHD safeguard (#BUG-ALARM-SCREAMING-LOCKSCREEN)
                 stopAlarm()
-                val isIntakeReAlert = intent?.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_INTAKE_REALERT, false) ?: false
-                // Guard: Ensure cohort medication entry IDs are scoped strictly to active user's medicines list to prevent multi-profile contamination (#115, #BUG-ALARM-ISOLATE)
                 val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
-                if (user?.intakeSafeguardEnabled == true && !isIntakeReAlert) {
-                    // Guard: Start intake countdown timer for ADHD support on alarm dismissal (#104, #BUG-SAFEGUARD-COHORT-NAMES)
-                    val medNames = uiState.medicinesList.map { it.second.medicationName }.ifEmpty { listOf(currentMedName) }
-                    val compositeMedName = if (medNames.size > 1) medNames.joinToString(", ") else currentMedName
-                    IntakeSafeguardManager.startCountdown(
-                        context = applicationContext,
-                        entryId = allTargetIds.firstOrNull() ?: "",
-                        entryIds = allTargetIds,
-                        medicineName = compositeMedName,
-                        medicineNames = medNames,
-                        scheduledTime = currentSchedTime,
-                        durationSeconds = user.intakeCountdownSeconds,
-                        userId = user.userId
-                    )
-                    dismissAction()
-                } else {
-                    alarmViewModel.takeCohort(allTargetIds) {
-                        dismissAction()
-                    }
-                }
+                alarmViewModel.confirmTakeWithSafeguardOrComplete(
+                    entryIds = allTargetIds,
+                    fallbackMedName = currentMedName,
+                    scheduledTime = currentSchedTime,
+                    isIntakeReAlert = currentIsIntakeReAlert,
+                    onComplete = dismissAction
+                )
             }
 
             val handleTakeAction: () -> Unit = {
@@ -314,7 +323,7 @@ class AlarmActivity : ComponentActivity() {
                         isLoaded = uiState.isLoaded,
                         isDarkTheme = isDark,
                         isDetailsMasked = isDetailsMasked,
-                        isIntakeReAlert = intent?.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_INTAKE_REALERT, false) ?: false,
+                        isIntakeReAlert = currentIsIntakeReAlert,
                         onUnlockRequest = { callback -> requestDeviceUnlock(callback) },
                         onTakeAction = handleTakeAction,
                         // Guard: Support dynamic snooze duration chosen directly on alarm screen (#103)

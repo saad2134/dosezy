@@ -1052,4 +1052,8 @@
     <string name="pref_section_dose_tracking_desc">Formatos de hora, retrasos y protección</string>
     <string name="pref_settings_count">%1$d ajustes</string>
     <string name="pref_setting_count_single">1 ajuste</string>
+    <string name="form_error_interval_hours">Introduce un intervalo válido entre 1 y 24 horas</string>
+    <string name="form_error_interval_days">El intervalo debe ser de al menos 1 día</string>
+    <string name="form_error_cycle_days">Introduce días activos (&gt; 0) y días de descanso (&gt;= 0) válidos</string>
+    <string name="edit_med_not_found">Medicamento no encontrado o eliminado</string>
 </resources>

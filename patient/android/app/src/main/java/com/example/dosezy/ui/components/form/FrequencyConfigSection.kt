@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.getLocalizedName
+import com.example.dosezy.data.model.normalizeArabicDigits
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -161,8 +162,8 @@ fun FrequencyConfigSection(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
-            // Guard: Interval preset chips with squircle corners (None, 4h, 6h, 8h, Custom) (#142)
-            val currentIntervalInt = asNeededIntervalHoursText.toIntOrNull()
+            // Guard: Interval preset chips with squircle corners (None, 4h, 6h, 8h, Custom) and Arabic-Indic normalization (#142)
+            val currentIntervalInt = asNeededIntervalHoursText.normalizeArabicDigits().toIntOrNull()
             val isNone = asNeededIntervalHoursText.isBlank() || currentIntervalInt == 0
             val is4h = currentIntervalInt == 4
             val is6h = currentIntervalInt == 6
@@ -284,8 +285,10 @@ fun FrequencyConfigSection(
             )
 
             // Guard: Preset chips with squircle corners (21/7, 24/4, Custom) (#141)
-            val is21_7 = cycleActiveDaysText == "21" && cycleRestDaysText == "7"
-            val is24_4 = cycleActiveDaysText == "24" && cycleRestDaysText == "4"
+            val cycleActiveInt = cycleActiveDaysText.normalizeArabicDigits().toIntOrNull()
+            val cycleRestInt = cycleRestDaysText.normalizeArabicDigits().toIntOrNull()
+            val is21_7 = cycleActiveInt == 21 && cycleRestInt == 7
+            val is24_4 = cycleActiveInt == 24 && cycleRestInt == 4
             val isCustomCycle = !is21_7 && !is24_4
 
             Row(

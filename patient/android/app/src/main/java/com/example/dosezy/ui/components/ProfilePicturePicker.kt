@@ -83,10 +83,10 @@ fun ProfilePicturePicker(
         onResult = { uri ->
             if (uri != null) {
                 try {
-                    // Guard: Save image draft without deleting active saved picture; clean up prior uncommitted draft in same session
+                    // Guard: Save image draft and clean up prior uncommitted draft in same session (parent updates pic path immediately)
                     val savedPath = saveImageToInternalStorage(context, uri)
                     uncommittedDraftPath?.let { draft ->
-                        if (draft != profilePicPath) deleteOldImage(context, draft)
+                        deleteOldImage(context, draft)
                     }
                     uncommittedDraftPath = savedPath
                     onProfilePictureSelected(savedPath)
@@ -106,10 +106,10 @@ fun ProfilePicturePicker(
             if (success) {
                 tempUri?.let { uri ->
                     try {
-                        // Guard: Save image draft without deleting active saved picture; clean up prior uncommitted draft in same session
+                        // Guard: Save image draft and clean up prior uncommitted draft in same session (parent updates pic path immediately)
                         val savedPath = saveImageToInternalStorage(context, uri)
                         uncommittedDraftPath?.let { draft ->
-                            if (draft != profilePicPath) deleteOldImage(context, draft)
+                            deleteOldImage(context, draft)
                         }
                         uncommittedDraftPath = savedPath
                         onProfilePictureSelected(savedPath)
@@ -456,10 +456,10 @@ fun MedicinePhotoVisualPicker(
         onResult = { uri ->
             if (uri != null) {
                 try {
-                    // Guard: Save image draft without deleting active saved picture; clean up prior uncommitted draft in same session
+                    // Guard: Save image draft and clean up prior uncommitted draft in same session (parent updates imagePath immediately)
                     val savedPath = saveImageToInternalStorage(context, uri)
                     uncommittedDraftPath?.let { draft ->
-                        if (draft != imagePath) deleteOldImage(context, draft)
+                        deleteOldImage(context, draft)
                     }
                     uncommittedDraftPath = savedPath
                     onImageSelected(savedPath)
@@ -478,10 +478,10 @@ fun MedicinePhotoVisualPicker(
             if (success) {
                 tempUri?.let { uri ->
                     try {
-                        // Guard: Save image draft without deleting active saved picture; clean up prior uncommitted draft in same session
+                        // Guard: Save image draft and clean up prior uncommitted draft in same session (parent updates imagePath immediately)
                         val savedPath = saveImageToInternalStorage(context, uri)
                         uncommittedDraftPath?.let { draft ->
-                            if (draft != imagePath) deleteOldImage(context, draft)
+                            deleteOldImage(context, draft)
                         }
                         uncommittedDraftPath = savedPath
                         onImageSelected(savedPath)

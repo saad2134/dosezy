@@ -1567,5 +1567,148 @@ class DatabaseRestoreTransactionAndMigrationTest {
             tempFile.delete()
         }
     }
+
+    @Test
+    fun bug6_parseUserFromJson_preservesContinuousNaggingAndSinglePlayAlarmSentinels() {
+        val json = """
+            {
+                "userId": "usr_sentinel",
+                "fullName": "Sentinel User",
+                "age": 40,
+                "gender": "FEMALE",
+                "contactNumber": "555-0000",
+                "naggingMaxRepeats": 0,
+                "alarmDurationSeconds": -1
+            }
+        """.trimIndent()
+
+        val parsed = backupManager.parseUserFromJson(json)
+        assertEquals("Continuous nagging sentinel (0) must be preserved", 0, parsed.naggingMaxRepeats)
+        assertEquals("Single-play alarm duration sentinel (-1) must be preserved", -1, parsed.alarmDurationSeconds)
+    }
+
+    @Test
+    fun bug40_mergeRestore_preservesDistinctPrnEntriesSharingSameMinute(): Unit = runBlocking {
+        val user = User(
+            userId = "user_prn_merge",
+            fullName = "PRN Merge User",
+            age = 30,
+            gender = Gender.MALE,
+            contactNumber = "+111111",
+            isCurrentUser = true
+        )
+        db.userDao().insertUser(user)
+
+        val med = Medicine(
+            medicineId = "med_prn_merge",
+            userId = user.userId,
+            medicationName = "Albuterol",
+            dosage = 2.0,
+            dosageUnit = DosageUnit.PUFF,
+            timesPerDay = 0,
+            frequency = Frequency(FrequencyPattern.AS_NEEDED),
+            scheduledTimes = emptyList()
+        )
+        db.medicineDao().insertMedicine(med)
+
+        val sameMinute = LocalDateTime.of(2026, 10, 6, 14, 15, 0)
+        val existingPrn = ScheduleEntry(
+            entryId = "PRN_existing_1",
+            userId = user.userId,
+            medicineId = med.medicineId,
+            scheduledDateTime = sameMinute,
+            status = MedicationStatus.TAKEN_ON_TIME,
+            takenAt = sameMinute
+        )
+        db.scheduleDao().insertScheduleEntry(existingPrn)
+
+        val tempDir = File(context.cacheDir, "test_prn_merge_${System.currentTimeMillis()}")
+        val profileFolder = File(tempDir, "profiles/backup_prn_user")
+        profileFolder.mkdirs()
+
+        File(profileFolder, "profile.json").writeText(testGson.toJson(user.copy(userId = "backup_prn_user")))
+        val backupMed = med.copy(userId = "backup_prn_user")
+        File(profileFolder, "medicines.json").writeText(testGson.toJson(listOf(backupMed)))
+        val backupPrn = ScheduleEntry(
+            entryId = "PRN_backup_2",
+            userId = "backup_prn_user",
+            medicineId = med.medicineId,
+            scheduledDateTime = sameMinute,
+            status = MedicationStatus.TAKEN_ON_TIME,
+            takenAt = sameMinute.plusSeconds(20)
+        )
+        File(profileFolder, "schedules.json").writeText(testGson.toJson(listOf(backupPrn)))
+
+        val decision = ProfileImportDecision(
+            summary = ImportableProfileSummary(
+                originalUserId = "backup_prn_user",
+                name = user.fullName,
+                age = user.age,
+                gender = user.gender.name,
+                medicineCount = 1,
+                scheduleCount = 1,
+                avatarTempPath = null,
+                isConflict = true,
+                existingLocalUserId = user.userId,
+                profileFolder = profileFolder
+            ),
+            isSelected = true,
+            conflictStrategy = ConflictStrategy.MERGE
+        )
+
+        val result = backupManager.executeSelectiveRestore(tempDir, listOf(decision))
+        assertTrue("MERGE restore must succeed", result.success)
+
+        val prnEntries = db.scheduleDao().getAllScheduleEntries(user.userId).filter { it.entryId.startsWith("PRN_") }
+        assertEquals("MERGE must preserve distinct PRN entries sharing the same minute", 2, prnEntries.size)
+        tempDir.deleteRecursively()
+    }
+
+    @Test
+    fun bug27_overwriteRestore_preservesLocalAvatarWhenTxRollsBack(): Unit = runBlocking {
+        val oldAvatar = File(context.filesDir, "avatar_old_tx.jpg").apply { writeText("old_avatar_bytes") }
+        val existingUser = User(
+            userId = "user_rollback_media",
+            fullName = "Rollback Patient",
+            age = 42,
+            gender = Gender.FEMALE,
+            contactNumber = "+222222",
+            profilePicPath = oldAvatar.absolutePath,
+            isCurrentUser = true
+        )
+        db.userDao().insertUser(existingUser)
+
+        val tempDir = File(context.cacheDir, "test_tx_rollback_${System.currentTimeMillis()}")
+        val profileFolder = File(tempDir, "profiles/backup_rb")
+        profileFolder.mkdirs()
+
+        val newAvatarTemp = File(profileFolder, "avatar.jpg").apply { writeText("new_avatar_bytes") }
+        // Inject invalid blank profile JSON name or corrupt schedule JSON so restore aborts/rolls back
+        File(profileFolder, "profile.json").writeText("{")
+
+        val decision = ProfileImportDecision(
+            summary = ImportableProfileSummary(
+                originalUserId = "backup_rb",
+                name = "Corrupt Backup",
+                age = 42,
+                gender = Gender.FEMALE.name,
+                medicineCount = 0,
+                scheduleCount = 0,
+                avatarTempPath = newAvatarTemp.absolutePath,
+                isConflict = true,
+                existingLocalUserId = existingUser.userId,
+                profileFolder = profileFolder
+            ),
+            isSelected = true,
+            conflictStrategy = ConflictStrategy.OVERWRITE
+        )
+
+        val result = backupManager.executeSelectiveRestore(tempDir, listOf(decision))
+        assertFalse("Corrupt OVERWRITE restore must fail safely", result.success)
+        assertTrue("Pre-existing local avatar must remain intact when OVERWRITE fails before commit", oldAvatar.exists())
+        assertEquals("old_avatar_bytes", oldAvatar.readText())
+        oldAvatar.delete()
+        tempDir.deleteRecursively()
+    }
 }
 

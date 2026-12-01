@@ -2,6 +2,7 @@ package com.example.dosezy
 
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.FrequencyPattern
+import com.example.dosezy.data.model.normalizeArabicDigits
 import com.example.dosezy.ui.components.displayName
 import com.example.dosezy.ui.components.isMedicineFormValid
 import org.junit.Assert.assertEquals
@@ -568,5 +569,109 @@ class MedicineFormValidationTest {
             val showDeleteButtonOnStage = hasExistingMedicine
             assertTrue("Delete button must be visible on stage $step", showDeleteButtonOnStage)
         }
+    }
+
+    @Test
+    fun bug16_finiteCourseValidation_rejectsZeroAndInvertedDatesEvenWithExistingEndDate() {
+        val zeroDaysInvalid = isMedicineFormValid(
+            medicationName = "Amoxicillin",
+            isDosageValid = true,
+            selectedFrequency = FrequencyPattern.DAILY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "",
+            isFiniteCourse = true,
+            durationDaysText = "0",
+            hasExistingEndDate = true
+        )
+        assertFalse("Finite course must reject duration '0' even when hasExistingEndDate=true", zeroDaysInvalid)
+
+        val validationResult = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Amoxicillin",
+            dosage = "500",
+            hasDifferentDosages = false,
+            scheduledTimesList = listOf(LocalTime.of(8, 0)),
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.DAILY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "",
+            isFiniteCourse = true,
+            durationDaysText = "0",
+            hasExistingEndDate = true
+        )
+        assertFalse("validateMedicineForm must reject durationDays='0' on edit", validationResult.isFiniteDurationValid)
+        assertFalse(validationResult.isValid)
+    }
+
+    @Test
+    fun bug17_intervalAndCyclicalValidation_rejectsInvalidIntervalsAndBlankCycleDays() {
+        val baseTimes = listOf(LocalTime.of(8, 0))
+
+        // EVERY_X_HOURS requires 1..24
+        val badHours = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Med",
+            dosage = "1",
+            hasDifferentDosages = false,
+            scheduledTimesList = baseTimes,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.EVERY_X_HOURS,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "",
+            intervalHoursText = "30",
+            intervalDaysText = "2"
+        )
+        assertFalse("EVERY_X_HOURS > 24 must fail validation", badHours.isFrequencyValid)
+
+        val zeroHours = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Med",
+            dosage = "1",
+            hasDifferentDosages = false,
+            scheduledTimesList = baseTimes,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.EVERY_X_HOURS,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "",
+            intervalHoursText = "0",
+            intervalDaysText = "2"
+        )
+        assertFalse("EVERY_X_HOURS == 0 must fail validation", zeroHours.isFrequencyValid)
+
+        // EVERY_X_DAYS requires >= 1
+        val blankDays = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Med",
+            dosage = "1",
+            hasDifferentDosages = false,
+            scheduledTimesList = baseTimes,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.EVERY_X_DAYS,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "",
+            intervalHoursText = "4",
+            intervalDaysText = ""
+        )
+        assertFalse("Blank EVERY_X_DAYS must fail validation", blankDays.isFrequencyValid)
+
+        // CYCLICAL disallows blank active/rest fields
+        val blankCycle = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Birth Control",
+            dosage = "1",
+            hasDifferentDosages = false,
+            scheduledTimesList = baseTimes,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.CYCLICAL,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "",
+            cycleActiveDaysText = "",
+            cycleRestDaysText = ""
+        )
+        assertFalse("Blank CYCLICAL fields must fail validation instead of silently passing", blankCycle.isFrequencyValid)
+
+        // Arabic digits normalized on PRN chip comparison
+        assertEquals(6, "٦".normalizeArabicDigits().toIntOrNull())
     }
 }

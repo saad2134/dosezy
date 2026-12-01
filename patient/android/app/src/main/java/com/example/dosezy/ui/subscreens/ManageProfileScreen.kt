@@ -112,18 +112,25 @@ fun ManageProfileScreen(navController: NavController) {
 
     // Skeleton loader state
     var isDataLoaded by remember { mutableStateOf(false) }
+    var hydratedUserId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
 
-    // Initialize form with current user data
-    LaunchedEffect(currentUser) {
-        currentUser?.let { user ->
-            fullName = user.fullName
-            age = user.age.toString()
-            gender = user.gender
-            contactNumber = user.contactNumber
-            allergies = user.allergies ?: ""
-            medicalConditions = user.medicalConditions ?: ""
-            profilePicPath = user.profilePicPath
-            kotlinx.coroutines.delay(120L)
+    // Guard: Hydrate form fields only once per userId so background DB writes do not wipe unsaved edits
+    LaunchedEffect(currentUser, isLoading) {
+        val user = currentUser
+        if (user != null) {
+            if (hydratedUserId != user.userId) {
+                fullName = user.fullName
+                age = user.age.toString()
+                gender = user.gender
+                contactNumber = user.contactNumber
+                allergies = user.allergies ?: ""
+                medicalConditions = user.medicalConditions ?: ""
+                profilePicPath = user.profilePicPath
+                hydratedUserId = user.userId
+                kotlinx.coroutines.delay(120L)
+            }
+            isDataLoaded = true
+        } else if (!isLoading) {
             isDataLoaded = true
         }
     }

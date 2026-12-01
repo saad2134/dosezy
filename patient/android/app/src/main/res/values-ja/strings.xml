@@ -1035,4 +1035,8 @@
     <string name="pref_section_dose_tracking_desc">時間形式、遅延、服用保護</string>
     <string name="pref_settings_count">%1$d個の設定</string>
     <string name="pref_setting_count_single">1個の設定</string>
+    <string name="form_error_interval_hours">1〜24時間の有効な間隔を入力してください</string>
+    <string name="form_error_interval_days">間隔は1日以上である必要があります</string>
+    <string name="form_error_cycle_days">有効な服用日数 (&gt; 0) と休薬日数 (&gt;= 0) を入力してください</string>
+    <string name="edit_med_not_found">お薬が見つからないか削除されました</string>
 </resources>

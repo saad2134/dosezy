@@ -250,5 +250,43 @@ class MedicineRepositoryAlarmLifecycleTest {
         val startOfTodayMillis = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         assertTrue("Cutoff timestamp for TODAY must delete untaken entries from start of today", cutoffSlot.captured == startOfTodayMillis)
     }
+
+    @Test
+    fun bug31_archiveAndDeleteMedicine_resyncsDueCohortSiblingNotifications() = runBlocking {
+        val medicineDao = mockk<MedicineDao>(relaxed = true)
+        val scheduleDao = mockk<ScheduleDao>(relaxed = true)
+        val database = createMockDatabase(medicineDao, scheduleDao)
+        val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
+        val context = mockk<Context>(relaxed = true)
+
+        val today = LocalDate.now()
+        val dueSlot = today.atTime(0, 1)
+        val med = Medicine(
+            medicineId = "med_cohort_victim",
+            userId = "user_cohort",
+            medicationName = "CohortVictim",
+            dosage = 1.0,
+            dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+            frequency = Frequency(pattern = FrequencyPattern.DAILY),
+            scheduledTimes = listOf(dueSlot.toLocalTime()),
+            startDate = today,
+            timesPerDay = 1
+        )
+        val dueEntry = ScheduleEntry(
+            entryId = "entry_due_slot",
+            userId = "user_cohort",
+            medicineId = med.medicineId,
+            scheduledDateTime = dueSlot,
+            status = com.example.dosezy.data.model.MedicationStatus.PENDING
+        )
+        coEvery { scheduleDao.getScheduleEntriesByMedicine(med.medicineId) } returns listOf(dueEntry)
+
+        val repository = MedicineRepository(database, scheduleRepository, context)
+        repository.archiveMedicine(med)
+        coVerify { scheduleRepository.resyncDueCohortNotificationsForSlots("user_cohort", listOf(dueSlot), context) }
+
+        repository.deleteMedicinePermanently(med)
+        coVerify(exactly = 2) { scheduleRepository.resyncDueCohortNotificationsForSlots("user_cohort", listOf(dueSlot), context) }
+    }
 }
 

@@ -5,6 +5,8 @@ import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.ScheduleEntry
 import com.example.dosezy.ui.components.getDateStatusColor
 import com.example.dosezy.utils.TimeCalculationUtils
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -516,6 +518,50 @@ class AdherenceAndAnalyticsTest {
 
         // Must be Red (0xFFEF4444) for missed scheduled dose, not green or amber
         assertEquals(Color(0xFFEF4444), color)
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun bug19_analyticsViewModel_refresh_triggersRecalculationWithoutDbMutation() = kotlinx.coroutines.test.runTest {
+        val testDispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)
+        kotlinx.coroutines.Dispatchers.setMain(testDispatcher)
+        try {
+            val user = com.example.dosezy.data.model.User(
+                userId = "usr_refresh",
+                fullName = "Refresh User",
+                age = 30,
+                gender = com.example.dosezy.data.model.Gender.MALE,
+                contactNumber = "123",
+                isCurrentUser = true
+            )
+            val userRepo = io.mockk.mockk<com.example.dosezy.data.repository.UserRepository>()
+            val scheduleRepo = io.mockk.mockk<com.example.dosezy.data.repository.ScheduleRepository>()
+            io.mockk.every { userRepo.getAllUsers() } returns kotlinx.coroutines.flow.flowOf(listOf(user))
+            var emissionCount = 0
+            io.mockk.every { scheduleRepo.getScheduleForUser("usr_refresh") } returns kotlinx.coroutines.flow.flow {
+                emissionCount++
+                emit(listOf(entry(0, MedicationStatus.TAKEN_ON_TIME)))
+            }
+
+            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo)
+            val deadline1 = System.currentTimeMillis() + 3000L
+            while (emissionCount < 1 && System.currentTimeMillis() < deadline1) {
+                testScheduler.advanceUntilIdle()
+                Thread.sleep(15)
+            }
+            val countBeforeRefresh = emissionCount
+            assertTrue("Initial analytics collection must emit at least once", countBeforeRefresh >= 1)
+
+            vm.refresh()
+            val deadline2 = System.currentTimeMillis() + 3000L
+            while (emissionCount <= countBeforeRefresh && System.currentTimeMillis() < deadline2) {
+                testScheduler.advanceUntilIdle()
+                Thread.sleep(15)
+            }
+            assertTrue("Calling refresh() must trigger fresh analytics collection", emissionCount > countBeforeRefresh)
+        } finally {
+            kotlinx.coroutines.Dispatchers.resetMain()
+        }
     }
 }
 

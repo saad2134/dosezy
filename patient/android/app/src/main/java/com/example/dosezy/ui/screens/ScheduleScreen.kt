@@ -22,6 +22,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -128,9 +130,27 @@ fun ScheduleScreen(navController: NavController) {
         }
     }
 
+    var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    // Guard: Update currentTime and check midnight rollover immediately on ON_RESUME so Late/Today status refreshes right away
+    DisposableEffect(lifecycleOwner, currentUser) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                currentTime = LocalDateTime.now()
+                scheduleViewModel.checkMidnightDateTransition()
+                currentUser?.let { user ->
+                    scheduleViewModel.autoMarkMissedMedications(user.userId, user.missedAfterMinutes)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     // Auto-refresh every minute for real-time updates and check midnight date transition
     LaunchedEffect(currentUser) {
         // Guard: Check midnight date transition on launch and user change to avoid displaying yesterday's doses
+        currentTime = LocalDateTime.now()
         scheduleViewModel.checkMidnightDateTransition()
         currentUser?.let { user ->
             scheduleViewModel.autoMarkMissedMedications(
@@ -140,6 +160,7 @@ fun ScheduleScreen(navController: NavController) {
         }
         while (true) {
             delay(60000)
+            currentTime = LocalDateTime.now()
             // Guard: Reconnect schedule and calendar date on midnight transition to avoid displaying yesterday's doses
             scheduleViewModel.checkMidnightDateTransition()
             currentUser?.let { user ->
@@ -219,9 +240,10 @@ fun ScheduleScreen(navController: NavController) {
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f)
                             )
-                            if (selectedDate != LocalDate.now()) {
+                            val today = currentTime.toLocalDate()
+                            if (selectedDate != today) {
                                 androidx.compose.material3.TextButton(
-                                    onClick = { scheduleViewModel.setSelectedDate(LocalDate.now()) },
+                                    onClick = { scheduleViewModel.setSelectedDate(today) },
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                     colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
                                         contentColor = MaterialTheme.colorScheme.primary
@@ -263,6 +285,7 @@ fun ScheduleScreen(navController: NavController) {
                                     targetLocale = currentLocale,
                                     lateAfter = considerLateAfter,
                                     missedAfter = considerMissedAfter,
+                                    now = currentTime,
                                     onClick = {
                                         actionDialogEntry = swm
                                     },

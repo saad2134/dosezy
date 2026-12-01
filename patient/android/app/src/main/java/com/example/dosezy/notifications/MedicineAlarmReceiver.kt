@@ -303,15 +303,23 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             action == Intent.ACTION_REBOOT ||
             action == Intent.ACTION_TIMEZONE_CHANGED ||
             action == Intent.ACTION_TIME_CHANGED ||
-            action == Intent.ACTION_DATE_CHANGED) {
-            
+            action == Intent.ACTION_DATE_CHANGED ||
+            action == "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED") {
+
             Log.d(TAG, "Received system broadcast action: $action - rescheduling all alarms")
-            // Guard: goAsync() returns null in unit tests and can throw if receiver lifecycle expired; guard against NPE and IllegalStateException
+            // Guard: Hold partial WakeLock and goAsync() across boot/time-change/exact-alarm rescheduling so Doze does not suspend work mid-rebuild
             val pendingResult = try { goAsync() } catch (_: Exception) { null }
+            val powerManager = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            val wakeLock = powerManager?.newWakeLock(
+                android.os.PowerManager.PARTIAL_WAKE_LOCK,
+                "Dosezy:RescheduleWakeLock"
+            )
+            try { wakeLock?.acquire(30 * 1000L) } catch (_: Exception) {}
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     rescheduleAllAlarms(context)
                 } finally {
+                    try { wakeLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
                     pendingResult?.finish()
                 }
             }
@@ -785,7 +793,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
         val targetPriority = if (isAlarmMode) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH
         val targetCategory = if (isAlarmMode) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER
 
-        // Create notification: AlarmAudioPlayer handles audio for alarms; channel sound plays for notifications
+        // Guard: Silence update-only notifications unconditionally so Notification-style reminders do not re-chime/vibrate on in-app updates
         val notificationBuilder = NotificationCompat.Builder(localizedContext, targetChannelId)
             .setSmallIcon(R.mipmap.ic_launcher)
             .apply {
@@ -798,7 +806,8 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             .setPriority(targetPriority)
             .setCategory(targetCategory)
             .setAutoCancel(true)
-            .setSilent(isAlarmMode)
+            .setOnlyAlertOnce(isUpdateOnly)
+            .setSilent(isAlarmMode || isUpdateOnly)
 
         // Guard: Mask sensitive medication names/dosages on lock screen by default to prevent PHI leakage (#HIPAA, #GDPR)
         if (effectiveAllowLockscreen) {

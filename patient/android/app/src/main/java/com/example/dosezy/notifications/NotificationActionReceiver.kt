@@ -161,9 +161,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     } else {
                         medicineNames.firstOrNull() ?: "Medicine"
                     }
-                    // Guard: Pass formatted scheduled time and composite names so safeguard notifications and expiry re-alerts display accurate time and all cohort medicines (#BUG-SAFEGUARD-COHORT-NAMES)
-                    val is24 = user.timeFormat == com.example.dosezy.data.model.TimeFormat.HOUR_24 ||
-                            android.text.format.DateFormat.is24HourFormat(context)
+                    // Guard: Respect explicit TimeFormat.HOUR_12 rather than overriding with OS 24h setting (#BUG-NOTIFICATION-HOUR12)
+                    val is24 = user.timeFormat == com.example.dosezy.data.model.TimeFormat.HOUR_24
                     val timePattern = if (is24) "HH:mm" else "h:mm a"
                     // Guard: Derive locale from user's explicit profile language to ensure safeguard notification time matches profile locale (#BUG-NOTIF-LOCALE)
                     val targetLang = user.language

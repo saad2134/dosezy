@@ -90,13 +90,18 @@ fun NewUserScreen(
     val inspectionResult by newUserViewModel.inspectionResult.collectAsState()
 
     var completeProfileSetup by remember { mutableStateOf({}) }
+    var isSavingProfile by remember { mutableStateOf(false) }
     var showExistingProfiles by remember { mutableStateOf(false) }
     var showImportSourceDialog by remember { mutableStateOf(false) }
 
-    // Guard: Intercept system back press on initial onboarding frame when existing profiles exist to return to switch profile screen (#BUG-ONBOARDING-BACK)
-    BackHandler(enabled = currentFrame == 1 && users.isNotEmpty()) {
-        navController.navigate("switch_profile") {
-            popUpTo(navController.currentBackStackEntry?.destination?.route ?: "newuser/1") { inclusive = true }
+    // Guard: Return cleanly via popBackStack when creating a secondary profile so switch_profile is never duplicated (#BUG-ONBOARDING-BACK)
+    BackHandler(enabled = currentFrame == 1 && (isCreatingNewProfile || users.isNotEmpty())) {
+        if (isCreatingNewProfile) {
+            navController.popBackStack()
+        } else {
+            navController.navigate("switch_profile") {
+                popUpTo("newuser/1") { inclusive = true }
+            }
         }
     }
 
@@ -142,14 +147,14 @@ fun NewUserScreen(
                 onBack = {
                     if (currentFrame > 1) {
                         navController.popBackStack()
-                    } else {
-                        if (users.isNotEmpty()) {
-                            navController.navigate("switch_profile") {
-                                popUpTo(navController.currentBackStackEntry?.destination?.route ?: "newuser/1") { inclusive = true }
-                            }
-                        } else {
-                            navController.popBackStack()
+                    } else if (isCreatingNewProfile) {
+                        navController.popBackStack()
+                    } else if (users.isNotEmpty()) {
+                        navController.navigate("switch_profile") {
+                            popUpTo("newuser/1") { inclusive = true }
                         }
+                    } else {
+                        navController.popBackStack()
                     }
                 },
                 onNext = { onNext(currentFrame + 1) },
@@ -174,14 +179,18 @@ fun NewUserScreen(
                 3 -> ProfileSetupPage(
                     isDefaultUser = !isCreatingNewProfile && (users.isEmpty() || users.none { it.isCurrentUser }),
                     onComplete = { user ->
-                        newUserViewModel.saveUser(user) {
-                            userViewModel.addUser(user)
-                        }
-                        if (isCreatingNewProfile) {
-                            navController.popBackStack("switch_profile", false)
-                        } else {
-                            navController.navigate("home") {
-                                popUpTo("newuser/1") { inclusive = true }
+                        // Guard: Persist via activity-scoped UserViewModel and await completion before popping NavBackStackEntry so NewUserViewModel scope cancellation and double-inserts cannot occur
+                        if (!isSavingProfile) {
+                            isSavingProfile = true
+                            userViewModel.addUser(user) {
+                                isSavingProfile = false
+                                if (isCreatingNewProfile) {
+                                    navController.popBackStack("switch_profile", false)
+                                } else {
+                                    navController.navigate("home") {
+                                        popUpTo("newuser/1") { inclusive = true }
+                                    }
+                                }
                             }
                         }
                     },
@@ -243,8 +252,9 @@ fun NewUserScreen(
                             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                             if (success && targetUser != null) {
                                 userViewModel.setCurrentUser(targetUser)
+                                val popTarget = if (isCreatingNewProfile) "home" else "newuser/1"
                                 navController.navigate("home") {
-                                    popUpTo("newuser/1") { inclusive = true }
+                                    popUpTo(popTarget) { inclusive = true }
                                 }
                             }
                         }

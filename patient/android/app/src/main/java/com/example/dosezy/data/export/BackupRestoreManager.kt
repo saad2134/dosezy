@@ -526,29 +526,29 @@ class BackupRestoreManager(
                         val existingLocalMeds = database.medicineDao().getMedicinesByUserDirect(targetUserId)
 
                         val avatarFile = File(pDir, "avatar.jpg")
-                        // Guard: If backup archive lacks an avatar asset, fall back to existing local user's avatar if valid, or null to prevent storing dead file paths from previous devices
+                        val stagedNewFiles = mutableListOf<File>()
+                        val oldAvatarBackupPath = existingLocalUser?.profilePicPath?.removePrefix("file://")?.takeIf { File(it).exists() }
+                        // Guard: Stage incoming avatar to a unique path before Room transaction so rollback does not lose existing disk media
                         val finalPicPath = if (avatarFile.exists()) {
                             val userAssetsDir = File(context.filesDir, "profiles/$targetUserId")
                             userAssetsDir.mkdirs()
-                            val targetAvatar = File(userAssetsDir, "avatar.jpg")
+                            val targetAvatar = File(userAssetsDir, "avatar_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}.jpg")
                             avatarFile.copyTo(targetAvatar, overwrite = true)
+                            stagedNewFiles.add(targetAvatar)
                             targetAvatar.absolutePath
-                        } else existingLocalUser?.profilePicPath?.takeIf { File(it.removePrefix("file://")).exists() }
+                        } else oldAvatarBackupPath
 
                         val soundAssetFile = pDir.listFiles { f -> f.isFile && f.name.startsWith("custom_alarm.") }?.firstOrNull()
-                        // Guard: Unpack backup custom alarm sound or fall back to valid local sound, and delete overwritten old sound file
+                        // Guard: Stage backup custom alarm sound without deleting old file until after Room transaction commits
                         val finalSoundPath = if (soundAssetFile != null && soundAssetFile.exists()) {
                             val soundDir = File(context.filesDir, "custom_sounds")
                             soundDir.mkdirs()
                             val ext = soundAssetFile.extension.ifEmpty { "mp3" }
                             val targetSound = File(soundDir, "custom_alarm_${System.currentTimeMillis()}_${targetUserId.take(8)}.$ext")
                             soundAssetFile.copyTo(targetSound, overwrite = true)
+                            stagedNewFiles.add(targetSound)
                             targetSound.absolutePath
                         } else existingLocalUser?.customAlarmSoundPath?.takeIf { File(it.removePrefix("file://")).exists() }
-
-                        if (existingLocalUser?.customAlarmSoundPath != null && existingLocalUser.customAlarmSoundPath != finalSoundPath) {
-                            SoundUtils.deleteCustomAudio(context, existingLocalUser.customAlarmSoundPath)
-                        }
 
                         val resolvedAlarmSound = if (finalSoundPath != null) {
                             originalUser.alarmSound
@@ -580,6 +580,7 @@ class BackupRestoreManager(
                                 medAssetsDir.mkdirs()
                                 val targetMedAsset = File(medAssetsDir, "image.jpg")
                                 medAssetFile.copyTo(targetMedAsset, overwrite = true)
+                                stagedNewFiles.add(targetMedAsset)
                                 targetMedAsset.absolutePath
                             } else existingLocalMeds.firstOrNull { it.medicationName.trim().equals(med.medicationName.trim(), ignoreCase = true) }?.imageUri?.takeIf { File(it.removePrefix("file://")).exists() }
 
@@ -597,10 +598,39 @@ class BackupRestoreManager(
                             )
                         }
 
-                        // Guard: Delete orphaned internal storage medicine images not retained by restored medicines to prevent storage leaks
+                        // Guard: Execute clear and restore within an atomic Room transaction; clean staged files on rollback and delete old files only after commit
                         try {
+                            database.withTransaction {
+                                // Guard: Only clear targetUserId data; never delete originalUser.userId to prevent wiping unrelated local profiles sharing that ID on name conflicts (#BUG-RESTORE-ID-COLLISION)
+                                database.scheduleDao().deleteScheduleByUser(targetUserId)
+                                database.medicineDao().deleteMedicinesByUser(targetUserId)
+
+                                database.userDao().insertUser(restoredUser)
+                                for (med in restoredMedicines) {
+                                    database.medicineDao().insertMedicine(med)
+                                }
+                                if (restoredSchedules.isNotEmpty()) {
+                                    database.scheduleDao().insertScheduleEntries(restoredSchedules)
+                                }
+                            }
+                        } catch (txEx: Exception) {
+                            stagedNewFiles.forEach { runCatching { it.delete() } }
+                            throw txEx
+                        }
+
+                        // Guard: Delete superseded local avatar, custom alarm audio, and medicine images only after transaction succeeds
+                        val filesDir = context.filesDir
+                        try {
+                            if (oldAvatarBackupPath != null && oldAvatarBackupPath != finalPicPath?.removePrefix("file://")) {
+                                val oldAvatarFile = File(oldAvatarBackupPath)
+                                if (oldAvatarFile.exists() && oldAvatarFile.canonicalPath.startsWith(filesDir.canonicalPath + File.separator)) {
+                                    oldAvatarFile.delete()
+                                }
+                            }
+                            if (existingLocalUser?.customAlarmSoundPath != null && existingLocalUser.customAlarmSoundPath != finalSoundPath) {
+                                SoundUtils.deleteCustomAudio(context, existingLocalUser.customAlarmSoundPath)
+                            }
                             val retainedPaths = restoredMedicines.mapNotNull { it.imageUri?.removePrefix("file://") }.toSet()
-                            val filesDir = context.filesDir
                             existingLocalMeds.forEach { oldMed ->
                                 oldMed.imageUri?.let { uriStr ->
                                     val cleanPath = uriStr.removePrefix("file://")
@@ -614,21 +644,6 @@ class BackupRestoreManager(
                                 }
                             }
                         } catch (_: Exception) {}
-
-                        // Guard: Execute clear and restore within an atomic Room transaction so that if any failure occurs midway, previous profile data is rolled back rather than permanently lost
-                        database.withTransaction {
-                            // Guard: Only clear targetUserId data; never delete originalUser.userId to prevent wiping unrelated local profiles sharing that ID on name conflicts (#BUG-RESTORE-ID-COLLISION)
-                            database.scheduleDao().deleteScheduleByUser(targetUserId)
-                            database.medicineDao().deleteMedicinesByUser(targetUserId)
-
-                            database.userDao().insertUser(restoredUser)
-                            for (med in restoredMedicines) {
-                                database.medicineDao().insertMedicine(med)
-                            }
-                            if (restoredSchedules.isNotEmpty()) {
-                                database.scheduleDao().insertScheduleEntries(restoredSchedules)
-                            }
-                        }
 
                         if (firstRestoredUserId == null) firstRestoredUserId = targetUserId
                         totalProfiles++
@@ -727,10 +742,20 @@ class BackupRestoreManager(
 
                         for (sch in schedules) {
                             val mappedMedId = medIdMap[sch.medicineId] ?: continue
-                            // Guard: Compare timestamps truncated to minute precision to prevent sub-second ISO vs epoch-millis discrepancies from inserting duplicate schedule entries (#BUG-RESTORE-MERGE-DUP)
-                            val duplicate = existingSchedules.any { 
-                                it.medicineId == mappedMedId && 
-                                it.scheduledDateTime.withSecond(0).withNano(0) == sch.scheduledDateTime.withSecond(0).withNano(0) 
+                            // Guard: Apply minute-precision dedup only to scheduled doses; PRN entries use exact timestamp so same-minute ad-hoc logs are preserved
+                            val duplicate = if (sch.entryId.startsWith("PRN_")) {
+                                existingSchedules.any {
+                                    it.entryId.startsWith("PRN_") &&
+                                    it.medicineId == mappedMedId &&
+                                    it.scheduledDateTime == sch.scheduledDateTime &&
+                                    it.takenAt == sch.takenAt
+                                }
+                            } else {
+                                existingSchedules.any {
+                                    !it.entryId.startsWith("PRN_") &&
+                                    it.medicineId == mappedMedId &&
+                                    it.scheduledDateTime.withSecond(0).withNano(0) == sch.scheduledDateTime.withSecond(0).withNano(0)
+                                }
                             }
                             if (!duplicate) {
                                 mergedSchedules.add(
@@ -912,14 +937,14 @@ class BackupRestoreManager(
             allergies = json.get("allergies")?.let { if (it.isJsonNull) null else it.asString },
             medicalConditions = json.get("medicalConditions")?.let { if (it.isJsonNull) null else it.asString },
             naggingRemindersEnabled = json.get("naggingRemindersEnabled")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
-            // Guard: Clamp nagging intervals and repeats to sane ranges (#BUG-BACKUP-NUMERIC-SANITIZATION)
+            // Guard: Preserve 0 sentinel (continuous nagging until taken) while bounding finite repeat counts to 0..20
             naggingIntervalMinutes = json.get("naggingIntervalMinutes")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.coerceIn(1, 60) ?: 5,
-            naggingMaxRepeats = json.get("naggingMaxRepeats")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.coerceIn(1, 20) ?: 3,
+            naggingMaxRepeats = json.get("naggingMaxRepeats")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.coerceIn(0, 20) ?: 3,
             alarmSound = alarmSoundVal,
             customAlarmSoundPath = json.get("customAlarmSoundPath")?.let { if (it.isJsonNull || it.asString.isBlank()) null else it.asString },
             customAlarmSoundTitle = json.get("customAlarmSoundTitle")?.let { if (it.isJsonNull || it.asString.isBlank()) null else it.asString },
-            // Guard: Clamp alarm duration (0..3600 seconds) to prevent integer overflow (#BUG-BACKUP-NUMERIC-SANITIZATION)
-            alarmDurationSeconds = json.get("alarmDurationSeconds")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.coerceIn(0, 3600) ?: 0,
+            // Guard: Preserve -1 sentinel (single-play once alarm) alongside 0 (continuous) and 1..3600 seconds
+            alarmDurationSeconds = json.get("alarmDurationSeconds")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.coerceIn(-1, 3600) ?: 0,
             allowDoseSkipping = json.get("allowDoseSkipping")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
             allowCustomDoseTime = json.get("allowCustomDoseTime")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
             hideAddMedicineNavButton = json.get("hideAddMedicineNavButton")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,

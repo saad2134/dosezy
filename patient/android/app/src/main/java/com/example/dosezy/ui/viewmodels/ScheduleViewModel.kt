@@ -62,6 +62,9 @@ class ScheduleViewModel @Inject constructor(
     private var scheduleJob: kotlinx.coroutines.Job? = null
     private var rawScheduleJob: kotlinx.coroutines.Job? = null
     private var todayJob: kotlinx.coroutines.Job? = null
+    // Guard: Deduplicate Room observers by userId and guard against in-flight double-tap submissions
+    private var lastLoadedUserId: String? = null
+    private val inFlightEntryIds = mutableSetOf<String>()
 
     init {
         loadCurrentUserAndSchedule()
@@ -109,16 +112,32 @@ class ScheduleViewModel @Inject constructor(
         viewModelScope.launch {
             userRepository.getAllUsers().collect { users ->
                 val currentUser = users.find { it.isCurrentUser }
-                _currentUserId.value = currentUser?.userId
+                val newUserId = currentUser?.userId
+                _currentUserId.value = newUserId
 
-                currentUser?.let { user ->
-                    launch {
-                        scheduleRepository.reconcileLegacyScheduleEntries(user.userId, context)
+                if (newUserId != null) {
+                    // Guard: Avoid restarting all Room flows on non-ID user preference edits, and clear stale previous-profile lists before subscribing to a switched profile
+                    if (newUserId != lastLoadedUserId) {
+                        val isSwitchFromExisting = lastLoadedUserId != null
+                        lastLoadedUserId = newUserId
+                        if (isSwitchFromExisting) {
+                            todayJob?.cancel()
+                            scheduleJob?.cancel()
+                            rawScheduleJob?.cancel()
+                            _todayScheduleWithMedicine.value = emptyList()
+                            _scheduleWithMedicine.value = emptyList()
+                            _scheduleEntries.value = emptyList()
+                            currentCalendarUserId = null
+                        }
+                        launch(kotlinx.coroutines.Dispatchers.IO) {
+                            scheduleRepository.reconcileLegacyScheduleEntries(newUserId, context)
+                        }
+                        observeTodaySchedule(newUserId)
+                        loadScheduleForDate(newUserId, _selectedDate.value)
                     }
-                    observeTodaySchedule(user.userId)
-                    loadScheduleForDate(user.userId, _selectedDate.value)
-                } ?: run {
+                } else {
                     // Guard: Cancel observation jobs and flush cached StateFlow lists when no active user exists to prevent stale schedule data retention across profile lifecycles
+                    lastLoadedUserId = null
                     todayJob?.cancel()
                     scheduleJob?.cancel()
                     rawScheduleJob?.cancel()
@@ -189,34 +208,44 @@ class ScheduleViewModel @Inject constructor(
     }
 
     fun markAsTaken(entryId: String, takenAt: String, notes: String? = null) {
+        if (!inFlightEntryIds.add(entryId)) return
         viewModelScope.launch {
-            val entry = scheduleRepository.getScheduleEntryById(entryId)
-            val userId = entry?.userId ?: _currentUserId.value
-            val user = userId?.let { userRepository.getUserByIdSync(it) } ?: userRepository.getAllUsersList().find { it.isCurrentUser }
-            val lateAfter = user?.lateAfterMinutes ?: 180
-            val parsedTakenAt = try { LocalDateTime.parse(takenAt) } catch (_: Exception) { LocalDateTime.now() }
-            // Guard: Evaluate isTakenLate so overdue doses marked taken via ScheduleViewModel are accurately recorded as TAKEN_LATE rather than TAKEN_ON_TIME (#BUG-VM-LATE-STATUS)
-            val status = if (entry != null && TimeCalculationUtils.isTakenLate(entry.scheduledDateTime, parsedTakenAt, lateAfter)) {
-                "TAKEN_LATE"
-            } else {
-                "TAKEN_ON_TIME"
-            }
-            scheduleRepository.recordDoseTaken(entryId, status, takenAt, context, notes)
-            currentCalendarUserId = null
-            // Refresh the schedule after updating status
-            _currentUserId.value?.let { activeUserId ->
-                loadScheduleForDate(activeUserId, _selectedDate.value)
+            try {
+                val entry = scheduleRepository.getScheduleEntryById(entryId)
+                val userId = entry?.userId ?: _currentUserId.value
+                val user = userId?.let { userRepository.getUserByIdSync(it) } ?: userRepository.getAllUsersList().find { it.isCurrentUser }
+                val lateAfter = user?.lateAfterMinutes ?: 180
+                val parsedTakenAt = try { LocalDateTime.parse(takenAt) } catch (_: Exception) { LocalDateTime.now() }
+                // Guard: Evaluate isTakenLate so overdue doses marked taken via ScheduleViewModel are accurately recorded as TAKEN_LATE rather than TAKEN_ON_TIME (#BUG-VM-LATE-STATUS)
+                val status = if (entry != null && TimeCalculationUtils.isTakenLate(entry.scheduledDateTime, parsedTakenAt, lateAfter)) {
+                    "TAKEN_LATE"
+                } else {
+                    "TAKEN_ON_TIME"
+                }
+                scheduleRepository.recordDoseTaken(entryId, status, takenAt, context, notes)
+                currentCalendarUserId = null
+                // Refresh the schedule after updating status
+                _currentUserId.value?.let { activeUserId ->
+                    loadScheduleForDate(activeUserId, _selectedDate.value)
+                }
+            } finally {
+                inFlightEntryIds.remove(entryId)
             }
         }
     }
 
     fun markAsLate(entryId: String, takenAt: String, notes: String? = null) {
+        if (!inFlightEntryIds.add(entryId)) return
         viewModelScope.launch {
-            scheduleRepository.recordDoseTaken(entryId, "TAKEN_LATE", takenAt, context, notes)
-            currentCalendarUserId = null
-            // Refresh the schedule after updating status
-            _currentUserId.value?.let { userId ->
-                loadScheduleForDate(userId, _selectedDate.value)
+            try {
+                scheduleRepository.recordDoseTaken(entryId, "TAKEN_LATE", takenAt, context, notes)
+                currentCalendarUserId = null
+                // Refresh the schedule after updating status
+                _currentUserId.value?.let { userId ->
+                    loadScheduleForDate(userId, _selectedDate.value)
+                }
+            } finally {
+                inFlightEntryIds.remove(entryId)
             }
         }
     }
@@ -227,35 +256,41 @@ class ScheduleViewModel @Inject constructor(
         lateAfter: Int = 180,
         notes: String? = null
     ) {
+        val pendingIds = entryIds.filter { inFlightEntryIds.add(it) }
+        if (pendingIds.isEmpty()) return
         viewModelScope.launch {
-            if (takeCohortUseCase != null) {
-                val now = try { LocalDateTime.parse(takenAt) } catch (_: Exception) { LocalDateTime.now() }
-                // Guard: Pass notes to takeCohortUseCase to persist clinical dose notes for cohort intakes (#BUG-COHORT-DOSE-NOTES)
-                takeCohortUseCase.invoke(entryIds, now, notes = notes)
-            } else {
-                val now = try { LocalDateTime.parse(takenAt) } catch (_: Exception) { LocalDateTime.now() }
-                entryIds.forEach { entryId ->
-                    val entry = scheduleRepository.getScheduleEntryById(entryId)
-                    val status = if (entry != null && TimeCalculationUtils.isTakenLate(entry.scheduledDateTime, now, lateAfter)) {
-                        "TAKEN_LATE"
-                    } else {
-                        "TAKEN_ON_TIME"
+            try {
+                if (takeCohortUseCase != null) {
+                    val now = try { LocalDateTime.parse(takenAt) } catch (_: Exception) { LocalDateTime.now() }
+                    // Guard: Pass notes to takeCohortUseCase to persist clinical dose notes for cohort intakes (#BUG-COHORT-DOSE-NOTES)
+                    takeCohortUseCase.invoke(pendingIds, now, notes = notes)
+                } else {
+                    val now = try { LocalDateTime.parse(takenAt) } catch (_: Exception) { LocalDateTime.now() }
+                    pendingIds.forEach { entryId ->
+                        val entry = scheduleRepository.getScheduleEntryById(entryId)
+                        val status = if (entry != null && TimeCalculationUtils.isTakenLate(entry.scheduledDateTime, now, lateAfter)) {
+                            "TAKEN_LATE"
+                        } else {
+                            "TAKEN_ON_TIME"
+                        }
+                        // Guard: Record each cohort dose taken with notes and defer slot notification sync to avoid intermediate notification churn (#102, #BUG-COHORT-DOSE-NOTES, #BUG-COHORT-VM-CHURN)
+                        scheduleRepository.recordDoseTaken(entryId, status, takenAt, context, notes, syncSlotNotification = false)
                     }
-                    // Guard: Record each cohort dose taken with notes and defer slot notification sync to avoid intermediate notification churn (#102, #BUG-COHORT-DOSE-NOTES, #BUG-COHORT-VM-CHURN)
-                    scheduleRepository.recordDoseTaken(entryId, status, takenAt, context, notes, syncSlotNotification = false)
-                }
-                // Guard: Reconcile slot notifications and alarms once per distinct time slot after all cohort entries are recorded (#BUG-COHORT-VM-CHURN)
-                val entries = entryIds.mapNotNull { scheduleRepository.getScheduleEntryById(it) }
-                val distinctSlots = entries.distinctBy { Pair(it.userId, it.scheduledDateTime.withSecond(0).withNano(0)) }
-                if (distinctSlots.isNotEmpty()) {
-                    distinctSlots.forEach { slotEntry ->
-                        scheduleRepository.syncSlotNotificationAndAlarms(slotEntry.entryId, slotEntry, context)
+                    // Guard: Reconcile slot notifications and alarms once per distinct time slot after all cohort entries are recorded (#BUG-COHORT-VM-CHURN)
+                    val entries = pendingIds.mapNotNull { scheduleRepository.getScheduleEntryById(it) }
+                    val distinctSlots = entries.distinctBy { Pair(it.userId, it.scheduledDateTime.withSecond(0).withNano(0)) }
+                    if (distinctSlots.isNotEmpty()) {
+                        distinctSlots.forEach { slotEntry ->
+                            scheduleRepository.syncSlotNotificationAndAlarms(slotEntry.entryId, slotEntry, context)
+                        }
                     }
                 }
-            }
-            currentCalendarUserId = null
-            _currentUserId.value?.let { userId ->
-                loadScheduleForDate(userId, _selectedDate.value)
+                currentCalendarUserId = null
+                _currentUserId.value?.let { userId ->
+                    loadScheduleForDate(userId, _selectedDate.value)
+                }
+            } finally {
+                inFlightEntryIds.removeAll(pendingIds.toSet())
             }
         }
     }
@@ -271,12 +306,17 @@ class ScheduleViewModel @Inject constructor(
     }
 
     fun undoDoseTaken(entryId: String) {
+        if (!inFlightEntryIds.add(entryId)) return
         viewModelScope.launch {
-            scheduleRepository.undoDoseTaken(entryId, context)
-            currentCalendarUserId = null
-            // Refresh the schedule after reverting status
-            _currentUserId.value?.let { userId ->
-                loadScheduleForDate(userId, _selectedDate.value)
+            try {
+                scheduleRepository.undoDoseTaken(entryId, context)
+                currentCalendarUserId = null
+                // Refresh the schedule after reverting status
+                _currentUserId.value?.let { userId ->
+                    loadScheduleForDate(userId, _selectedDate.value)
+                }
+            } finally {
+                inFlightEntryIds.remove(entryId)
             }
         }
     }

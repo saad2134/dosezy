@@ -94,6 +94,7 @@ fun EditMedScreen(
     val context = LocalContext.current
     val medicines by medicineViewModel.medicines.collectAsState()
     val archivedMedicines by medicineViewModel.archivedMedicines.collectAsState()
+    val isMedListLoading by medicineViewModel.isLoading.collectAsState()
 
     // Find the medicine to edit across both active and archived lists
     val medicineToEdit = remember(medicines, archivedMedicines, medicineId) {
@@ -141,55 +142,61 @@ fun EditMedScreen(
     var selectedReminderType by remember { mutableStateOf<ReminderType?>(null) }
 
     var isDataLoaded by remember { mutableStateOf(false) }
+    var hydratedMedicineId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
 
-    // Load existing medicine data when screen loads or medicine changes
-    LaunchedEffect(medicineToEdit) {
+    // Guard: Hydrate fields only once per medicineId so background stock/Room updates do not overwrite unsaved edits; settle loaded state if medicine is missing after DB load
+    LaunchedEffect(medicineToEdit, isMedListLoading, medicineId) {
         if (medicineToEdit != null) {
-            medicationName = medicineToEdit.medicationName
-            dosage = if (medicineToEdit.dosage > 0) medicineToEdit.dosage.toString() else ""
-            selectedDosageUnit = medicineToEdit.dosageUnit
-            selectedTime = medicineToEdit.scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0)
-            scheduledTimesList = if (medicineToEdit.scheduledTimes.isNotEmpty()) medicineToEdit.scheduledTimes else listOf(selectedTime)
-            selectedFrequency = medicineToEdit.frequency.pattern
-            medicineImagePath = medicineToEdit.imageUri
-            selectedDaysOfWeek = medicineToEdit.frequency.selectedDaysOfWeek ?: listOf()
-            selectedDaysOfMonth = medicineToEdit.frequency.selectedDaysOfMonth ?: listOf()
-            currentStockText = medicineToEdit.currentStock?.let { com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(it) } ?: ""
-            refillThresholdText = medicineToEdit.refillThreshold?.let { com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(it) } ?: ""
-            selectedPillShape = medicineToEdit.pillShape
-            selectedPillColor = medicineToEdit.pillColor
-            doctorNotes = medicineToEdit.notes ?: ""
-            selectedReminderType = medicineToEdit.reminderType
-            isFiniteCourse = (medicineToEdit.endDate != null || medicineToEdit.durationDays != null)
-            selectedStartDate = medicineToEdit.startDate ?: LocalDate.now()
-            // Guard: Precompute durationDays from existing startDate and endDate if durationDays is null to prevent wiping finite course duration on edit
-            val computedDays = medicineToEdit.durationDays ?: if (medicineToEdit.startDate != null && medicineToEdit.endDate != null) {
-                val days = java.time.temporal.ChronoUnit.DAYS.between(medicineToEdit.startDate, medicineToEdit.endDate) + 1
-                if (days > 0) days.toInt() else null
-            } else null
-            durationDaysText = computedDays?.toString() ?: ""
-            intervalHoursText = medicineToEdit.frequency.intervalHours?.toString() ?: "4"
-            intervalDaysText = medicineToEdit.frequency.intervalDays?.toString() ?: "2"
-            intervalWeeksText = medicineToEdit.frequency.intervalWeeks?.toString() ?: "2"
-            isRollingInterval = medicineToEdit.frequency.isRollingInterval
-            cycleActiveDaysText = medicineToEdit.frequency.cycleActiveDays?.toString() ?: "21"
-            cycleRestDaysText = medicineToEdit.frequency.cycleRestDays?.toString() ?: "7"
-            asNeededIntervalHoursText = medicineToEdit.frequency.asNeededIntervalHours?.toString() ?: ""
-            asNeededNotifyEligible = medicineToEdit.frequency.asNeededNotifyEligible
-            hasDifferentDosages = medicineToEdit.customDosages != null && medicineToEdit.customDosages.isNotEmpty()
-            perTimeDosages = medicineToEdit.customDosages?.entries?.associate { (k, v) ->
-                val normKey = k.normalizeArabicDigits()
-                val strVal = if (v % 1 == 0.0) v.toInt().toString() else v.toString()
-                normKey to strVal
-            } ?: emptyMap()
-            selectedDosePreset = when (scheduledTimesList.size) {
-                1 -> "1x"
-                2 -> "2x"
-                3 -> "3x"
-                4 -> "4x"
-                else -> "Custom"
+            if (hydratedMedicineId != medicineToEdit.medicineId) {
+                medicationName = medicineToEdit.medicationName
+                dosage = if (medicineToEdit.dosage > 0) medicineToEdit.dosage.toString() else ""
+                selectedDosageUnit = medicineToEdit.dosageUnit
+                selectedTime = medicineToEdit.scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0)
+                scheduledTimesList = if (medicineToEdit.scheduledTimes.isNotEmpty()) medicineToEdit.scheduledTimes else listOf(selectedTime)
+                selectedFrequency = medicineToEdit.frequency.pattern
+                medicineImagePath = medicineToEdit.imageUri
+                selectedDaysOfWeek = medicineToEdit.frequency.selectedDaysOfWeek ?: listOf()
+                selectedDaysOfMonth = medicineToEdit.frequency.selectedDaysOfMonth ?: listOf()
+                currentStockText = medicineToEdit.currentStock?.let { com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(it) } ?: ""
+                refillThresholdText = medicineToEdit.refillThreshold?.let { com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(it) } ?: ""
+                selectedPillShape = medicineToEdit.pillShape
+                selectedPillColor = medicineToEdit.pillColor
+                doctorNotes = medicineToEdit.notes ?: ""
+                selectedReminderType = medicineToEdit.reminderType
+                isFiniteCourse = (medicineToEdit.endDate != null || medicineToEdit.durationDays != null)
+                selectedStartDate = medicineToEdit.startDate ?: LocalDate.now()
+                // Guard: Precompute durationDays from existing startDate and endDate if durationDays is null to prevent wiping finite course duration on edit
+                val computedDays = medicineToEdit.durationDays ?: if (medicineToEdit.startDate != null && medicineToEdit.endDate != null) {
+                    val days = java.time.temporal.ChronoUnit.DAYS.between(medicineToEdit.startDate, medicineToEdit.endDate) + 1
+                    if (days > 0) days.toInt() else null
+                } else null
+                durationDaysText = computedDays?.toString() ?: ""
+                intervalHoursText = medicineToEdit.frequency.intervalHours?.toString() ?: "4"
+                intervalDaysText = medicineToEdit.frequency.intervalDays?.toString() ?: "2"
+                intervalWeeksText = medicineToEdit.frequency.intervalWeeks?.toString() ?: "2"
+                isRollingInterval = medicineToEdit.frequency.isRollingInterval
+                cycleActiveDaysText = medicineToEdit.frequency.cycleActiveDays?.toString() ?: "21"
+                cycleRestDaysText = medicineToEdit.frequency.cycleRestDays?.toString() ?: "7"
+                asNeededIntervalHoursText = medicineToEdit.frequency.asNeededIntervalHours?.toString() ?: ""
+                asNeededNotifyEligible = medicineToEdit.frequency.asNeededNotifyEligible
+                hasDifferentDosages = medicineToEdit.customDosages != null && medicineToEdit.customDosages.isNotEmpty()
+                perTimeDosages = medicineToEdit.customDosages?.entries?.associate { (k, v) ->
+                    val normKey = k.normalizeArabicDigits()
+                    val strVal = if (v % 1 == 0.0) v.toInt().toString() else v.toString()
+                    normKey to strVal
+                } ?: emptyMap()
+                selectedDosePreset = when (scheduledTimesList.size) {
+                    1 -> "1x"
+                    2 -> "2x"
+                    3 -> "3x"
+                    4 -> "4x"
+                    else -> "Custom"
+                }
+                hydratedMedicineId = medicineToEdit.medicineId
+                kotlinx.coroutines.delay(120)
             }
-            kotlinx.coroutines.delay(120)
+            isDataLoaded = true
+        } else if (!isMedListLoading || medicineId == null) {
             isDataLoaded = true
         }
     }
@@ -221,9 +228,11 @@ fun EditMedScreen(
         intervalWeeksText = intervalWeeksText,
         isFiniteCourse = isFiniteCourse,
         durationDaysText = durationDaysText,
-        hasExistingEndDate = medicineToEdit?.endDate != null,
+        hasExistingEndDate = medicineToEdit?.endDate?.let { !selectedStartDate.isAfter(it) } == true,
         cycleActiveDaysText = cycleActiveDaysText,
-        cycleRestDaysText = cycleRestDaysText
+        cycleRestDaysText = cycleRestDaysText,
+        intervalHoursText = intervalHoursText,
+        intervalDaysText = intervalDaysText
     )
     val isFormValid = validation.isValid
     // Guard: Validate stages individually to prevent invalid stage skipping and auto-route on submit (#145)
@@ -285,7 +294,7 @@ fun EditMedScreen(
             )
         },
         bottomBar = {
-            if (isDataLoaded) {
+            if (isDataLoaded && (medicineId == null || medicineToEdit != null)) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -407,12 +416,13 @@ fun EditMedScreen(
 
                                     val targetUserId = medicineToEdit?.userId ?: currentUser?.userId?.takeIf { it.isNotBlank() } ?: return@Button
 
-                                    val durationDaysInt = durationDaysText.normalizeArabicDigits().toIntOrNull()
+                                    // Guard: Reject 0-day and inverted endDate < startDate finite courses
+                                    val durationDaysInt = durationDaysText.normalizeArabicDigits().toIntOrNull()?.takeIf { it > 0 }
                                     val calcEndDate = if (isFiniteCourse) {
                                         if (durationDaysInt != null) {
-                                            selectedStartDate.plusDays((durationDaysInt - 1).toLong().coerceAtLeast(0L))
+                                            selectedStartDate.plusDays((durationDaysInt - 1).toLong())
                                         } else {
-                                            medicineToEdit?.endDate
+                                            medicineToEdit?.endDate?.takeIf { !selectedStartDate.isAfter(it) }
                                         }
                                     } else null
 
@@ -448,7 +458,7 @@ fun EditMedScreen(
                                         pillColor = selectedPillColor,
                                         startDate = selectedStartDate,
                                         endDate = calcEndDate,
-                                        durationDays = if (isFiniteCourse) (durationDaysInt ?: medicineToEdit?.durationDays) else null,
+                                        durationDays = if (isFiniteCourse) (durationDaysInt ?: medicineToEdit?.durationDays?.takeIf { it > 0 }) else null,
                                         isArchived = medicineToEdit?.isArchived ?: false,
                                         customDosages = if (selectedFrequency == FrequencyPattern.AS_NEEDED) null else finalCustomDosages,
                                         reminderType = selectedReminderType
@@ -526,6 +536,30 @@ fun EditMedScreen(
             ) { loaded ->
                 if (!loaded) {
                     EditMedSkeletonView()
+                } else if (medicineId != null && medicineToEdit == null) {
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.edit_med_not_found),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(
+                                onClick = { navController.popBackStack() },
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text(stringResource(R.string.btn_back))
+                            }
+                        }
+                    }
                 } else {
                     Column(
                         modifier = Modifier
@@ -636,7 +670,12 @@ fun EditMedScreen(
                                         ),
                                         invalidTimeSlotKeys = if (showValidationErrors) validation.invalidTimeSlotKeys else emptySet(),
                                         isFrequencyError = showValidationErrors && !validation.isFrequencyValid,
-                                        frequencyErrorMessage = stringResource(R.string.form_error_select_days),
+                                        frequencyErrorMessage = when (selectedFrequency) {
+                                            FrequencyPattern.EVERY_X_HOURS -> stringResource(R.string.form_error_interval_hours)
+                                            FrequencyPattern.EVERY_X_DAYS -> stringResource(R.string.form_error_interval_days)
+                                            FrequencyPattern.CYCLICAL -> stringResource(R.string.form_error_cycle_days)
+                                            else -> stringResource(R.string.form_error_select_days)
+                                        },
                                         isRollingInterval = isRollingInterval,
                                         onRollingIntervalChange = { isRollingInterval = it },
                                         cycleActiveDaysText = cycleActiveDaysText,
@@ -652,12 +691,13 @@ fun EditMedScreen(
 
                                     Spacer(modifier = Modifier.height(16.dp))
 
-                                    val durationDaysInt = durationDaysText.normalizeArabicDigits().toIntOrNull()
+                                    // Guard: Reject 0-day and inverted endDate < startDate finite courses
+                                    val durationDaysInt = durationDaysText.normalizeArabicDigits().toIntOrNull()?.takeIf { it > 0 }
                                     val calcEndDate = if (isFiniteCourse) {
                                         if (durationDaysInt != null) {
-                                            selectedStartDate.plusDays((durationDaysInt - 1).toLong().coerceAtLeast(0L))
+                                            selectedStartDate.plusDays((durationDaysInt - 1).toLong())
                                         } else {
-                                            medicineToEdit?.endDate
+                                            medicineToEdit?.endDate?.takeIf { !selectedStartDate.isAfter(it) }
                                         }
                                     } else null
 

@@ -27,7 +27,7 @@ fun DosezySnackbarHost(
     SnackbarHost(
         hostState = hostState,
         modifier = modifier
-            .navigationBarsPadding()
+            // Guard: Rely on parent Scaffold/NavHost window inset consumption for navigationBars to avoid double bottom padding
             .imePadding()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) { data ->

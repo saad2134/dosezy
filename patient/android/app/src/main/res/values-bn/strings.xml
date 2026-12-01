@@ -1034,4 +1034,8 @@
     <string name="pref_section_dose_tracking_desc">সময় বিন্যাস, বিলম্ব এবং সুরক্ষা</string>
     <string name="pref_settings_count">%1$dটি সেটিংস</string>
     <string name="pref_setting_count_single">১টি সেটিংস</string>
+    <string name="form_error_interval_hours">১ থেকে ২৪ ঘণ্টার মধ্যে একটি সঠিক ব্যবধান দিন</string>
+    <string name="form_error_interval_days">ব্যবধান কমপক্ষে ১ দিন হতে হবে</string>
+    <string name="form_error_cycle_days">সঠিক সক্রিয় দিন (&gt; 0) ও বিশ্রামের দিন (&gt;= 0) দিন</string>
+    <string name="edit_med_not_found">ওষুধটি খুঁজে পাওয়া যায়নি বা মুছে ফেলা হয়েছে</string>
 </resources>

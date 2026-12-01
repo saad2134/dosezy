@@ -986,6 +986,21 @@ class ScheduleStatusAndUserRepositoryDirectTest {
         scheduleRepo.undoDoseTaken(entry.entryId, context)
         assertEquals(0, com.example.dosezy.utils.ReviewPreferences.getCompletedDoses(context))
     }
+
+    @Test
+    fun bug22_deleteUserAndPromoteNext_atomicallyDeletesAndPromotesActiveProfile() = runBlocking {
+        val u1 = sampleUser("user_tx_del_1").copy(isCurrentUser = true)
+        val u2 = sampleUser("user_tx_del_2").copy(isCurrentUser = false)
+        userDao.insertUser(u1)
+        userDao.insertUser(u2)
+
+        userRepository.deleteUserAndPromoteNext(u1, u2.userId)
+
+        val remaining = userRepository.getAllUsersList()
+        assertEquals(1, remaining.size)
+        assertEquals(u2.userId, remaining.first().userId)
+        assertTrue("Promoted profile must become current atomically", remaining.first().isCurrentUser)
+    }
 }
 
 

@@ -1458,6 +1458,104 @@ class AlarmAndNotificationRegressionTest {
             assertTrue("Manufacturer $mfr must be recognized as known aggressive OEM", isAggressive)
         }
     }
+
+    @Test
+    @Config(sdk = [24])
+    fun bug11_alarmActivity_requestDeviceUnlock_onLockedApi24_defersCallbackUntilUnlocked() {
+        val controller = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java)
+        val activity = controller.get()
+        val km = activity.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+        val shadowKm = org.robolectric.Shadows.shadowOf(km)
+        shadowKm.setKeyguardLocked(true)
+
+        var actionExecuted = false
+        activity.requestDeviceUnlock {
+            actionExecuted = true
+        }
+
+        assertFalse("Callback must NOT execute immediately while API 24 keyguard is still locked", actionExecuted)
+        val flags = activity.window.attributes.flags
+        assertTrue(
+            "FLAG_DISMISS_KEYGUARD must be added on locked API 24 screen",
+            (flags and android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD) != 0
+        )
+
+        // Simulate user unlocking keyguard and Activity regaining focus/resume
+        shadowKm.setKeyguardLocked(false)
+        activity.onWindowFocusChanged(true)
+        assertTrue("Deferred callback must execute once keyguard unlocks on API 24", actionExecuted)
+    }
+
+    @Test
+    fun bug28_updateCohortNotification_notificationMode_usesOnlyAlertOnceAndSilent() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        try {
+            MedicineAlarmReceiver.createNotificationChannels(context)
+            val notifUser = User(
+                userId = "user_silent_update",
+                fullName = "Quiet User",
+                age = 35,
+                gender = Gender.FEMALE,
+                contactNumber = "123",
+                reminderType = com.example.dosezy.data.model.ReminderType.NOTIFICATION,
+                isCurrentUser = true
+            )
+            db.userDao().insertUser(notifUser)
+
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            nm.cancelAll()
+
+            MedicineAlarmReceiver.updateCohortNotification(
+                context = context,
+                entryId = "e_silent_1",
+                entryIds = arrayListOf("e_silent_1"),
+                medicineName = "Aspirin",
+                medicineNames = arrayListOf("Aspirin"),
+                scheduledTime = "08:00 AM",
+                userId = notifUser.userId,
+                isAlarmMode = false
+            )
+
+            // Wait briefly for coroutine on Dispatchers.IO
+            val deadline = System.currentTimeMillis() + 3000L
+            var posted = nm.activeNotifications.firstOrNull { it.id == "e_silent_1".hashCode() }?.notification
+            while (posted == null && System.currentTimeMillis() < deadline) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                Thread.sleep(20)
+                posted = nm.activeNotifications.firstOrNull { it.id == "e_silent_1".hashCode() }?.notification
+            }
+            assertNotNull("Updated cohort notification must be posted", posted)
+            assertTrue(
+                "Update-only notification must set FLAG_ONLY_ALERT_ONCE to avoid re-chiming",
+                (posted!!.flags and android.app.Notification.FLAG_ONLY_ALERT_ONCE) != 0
+            )
+        } finally {
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
+
+    @Test
+    fun bug39_localeHelper_updateContextLocale_doesNotMutateGlobalDefaultLocale() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val originalDefault = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.US)
+            val esContext = com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, Language.SPANISH)
+            assertEquals("es", esContext.resources.configuration.locales[0].language)
+            assertEquals(
+                "updateContextLocale must not mutate process-wide Locale.getDefault()",
+                java.util.Locale.US,
+                java.util.Locale.getDefault()
+            )
+        } finally {
+            java.util.Locale.setDefault(originalDefault)
+        }
+    }
 }
 
 

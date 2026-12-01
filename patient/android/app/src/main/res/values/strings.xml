@@ -55,8 +55,12 @@
     <string name="form_error_dosage_required">Dosage is required</string>
     <string name="form_error_dosage_invalid">Dosage must be a positive number</string>
     <string name="form_error_select_days">Please select at least one day</string>
+    <string name="form_error_interval_hours">Enter a valid interval between 1 and 24 hours</string>
+    <string name="form_error_interval_days">Interval must be at least 1 day</string>
+    <string name="form_error_cycle_days">Enter valid active days (&gt; 0) and rest days (&gt;= 0)</string>
     <string name="form_error_course_duration">Course duration must be at least 1 day</string>
     <string name="form_error_fix_fields">Please fill in the required fields highlighted above</string>
+    <string name="edit_med_not_found">Medication not found or was deleted</string>
     <string name="freq_daily">Daily</string>
     <string name="freq_weekly">Weekly (Specific Days)</string>
     <string name="freq_weekly_desc">Take medication only on the selected days of the week.</string>

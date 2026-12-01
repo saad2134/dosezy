@@ -354,4 +354,22 @@ class PdfReportGeneratorTest {
         assertEquals("Active Medications (5)", generator.formatActiveMedicationsHeader(active.size))
         assertEquals("Discontinued Medications (3)", generator.formatDiscontinuedMedicationsHeader(archived.size))
     }
+
+    @Test
+    fun bug41_truncateTextToWidth_clampsLongPatientNameDosageAndFrequencyColumnWidths() {
+        val paint = android.graphics.Paint().apply { textSize = 10f }
+        // Note: Robolectric Paint.measureText reports ~1px per glyph, so strings >200 chars exceed 195f column limit
+        val longName = "VeryLongPatientName_".repeat(12)
+        val longDose = "9999999.5_mcg_Extended_".repeat(7)
+        val longFreq = "Every_4_Hours_Rolling_From_Last_Taken_Schedule_".repeat(5)
+
+        val truncName = generator.truncateTextToWidth(longName, paint, 190f)
+        val truncDose = generator.truncateTextToWidth(longDose, paint, 130f)
+        val truncFreq = generator.truncateTextToWidth(longFreq, paint, 195f)
+
+        assertTrue("Truncated patient name must fit column width 190f", paint.measureText(truncName) <= 190f)
+        assertTrue("Truncated dosage must fit column width 130f", paint.measureText(truncDose) <= 130f)
+        assertTrue("Truncated frequency must fit column width 195f", paint.measureText(truncFreq) <= 195f)
+        assertTrue("Ellipsis must be appended on truncated frequency", truncFreq.endsWith("..."))
+    }
 }

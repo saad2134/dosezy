@@ -151,7 +151,9 @@ fun AddMedScreen(
         isFiniteCourse = isFiniteCourse,
         durationDaysText = durationDaysText,
         cycleActiveDaysText = cycleActiveDaysText,
-        cycleRestDaysText = cycleRestDaysText
+        cycleRestDaysText = cycleRestDaysText,
+        intervalHoursText = intervalHoursText,
+        intervalDaysText = intervalDaysText
     )
     val isFormValid = validation.isValid
     // Guard: Validate stages individually to prevent invalid stage skipping and auto-route on submit (#145)
@@ -202,7 +204,14 @@ fun AddMedScreen(
     }
 
     val isFrequencyError = showValidationErrors && !validation.isFrequencyValid
-    val frequencyErrorMessage = if (isFrequencyError) stringResource(R.string.form_error_select_days) else null
+    val frequencyErrorMessage = if (isFrequencyError) {
+        when (selectedFrequency) {
+            FrequencyPattern.EVERY_X_HOURS -> stringResource(R.string.form_error_interval_hours)
+            FrequencyPattern.EVERY_X_DAYS -> stringResource(R.string.form_error_interval_days)
+            FrequencyPattern.CYCLICAL -> stringResource(R.string.form_error_cycle_days)
+            else -> stringResource(R.string.form_error_select_days)
+        }
+    } else null
 
     val isDurationError = showValidationErrors && !validation.isFiniteDurationValid
     val durationErrorMessage = if (isDurationError) stringResource(R.string.form_error_course_duration) else null

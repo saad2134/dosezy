@@ -585,6 +585,7 @@ fun ScheduleListItem(
     targetLocale: java.util.Locale = java.util.Locale.getDefault(),
     lateAfter: Int = 180,
     missedAfter: Int = 360,
+    now: java.time.LocalDateTime = java.time.LocalDateTime.now(),
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -659,7 +660,6 @@ fun ScheduleListItem(
         Spacer(modifier = Modifier.width(16.dp))
 
         // Status Indicator: Clear set of states (Taken, Late, Missed, Partial, Upcoming, Skipped) with distinct icon, colour and word
-        val now = java.time.LocalDateTime.now()
         val isPassed = now.isAfter(entry.scheduledDateTime)
         val isTaken = entry.status == MedicationStatus.TAKEN_ON_TIME || entry.status == MedicationStatus.TAKEN_LATE
         val isSkipped = entry.status == MedicationStatus.SKIPPED

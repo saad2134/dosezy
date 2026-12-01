@@ -54,9 +54,16 @@ object AlarmAudioPlayer {
                     AlarmActivity.stopActiveAlarm()
                 }
             } else if (autoSilenceSeconds == 0) {
-                // Guard: Upgrade player to continuous looping and detach single-play completion listener so incoming continuous alarm is not prematurely terminated
+                // Guard: Upgrade player to continuous looping, detach single-play listener, and extend WakeLock to 10 minutes
                 autoSilenceJob?.cancel()
                 autoSilenceJob = null
+                try {
+                    wakeLock?.let { if (it.isHeld) it.release() }
+                    val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                    wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Dosezy:AlarmAudioWakeLock")?.apply {
+                        acquire(10 * 60 * 1000L)
+                    }
+                } catch (_: Exception) {}
                 try {
                     mediaPlayer?.let { player ->
                         if (!player.isLooping) {
@@ -176,9 +183,10 @@ object AlarmAudioPlayer {
 
         // 2. Try Raw Resource Sound if configured
         if (!playbackStarted && sound.rawResId != null) {
+            var afd: android.content.res.AssetFileDescriptor? = null
             try {
                 Log.d(TAG, "Attempting raw resource alarm sound: ${sound.name}")
-                val afd = context.resources.openRawResourceFd(sound.rawResId)
+                afd = context.resources.openRawResourceFd(sound.rawResId)
                 if (afd != null) {
                     mediaPlayer = MediaPlayer().apply {
                         setAudioAttributes(
@@ -199,14 +207,15 @@ object AlarmAudioPlayer {
                         prepare()
                         start()
                     }
-                    // Guard: Close AssetFileDescriptor only AFTER prepare() to prevent Bad file descriptor status=0x1 failure in MediaPlayer native layer
-                    try { afd.close() } catch (_: Exception) {}
                     playbackStarted = true
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Raw resource playback failed, falling back to default alarm", e)
                 try { mediaPlayer?.release() } catch (_: Exception) {}
                 mediaPlayer = null
+            } finally {
+                // Guard: Always close AssetFileDescriptor in finally even if prepare() throws to prevent native FD leaks
+                try { afd?.close() } catch (_: Exception) {}
             }
         }
 

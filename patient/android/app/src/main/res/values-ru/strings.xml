@@ -1035,4 +1035,8 @@
     <string name="pref_section_dose_tracking_desc">Форматы времени, задержка и защита</string>
     <string name="pref_settings_count">%1$d настроек</string>
     <string name="pref_setting_count_single">1 настройка</string>
+    <string name="form_error_interval_hours">Введите допустимый интервал от 1 до 24 часов</string>
+    <string name="form_error_interval_days">Интервал должен быть не менее 1 дня</string>
+    <string name="form_error_cycle_days">Введите корректные активные дни (&gt; 0) и дни перерыва (&gt;= 0)</string>
+    <string name="edit_med_not_found">Лекарство не найдено или было удалено</string>
 </resources>

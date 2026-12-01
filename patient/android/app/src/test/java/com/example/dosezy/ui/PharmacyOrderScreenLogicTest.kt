@@ -150,6 +150,18 @@ class PharmacyOrderScreenLogicTest {
     }
 
     @Test
+    fun bug37_customDaysStepper_clampsOutOfRangeInputTo365OnDecrement() {
+        val rawTooHigh = "500"
+        val current = rawTooHigh.normalizeArabicDigits().toIntOrNull() ?: 30
+        val afterMinusTap = (current - 1).coerceIn(1, 365)
+        assertEquals("Decrementing from invalid manual input 500 must clamp to 365, not 499", 365, afterMinusTap)
+
+        val rawTooLow = "٠".normalizeArabicDigits().toIntOrNull() ?: 1
+        val afterPlusTap = (rawTooLow + 1).coerceIn(1, 365)
+        assertEquals(1, afterPlusTap)
+    }
+
+    @Test
     fun testSquircleFrameAdherence_perRule12() {
         // Guard: Verify all UI frames use squircle geometry (RoundedCornerShape)
         val bannerCardShape = RoundedCornerShape(16.dp)

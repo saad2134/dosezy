@@ -53,7 +53,7 @@ class ScheduleGenerationTest {
 
     @Test
     fun dailyMedicine_generatesOneEntryPerSlotPerDay() {
-        val start = LocalDate.of(2026, 12, 1)
+        val start = LocalDate.of(2027, 12, 1)
         val m = med(Frequency(FrequencyPattern.DAILY), times = listOf(LocalTime.of(9, 0), LocalTime.of(21, 0)))
         val entries = m.generateScheduleEntries(startDateRange = start, days = 2) // 3 days inclusive (start, +1, +2)
         // 3 days × 2 slots = 6
@@ -62,7 +62,7 @@ class ScheduleGenerationTest {
 
     @Test
     fun dailyMedicine_entryIdsAreDeterministic() {
-        val start = LocalDate.of(2026, 12, 1)
+        val start = LocalDate.of(2027, 12, 1)
         val m = med(Frequency(FrequencyPattern.DAILY))
         val run1 = m.generateScheduleEntries(startDateRange = start, days = 0)
         val run2 = m.generateScheduleEntries(startDateRange = start, days = 0)
@@ -71,7 +71,7 @@ class ScheduleGenerationTest {
 
     @Test
     fun dailyMedicine_entryIdsUniqueAcrossSlots() {
-        val start = LocalDate.of(2026, 12, 1)
+        val start = LocalDate.of(2027, 12, 1)
         val m = med(
             Frequency(FrequencyPattern.DAILY),
             times = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0))
@@ -88,7 +88,7 @@ class ScheduleGenerationTest {
     @Test
     fun weeklyMedicine_onlyOnSelectedDaysOfWeek() {
         // Mon=1, Wed=3, Fri=5
-        val start = LocalDate.of(2026, 12, 7) // Monday
+        val start = LocalDate.of(2027, 12, 7) // Monday
         val m = med(
             Frequency(FrequencyPattern.WEEKLY, selectedDaysOfWeek = listOf(1, 3, 5))
         )
@@ -101,7 +101,7 @@ class ScheduleGenerationTest {
     @Test
     fun weeklyMedicine_fallbackDaysPerWeek() {
         // No selectedDaysOfWeek, daysPerWeek = 3 means Mon,Tue,Wed (value ≤ 3)
-        val start = LocalDate.of(2026, 12, 7) // Monday
+        val start = LocalDate.of(2027, 12, 7) // Monday
         val m = med(
             Frequency(FrequencyPattern.WEEKLY, daysPerWeek = 3)
         )
@@ -118,7 +118,7 @@ class ScheduleGenerationTest {
     @Test
     fun monthlyMedicine_selectedDaysOfMonth() {
         // Take on 1st, 15th, 28th of the month
-        val start = LocalDate.of(2026, 12, 1)
+        val start = LocalDate.of(2027, 12, 1)
         val m = med(
             Frequency(FrequencyPattern.MONTHLY, selectedDaysOfMonth = listOf(1, 15, 28))
         )
@@ -146,7 +146,7 @@ class ScheduleGenerationTest {
 
     @Test
     fun everyXDays_respectsIntervalFromStartDate() {
-        val start = LocalDate.of(2026, 12, 1)
+        val start = LocalDate.of(2027, 12, 1)
         val m = med(
             Frequency(FrequencyPattern.EVERY_X_DAYS, intervalDays = 3),
             start = start
@@ -164,7 +164,7 @@ class ScheduleGenerationTest {
 
     @Test
     fun everyXDays_intervalDefaultsTo2WhenNull() {
-        val start = LocalDate.of(2026, 12, 1)
+        val start = LocalDate.of(2027, 12, 1)
         val m = med(
             Frequency(FrequencyPattern.EVERY_X_DAYS, intervalDays = null),
             start = start
@@ -180,7 +180,7 @@ class ScheduleGenerationTest {
 
     @Test
     fun asNeededMedicine_generatesZeroEntries() {
-        val start = LocalDate.of(2026, 12, 1)
+        val start = LocalDate.of(2027, 12, 1)
         val m = med(Frequency(FrequencyPattern.AS_NEEDED))
         val entries = m.generateScheduleEntries(startDateRange = start, days = 30)
         assertTrue(entries.isEmpty())
@@ -192,7 +192,7 @@ class ScheduleGenerationTest {
 
     @Test
     fun archivedMedicine_generatesZeroEntries() {
-        val start = LocalDate.of(2026, 12, 1)
+        val start = LocalDate.of(2027, 12, 1)
         val m = med(Frequency(FrequencyPattern.DAILY), archived = true)
         val entries = m.generateScheduleEntries(startDateRange = start, days = 30)
         assertTrue(entries.isEmpty())
@@ -204,9 +204,9 @@ class ScheduleGenerationTest {
 
     @Test
     fun medicine_respectsStartAndEndDateBounds() {
-        val rangeStart = LocalDate.of(2026, 12, 1)
-        val medStart = LocalDate.of(2026, 12, 5)
-        val medEnd = LocalDate.of(2026, 12, 10)
+        val rangeStart = LocalDate.of(2027, 12, 1)
+        val medStart = LocalDate.of(2027, 12, 5)
+        val medEnd = LocalDate.of(2027, 12, 10)
         val m = med(Frequency(FrequencyPattern.DAILY), start = medStart, end = medEnd)
         val entries = m.generateScheduleEntries(startDateRange = rangeStart, days = 30)
         val dates = entries.map { it.scheduledDateTime.toLocalDate() }
@@ -218,9 +218,9 @@ class ScheduleGenerationTest {
 
     @Test
     fun medicine_emptyWhenStartAfterEnd() {
-        val rangeStart = LocalDate.of(2026, 12, 15)
-        val medStart = LocalDate.of(2026, 12, 20)
-        val medEnd = LocalDate.of(2026, 12, 10) // end before start: invalid course
+        val rangeStart = LocalDate.of(2027, 12, 15)
+        val medStart = LocalDate.of(2027, 12, 20)
+        val medEnd = LocalDate.of(2027, 12, 10) // end before start: invalid course
         val m = med(Frequency(FrequencyPattern.DAILY), start = medStart, end = medEnd)
         val entries = m.generateScheduleEntries(startDateRange = rangeStart, days = 30)
         assertTrue(entries.isEmpty())
@@ -232,7 +232,7 @@ class ScheduleGenerationTest {
 
     @Test
     fun generatedEntries_carryCorrectCustomDosage() {
-        val start = LocalDate.of(2026, 12, 1)
+        val start = LocalDate.of(2027, 12, 1)
         val custom = mapOf("08:00" to 25.0, "20:00" to 50.0)
         val m = med(
             Frequency(FrequencyPattern.DAILY),
@@ -253,7 +253,7 @@ class ScheduleGenerationTest {
 
     @Test
     fun medicine_withNoScheduledTimes_generatesZeroEntries() {
-        val start = LocalDate.of(2026, 12, 1)
+        val start = LocalDate.of(2027, 12, 1)
         val m = med(Frequency(FrequencyPattern.DAILY), times = emptyList())
         val entries = m.generateScheduleEntries(startDateRange = start, days = 5)
         assertTrue(entries.isEmpty())
@@ -265,7 +265,7 @@ class ScheduleGenerationTest {
 
     @Test
     fun allGeneratedEntries_havePendingStatus() {
-        val start = LocalDate.of(2026, 12, 1)
+        val start = LocalDate.of(2027, 12, 1)
         val m = med(Frequency(FrequencyPattern.DAILY))
         val entries = m.generateScheduleEntries(startDateRange = start, days = 3)
         assertTrue(entries.all { it.status == MedicationStatus.PENDING })
@@ -273,7 +273,7 @@ class ScheduleGenerationTest {
 
     @Test
     fun allGeneratedEntries_haveCorrectUserAndMedicineIds() {
-        val start = LocalDate.of(2026, 12, 1)
+        val start = LocalDate.of(2027, 12, 1)
         val m = med(Frequency(FrequencyPattern.DAILY))
         val entries = m.generateScheduleEntries(startDateRange = start, days = 2)
         assertTrue(entries.all { it.userId == "usr_1" })
@@ -592,7 +592,7 @@ class ScheduleGenerationTest {
             times = listOf(LocalTime.of(8, 0))
         )
         // Anchor at 13:45 on Dec 1 (e.g. dose taken late at 13:45, next dose projected at 13:45 Dec 2)
-        val anchor = java.time.LocalDateTime.of(2026, 12, 2, 13, 45, 0)
+        val anchor = java.time.LocalDateTime.of(2027, 12, 2, 13, 45, 0)
         val entries = com.example.dosezy.domain.ScheduleRecurrenceEngine.generateRollingScheduleEntries(
             medicine = m,
             anchorDateTime = anchor,
@@ -612,9 +612,9 @@ class ScheduleGenerationTest {
         val m = med(
             freq = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 8, isRollingInterval = true),
             times = listOf(LocalTime.of(8, 0)),
-            end = LocalDate.of(2026, 12, 3)
+            end = LocalDate.of(2027, 12, 3)
         )
-        val anchor = java.time.LocalDateTime.of(2026, 12, 1, 8, 0, 0)
+        val anchor = java.time.LocalDateTime.of(2027, 12, 1, 8, 0, 0)
         val entries = com.example.dosezy.domain.ScheduleRecurrenceEngine.generateRollingScheduleEntries(
             medicine = m,
             anchorDateTime = anchor,
@@ -625,7 +625,7 @@ class ScheduleGenerationTest {
         // Dec 2: 00:00, 08:00, 16:00
         // Dec 3: 00:00, 08:00, 16:00
         assertEquals(8, entries.size)
-        assertTrue(entries.all { !it.scheduledDateTime.toLocalDate().isAfter(LocalDate.of(2026, 12, 3)) })
+        assertTrue(entries.all { !it.scheduledDateTime.toLocalDate().isAfter(LocalDate.of(2027, 12, 3)) })
     }
 
     // ───────────────────────────────────────────────────────────────

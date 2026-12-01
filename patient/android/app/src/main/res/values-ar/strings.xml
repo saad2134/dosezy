@@ -1035,4 +1035,8 @@
     <string name="pref_section_dose_tracking_desc">تنسيقات الوقت والتأخير والأمان</string>
     <string name="pref_settings_count">%1$d إعدادات</string>
     <string name="pref_setting_count_single">إعداد واحد</string>
+    <string name="form_error_interval_hours">أدخل فاصلاً زمنياً صالحاً بين 1 و 24 ساعة</string>
+    <string name="form_error_interval_days">يجب أن يكون الفاصل يوماً واحداً على الأقل</string>
+    <string name="form_error_cycle_days">أدخل أيام النشاط (&gt; 0) وأيام الراحة (&gt;= 0) بشكل صحيح</string>
+    <string name="edit_med_not_found">الدواء غير موجود أو تم حذفه</string>
 </resources>

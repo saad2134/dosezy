@@ -1750,6 +1750,137 @@ class IntakeSafeguardManagerLifecycleTest {
         assertEquals("Duration <= 0 must be clamped to 10s", 10, state.totalDurationSeconds)
         assertTrue("Target timestamp must be at least 10 seconds ahead of start", state.targetTimestamp >= state.startTimestamp + 10000L)
     }
+
+    @Test
+    fun bug8_9_handleCountdownExpired_deduplicatesWithin10s_andPreemptionRestoresPriorNotification() = runBlocking {
+        MedicineAlarmReceiver.createNotificationChannels(context)
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancelAll()
+
+        // 1. Preemption restores prior countdown reminder notification (#9)
+        val med2 = testMedicine.copy(medicineId = "med_safeguard_2", medicationName = "Metformin")
+        database.medicineDao().insertMedicine(med2)
+        val priorEntry = ScheduleEntry(
+            entryId = "entry_prior_preempted",
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = LocalDateTime.now().minusMinutes(5),
+            status = MedicationStatus.PENDING
+        )
+        val newEntry = ScheduleEntry(
+            entryId = "entry_new_preempting",
+            userId = testUser.userId,
+            medicineId = med2.medicineId,
+            scheduledDateTime = LocalDateTime.now().minusMinutes(2),
+            status = MedicationStatus.PENDING
+        )
+        database.scheduleDao().insertScheduleEntries(listOf(priorEntry, newEntry))
+
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = priorEntry.entryId,
+            entryIds = listOf(priorEntry.entryId),
+            medicineName = testMedicine.medicationName,
+            medicineNames = listOf(testMedicine.medicationName),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 60,
+            userId = testUser.userId
+        )
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = newEntry.entryId,
+            entryIds = listOf(newEntry.entryId),
+            medicineName = med2.medicationName,
+            medicineNames = listOf(med2.medicationName),
+            scheduledTime = "09:00 AM",
+            durationSeconds = 60,
+            userId = testUser.userId
+        )
+
+        val deadline = System.currentTimeMillis() + 3000L
+        while (nm.activeNotifications.none { it.id == priorEntry.entryId.hashCode() } && System.currentTimeMillis() < deadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        assertNotNull(
+            "Preempted countdown must restore prior pending reminder notification instead of dropping it",
+            nm.activeNotifications.firstOrNull { it.id == priorEntry.entryId.hashCode() }
+        )
+
+        IntakeSafeguardManager.cancelCountdown(context)
+        nm.cancelAll()
+
+        // 2. handleCountdownExpired deduplicates rapid duplicate trigger within 10s (#8)
+        var firstDone = false
+        IntakeSafeguardManager.handleCountdownExpired(
+            context = context,
+            entryId = newEntry.entryId,
+            medicineName = med2.medicationName,
+            entryIds = listOf(newEntry.entryId),
+            medicineNames = listOf(med2.medicationName),
+            scheduledTime = "09:00 AM",
+            userId = testUser.userId,
+            onComplete = { firstDone = true }
+        )
+        val expDeadline = System.currentTimeMillis() + 3000L
+        while (!firstDone && System.currentTimeMillis() < expDeadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        assertTrue(firstDone)
+        nm.cancelAll()
+
+        var secondDone = false
+        IntakeSafeguardManager.handleCountdownExpired(
+            context = context,
+            entryId = newEntry.entryId,
+            medicineName = med2.medicationName,
+            entryIds = listOf(newEntry.entryId),
+            medicineNames = listOf(med2.medicationName),
+            scheduledTime = "09:00 AM",
+            userId = testUser.userId,
+            onComplete = { secondDone = true }
+        )
+        assertTrue("Duplicate expiration within 10s must immediately complete without reposting notification", secondDone)
+        assertNull(
+            "Deduplicated expiration must not repost notification after clear",
+            nm.activeNotifications.firstOrNull { it.id == newEntry.entryId.hashCode() }
+        )
+    }
+
+    @Test
+    fun bug25b_restorePendingReminders_skipsFutureSameDayDosesWithoutPostingShadeNotification() = runBlocking {
+        MedicineAlarmReceiver.createNotificationChannels(context)
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancelAll()
+
+        val futureEntry = ScheduleEntry(
+            entryId = "entry_future_safeguard_restore",
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = LocalDateTime.now().plusHours(2),
+            status = MedicationStatus.PENDING
+        )
+        database.scheduleDao().insertScheduleEntry(futureEntry)
+
+        val state = IntakeSafeguardManager.IntakeCountdownState(
+            entryId = futureEntry.entryId,
+            entryIds = listOf(futureEntry.entryId),
+            medicineName = testMedicine.medicationName,
+            medicineNames = listOf(testMedicine.medicationName),
+            scheduledTime = "10:00 PM",
+            startTimestamp = System.currentTimeMillis(),
+            targetTimestamp = System.currentTimeMillis() + 60_000L,
+            totalDurationSeconds = 60,
+            userId = testUser.userId
+        )
+
+        IntakeSafeguardManager.restorePendingReminders(context, state)
+        assertNull(
+            "Cancelling safeguard for future dose today must NOT post an immediate overdue reminder notification",
+            nm.activeNotifications.firstOrNull { it.id == futureEntry.entryId.hashCode() }
+        )
+    }
 }
 
 

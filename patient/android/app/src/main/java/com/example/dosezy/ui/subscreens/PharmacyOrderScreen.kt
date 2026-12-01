@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -130,6 +131,14 @@ fun PharmacyOrderScreen(
     val user = currentUser!!
     val selectedUserIds = remember { mutableStateListOf(user.userId) }
 
+    // Guard: Reset selected profile & auto-filter state when active userId changes externally
+    LaunchedEffect(user.userId) {
+        if (selectedUserIds.toList() != listOf(user.userId)) {
+            selectedUserIds.clear()
+            selectedUserIds.add(user.userId)
+        }
+    }
+
     // Map of userId -> list of active medicines
     var allProfilesMedicines by remember {
         mutableStateOf<Map<String, List<Medicine>>>(mapOf(user.userId to medicines.filter { !it.isArchived }))
@@ -164,8 +173,8 @@ fun PharmacyOrderScreen(
     }
 
     // Guard: By default the filter opens on a list that already has items (#155 Idea 4)
-    var onlyLowStock by remember { mutableStateOf(false) }
-    var hasAutoSelectedFilter by remember { mutableStateOf(false) }
+    var onlyLowStock by remember(user.userId) { mutableStateOf(false) }
+    var hasAutoSelectedFilter by remember(user.userId) { mutableStateOf(false) }
 
     LaunchedEffect(activeMedicines, lowStockMedicines) {
         if (!hasAutoSelectedFilter && activeMedicines.isNotEmpty()) {
@@ -262,6 +271,7 @@ fun PharmacyOrderScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 16.dp)
             ) {
@@ -530,6 +540,7 @@ fun PharmacyOrderScreen(
                             },
                             placeholder = { Text(stringResource(R.string.pharmacy_order_custom_days_placeholder)) },
                             singleLine = true,
+                            isError = customDaysInput.isNotEmpty() && (customDaysInput.normalizeArabicDigits().toIntOrNull() !in 1..365),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = ImeAction.Done
@@ -555,8 +566,9 @@ fun PharmacyOrderScreen(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clickable {
-                                    val current = customDaysInput.toIntOrNull() ?: supplyDays
-                                    val next = (current - 1).coerceAtLeast(1)
+                                    // Guard: Clamp both stepper bounds within 1..365 so manual >365 input cannot remain out of range
+                                    val current = customDaysInput.normalizeArabicDigits().toIntOrNull() ?: supplyDays
+                                    val next = (current - 1).coerceIn(1, 365)
                                     customDaysInput = next.toString()
                                     supplyDays = next
                                 }
@@ -578,8 +590,8 @@ fun PharmacyOrderScreen(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clickable {
-                                    val current = customDaysInput.toIntOrNull() ?: supplyDays
-                                    val next = (current + 1).coerceAtMost(365)
+                                    val current = customDaysInput.normalizeArabicDigits().toIntOrNull() ?: supplyDays
+                                    val next = (current + 1).coerceIn(1, 365)
                                     customDaysInput = next.toString()
                                     supplyDays = next
                                 }

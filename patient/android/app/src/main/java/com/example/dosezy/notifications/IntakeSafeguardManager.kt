@@ -59,21 +59,27 @@ object IntakeSafeguardManager {
     private val _activeCountdown = MutableStateFlow<IntakeCountdownState?>(null)
     val activeCountdown: StateFlow<IntakeCountdownState?> = _activeCountdown.asStateFlow()
 
+    // Guard: Track recently fired (entryId, targetTimestamp) expirations so Application.onCreate + BroadcastReceiver do not fire duplicate re-alerts
+    private var lastExpiredSignature: String? = null
+    private var lastExpiredElapsedAt: Long = 0L
+
     fun initialize(context: Context) {
         val state = restoreState(context)
         if (state != null) {
             val now = System.currentTimeMillis()
             if (now >= state.targetTimestamp) {
-                // Timer already expired while process was killed; trigger expiration
-                handleCountdownExpired(
-                    context = context,
-                    entryId = state.entryId,
-                    medicineName = state.medicineName,
-                    entryIds = state.entryIds,
-                    medicineNames = state.medicineNames,
-                    scheduledTime = state.scheduledTime,
-                    userId = state.userId
-                )
+                // Guard: Defer expiration within 5s grace window so the queued AlarmManager broadcast handles it under WakeLock without duplicate firing
+                if (now - state.targetTimestamp >= 5_000L) {
+                    handleCountdownExpired(
+                        context = context,
+                        entryId = state.entryId,
+                        medicineName = state.medicineName,
+                        entryIds = state.entryIds,
+                        medicineNames = state.medicineNames,
+                        scheduledTime = state.scheduledTime,
+                        userId = state.userId
+                    )
+                }
             } else {
                 _activeCountdown.value = state
                 // Guard: Re-arm exact AlarmManager wakeup and restore shade notification on device boot/restart to prevent dropping safeguard alarm (#BUG-SAFEGUARD-BOOT-RESTORE)
@@ -108,11 +114,14 @@ object IntakeSafeguardManager {
     ): IntakeCountdownState {
         val scheduler = AlarmScheduler(context)
 
-        // Guard: Cancel and dismiss previous active countdown alarm and notification if another countdown was already running to prevent ghost alarms and notification leaks (#104)
+        // Guard: Restore pending reminder notifications/nagging for prior active countdown before preempting so prior doses are never stranded
         val priorState = _activeCountdown.value ?: restoreState(context)
         if (priorState != null && priorState.entryId != entryId) {
             scheduler.cancelIntakeSafeguardAlarm(priorState.entryId)
             dismissIntakeNotification(context, priorState.entryId)
+            CoroutineScope(Dispatchers.IO).launch {
+                restorePendingReminders(context, priorState)
+            }
         }
 
         val allTargetIds = if (entryIds.isEmpty()) listOf(entryId) else entryIds.distinct()
@@ -284,16 +293,34 @@ object IntakeSafeguardManager {
     internal suspend fun restorePendingReminders(context: Context, current: IntakeCountdownState) {
         try {
             val db = DosezyDatabase.getInstance(context)
-            val pendingEntries = current.entryIds.mapNotNull { id ->
+            val candidateEntries = current.entryIds.mapNotNull { id ->
                 db.scheduleDao().getScheduleEntryById(id)
             }.filter { it.status == MedicationStatus.PENDING }
 
-            if (pendingEntries.isNotEmpty()) {
-                val primary = pendingEntries.first()
+            if (candidateEntries.isNotEmpty()) {
+                val primary = candidateEntries.first()
+                // Guard: Reconcile sibling pending entries in the same slot and populate medicineDetails so cancelled safeguard never drops cohort siblings or dosages
+                val slotMillis = primary.scheduledDateTime.withSecond(0).withNano(0)
+                    .atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                val slotPending = db.scheduleDao().getScheduleForDateRangeDirect(
+                    primary.userId,
+                    slotMillis,
+                    slotMillis + 59999L
+                ).filter { !it.entryId.startsWith("PRN_") && it.status == MedicationStatus.PENDING }
+                val pendingEntries = (candidateEntries + slotPending).distinctBy { it.entryId }
+
                 val user = db.userDao().getUserByIdDirect(primary.userId)
-                val activeMedicineNames = ArrayList(pendingEntries.mapNotNull { e ->
-                    db.medicineDao().getMedicineByIdDirect(e.medicineId)?.medicationName
-                }.distinct())
+                val now = java.time.LocalDateTime.now()
+                // Guard: Never post premature shade reminder or nagging alarms when cancelling safeguard for a future dose scheduled later today
+                if (primary.scheduledDateTime.isAfter(now)) {
+                    return
+                }
+                val activeMedDetails = pendingEntries.mapNotNull { e ->
+                    val m = db.medicineDao().getMedicineByIdDirect(e.medicineId) ?: return@mapNotNull null
+                    val dose = m.getDosageDisplay(e.scheduledDateTime.toLocalTime(), e.dosage)
+                    Pair(m.medicationName, dose)
+                }
+                val activeMedicineNames = ArrayList(activeMedDetails.map { it.first }.distinct())
                 val effectiveName = if (activeMedicineNames.isNotEmpty()) {
                     activeMedicineNames.joinToString(", ")
                 } else {
@@ -313,6 +340,7 @@ object IntakeSafeguardManager {
                     entryIds = activeEntryIds,
                     medicineName = effectiveName,
                     medicineNames = activeMedicineNames,
+                    medicineDetails = activeMedDetails,
                     scheduledTime = current.scheduledTime,
                     snoozeMinutes = user?.snoozeDuration ?: 10,
                     userId = primary.userId,
@@ -320,13 +348,13 @@ object IntakeSafeguardManager {
                     isAlarmMode = isAlarmMode
                 )
 
-                // Guard: Re-arm nagging reminder only if cancelled dose has not exceeded missed threshold to prevent phantom nagging alarms on overdue doses (#BUG-SAFEGUARD-CANCEL-OVERDUE)
+                // Guard: Re-arm nagging reminder only if cancelled dose has not exceeded missed threshold and is past due (#BUG-SAFEGUARD-CANCEL-OVERDUE)
                 val isMissed = user != null && com.example.dosezy.utils.TimeCalculationUtils.isMissed(
                     primary.scheduledDateTime,
-                    java.time.LocalDateTime.now(),
+                    now,
                     user.missedAfterMinutes
                 )
-                if (user != null && user.naggingRemindersEnabled && !isMissed) {
+                if (user != null && user.naggingRemindersEnabled && !isMissed && primary.scheduledDateTime.isBefore(now)) {
                     val scheduler = AlarmScheduler(context)
                     scheduler.scheduleNaggingReminder(
                         entryId = primary.entryId,
@@ -421,12 +449,28 @@ object IntakeSafeguardManager {
         userId: String? = null,
         onComplete: (() -> Unit)? = null
     ) {
+        // Guard: Deduplicate repeated expiration callbacks within 10s so initialize() and BroadcastReceiver cannot double-trigger re-alerts
+        val signature = "$entryId|${scheduledTime ?: ""}|${userId ?: ""}"
+        val nowMs = System.currentTimeMillis()
+        synchronized(this) {
+            if (lastExpiredSignature == signature && nowMs - lastExpiredElapsedAt < 10_000L) {
+                onComplete?.invoke()
+                return
+            }
+            lastExpiredSignature = signature
+            lastExpiredElapsedAt = nowMs
+        }
+
         dismissIntakeNotification(context, entryId)
-        clearState(context)
-        _activeCountdown.value = null
-        try {
-            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
-        } catch (_: Exception) {}
+        // Guard: Only clear active persisted countdown state if it matches the expired entryId so late broadcasts never wipe a newer active countdown
+        val currentActive = _activeCountdown.value ?: restoreState(context)
+        if (currentActive == null || currentActive.entryId == entryId || currentActive.entryIds.contains(entryId)) {
+            clearState(context)
+            _activeCountdown.value = null
+            try {
+                com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
+            } catch (_: Exception) {}
+        }
 
         // Trigger the re-alert via MedicineAlarmReceiver
         CoroutineScope(Dispatchers.IO).launch {

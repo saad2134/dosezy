@@ -89,7 +89,22 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        // Guard: Execute immediate synchronous widget update for configure activity or targeted widget ID without 150ms debounce delay so widget renders populated layout before launcher binding and Android 12+ background suspension
+        // Guard: Suspend helper for UI configure activity to update widget on Dispatchers.IO without blocking the main thread
+        suspend fun updateWidgetImmediate(context: Context, appWidgetId: Int) {
+            if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
+            val appContext = context.applicationContext
+            try {
+                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    kotlinx.coroutines.withTimeoutOrNull(2000L) {
+                        performUpdateAllWidgets(appContext, targetWidgetId = appWidgetId)
+                    }
+                }
+            } catch (_: Exception) {
+                updateAppWidgets(appContext)
+            }
+        }
+
+        // Guard: Execute immediate widget update off the main thread for targeted widget ID without 150ms debounce delay
         fun updateWidget(
             context: Context,
             @Suppress("UNUSED_PARAMETER") appWidgetManager: AppWidgetManager? = null,
@@ -97,14 +112,12 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
         ) {
             val appContext = context.applicationContext
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                try {
-                    kotlinx.coroutines.runBlocking {
-                        kotlinx.coroutines.withTimeoutOrNull(2000L) {
-                            performUpdateAllWidgets(appContext, targetWidgetId = appWidgetId)
-                        }
+                widgetScope.launch {
+                    try {
+                        performUpdateAllWidgets(appContext, targetWidgetId = appWidgetId)
+                    } catch (_: Exception) {
+                        updateAppWidgets(appContext)
                     }
-                } catch (_: Exception) {
-                    updateAppWidgets(appContext)
                 }
             } else {
                 updateAppWidgets(appContext)
@@ -147,10 +160,11 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
                     val layoutId = if (isDark) R.layout.widget_dosezy_dark else R.layout.widget_dosezy_light
                     val views = RemoteViews(context.packageName, layoutId)
 
-                    // Header click opens MainActivity (switches to bound profile if specific)
+                    // Header click opens MainActivity (switches to bound profile if specific and routes to Home)
                     val clickIntent = Intent(context, MainActivity::class.java).apply {
                         // Guard: Use SINGLE_TOP to bring existing instance to foreground without destroying in-progress UI state
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        putExtra("fragment", "home")
                         if (targetUserId != DosezyWidgetPrefs.ACTIVE_PROFILE_ID && user != null) {
                             putExtra("switch_to_user_id", user.userId)
                         }

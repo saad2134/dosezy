@@ -491,6 +491,7 @@ fun PharmacyOrderDialog(
                             },
                             placeholder = { Text(stringResource(R.string.pharmacy_order_custom_days_placeholder)) },
                             singleLine = true,
+                            isError = customDaysInput.isNotEmpty() && (customDaysInput.normalizeArabicDigits().toIntOrNull() !in 1..365),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = ImeAction.Done
@@ -516,8 +517,9 @@ fun PharmacyOrderDialog(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clickable {
-                                    val current = customDaysInput.toIntOrNull() ?: supplyDays
-                                    val next = (current - 1).coerceAtLeast(1)
+                                    // Guard: Clamp both stepper bounds within 1..365 so manual >365 input cannot remain out of range
+                                    val current = customDaysInput.normalizeArabicDigits().toIntOrNull() ?: supplyDays
+                                    val next = (current - 1).coerceIn(1, 365)
                                     customDaysInput = next.toString()
                                     supplyDays = next
                                 }
@@ -539,8 +541,8 @@ fun PharmacyOrderDialog(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clickable {
-                                    val current = customDaysInput.toIntOrNull() ?: supplyDays
-                                    val next = (current + 1).coerceAtMost(365)
+                                    val current = customDaysInput.normalizeArabicDigits().toIntOrNull() ?: supplyDays
+                                    val next = (current + 1).coerceIn(1, 365)
                                     customDaysInput = next.toString()
                                     supplyDays = next
                                 }

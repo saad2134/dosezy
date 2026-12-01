@@ -285,7 +285,8 @@ class PdfReportGenerator(private val context: Context) {
         // Patient Info
         canvas.drawText("Patient Profile", 40f, y, headerPaint)
         y += 15f
-        canvas.drawText("Name: ${user.fullName}", 40f, y, textPaint)
+        // Guard: Clamp patient name width so lengthy names never overlap Age column at 240f
+        canvas.drawText(truncateTextToWidth("Name: ${user.fullName}", textPaint, 190f), 40f, y, textPaint)
         canvas.drawText("Age: ${user.age}", 240f, y, textPaint)
         // Guard: Format gender with displayName to prevent drawing raw uppercase enum identifier (e.g. DO_NOT_SPECIFY) in patient medical report
         canvas.drawText("Gender: ${user.gender.displayName}", 360f, y, textPaint)
@@ -376,9 +377,9 @@ class PdfReportGenerator(private val context: Context) {
             // Guard: Truncate lengthy medication names to prevent overlapping adjacent Dosage column at 220f
             val displayMed = truncateTextToWidth(med.medicationName, textPaint, 170f)
             canvas.drawText(displayMed, 40f, y, textPaint)
-            // Guard: Render standard pharmaceutical dosage format rather than raw decimal and uppercase enum name (#BUG-05)
-            canvas.drawText(med.getDosageDisplay(), 220f, y, textPaint)
-            val freqLabel = med.getFrequencyDisplay()
+            // Guard: Render standard pharmaceutical dosage format and clamp column widths to prevent adjacent column collisions or right-edge clipping
+            canvas.drawText(truncateTextToWidth(med.getDosageDisplay(), textPaint, 130f), 220f, y, textPaint)
+            val freqLabel = truncateTextToWidth(med.getFrequencyDisplay(), textPaint, 195f)
             canvas.drawText(freqLabel, 360f, y, textPaint)
             y += 16f
         }
@@ -415,8 +416,8 @@ class PdfReportGenerator(private val context: Context) {
                 // Guard: Truncate lengthy medication names to prevent overlapping adjacent Dosage column at 220f
                 val displayMed = truncateTextToWidth(med.medicationName, textPaint, 170f)
                 canvas.drawText(displayMed, 40f, y, textPaint)
-                // Guard: Render standard pharmaceutical dosage format rather than raw decimal and uppercase enum name (#BUG-05)
-                canvas.drawText(med.getDosageDisplay(), 220f, y, textPaint)
+                // Guard: Render standard pharmaceutical dosage format and clamp width to prevent collision with Status column at 360f
+                canvas.drawText(truncateTextToWidth(med.getDosageDisplay(), textPaint, 130f), 220f, y, textPaint)
                 canvas.drawText("Discontinued", 360f, y, textPaint)
                 y += 16f
             }

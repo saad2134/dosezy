@@ -81,6 +81,8 @@ import com.example.dosezy.data.DosezyDatabase
 import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.ui.theme.DosezyTheme
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import java.io.File
 
 class DosezyWidgetConfigureActivity : ComponentActivity() {
@@ -91,12 +93,15 @@ class DosezyWidgetConfigureActivity : ComponentActivity() {
     override fun applyOverrideConfiguration(overrideConfiguration: android.content.res.Configuration?) {
         if (overrideConfiguration != null) {
             val savedLanguage = com.example.dosezy.utils.LocaleHelper.getSavedLanguage(this)
-            val targetLocale = com.example.dosezy.utils.LocaleHelper.getLocale(savedLanguage)
-            overrideConfiguration.setLocale(targetLocale)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-                overrideConfiguration.setLocales(android.os.LocaleList(targetLocale))
+            // Guard: Skip overriding config when set to SYSTEM so OS locale applies natively across rotation/API 33+
+            if (savedLanguage != com.example.dosezy.data.model.Language.SYSTEM) {
+                val targetLocale = com.example.dosezy.utils.LocaleHelper.getLocale(savedLanguage, this)
+                overrideConfiguration.setLocale(targetLocale)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                    overrideConfiguration.setLocales(android.os.LocaleList(targetLocale))
+                }
+                overrideConfiguration.setLayoutDirection(targetLocale)
             }
-            overrideConfiguration.setLayoutDirection(targetLocale)
         }
         super.applyOverrideConfiguration(overrideConfiguration)
     }
@@ -162,16 +167,15 @@ class DosezyWidgetConfigureActivity : ComponentActivity() {
             )
         } catch (_: Exception) {}
 
-        // Request widget manager update
-        val appWidgetManager = AppWidgetManager.getInstance(this)
-        DosezyAppWidgetProvider.updateWidget(this, appWidgetManager, appWidgetId)
-
-        // Pass success result back to launcher
-        val resultValue = Intent().apply {
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+        // Guard: Run widget update off the main thread before finishing configure activity to avoid SQLite UI stalls
+        lifecycleScope.launch {
+            DosezyAppWidgetProvider.updateWidgetImmediate(this@DosezyWidgetConfigureActivity, appWidgetId)
+            val resultValue = Intent().apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            }
+            setResult(RESULT_OK, resultValue)
+            finish()
         }
-        setResult(RESULT_OK, resultValue)
-        finish()
     }
 }
 
@@ -189,7 +193,7 @@ private fun WidgetConfigureScreen(
     val savedProfile = remember(appWidgetId) {
         DosezyWidgetPrefs.getWidgetProfile(context, appWidgetId)
     }
-    var selectedProfileId by remember(savedProfile) {
+    var selectedProfileId by androidx.compose.runtime.saveable.rememberSaveable(savedProfile) {
         mutableStateOf(savedProfile)
     }
 

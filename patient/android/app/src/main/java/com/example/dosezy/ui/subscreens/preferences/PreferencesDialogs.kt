@@ -123,54 +123,69 @@ fun AlarmSoundSelectionDialog(
                 // Guard: Strip file:// prefix so File(cleanPath).exists() accurately validates audio preview and prevents silent failure (#BUG-AUDIO-FILE-URI)
                 val cleanPath = path?.removePrefix("file://")
                 if (!cleanPath.isNullOrEmpty() && File(cleanPath).exists()) {
-                    val mp = MediaPlayer().apply {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                            setAudioAttributes(
-                                AudioAttributes.Builder()
-                                    .setUsage(AudioAttributes.USAGE_ALARM)
-                                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                    .build()
-                            )
-                        } else {
-                            @Suppress("DEPRECATION")
-                            setAudioStreamType(android.media.AudioManager.STREAM_ALARM)
+                    var tempPlayer: MediaPlayer? = null
+                    try {
+                        tempPlayer = MediaPlayer().apply {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                                setAudioAttributes(
+                                    AudioAttributes.Builder()
+                                        .setUsage(AudioAttributes.USAGE_ALARM)
+                                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                        .build()
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                setAudioStreamType(android.media.AudioManager.STREAM_ALARM)
+                            }
+                            setDataSource(cleanPath)
+                            setOnCompletionListener {
+                                previewingSound = null
+                            }
+                            prepare()
+                            start()
                         }
-                        setDataSource(cleanPath)
-                        setOnCompletionListener {
-                            previewingSound = null
-                        }
-                        prepare()
-                        start()
+                        mediaPlayer = tempPlayer
+                    } catch (e: Exception) {
+                        // Guard: Release native MediaPlayer instance if prepare() throws to prevent decoder leaks
+                        try { tempPlayer?.release() } catch (_: Exception) {}
+                        throw e
                     }
-                    mediaPlayer = mp
                 } else {
                     previewingSound = null
                 }
             } else if (sound.rawResId != null) {
-                val afd = context.resources.openRawResourceFd(sound.rawResId)
-                if (afd != null) {
-                    val mp = MediaPlayer().apply {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                            setAudioAttributes(
-                                AudioAttributes.Builder()
-                                    .setUsage(AudioAttributes.USAGE_ALARM)
-                                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                    .build()
-                            )
-                        } else {
-                            @Suppress("DEPRECATION")
-                            setAudioStreamType(android.media.AudioManager.STREAM_ALARM)
+                var afd: android.content.res.AssetFileDescriptor? = null
+                var tempPlayer: MediaPlayer? = null
+                try {
+                    afd = context.resources.openRawResourceFd(sound.rawResId)
+                    if (afd != null) {
+                        tempPlayer = MediaPlayer().apply {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                                setAudioAttributes(
+                                    AudioAttributes.Builder()
+                                        .setUsage(AudioAttributes.USAGE_ALARM)
+                                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                        .build()
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                setAudioStreamType(android.media.AudioManager.STREAM_ALARM)
+                            }
+                            setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                            setOnCompletionListener {
+                                previewingSound = null
+                            }
+                            prepare()
+                            start()
                         }
-                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                        setOnCompletionListener {
-                            previewingSound = null
-                        }
-                        prepare()
-                        start()
+                        mediaPlayer = tempPlayer
                     }
-                    // Guard: Close AssetFileDescriptor only AFTER prepare() to prevent Bad file descriptor status=0x1 failure in MediaPlayer native layer
-                    try { afd.close() } catch (_: Exception) {}
-                    mediaPlayer = mp
+                } catch (e: Exception) {
+                    try { tempPlayer?.release() } catch (_: Exception) {}
+                    throw e
+                } finally {
+                    // Guard: Always close AssetFileDescriptor even if prepare() fails
+                    try { afd?.close() } catch (_: Exception) {}
                 }
             } else {
                 val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)

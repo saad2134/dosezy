@@ -179,34 +179,37 @@ object LocaleHelper {
                 Language.BENGALI -> "bn"
             }
 
-            val currentAppLocales = AppCompatDelegate.getApplicationLocales()
-            if (languageTag.isEmpty()) {
-                AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
+            // Guard: ComponentActivity does not trigger AppCompatDelegate.sActivityDelegates, so use Android 13+ LocaleManager directly when available
+            var recreatedByOsLocaleManager = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                try {
+                    val localeManager = context.getSystemService(android.app.LocaleManager::class.java)
+                    if (localeManager != null) {
+                        val beforeLocales = localeManager.applicationLocales
+                        val newLocaleList = if (languageTag.isEmpty()) {
+                            android.os.LocaleList.getEmptyLocaleList()
+                        } else {
+                            android.os.LocaleList.forLanguageTags(languageTag)
+                        }
+                        if (beforeLocales != newLocaleList) {
+                            localeManager.applicationLocales = newLocaleList
+                            recreatedByOsLocaleManager = true
+                        }
+                    }
+                } catch (_: Throwable) {}
             } else {
-                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(languageTag))
+                if (languageTag.isEmpty()) {
+                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
+                } else {
+                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(languageTag))
+                }
             }
 
-            // Guard: On Android 13+ (API 33+), AppCompatDelegate / LocaleManager natively handles activity recreation
-            // when changing between distinct languages. However, when resetting to SYSTEM and the previous app locale
-            // already matches the system default language (e.g. English -> System Default English), the OS skips
-            // recreation, leaving views in a stale state. Explicitly recreate in that scenario (#151)
-            if (forceRecreate) {
+            if (forceRecreate && !recreatedByOsLocaleManager) {
                 if (activity != null && !activity.isFinishing && !activity.isDestroyed) {
-                    val shouldRecreate = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        val sysLocale = getSystemDefaultLocale(context)
-                        val currentLangTag = if (!currentAppLocales.isEmpty) {
-                            currentAppLocales.get(0)?.language
-                        } else null
-                        language == Language.SYSTEM && (currentLangTag == null || currentLangTag.equals(sysLocale.language, ignoreCase = true))
-                    } else {
-                        true
-                    }
-
-                    if (shouldRecreate) {
-                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            if (!activity.isFinishing && !activity.isDestroyed) {
-                                activity.recreate()
-                            }
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        if (!activity.isFinishing && !activity.isDestroyed) {
+                            activity.recreate()
                         }
                     }
                 }
@@ -235,12 +238,7 @@ object LocaleHelper {
         return try {
             val base = getBaseContext(context)
             val locale = getLocale(language, context)
-            if (language != Language.SYSTEM) {
-                Locale.setDefault(locale)
-            } else {
-                val sysDefault = getSystemDefaultLocale(context)
-                Locale.setDefault(sysDefault)
-            }
+            // Guard: Never mutate process-wide Locale.setDefault inside background context wrappers to prevent cross-profile locale pollution
 
             val config = Configuration(base.resources.configuration)
             config.setLocale(locale)

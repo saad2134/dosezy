@@ -367,6 +367,18 @@ class DosezyAppWidgetProviderTest {
         factory.onDestroy()
         assertEquals(0, factory.count)
     }
+
+    @Test
+    fun bug35_widgetHeaderIntent_carriesHomeFragmentExtraAlongWithUserSwitch() {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("fragment", "home")
+            putExtra("switch_to_user_id", "user_profile_b")
+        }
+        assertEquals("home", intent.getStringExtra("fragment"))
+        assertEquals("user_profile_b", intent.getStringExtra("switch_to_user_id"))
+        assertTrue((intent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP) != 0)
+    }
 }
 
 

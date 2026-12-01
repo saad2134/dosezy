@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
@@ -200,7 +201,11 @@ fun PreferencesScreen(navController: NavController) {
             // When searching: search across all sections with section headings (#154)
             if (searchQuery.isNotBlank()) {
                 val hasMatches = hasAnyPreferenceMatches(searchQuery, currentUser)
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .imePadding()
+                ) {
                     if (!hasMatches) {
                         item {
                             Box(
@@ -231,24 +236,16 @@ fun PreferencesScreen(navController: NavController) {
                             currentUser = currentUser,
                             onThemeClick = { showThemeDialog = true },
                             onTimelineModeChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(timelineModeEnabled = isChecked))
-                                }
+                                userViewModel.updateCurrentUser { it.copy(timelineModeEnabled = isChecked) }
                             },
                             onThickerCalendarChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(thickerCalendarDayHighlight = isChecked))
-                                }
+                                userViewModel.updateCurrentUser { it.copy(thickerCalendarDayHighlight = isChecked) }
                             },
                             onHideAddNavButtonChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(hideAddMedicineNavButton = isChecked))
-                                }
+                                userViewModel.updateCurrentUser { it.copy(hideAddMedicineNavButton = isChecked) }
                             },
                             onSlotRollupChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(slotRollupEnabled = isChecked))
-                                }
+                                userViewModel.updateCurrentUser { it.copy(slotRollupEnabled = isChecked) }
                             },
                             searchQuery = searchQuery,
                             showHeader = true
@@ -259,31 +256,23 @@ fun PreferencesScreen(navController: NavController) {
                             currentUser = currentUser,
                             onReminderTypeClick = { showReminderTypeDialog = true },
                             onSlideActionsChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(slideActionsEnabled = isChecked))
-                                }
+                                userViewModel.updateCurrentUser { it.copy(slideActionsEnabled = isChecked) }
                             },
                             onLockscreenDetailsChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(lockscreenDetailsEnabled = isChecked))
-                                }
+                                userViewModel.updateCurrentUser { it.copy(lockscreenDetailsEnabled = isChecked) }
                                 context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
                                     .edit()
                                     .putBoolean("lockscreen_details_enabled", isChecked)
                                     .commit()
                             },
                             onCustomSnoozePopupChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(customSnoozePopupEnabled = isChecked))
-                                }
+                                userViewModel.updateCurrentUser { it.copy(customSnoozePopupEnabled = isChecked) }
                             },
                             onAlarmSoundClick = { showAlarmSoundDialog = true },
                             onAlarmDurationClick = { showAlarmDurationDialog = true },
                             onSnoozeClick = { showSnoozeDialog = true },
                             onNaggingEnabledChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(naggingRemindersEnabled = isChecked))
-                                }
+                                userViewModel.updateCurrentUser { it.copy(naggingRemindersEnabled = isChecked) }
                             },
                             onNaggingIntervalClick = { showNaggingIntervalDialog = true },
                             onNaggingRepeatsClick = { showNaggingRepeatsDialog = true },
@@ -295,39 +284,28 @@ fun PreferencesScreen(navController: NavController) {
                         doseTrackingPreferencesSection(
                             currentUser = currentUser,
                             onAllowDoseSkippingChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(allowDoseSkipping = isChecked))
-                                }
+                                userViewModel.updateCurrentUser { it.copy(allowDoseSkipping = isChecked) }
                             },
                             onAllowCustomDoseTimeChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(allowCustomDoseTime = isChecked))
-                                }
+                                userViewModel.updateCurrentUser { it.copy(allowCustomDoseTime = isChecked) }
                             },
                             onAllowDoseUndoChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(allowDoseUndo = isChecked))
-                                }
+                                userViewModel.updateCurrentUser { it.copy(allowDoseUndo = isChecked) }
                             },
                             onAllowDoseNotesChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    val updated = if (!isChecked) {
+                                userViewModel.updateCurrentUser { user ->
+                                    if (!isChecked) {
                                         user.copy(allowDoseNotes = false, promptDoseNotes = false)
                                     } else {
                                         user.copy(allowDoseNotes = true)
                                     }
-                                    userViewModel.updateUser(updated)
                                 }
                             },
                             onPromptDoseNotesChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(promptDoseNotes = isChecked))
-                                }
+                                userViewModel.updateCurrentUser { it.copy(promptDoseNotes = isChecked) }
                             },
                             onIntakeSafeguardChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(intakeSafeguardEnabled = isChecked))
-                                }
+                                userViewModel.updateCurrentUser { it.copy(intakeSafeguardEnabled = isChecked) }
                                 if (!isChecked) {
                                     com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
                                 }
@@ -439,24 +417,16 @@ fun PreferencesScreen(navController: NavController) {
                                     currentUser = currentUser,
                                     onThemeClick = { showThemeDialog = true },
                                     onTimelineModeChange = { isChecked ->
-                                        currentUser?.let { user ->
-                                            userViewModel.updateUser(user.copy(timelineModeEnabled = isChecked))
-                                        }
+                                        userViewModel.updateCurrentUser { it.copy(timelineModeEnabled = isChecked) }
                                     },
                                     onThickerCalendarChange = { isChecked ->
-                                        currentUser?.let { user ->
-                                            userViewModel.updateUser(user.copy(thickerCalendarDayHighlight = isChecked))
-                                        }
+                                        userViewModel.updateCurrentUser { it.copy(thickerCalendarDayHighlight = isChecked) }
                                     },
                                     onHideAddNavButtonChange = { isChecked ->
-                                        currentUser?.let { user ->
-                                            userViewModel.updateUser(user.copy(hideAddMedicineNavButton = isChecked))
-                                        }
+                                        userViewModel.updateCurrentUser { it.copy(hideAddMedicineNavButton = isChecked) }
                                     },
                                     onSlotRollupChange = { isChecked ->
-                                        currentUser?.let { user ->
-                                            userViewModel.updateUser(user.copy(slotRollupEnabled = isChecked))
-                                        }
+                                        userViewModel.updateCurrentUser { it.copy(slotRollupEnabled = isChecked) }
                                     },
                                     showHeader = false
                                 )
@@ -472,31 +442,23 @@ fun PreferencesScreen(navController: NavController) {
                                     currentUser = currentUser,
                                     onReminderTypeClick = { showReminderTypeDialog = true },
                                     onSlideActionsChange = { isChecked ->
-                                        currentUser?.let { user ->
-                                            userViewModel.updateUser(user.copy(slideActionsEnabled = isChecked))
-                                        }
+                                        userViewModel.updateCurrentUser { it.copy(slideActionsEnabled = isChecked) }
                                     },
                                     onLockscreenDetailsChange = { isChecked ->
-                                        currentUser?.let { user ->
-                                            userViewModel.updateUser(user.copy(lockscreenDetailsEnabled = isChecked))
-                                        }
+                                        userViewModel.updateCurrentUser { it.copy(lockscreenDetailsEnabled = isChecked) }
                                         context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
                                             .edit()
                                             .putBoolean("lockscreen_details_enabled", isChecked)
                                             .commit()
                                     },
                                     onCustomSnoozePopupChange = { isChecked ->
-                                        currentUser?.let { user ->
-                                            userViewModel.updateUser(user.copy(customSnoozePopupEnabled = isChecked))
-                                        }
+                                        userViewModel.updateCurrentUser { it.copy(customSnoozePopupEnabled = isChecked) }
                                     },
                                     onAlarmSoundClick = { showAlarmSoundDialog = true },
                                     onAlarmDurationClick = { showAlarmDurationDialog = true },
                                     onSnoozeClick = { showSnoozeDialog = true },
                                     onNaggingEnabledChange = { isChecked ->
-                                        currentUser?.let { user ->
-                                            userViewModel.updateUser(user.copy(naggingRemindersEnabled = isChecked))
-                                        }
+                                        userViewModel.updateCurrentUser { it.copy(naggingRemindersEnabled = isChecked) }
                                     },
                                     onNaggingIntervalClick = { showNaggingIntervalDialog = true },
                                     onNaggingRepeatsClick = { showNaggingRepeatsDialog = true },
@@ -513,39 +475,28 @@ fun PreferencesScreen(navController: NavController) {
                                 doseTrackingPreferencesSection(
                                     currentUser = currentUser,
                                     onAllowDoseSkippingChange = { isChecked ->
-                                        currentUser?.let { user ->
-                                            userViewModel.updateUser(user.copy(allowDoseSkipping = isChecked))
-                                        }
+                                        userViewModel.updateCurrentUser { it.copy(allowDoseSkipping = isChecked) }
                                     },
                                     onAllowCustomDoseTimeChange = { isChecked ->
-                                        currentUser?.let { user ->
-                                            userViewModel.updateUser(user.copy(allowCustomDoseTime = isChecked))
-                                        }
+                                        userViewModel.updateCurrentUser { it.copy(allowCustomDoseTime = isChecked) }
                                     },
                                     onAllowDoseUndoChange = { isChecked ->
-                                        currentUser?.let { user ->
-                                            userViewModel.updateUser(user.copy(allowDoseUndo = isChecked))
-                                        }
+                                        userViewModel.updateCurrentUser { it.copy(allowDoseUndo = isChecked) }
                                     },
                                     onAllowDoseNotesChange = { isChecked ->
-                                        currentUser?.let { user ->
-                                            val updated = if (!isChecked) {
+                                        userViewModel.updateCurrentUser { user ->
+                                            if (!isChecked) {
                                                 user.copy(allowDoseNotes = false, promptDoseNotes = false)
                                             } else {
                                                 user.copy(allowDoseNotes = true)
                                             }
-                                            userViewModel.updateUser(updated)
                                         }
                                     },
                                     onPromptDoseNotesChange = { isChecked ->
-                                        currentUser?.let { user ->
-                                            userViewModel.updateUser(user.copy(promptDoseNotes = isChecked))
-                                        }
+                                        userViewModel.updateCurrentUser { it.copy(promptDoseNotes = isChecked) }
                                     },
                                     onIntakeSafeguardChange = { isChecked ->
-                                        currentUser?.let { user ->
-                                            userViewModel.updateUser(user.copy(intakeSafeguardEnabled = isChecked))
-                                        }
+                                        userViewModel.updateCurrentUser { it.copy(intakeSafeguardEnabled = isChecked) }
                                         if (!isChecked) {
                                             com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
                                         }
@@ -577,9 +528,7 @@ fun PreferencesScreen(navController: NavController) {
                 options = options,
                 currentSelection = currentUser?.naggingIntervalMinutes ?: 10,
                 onOptionSelected = { mins ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(naggingIntervalMinutes = mins))
-                    }
+                    userViewModel.updateCurrentUser { it.copy(naggingIntervalMinutes = mins) }
                     showNaggingIntervalDialog = false
                 },
                 onDismiss = { showNaggingIntervalDialog = false }
@@ -601,9 +550,7 @@ fun PreferencesScreen(navController: NavController) {
                 options = options,
                 currentSelection = currentUser?.naggingMaxRepeats ?: 3,
                 onOptionSelected = { count ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(naggingMaxRepeats = count))
-                    }
+                    userViewModel.updateCurrentUser { it.copy(naggingMaxRepeats = count) }
                     showNaggingRepeatsDialog = false
                 },
                 onDismiss = { showNaggingRepeatsDialog = false }
@@ -615,9 +562,7 @@ fun PreferencesScreen(navController: NavController) {
             ThemeSelectionDialog(
                 currentTheme = currentUser?.theme ?: Theme.SYSTEM,
                 onThemeSelected = { newTheme ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(theme = newTheme))
-                    }
+                    userViewModel.updateCurrentUser { it.copy(theme = newTheme) }
                     showThemeDialog = false
                 },
                 onDismiss = { showThemeDialog = false }
@@ -629,9 +574,7 @@ fun PreferencesScreen(navController: NavController) {
             TimeFormatSelectionDialog(
                 currentTimeFormat = currentUser?.timeFormat ?: TimeFormat.HOUR_12,
                 onTimeFormatSelected = { newTimeFormat ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(timeFormat = newTimeFormat))
-                    }
+                    userViewModel.updateCurrentUser { it.copy(timeFormat = newTimeFormat) }
                     showTimeFormatDialog = false
                 },
                 onDismiss = { showTimeFormatDialog = false }
@@ -644,14 +587,14 @@ fun PreferencesScreen(navController: NavController) {
                 currentMinutes = currentUser?.lateAfterMinutes ?: 180,
                 currentMissedMinutes = currentUser?.missedAfterMinutes ?: 360,
                 onMinutesSelected = { newMinutes ->
-                    currentUser?.let { user ->
+                    userViewModel.updateCurrentUser { user ->
                         val missedOptions = listOf(30, 45, 60, 90, 120, 180, 240, 360, 480, 720)
                         val safeMissed = if (user.missedAfterMinutes <= newMinutes) {
                             missedOptions.firstOrNull { it > newMinutes } ?: (newMinutes + 60)
                         } else {
                             user.missedAfterMinutes
                         }
-                        userViewModel.updateUser(user.copy(considerLateAfter = newMinutes, considerMissedAfter = safeMissed))
+                        user.copy(considerLateAfter = newMinutes, considerMissedAfter = safeMissed)
                     }
                     showLateAfterDialog = false
                 },
@@ -665,14 +608,14 @@ fun PreferencesScreen(navController: NavController) {
                 currentMinutes = currentUser?.missedAfterMinutes ?: 360,
                 currentLateMinutes = currentUser?.lateAfterMinutes ?: 180,
                 onMinutesSelected = { newMinutes ->
-                    currentUser?.let { user ->
+                    userViewModel.updateCurrentUser { user ->
                         val lateOptions = listOf(15, 30, 45, 60, 90, 120, 180, 240)
                         val safeLate = if (user.lateAfterMinutes >= newMinutes) {
                             lateOptions.lastOrNull { it < newMinutes } ?: (newMinutes - 15).coerceAtLeast(15)
                         } else {
                             user.lateAfterMinutes
                         }
-                        userViewModel.updateUser(user.copy(considerMissedAfter = newMinutes, considerLateAfter = safeLate))
+                        user.copy(considerMissedAfter = newMinutes, considerLateAfter = safeLate)
                     }
                     showMissedAfterDialog = false
                 },
@@ -686,9 +629,13 @@ fun PreferencesScreen(navController: NavController) {
                 currentLanguage = currentUser?.language ?: Language.SYSTEM,
                 onLanguageSelected = { newLanguage ->
                     showLanguageDialog = false
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(language = newLanguage))
-                        LocaleHelper.applyLanguage(context, newLanguage, forceRecreate = true)
+                    if (currentUser != null) {
+                        userViewModel.updateCurrentUser(
+                            onComplete = {
+                                // Guard: Apply locale only after DB update commits so MainActivity does not snap back to previous user language
+                                LocaleHelper.applyLanguage(context, newLanguage, forceRecreate = true)
+                            }
+                        ) { it.copy(language = newLanguage) }
                     }
                 },
                 onDismiss = { showLanguageDialog = false }
@@ -700,9 +647,7 @@ fun PreferencesScreen(navController: NavController) {
             SnoozeSelectionDialog(
                 currentMinutes = currentUser?.snoozeDuration ?: 10,
                 onMinutesSelected = { newMinutes ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(snoozeDuration = newMinutes))
-                    }
+                    userViewModel.updateCurrentUser { it.copy(snoozeDuration = newMinutes) }
                     showSnoozeDialog = false
                 },
                 onDismiss = { showSnoozeDialog = false }
@@ -716,17 +661,15 @@ fun PreferencesScreen(navController: NavController) {
                 customSoundTitle = currentUser?.customAlarmSoundTitle,
                 customSoundPath = currentUser?.customAlarmSoundPath,
                 onSoundSelected = { newSound, customPath, customTitle ->
-                    currentUser?.let { user ->
+                    userViewModel.updateCurrentUser { user ->
                         // Guard: Only delete custom alarm audio file when a new custom audio file replaces the old one; do not delete on preset preview or selection to prevent permanent audio loss
                         if (newSound == AlarmSound.CUSTOM && customPath != null && customPath != user.customAlarmSoundPath) {
                             com.example.dosezy.utils.SoundUtils.deleteCustomAudio(context, user.customAlarmSoundPath)
                         }
-                        userViewModel.updateUser(
-                            user.copy(
-                                alarmSound = newSound,
-                                customAlarmSoundPath = if (newSound == AlarmSound.CUSTOM) (customPath ?: user.customAlarmSoundPath) else user.customAlarmSoundPath,
-                                customAlarmSoundTitle = if (newSound == AlarmSound.CUSTOM) (customTitle ?: user.customAlarmSoundTitle) else user.customAlarmSoundTitle
-                            )
+                        user.copy(
+                            alarmSound = newSound,
+                            customAlarmSoundPath = if (newSound == AlarmSound.CUSTOM) (customPath ?: user.customAlarmSoundPath) else user.customAlarmSoundPath,
+                            customAlarmSoundTitle = if (newSound == AlarmSound.CUSTOM) (customTitle ?: user.customAlarmSoundTitle) else user.customAlarmSoundTitle
                         )
                     }
                 },
@@ -739,9 +682,7 @@ fun PreferencesScreen(navController: NavController) {
             AlarmDurationSelectionDialog(
                 currentDuration = currentUser?.alarmDurationSeconds ?: 0,
                 onDurationSelected = { newDuration ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(alarmDurationSeconds = newDuration))
-                    }
+                    userViewModel.updateCurrentUser { it.copy(alarmDurationSeconds = newDuration) }
                     showAlarmDurationDialog = false
                 },
                 onDismiss = { showAlarmDurationDialog = false }
@@ -753,9 +694,7 @@ fun PreferencesScreen(navController: NavController) {
             IntakeDurationSelectionDialog(
                 currentSeconds = currentUser?.intakeCountdownSeconds ?: 120,
                 onDurationSelected = { newSeconds ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(intakeCountdownSeconds = newSeconds))
-                    }
+                    userViewModel.updateCurrentUser { it.copy(intakeCountdownSeconds = newSeconds) }
                     showIntakeDurationDialog = false
                 },
                 onDismiss = { showIntakeDurationDialog = false }
@@ -767,9 +706,7 @@ fun PreferencesScreen(navController: NavController) {
             ReminderTypeSelectionDialog(
                 currentReminderType = currentUser?.reminderType ?: com.example.dosezy.data.model.ReminderType.ALARM,
                 onReminderTypeSelected = { newType: com.example.dosezy.data.model.ReminderType ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(reminderType = newType))
-                    }
+                    userViewModel.updateCurrentUser { it.copy(reminderType = newType) }
                     showReminderTypeDialog = false
                 },
                 onDismiss = { showReminderTypeDialog = false }
@@ -836,8 +773,19 @@ private fun hasAnyPreferenceMatches(
     val customTitle = currentUser?.customAlarmSoundTitle
     val soundDisplayValue = if (currentSound == AlarmSound.CUSTOM && !customTitle.isNullOrBlank()) customTitle else stringResource(currentSound.getTitleRes())
     if (soundTitle.contains(q, ignoreCase = true) || soundDisplayValue.contains(q, ignoreCase = true)) return true
-    if (stringResource(R.string.pref_alarm_duration_title).contains(q, ignoreCase = true)) return true
-    if (stringResource(R.string.pref_snooze_duration).contains(q, ignoreCase = true)) return true
+    val currentDuration = currentUser?.alarmDurationSeconds ?: 0
+    val durationText = when (currentDuration) {
+        -1 -> stringResource(R.string.alarm_duration_once)
+        15 -> stringResource(R.string.alarm_duration_15s)
+        30 -> stringResource(R.string.alarm_duration_30s)
+        60 -> stringResource(R.string.alarm_duration_1m)
+        120 -> stringResource(R.string.alarm_duration_2m)
+        300 -> stringResource(R.string.alarm_duration_5m)
+        else -> stringResource(R.string.alarm_duration_continuous)
+    }
+    if (stringResource(R.string.pref_alarm_duration_title).contains(q, ignoreCase = true) || durationText.contains(q, ignoreCase = true)) return true
+    val snoozeVal = stringResource(R.string.minutes_format, currentUser?.snoozeDuration ?: 10)
+    if (stringResource(R.string.pref_snooze_duration).contains(q, ignoreCase = true) || snoozeVal.contains(q, ignoreCase = true)) return true
     if (stringResource(R.string.pref_custom_snooze_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_custom_snooze_desc).contains(q, ignoreCase = true)) return true
     if (stringResource(R.string.pref_nagging_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_nagging_desc).contains(q, ignoreCase = true) || stringResource(R.string.pref_nagging_interval).contains(q, ignoreCase = true) || stringResource(R.string.pref_nagging_max_repeats).contains(q, ignoreCase = true)) return true
 
@@ -847,9 +795,29 @@ private fun hasAnyPreferenceMatches(
     if (stringResource(R.string.pref_allow_undo_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_undo_desc).contains(q, ignoreCase = true)) return true
     if (stringResource(R.string.pref_allow_dose_notes_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_dose_notes_desc).contains(q, ignoreCase = true) || stringResource(R.string.pref_prompt_dose_notes_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_prompt_dose_notes_desc).contains(q, ignoreCase = true)) return true
     if (stringResource(R.string.pref_intake_safeguard_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_intake_safeguard_desc).contains(q, ignoreCase = true) || stringResource(R.string.pref_intake_duration_title).contains(q, ignoreCase = true)) return true
-    if (stringResource(R.string.pref_late_after).contains(q, ignoreCase = true)) return true
-    if (stringResource(R.string.pref_missed_after).contains(q, ignoreCase = true)) return true
-    if (stringResource(R.string.pref_time_format).contains(q, ignoreCase = true)) return true
+    val lateMins = currentUser?.lateAfterMinutes ?: 180
+    val lateLabel = if (lateMins < 60 || lateMins % 60 != 0) {
+        stringResource(R.string.minutes_format, lateMins)
+    } else {
+        val hours = lateMins / 60
+        if (hours == 1) stringResource(R.string.hour_format, hours) else stringResource(R.string.hours_format, hours)
+    }
+    if (stringResource(R.string.pref_late_after).contains(q, ignoreCase = true) || lateLabel.contains(q, ignoreCase = true)) return true
+    val missedMins = currentUser?.missedAfterMinutes ?: 360
+    val missedLabel = if (missedMins < 60 || missedMins % 60 != 0) {
+        stringResource(R.string.minutes_format, missedMins)
+    } else {
+        val hours = missedMins / 60
+        if (hours == 1) stringResource(R.string.hour_format, hours) else stringResource(R.string.hours_format, hours)
+    }
+    if (stringResource(R.string.pref_missed_after).contains(q, ignoreCase = true) || missedLabel.contains(q, ignoreCase = true)) return true
+    val timeFormatLabel = currentUser?.timeFormat?.let {
+        when (it) {
+            TimeFormat.HOUR_12 -> stringResource(R.string.time_format_12)
+            TimeFormat.HOUR_24 -> stringResource(R.string.time_format_24)
+        }
+    } ?: stringResource(R.string.time_format_12)
+    if (stringResource(R.string.pref_time_format).contains(q, ignoreCase = true) || timeFormatLabel.contains(q, ignoreCase = true)) return true
 
     return false
 }

@@ -466,7 +466,8 @@ object NotificationUtils {
 
         for (intent in intentList) {
             try {
-                if (intent.resolveActivity(context.packageManager) != null) {
+                // Guard: Attempt direct startActivity for explicit OEM component intents (since PackageManager visibility filtering on API 30+ can hide components even with <queries>)
+                if (intent.component != null || intent.resolveActivity(context.packageManager) != null) {
                     context.startActivity(intent)
                     return true
                 }

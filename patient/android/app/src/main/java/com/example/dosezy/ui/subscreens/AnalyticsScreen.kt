@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,6 +85,10 @@ fun AnalyticsScreen(
     analyticsViewModel: AnalyticsViewModel = sharedAnalyticsViewModel()
 ) {
     val uiState by analyticsViewModel.uiState.collectAsState()
+    // Guard: Refresh LocalDate.now()/LocalDateTime.now() analytics windows whenever AnalyticsScreen opens
+    LaunchedEffect(Unit) {
+        analyticsViewModel.refresh()
+    }
     val currentUser = uiState.currentUser
     val selectedData = uiState.selectedData
     val breakdown = uiState.breakdown

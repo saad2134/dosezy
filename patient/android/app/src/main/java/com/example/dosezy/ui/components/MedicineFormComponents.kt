@@ -43,19 +43,34 @@ fun isMedicineFormValid(
     intervalWeeksText: String,
     isFiniteCourse: Boolean = false,
     durationDaysText: String = "",
-    hasExistingEndDate: Boolean = false
+    hasExistingEndDate: Boolean = false,
+    intervalHoursText: String = "4",
+    intervalDaysText: String = "2",
+    cycleActiveDaysText: String = "21",
+    cycleRestDaysText: String = "7"
 ): Boolean {
-    // Guard: Validate that finite courses specify a positive duration or retain an existing valid end date to prevent silent conversion to indefinite schedules
-    val isFiniteValid = !isFiniteCourse || hasExistingEndDate || ((durationDaysText.normalizeArabicDigits().toIntOrNull() ?: 0) > 0)
-    return isFiniteValid && medicationName.isNotBlank() && isDosageValid && (
-        selectedFrequency == FrequencyPattern.DAILY ||
-        selectedFrequency == FrequencyPattern.AS_NEEDED ||
-        selectedFrequency == FrequencyPattern.EVERY_X_HOURS ||
-        selectedFrequency == FrequencyPattern.EVERY_X_DAYS ||
-        (selectedFrequency == FrequencyPattern.WEEKLY && selectedDaysOfWeek.isNotEmpty()) ||
-        (selectedFrequency == FrequencyPattern.MONTHLY && selectedDaysOfMonth.isNotEmpty()) ||
-        (selectedFrequency == FrequencyPattern.CUSTOM && selectedDaysOfWeek.isNotEmpty() && (intervalWeeksText.normalizeArabicDigits().toIntOrNull() ?: 0) >= 1)
-    )
+    // Guard: Reject explicit zero/non-positive durations even when hasExistingEndDate is true on edit
+    val isFiniteValid = if (!isFiniteCourse) {
+        true
+    } else if (durationDaysText.isNotBlank()) {
+        (durationDaysText.normalizeArabicDigits().toIntOrNull() ?: 0) > 0
+    } else {
+        hasExistingEndDate
+    }
+    val isFrequencyValid = when (selectedFrequency) {
+        FrequencyPattern.DAILY, FrequencyPattern.AS_NEEDED -> true
+        FrequencyPattern.EVERY_X_HOURS -> (intervalHoursText.normalizeArabicDigits().toIntOrNull() ?: 0) in 1..24
+        FrequencyPattern.EVERY_X_DAYS -> (intervalDaysText.normalizeArabicDigits().toIntOrNull() ?: 0) >= 1
+        FrequencyPattern.WEEKLY -> selectedDaysOfWeek.isNotEmpty()
+        FrequencyPattern.MONTHLY -> selectedDaysOfMonth.isNotEmpty()
+        FrequencyPattern.CUSTOM -> selectedDaysOfWeek.isNotEmpty() && (intervalWeeksText.normalizeArabicDigits().toIntOrNull() ?: 0) >= 1
+        FrequencyPattern.CYCLICAL -> {
+            val active = cycleActiveDaysText.normalizeArabicDigits().toIntOrNull()
+            val rest = cycleRestDaysText.normalizeArabicDigits().toIntOrNull()
+            active != null && active > 0 && rest != null && rest >= 0
+        }
+    }
+    return isFiniteValid && medicationName.isNotBlank() && isDosageValid && isFrequencyValid
 }
 
 data class MedicineFormValidationResult(
@@ -81,7 +96,9 @@ fun validateMedicineForm(
     durationDaysText: String = "",
     hasExistingEndDate: Boolean = false,
     cycleActiveDaysText: String = "21",
-    cycleRestDaysText: String = "7"
+    cycleRestDaysText: String = "7",
+    intervalHoursText: String = "4",
+    intervalDaysText: String = "2"
 ): MedicineFormValidationResult {
     val isNameValid = medicationName.isNotBlank()
 
@@ -104,18 +121,28 @@ fun validateMedicineForm(
     }
 
     val isFrequencyValid = when (selectedFrequency) {
-        FrequencyPattern.DAILY, FrequencyPattern.AS_NEEDED, FrequencyPattern.EVERY_X_HOURS, FrequencyPattern.EVERY_X_DAYS -> true
+        FrequencyPattern.DAILY, FrequencyPattern.AS_NEEDED -> true
+        FrequencyPattern.EVERY_X_HOURS -> (intervalHoursText.normalizeArabicDigits().toIntOrNull() ?: 0) in 1..24
+        FrequencyPattern.EVERY_X_DAYS -> (intervalDaysText.normalizeArabicDigits().toIntOrNull() ?: 0) >= 1
         FrequencyPattern.WEEKLY -> selectedDaysOfWeek.isNotEmpty()
         FrequencyPattern.MONTHLY -> selectedDaysOfMonth.isNotEmpty()
         FrequencyPattern.CUSTOM -> selectedDaysOfWeek.isNotEmpty() && (intervalWeeksText.normalizeArabicDigits().toIntOrNull() ?: 0) >= 1
         FrequencyPattern.CYCLICAL -> {
-            val active = cycleActiveDaysText.normalizeArabicDigits().toIntOrNull() ?: 21
-            val rest = cycleRestDaysText.normalizeArabicDigits().toIntOrNull() ?: 7
-            active > 0 && rest >= 0
+            // Guard: Require explicit positive active days and non-negative rest days without silent blank defaults
+            val active = cycleActiveDaysText.normalizeArabicDigits().toIntOrNull()
+            val rest = cycleRestDaysText.normalizeArabicDigits().toIntOrNull()
+            active != null && active > 0 && rest != null && rest >= 0
         }
     }
 
-    val isFiniteValid = !isFiniteCourse || hasExistingEndDate || ((durationDaysText.normalizeArabicDigits().toIntOrNull() ?: 0) > 0)
+    // Guard: Reject explicit zero or non-positive duration text even when editing an existing finite course
+    val isFiniteValid = if (!isFiniteCourse) {
+        true
+    } else if (durationDaysText.isNotBlank()) {
+        (durationDaysText.normalizeArabicDigits().toIntOrNull() ?: 0) > 0
+    } else {
+        hasExistingEndDate
+    }
 
     val isValid = isNameValid && isDosageValid && isFrequencyValid && isFiniteValid
 

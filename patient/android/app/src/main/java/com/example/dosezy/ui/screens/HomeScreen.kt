@@ -36,6 +36,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.collectAsState
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -117,8 +119,12 @@ fun HomeScreen(
     val activeIntake by IntakeSafeguardManager.activeCountdown.collectAsState()
     val currentLang = currentUser?.language ?: LocaleHelper.getSavedLanguage(context)
     val activeLocale = remember(currentLang) { LocaleHelper.getLocale(currentLang) }
-    // Get current day for subtitle
-    val dayOfWeek = remember(activeLocale) { DateUtils.getCurrentDayOfWeekLegacy(activeLocale) }
+    // State for real-time updates
+    var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
+    // Guard: Key dayOfWeek on active date so TopBar updates immediately upon crossing midnight
+    val dayOfWeek = remember(activeLocale, currentTime.toLocalDate()) {
+        DateUtils.getCurrentDayOfWeekLegacy(activeLocale)
+    }
 
     // Virtualized list state for smooth scrolling to alert target slot (#137)
     val listState = rememberLazyListState()
@@ -127,9 +133,6 @@ fun HomeScreen(
     // Guard: Key collapsedSlots by active userId to prevent cross-profile collapse contamination from concealing doses on profile switch (#BUG-COLLAPSED-SLOTS-PROFILE)
     var collapsedSlots by remember(currentUser?.userId) { mutableStateOf<Set<String>>(emptySet()) }
     val isRollupEnabled = currentUser?.slotRollupEnabled == true
-
-    // State for real-time updates
-    var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
     var isPrnExpanded by remember { mutableStateOf(false) }
     var medToLogConfirm by remember { mutableStateOf<Medicine?>(null) }
     var skippingEntryId by remember { mutableStateOf<String?>(null) }
@@ -144,6 +147,22 @@ fun HomeScreen(
     val coroutineScope = rememberCoroutineScope()
     val reviewPrompter = remember(context) { ReviewPrompterImpl(context) }
     var hasPromptedReviewSession by rememberSaveable { mutableStateOf(false) }
+
+    // Guard: Immediately refresh time and midnight date transition on ON_RESUME instead of waiting up to 60s
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, currentUser) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                currentTime = LocalDateTime.now()
+                scheduleViewModel.checkMidnightDateTransition()
+                currentUser?.let { user ->
+                    scheduleViewModel.autoMarkMissedMedications(user.userId, user.missedAfterMinutes)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Auto-refresh every minute for real-time updates and run immediately on load
     LaunchedEffect(currentUser) {
@@ -303,8 +322,9 @@ fun HomeScreen(
     val startIntakeSafeguard: (String, ScheduleWithMedicine?, String?) -> Unit = { entryId, target, note ->
         // Guard: Start intake countdown timer with re-alert safeguard for ADHD support (#104, #BUG-SAFEGUARD-BYPASS)
         val medName = target?.medicine?.medicationName ?: context.getString(R.string.form_med_name)
-        val is24 = currentUser?.timeFormat == com.example.dosezy.data.model.TimeFormat.HOUR_24 ||
-            android.text.format.DateFormat.is24HourFormat(context)
+        // Guard: Respect explicit TimeFormat.HOUR_12 rather than falling back to OS 24h setting when user is known
+        val is24 = currentUser?.timeFormat == TimeFormat.HOUR_24 ||
+            (currentUser?.timeFormat == null && android.text.format.DateFormat.is24HourFormat(context))
         val timePattern = if (is24) "HH:mm" else "h:mm a"
         val scheduledTimeStr = target?.scheduleEntry?.scheduledDateTime?.format(
             java.time.format.DateTimeFormatter.ofPattern(timePattern, activeLocale)

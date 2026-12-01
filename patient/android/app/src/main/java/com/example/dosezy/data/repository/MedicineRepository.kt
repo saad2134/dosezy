@@ -162,6 +162,13 @@ class MedicineRepository @Inject constructor(
 
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun archiveMedicine(medicine: Medicine) {
+        // Capture due today slot times before cancelling/deleting so surviving cohort notifications can be restored
+        val today = LocalDate.now()
+        val now = LocalDateTime.now()
+        val affectedDueSlots = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
+            .filter { !it.entryId.startsWith("PRN_") && it.scheduledDateTime.toLocalDate() == today && !it.scheduledDateTime.isAfter(now) }
+            .map { it.scheduledDateTime }
+
         // 1. Cancel future alarms for this medicine
         scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context)
         // Guard: Dismiss active refill warning notification from shade when medicine is archived
@@ -173,8 +180,9 @@ class MedicineRepository @Inject constructor(
             database.scheduleDao().deleteFuturePendingScheduleEntries(medicine.medicineId, nowMillis)
             database.medicineDao().setArchivedStatus(medicine.medicineId, true)
         }
-        // 4. Reschedule remaining active alarms for user to ensure sibling medicines in slots are preserved
+        // 4. Reschedule remaining active alarms and restore surviving due cohort shade notifications
         scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
+        scheduleRepository.resyncDueCohortNotificationsForSlots(medicine.userId, affectedDueSlots, this.context)
         // 5. Update home widget
         try {
             com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(this.context)
@@ -184,19 +192,18 @@ class MedicineRepository @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun unarchiveMedicine(medicine: Medicine) {
         val today = LocalDate.now()
-        // Guard: If unarchiving a finite course with an expired endDate, reset dates starting from today to prevent generating 0 schedules and ghost active medicines
-        val activeMedicine = if (medicine.endDate != null && medicine.endDate.isBefore(today)) {
-            val duration = medicine.durationDays?.toLong()
-                ?: if (medicine.startDate != null) java.time.temporal.ChronoUnit.DAYS.between(medicine.startDate, medicine.endDate).coerceAtLeast(1L)
+        // Guard: If unarchiving a finite course with an expired endDate, reset dates starting from today (inclusive duration - 1) to match form end-date semantics
+        val isExpiredFiniteCourse = medicine.endDate != null && medicine.endDate.isBefore(today)
+        val activeMedicine = if (isExpiredFiniteCourse) {
+            val duration = medicine.durationDays?.toLong()?.coerceAtLeast(1L)
+                ?: if (medicine.startDate != null) (java.time.temporal.ChronoUnit.DAYS.between(medicine.startDate, medicine.endDate) + 1L).coerceAtLeast(1L)
                 else 30L
-            val updated = medicine.copy(
+            medicine.copy(
                 isArchived = false,
                 startDate = today,
-                endDate = today.plusDays(duration),
+                endDate = today.plusDays((duration - 1L).coerceAtLeast(0L)),
                 durationDays = duration.toInt()
             )
-            database.medicineDao().updateMedicine(updated)
-            updated
         } else {
             medicine.copy(isArchived = false)
         }
@@ -205,7 +212,7 @@ class MedicineRepository @Inject constructor(
         val newEntries = activeMedicine.generateScheduleEntries(today, 30)
         // Guard: Atomically update medicine and insert regenerated schedule entries in a Room transaction
         database.withTransaction {
-            if (activeMedicine.endDate != null && activeMedicine.endDate.isBefore(today)) {
+            if (isExpiredFiniteCourse) {
                 database.medicineDao().updateMedicine(activeMedicine)
             } else {
                 database.medicineDao().setArchivedStatus(medicine.medicineId, false)
@@ -222,6 +229,13 @@ class MedicineRepository @Inject constructor(
 
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun deleteMedicinePermanently(medicine: Medicine) {
+        // Capture due today slot times before deleting so surviving cohort notifications can be restored
+        val today = LocalDate.now()
+        val now = LocalDateTime.now()
+        val affectedDueSlots = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
+            .filter { !it.entryId.startsWith("PRN_") && it.scheduledDateTime.toLocalDate() == today && !it.scheduledDateTime.isAfter(now) }
+            .map { it.scheduledDateTime }
+
         // Cancel alarms first
         scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context)
         // Guard: Dismiss active refill warning notification from shade when medicine is permanently deleted
@@ -250,8 +264,9 @@ class MedicineRepository @Inject constructor(
             } catch (_: Exception) {}
         }
 
-        // Reschedule remaining active alarms for user to preserve sibling medicines
+        // Reschedule remaining active alarms and restore surviving due cohort shade notifications
         scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
+        scheduleRepository.resyncDueCohortNotificationsForSlots(medicine.userId, affectedDueSlots, this.context)
 
         // Update home screen widget
         try {

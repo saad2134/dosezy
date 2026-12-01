@@ -1035,4 +1035,8 @@ Voulez-vous continuer ?</string>
     <string name="pref_section_dose_tracking_desc">Formats d\'heure, retards et sécurité</string>
     <string name="pref_settings_count">%1$d paramètres</string>
     <string name="pref_setting_count_single">1 paramètre</string>
+    <string name="form_error_interval_hours">Entrez un intervalle valide entre 1 et 24 heures</string>
+    <string name="form_error_interval_days">L\'intervalle doit être d\'au moins 1 jour</string>
+    <string name="form_error_cycle_days">Entrez des jours actifs (&gt; 0) et jours de repos (&gt;= 0) valides</string>
+    <string name="edit_med_not_found">Médicament introuvable ou supprimé</string>
 </resources>

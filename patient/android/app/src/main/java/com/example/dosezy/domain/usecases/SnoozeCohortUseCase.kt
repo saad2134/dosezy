@@ -42,9 +42,10 @@ class SnoozeCohortUseCase @Inject constructor(
         if (entryIds.isEmpty()) return@withContext
         val alarmScheduler = AlarmScheduler(context)
 
-        // Cancel nagging reminders and active safeguard alarms upfront
+        // Cancel snooze, nagging reminders, and active safeguard alarms upfront to prevent orphaned duplicate PendingIntents after undo/transfer
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
         entryIds.forEach { id ->
+            alarmScheduler.cancelSnooze(id)
             alarmScheduler.cancelNagging(id)
             // Guard: Cancel active intake safeguard alarm for each entry to prevent orphaned re-alerts during snooze interval (#104)
             alarmScheduler.cancelIntakeSafeguardAlarm(id)

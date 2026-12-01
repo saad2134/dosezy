@@ -1035,4 +1035,8 @@ Vuoi continuare?</string>
     <string name="pref_section_dose_tracking_desc">Formati ora, ritardo e salvaguardie</string>
     <string name="pref_settings_count">%1$d impostazioni</string>
     <string name="pref_setting_count_single">1 impostazione</string>
+    <string name="form_error_interval_hours">Inserisci un intervallo valido tra 1 e 24 ore</string>
+    <string name="form_error_interval_days">L\'intervalle deve essere di almeno 1 giorno</string>
+    <string name="form_error_cycle_days">Inserisci giorni attivi (&gt; 0) e di riposo (&gt;= 0) validi</string>
+    <string name="edit_med_not_found">Medicinale non trovato o eliminato</string>
 </resources>

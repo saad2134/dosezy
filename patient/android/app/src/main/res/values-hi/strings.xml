@@ -1051,4 +1051,8 @@
     <string name="pref_section_dose_tracking_desc">समय प्रारूप, देरी और सुरक्षा</string>
     <string name="pref_settings_count">%1$d सेटिंग्स</string>
     <string name="pref_setting_count_single">1 सेटिंग</string>
+    <string name="form_error_interval_hours">1 से 24 घंटे के बीच एक मान्य अंतराल दर्ज करें</string>
+    <string name="form_error_interval_days">अंतराल कम से कम 1 दिन होना चाहिए</string>
+    <string name="form_error_cycle_days">मान्य सक्रिय दिन (&gt; 0) और विश्राम दिन (&gt;= 0) दर्ज करें</string>
+    <string name="edit_med_not_found">दवा नहीं मिली या हटा दी गई थी</string>
 </resources>

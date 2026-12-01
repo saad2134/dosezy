@@ -1,4 +1,4 @@
-﻿package com.example.dosezy.domain
+package com.example.dosezy.domain
 
 import android.content.Context
 import com.example.dosezy.data.DosezyDatabase
@@ -180,5 +180,48 @@ class RecurrenceAutoExtendAndEpochDecodeTest {
         // Must cancel alarms and purge orphaned schedule entries without crashing
         coVerify { mockScheduleRepo.cancelAlarmsForMedicine("missing_id", mockContext) }
         coVerify { mockScheduleDao.deleteScheduleEntriesByMedicine("missing_id") }
+    }
+
+    @Test
+    fun bug7_autoExtendSchedules_rollingIntervalAdvancesPastStalePastLatestEntry() = kotlinx.coroutines.test.runTest {
+        val med = Medicine(
+            medicineId = "med_rolling_stale",
+            userId = "user_rolling",
+            medicationName = "Amoxicillin",
+            dosage = 500.0,
+            dosageUnit = DosageUnit.MG,
+            timesPerDay = 1,
+            frequency = Frequency(
+                pattern = FrequencyPattern.EVERY_X_HOURS,
+                intervalHours = 6,
+                isRollingInterval = true
+            ),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            startDate = LocalDate.now().minusDays(10),
+            isArchived = false
+        )
+        val staleTime = LocalDateTime.now().minusDays(5).withSecond(0).withNano(0)
+        val staleEntry = ScheduleEntry(
+            entryId = "stale_entry_1",
+            userId = "user_rolling",
+            medicineId = med.medicineId,
+            scheduledDateTime = staleTime,
+            status = MedicationStatus.MISSED
+        )
+
+        coEvery { mockMedicineDao.getActiveMedicinesByUserDirect("user_rolling") } returns listOf(med)
+        coEvery { mockScheduleDao.getScheduleEntriesByMedicine(med.medicineId) } returns listOf(staleEntry)
+        val insertedSlot = io.mockk.slot<List<ScheduleEntry>>()
+        coEvery { mockScheduleDao.insertScheduleEntries(capture(insertedSlot)) } returns Unit
+
+        val useCase = com.example.dosezy.domain.usecases.GenerateSchedulesUseCase(mockDatabase)
+        useCase.autoExtendSchedules("user_rolling")
+
+        assertTrue("Auto-extend must generate future rolling entries", insertedSlot.isCaptured && insertedSlot.captured.isNotEmpty())
+        val oldestCutoff = LocalDateTime.now().minusHours(6).minusMinutes(1)
+        assertTrue(
+            "Rolling auto-extend must advance anchor near present instead of refilling multi-day past gap",
+            insertedSlot.captured.all { !it.scheduledDateTime.isBefore(oldestCutoff) }
+        )
     }
 }

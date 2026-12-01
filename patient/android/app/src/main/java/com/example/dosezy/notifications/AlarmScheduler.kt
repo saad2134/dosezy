@@ -144,7 +144,9 @@ class AlarmScheduler(private val context: Context) {
         scheduledDateTime: LocalDateTime,
         entries: List<ScheduleEntry>,
         medicineNames: List<String>,
-        timeFormat: TimeFormat? = null
+        timeFormat: TimeFormat? = null,
+        userLanguage: com.example.dosezy.data.model.Language? = null,
+        isAlarmOverride: Boolean? = null
     ) {
         if (entries.isEmpty() || medicineNames.isEmpty()) return
 
@@ -156,7 +158,8 @@ class AlarmScheduler(private val context: Context) {
         val is24 = timeFormat == TimeFormat.HOUR_24 || (timeFormat == null && android.text.format.DateFormat.is24HourFormat(context))
         val pattern = if (is24) "HH:mm" else "h:mm a"
         val primaryUserId = entries.firstOrNull()?.userId
-        val targetLang = resolveUserLanguage(primaryUserId)
+        // Guard: Use preloaded userLanguage when available to eliminate blocking DB queries inside BroadcastReceiver goAsync windows
+        val targetLang = userLanguage ?: resolveUserLanguage(primaryUserId)
         val locale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang)
         val timeFormatted = cleanDateTime.format(java.time.format.DateTimeFormatter.ofPattern(pattern, locale))
         val slotKey = "${entries.first().userId}_${cleanDateTime}"
@@ -187,7 +190,8 @@ class AlarmScheduler(private val context: Context) {
             return
         }
 
-        val isAlarm = resolveIsAlarm(entries)
+        // Guard: Use preloaded isAlarmOverride when provided to eliminate blocking DB lookups during batch rescheduling
+        val isAlarm = isAlarmOverride ?: resolveIsAlarm(entries)
 
         if (isAlarm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && canScheduleExact()) {
             val primaryEntry = entries.firstOrNull()
@@ -715,6 +719,7 @@ class AlarmScheduler(private val context: Context) {
                         .remove("nagging_group_trigger_$primaryId")
                         .remove("nagging_group_count_$primaryId")
                         .remove("nagging_group_sched_$primaryId")
+                        .remove("nagging_group_user_$primaryId")
                     editor.apply()
                     if (primaryId != entryId) {
                         val pIntent = PendingIntent.getBroadcast(

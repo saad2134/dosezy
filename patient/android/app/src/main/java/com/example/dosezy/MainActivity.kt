@@ -21,8 +21,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -98,8 +100,9 @@ class MainActivity : ComponentActivity() {
             AlarmActivity.stopActiveAlarm()
         }
         val targetUserId = intent.getStringExtra("switch_to_user_id")
-        if (!targetUserId.isNullOrBlank()) {
-            userViewModel.setCurrentUserById(targetUserId)
+        val switchedProfile = !targetUserId.isNullOrBlank()
+        if (switchedProfile) {
+            userViewModel.setCurrentUserById(targetUserId!!)
         }
         val targetEntryId = intent.getStringExtra("target_entry_id")
         val targetTime = intent.getStringExtra("target_time")
@@ -109,10 +112,12 @@ class MainActivity : ComponentActivity() {
         if (!targetTime.isNullOrBlank()) {
             pendingTargetTimeState.value = targetTime
         }
-        // Guard: Route to target screen when tapped notification specifies fragment (home, schedule or medicines) (#137)
+        // Guard: Route to target screen or reset to "home" when switching profiles via widget/notification (#137)
         val targetFragment = intent.getStringExtra("fragment")
         if (targetFragment in listOf("home", "schedule", "medicines")) {
             pendingRouteState.value = targetFragment
+        } else if (switchedProfile) {
+            pendingRouteState.value = "home"
         }
     }
 
@@ -226,8 +231,10 @@ class MainActivity : ComponentActivity() {
                 com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, currentLang)
             }
 
-            val localizedConfig = remember(currentLang) {
-                val config = android.content.res.Configuration(context.resources.configuration)
+            // Guard: Key localizedConfig on LocalConfiguration.current so orientation/split-screen changes propagate screenWidthDp to DosezyTheme
+            val baseConfig = LocalConfiguration.current
+            val localizedConfig = remember(currentLang, baseConfig) {
+                val config = android.content.res.Configuration(baseConfig)
                 config.setLocale(currentLocale)
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
                     config.setLocales(android.os.LocaleList(currentLocale))
@@ -236,27 +243,25 @@ class MainActivity : ComponentActivity() {
                 config
             }
 
-            androidx.compose.runtime.key(currentLang) {
-                // Guard: Provide LocalContext with localizedContext so child composables calling LocalContext.current resolve strings in active profile language (#BUG-MAIN-LOCALIZED-CONTEXT)
-                androidx.compose.runtime.CompositionLocalProvider(
-                    androidx.compose.ui.platform.LocalLayoutDirection provides layoutDirection,
-                    androidx.compose.ui.platform.LocalContext provides localizedContext,
-                    androidx.compose.ui.platform.LocalConfiguration provides localizedConfig
-                ) {
-                    DosezyTheme(darkTheme = isDark) {
-                        androidx.compose.material3.Surface(
-                            modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                            color = MaterialTheme.colorScheme.background
-                        ) {
-                            DosezyApp(
-                                pendingRouteState = pendingRouteState,
-                                onRouteConsumed = { pendingRouteState.value = null },
-                                pendingTargetEntryIdState = pendingTargetEntryIdState,
-                                onTargetEntryIdConsumed = { pendingTargetEntryIdState.value = null },
-                                pendingTargetTimeState = pendingTargetTimeState,
-                                onTargetTimeConsumed = { pendingTargetTimeState.value = null }
-                            )
-                        }
+            // Guard: Omit key(currentLang) around DosezyApp so dynamic language or profile switches keep NavHost back stack intact (#BUG-KEY-NAV-WIPE)
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides layoutDirection,
+                androidx.compose.ui.platform.LocalContext provides localizedContext,
+                androidx.compose.ui.platform.LocalConfiguration provides localizedConfig
+            ) {
+                DosezyTheme(darkTheme = isDark) {
+                    androidx.compose.material3.Surface(
+                        modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background
+                    ) {
+                        DosezyApp(
+                            pendingRouteState = pendingRouteState,
+                            onRouteConsumed = { pendingRouteState.value = null },
+                            pendingTargetEntryIdState = pendingTargetEntryIdState,
+                            onTargetEntryIdConsumed = { pendingTargetEntryIdState.value = null },
+                            pendingTargetTimeState = pendingTargetTimeState,
+                            onTargetTimeConsumed = { pendingTargetTimeState.value = null }
+                        )
                     }
                 }
             }
@@ -287,9 +292,11 @@ fun DosezyApp(
         preferencesDataStore = userViewModel.preferencesDataStore
     )
 
-    var isInitialized by remember { mutableStateOf(false) }
+    // Guard: Persist initialization flag across Activity recreation (dark mode, font scale) so NavHost back stack is never overwritten with a duplicate home route
+    var isInitialized by rememberSaveable { mutableStateOf(false) }
 
     fun navigateToInitialDestination() {
+        if (navController.currentDestination?.route != "loading") return
         if (currentUser == null) {
             navController.navigate("newuser/1") {
                 popUpTo("loading") { inclusive = true }
@@ -362,7 +369,9 @@ fun DosezyApp(
             startDestination = "loading",
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding()),
+                .padding(bottom = innerPadding.calculateBottomPadding())
+                // Guard: Consume Scaffold bottomBar insets so child screens using imePadding()/navigationBarsPadding() do not double-pad (#BUG-INSET-DOUBLE-PAD)
+                .consumeWindowInsets(innerPadding),
             // Guard: 140ms lightweight micro-fade provides buttery-smooth page switches and masks composition measurement hitches on older devices
             enterTransition = { fadeIn(animationSpec = tween(140, easing = LinearEasing)) },
             exitTransition = { fadeOut(animationSpec = tween(140, easing = LinearEasing)) },

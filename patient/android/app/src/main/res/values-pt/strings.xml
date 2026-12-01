@@ -1034,4 +1034,8 @@ Deseja continuar?</string>
     <string name="pref_section_dose_tracking_desc">Formatos de hora, atrasos e salvaguardas</string>
     <string name="pref_settings_count">%1$d configurações</string>
     <string name="pref_setting_count_single">1 configuração</string>
+    <string name="form_error_interval_hours">Insira um intervalo válido entre 1 e 24 horas</string>
+    <string name="form_error_interval_days">O intervalo deve ser de pelo menos 1 dia</string>
+    <string name="form_error_cycle_days">Insira dias ativos (&gt; 0) e dias de pausa (&gt;= 0) válidos</string>
+    <string name="edit_med_not_found">Medicamento não encontrado ou excluído</string>
 </resources>

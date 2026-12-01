@@ -57,9 +57,17 @@ class GenerateSchedulesUseCase @Inject constructor(
                         val newEntries = if (medicine.frequency.isRollingInterval && latestEntry != null) {
                             val intervalMinutes = ScheduleRecurrenceEngine.getRollingIntervalMinutes(medicine)
                             if (intervalMinutes != null && intervalMinutes > 0) {
+                                // Guard: Advance rolling anchor to present window so stale historical latestEntry does not generate 30 days of past missed doses or skip future alarms
+                                var anchor = latestEntry.scheduledDateTime.plusMinutes(intervalMinutes)
+                                val nowCutoff = LocalDateTime.now().minusMinutes(15)
+                                if (anchor.isBefore(nowCutoff)) {
+                                    val diffMinutes = java.time.Duration.between(anchor, nowCutoff).toMinutes()
+                                    val steps = (diffMinutes / intervalMinutes) + 1
+                                    anchor = anchor.plusMinutes(steps * intervalMinutes)
+                                }
                                 ScheduleRecurrenceEngine.generateRollingScheduleEntries(
                                     medicine = medicine,
-                                    anchorDateTime = latestEntry.scheduledDateTime.plusMinutes(intervalMinutes),
+                                    anchorDateTime = anchor,
                                     daysCount = 30
                                 )
                             } else {

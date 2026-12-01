@@ -993,8 +993,14 @@ class UserViewModelProfileAlarmTest {
     @Test
     fun testDeleteUser_whenLastUser_resetsLockscreenDetailsEnabledToTrue() = runTest(testDispatcher) {
         // Guard: Verify deleting the only remaining user resets lockscreen_details_enabled in app_prefs to true (#BUG-USER-DELETE-LOCKSCREEN-SYNC)
-        val soleUser = testUser.copy(userId = "user_del_sole", isCurrentUser = true, lockscreenDetailsEnabled = false)
+        val soleUser = testUser.copy(userId = "user_del_sole", isCurrentUser = true, lockscreenDetailsEnabled = false, theme = Theme.DARK)
         userRepository.insertUser(soleUser)
+        com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(
+            context,
+            com.example.dosezy.widget.DosezyWidgetPrefs.ACTIVE_PROFILE_ID,
+            "dark",
+            isCurrentProfile = true
+        )
 
         val vm = UserViewModel(userRepository, medicineRepository, scheduleRepository, medicineNotificationManager, context)
         advanceUntilIdle()
@@ -1005,10 +1011,16 @@ class UserViewModelProfileAlarmTest {
         vm.deleteUser(soleUser)
         advanceUntilIdle()
         awaitCondition { prefs.getBoolean("lockscreen_details_enabled", false) }
+        advanceUntilIdle()
 
         assertTrue(
             "app_prefs lockscreen_details_enabled must be reset to true when no users remain",
             prefs.getBoolean("lockscreen_details_enabled", false)
+        )
+        assertEquals(
+            "ACTIVE_PROFILE widget theme must reset to system when last user is deleted",
+            "system",
+            com.example.dosezy.widget.DosezyWidgetPrefs.getWidgetProfileTheme(context, com.example.dosezy.widget.DosezyWidgetPrefs.ACTIVE_PROFILE_ID)
         )
     }
 
@@ -1027,6 +1039,25 @@ class UserViewModelProfileAlarmTest {
 
         io.mockk.every { mockFile.usableSpace } returns 100L * 1024L * 1024L
         assertFalse("100MB free must not evaluate as critically low", com.example.dosezy.utils.StorageUtils.isStorageCriticallyLow(mockContext))
+    }
+
+    @Test
+    fun bug18_updateCurrentUser_rapidTogglesDoNotOverwritePriorChanges() = runTest(testDispatcher) {
+        userRepository.insertUser(testUser)
+        val vm = UserViewModel(userRepository, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        awaitCondition { vm.currentUser.value?.userId == testUser.userId }
+
+        vm.updateCurrentUser { it.copy(timelineModeEnabled = true) }
+        vm.updateCurrentUser { it.copy(slotRollupEnabled = true) }
+        awaitCondition {
+            val u = userRepository.getUserByIdSync(testUser.userId)
+            u?.timelineModeEnabled == true && u.slotRollupEnabled == true
+        }
+        advanceUntilIdle()
+
+        val saved = userRepository.getUserByIdSync(testUser.userId)!!
+        assertTrue("First rapid toggle must be preserved", saved.timelineModeEnabled)
+        assertTrue("Second rapid toggle must also be persisted", saved.slotRollupEnabled)
     }
 }
 

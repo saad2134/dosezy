@@ -42,6 +42,8 @@ class MedicineViewModel @Inject constructor(
 
     private var medicinesJob: kotlinx.coroutines.Job? = null
     private var archivedMedicinesJob: kotlinx.coroutines.Job? = null
+    // Guard: Avoid restarting Room observers on non-ID preference updates and flush stale lists on user switches
+    private var lastLoadedUserId: String? = null
 
     init {
         loadCurrentUserAndMedicines()
@@ -51,12 +53,17 @@ class MedicineViewModel @Inject constructor(
         viewModelScope.launch {
             userRepository.getAllUsers().collect { users ->
                 val currentUser = users.find { it.isCurrentUser }
-                _currentUserId.value = currentUser?.userId
+                val newUserId = currentUser?.userId
+                _currentUserId.value = newUserId
 
-                currentUser?.let { user ->
-                    loadUserMedicines(user.userId)
-                } ?: run {
+                if (newUserId != null) {
+                    if (newUserId != lastLoadedUserId) {
+                        lastLoadedUserId = newUserId
+                        loadUserMedicines(newUserId)
+                    }
+                } else {
                     // Guard: Cancel observation jobs and flush cached StateFlow lists when no active user exists to prevent stale patient data leakage across profile lifecycles
+                    lastLoadedUserId = null
                     medicinesJob?.cancel()
                     archivedMedicinesJob?.cancel()
                     _medicines.value = emptyList()
@@ -71,7 +78,8 @@ class MedicineViewModel @Inject constructor(
     }
 
     fun setCurrentUser(userId: String) {
-        if (_currentUserId.value != userId) {
+        if (lastLoadedUserId != userId) {
+            lastLoadedUserId = userId
             _currentUserId.value = userId
             loadUserMedicines(userId)
         }
@@ -80,6 +88,10 @@ class MedicineViewModel @Inject constructor(
     private fun loadUserMedicines(userId: String) {
         medicinesJob?.cancel()
         archivedMedicinesJob?.cancel()
+        // Guard: Flush prior profile lists immediately before launching new user's Room queries to avoid cross-profile data flash
+        _medicines.value = emptyList()
+        _rawMedicines.value = emptyList()
+        _archivedMedicines.value = emptyList()
         _isLoading.value = true
 
         val initialMode = orderPreferences?.getSortMode(userId) ?: MedicineSortMode.DEFAULT
