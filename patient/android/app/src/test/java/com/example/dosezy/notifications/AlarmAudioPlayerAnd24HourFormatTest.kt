@@ -437,5 +437,40 @@ class AlarmAudioPlayerAnd24HourFormatTest {
             activity.finish()
         }
     }
+
+    @Test
+    fun alarmAudioPlayer_refreshSinglePlayWithTimedDuration_enablesLoopingAndDetachesListener() {
+        val mpField = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer")
+        mpField.isAccessible = true
+        val mockPlayer = mockk<MediaPlayer>(relaxed = true)
+        every { mockPlayer.isPlaying } returns true
+        every { mockPlayer.isLooping } returns false
+        mpField.set(AlarmAudioPlayer, mockPlayer)
+
+        try {
+            AlarmAudioPlayer.play(context, com.example.dosezy.data.model.AlarmSound.SYSTEM_DEFAULT, autoSilenceSeconds = 30)
+            io.mockk.verify { mockPlayer.isLooping = true }
+            io.mockk.verify { mockPlayer.setOnCompletionListener(null) }
+        } finally {
+            AlarmAudioPlayer.stop()
+        }
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(sdk = [24])
+    fun startVibration_onApi24_passesAlarmAudioAttributesToLegacyVibrate() {
+        val vibrator = mockk<android.os.Vibrator>(relaxed = true)
+        val spyContext = mockk<Context>(relaxed = true)
+        every { spyContext.getSystemService(Context.VIBRATOR_SERVICE) } returns vibrator
+
+        try {
+            AlarmAudioPlayer.startVibration(spyContext, repeat = true)
+            val attrsSlot = io.mockk.slot<android.media.AudioAttributes>()
+            io.mockk.verify { vibrator.vibrate(any<LongArray>(), eq(0), capture(attrsSlot)) }
+            assertEquals(android.media.AudioAttributes.USAGE_ALARM, attrsSlot.captured.usage)
+        } finally {
+            AlarmAudioPlayer.stop()
+        }
+    }
 }
 

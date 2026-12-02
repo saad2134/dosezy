@@ -2,6 +2,7 @@ package com.example.dosezy.ui.subscreens
 
 import androidx.compose.material3.MaterialTheme
 import com.example.dosezy.R
+import com.example.dosezy.ui.components.mirrorInRtl
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,22 +59,16 @@ fun HelpSupportScreen(navController: NavController) {
     val userViewModel: UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
     val currentUser by userViewModel.currentUser.collectAsState()
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            TopBar(
-                navController = navController,
-                currentUser = currentUser,
-                title = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.help_title),
-                showBackButton = true,
-                actions = {}
-            )
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopBar(
+            navController = navController,
+            currentUser = currentUser,
+            title = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.help_title),
+            showBackButton = true,
+            actions = {}
+        )
 
-            HelpSupportContent(navController)
-        }
-
-        CornerVersion()
+        HelpSupportContent(navController)
     }
 }
 
@@ -169,9 +164,11 @@ fun HelpSupportContent(navController: NavController) {
             isExternal = false
         )
 
-        // Add bottom padding for version info
+        // Guard: Render version info inside scrollable content instead of floating corner overlay so cards are never obscured on small screens
+        BottomVersion()
+
         Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -285,7 +282,9 @@ fun SupportCard(
                 imageVector = if (isExternal) Icons.Outlined.ArrowOutward else Icons.Default.ChevronRight,
                 contentDescription = if (isExternal) "Open link" else "Navigate",
                 tint = Color(0xFF94A3B8),
-                modifier = Modifier.size(if (isExternal) 20.dp else 24.dp)
+                modifier = Modifier
+                    .size(if (isExternal) 20.dp else 24.dp)
+                    .mirrorInRtl()
             )
         }
     }

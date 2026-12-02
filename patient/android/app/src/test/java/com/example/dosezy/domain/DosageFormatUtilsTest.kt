@@ -148,6 +148,8 @@ class DosageFormatUtilsTest {
         every { context.getString(R.string.unit_tablets) } returns "tablets"
         every { context.getString(R.string.unit_capsule) } returns "capsule"
         every { context.getString(R.string.unit_capsules) } returns "capsules"
+        every { context.getString(R.string.unit_spray) } returns "spray"
+        every { context.getString(R.string.unit_sprays) } returns "sprays"
 
         // Guard: Verify chemical strength units return "units" instead of displaying "mg", "mcg", or "mEq" for inventory stock (#129)
         assertEquals("units", DosageFormatUtils.formatStockUnit(context, DosageUnit.MG, PillShape.ROUND, 10.0))
@@ -160,11 +162,11 @@ class DosageFormatUtilsTest {
         assertEquals("capsule", DosageFormatUtils.formatStockUnit(context, DosageUnit.CAPSULE, PillShape.CAPSULE, 1.0))
         assertEquals("capsules", DosageFormatUtils.formatStockUnit(context, DosageUnit.CAPSULE, PillShape.CAPSULE, 12.0))
 
-        // Bottle formulations return bottle/bottles
+        // Bottle formulations return bottle/bottles for drops, while metered sprays return spray/sprays matching deduction counts
         assertEquals("bottle", DosageFormatUtils.formatStockUnit(context, DosageUnit.DROP, PillShape.DROPS, 1.0))
         assertEquals("bottles", DosageFormatUtils.formatStockUnit(context, DosageUnit.DROP, PillShape.DROPS, 2.0))
-        assertEquals("bottle", DosageFormatUtils.formatStockUnit(context, DosageUnit.SPRAY, PillShape.SPRAY, 1.0))
-        assertEquals("bottles", DosageFormatUtils.formatStockUnit(context, DosageUnit.SPRAY, PillShape.SPRAY, 3.0))
+        assertEquals("spray", DosageFormatUtils.formatStockUnit(context, DosageUnit.SPRAY, PillShape.SPRAY, 1.0))
+        assertEquals("sprays", DosageFormatUtils.formatStockUnit(context, DosageUnit.SPRAY, PillShape.SPRAY, 3.0))
     }
 
     @Test
@@ -175,8 +177,10 @@ class DosageFormatUtilsTest {
         every { context.getString(R.string.unit_bottles) } returns "bottles"
         every { context.getString(R.string.unit_tablet) } returns "tablet"
         every { context.getString(R.string.unit_tablets) } returns "tablets"
+        every { context.getString(R.string.unit_spray) } returns "spray"
+        every { context.getString(R.string.unit_sprays) } returns "sprays"
 
-        // Guard: Verify order unit maps chemical strengths to units, drops/sprays to bottles, and discrete countable units pluralize (#129)
+        // Guard: Verify order unit maps chemical strengths to units, drops to bottles, sprays to sprays, and discrete countable units pluralize (#129)
         assertEquals("units", DosageFormatUtils.formatOrderUnit(context, DosageUnit.MG, PillShape.ROUND, 60))
         assertEquals("units", DosageFormatUtils.formatOrderUnit(context, DosageUnit.MCG, PillShape.ROUND, 30))
         assertEquals("units", DosageFormatUtils.formatOrderUnit(context, DosageUnit.MEQ, PillShape.ROUND, 15))
@@ -184,6 +188,8 @@ class DosageFormatUtilsTest {
         assertEquals("tablets", DosageFormatUtils.formatOrderUnit(context, DosageUnit.TABLET, PillShape.ROUND, 30))
         assertEquals("bottle", DosageFormatUtils.formatOrderUnit(context, DosageUnit.DROP, PillShape.DROPS, 1))
         assertEquals("bottles", DosageFormatUtils.formatOrderUnit(context, DosageUnit.DROP, PillShape.DROPS, 2))
+        assertEquals("spray", DosageFormatUtils.formatOrderUnit(context, DosageUnit.SPRAY, PillShape.SPRAY, 1))
+        assertEquals("sprays", DosageFormatUtils.formatOrderUnit(context, DosageUnit.SPRAY, PillShape.SPRAY, 120))
     }
 
     @Test

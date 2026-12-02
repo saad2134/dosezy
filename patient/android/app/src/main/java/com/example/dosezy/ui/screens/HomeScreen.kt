@@ -113,15 +113,29 @@ fun HomeScreen(
     val userMedicines by medicineViewModel.medicines.collectAsState()
     val currentUser by userViewModel.currentUser.collectAsState()
     val rawTodayEntries by scheduleViewModel.todayScheduleWithMedicine.collectAsState()
-    // Guard: Filter ad-hoc PRN doses out of today's scheduled dose groups so PRN intake never creates phantom time slots or false "All Good" completion
-    val todayEntries = remember(rawTodayEntries) {
-        rawTodayEntries.filter { !it.scheduleEntry.entryId.startsWith("PRN_") }
-    }
     val isTodayLoading by scheduleViewModel.isTodayLoading.collectAsState()
+    val loadedTodayUserId by scheduleViewModel.loadedTodayUserId.collectAsState()
+    // Guard: Treat mismatched ScheduleViewModel user ID as loading so switching profiles never flashes previous profile's doses or drops target scroll
+    val isProfileSchedulePending = currentUser?.userId != null && loadedTodayUserId != currentUser?.userId
+    val effectiveIsTodayLoading = isTodayLoading || isProfileSchedulePending
+    // Guard: Filter ad-hoc PRN doses out of today's scheduled dose groups so PRN intake never creates phantom time slots or false "All Good" completion
+    val todayEntries = remember(rawTodayEntries, isProfileSchedulePending) {
+        if (isProfileSchedulePending) emptyList()
+        else rawTodayEntries.filter { !it.scheduleEntry.entryId.startsWith("PRN_") }
+    }
 
     val context = LocalContext.current
     val database = remember { DosezyDatabase.getInstance(context) }
     val activeIntake by IntakeSafeguardManager.activeCountdown.collectAsState()
+    // Guard: Restrict safeguard countdown banner to the currently active profile to prevent cross-profile PHI exposure and accidental mutation
+    val profileActiveIntake = remember(activeIntake, currentUser?.userId) {
+        val uid = currentUser?.userId
+        if (activeIntake != null && (activeIntake?.userId == null || uid == null || activeIntake?.userId == uid)) {
+            activeIntake
+        } else {
+            null
+        }
+    }
     val currentLang = currentUser?.language ?: LocaleHelper.getSavedLanguage(context)
     val activeLocale = remember(currentLang, context) { LocaleHelper.getLocale(currentLang, context) }
     // State for real-time updates
@@ -264,10 +278,10 @@ fun HomeScreen(
         }
     }
 
-    // Guard: Auto-scroll LazyColumn only after active user matches targetUserId and prioritize entryId before time fallback (#BUG-HOME-TARGET-USER)
-    LaunchedEffect(targetEntryId, targetTime, targetUserId, currentUser?.userId, isTodayLoading, groupedEntries) {
+    // Guard: Auto-scroll LazyColumn only after active user AND ScheduleViewModel loaded user match targetUserId (#BUG-HOME-TARGET-USER)
+    LaunchedEffect(targetEntryId, targetTime, targetUserId, currentUser?.userId, effectiveIsTodayLoading, groupedEntries) {
         if (targetEntryId != null || targetTime != null) {
-            if (targetUserId != null && currentUser?.userId != targetUserId) {
+            if ((targetUserId != null && currentUser?.userId != targetUserId) || isProfileSchedulePending) {
                 return@LaunchedEffect
             }
             if (groupedEntries.isNotEmpty()) {
@@ -297,10 +311,10 @@ fun HomeScreen(
                     }
                     listState.animateScrollToItem(targetIndex)
                     onTargetScrolled?.invoke()
-                } else if (!isTodayLoading) {
+                } else if (!effectiveIsTodayLoading) {
                     onTargetScrolled?.invoke()
                 }
-            } else if (!isTodayLoading) {
+            } else if (!effectiveIsTodayLoading) {
                 onTargetScrolled?.invoke()
             }
         }
@@ -469,7 +483,7 @@ fun HomeScreen(
                 }
             )
 
-            if (isTodayLoading && !hasMedications) {
+            if (effectiveIsTodayLoading && !hasMedications) {
                 HomeSkeletonView()
             } else {
                 // Main content with virtualized scrolling
@@ -594,11 +608,12 @@ fun HomeScreen(
 
             // Guard: Render ADHD intake countdown safeguard banner at the bottom of HomeScreen above navigation (#104)
             IntakeSafeguardBanner(
-                state = activeIntake,
+                state = profileActiveIntake,
                 onConfirm = {
+                    val snapshot = profileActiveIntake ?: return@IntakeSafeguardBanner
                     coroutineScope.launch {
-                        val medName = activeIntake?.medicineName ?: ""
-                        val entryCount = activeIntake?.entryIds?.size ?: 1
+                        val medName = snapshot.medicineName
+                        val entryCount = snapshot.entryIds.size.coerceAtLeast(1)
                         IntakeSafeguardManager.confirmIntake(context, database)
                         if (entryCount > 1) {
                             // Guard: Display cohort take all success toast when multiple medicines in cohort are confirmed via safeguard (#BUG-SAFEGUARD-COHORT-NAMES)
@@ -615,16 +630,20 @@ fun HomeScreen(
                     }
                 },
                 onExtend = {
-                    IntakeSafeguardManager.extendCountdown(context, 60)
+                    if (profileActiveIntake != null) {
+                        IntakeSafeguardManager.extendCountdown(context, 60)
+                    }
                 },
                 onCancel = {
-                    // Guard: User explicitly cancelled countdown; restore reminder notification and nagging if still pending (#BUG-SAFEGUARD-CANCEL-RESTORE)
-                    IntakeSafeguardManager.cancelCountdown(context, restoreReminderIfPending = true)
-                    coroutineScope.launch {
-                        snackbarHostState.showSnackbar(
-                            message = context.getString(R.string.home_intake_cancelled),
-                            duration = SnackbarDuration.Short
-                        )
+                    if (profileActiveIntake != null) {
+                        // Guard: User explicitly cancelled countdown; restore reminder notification and nagging if still pending (#BUG-SAFEGUARD-CANCEL-RESTORE)
+                        IntakeSafeguardManager.cancelCountdown(context, restoreReminderIfPending = true)
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(
+                                message = context.getString(R.string.home_intake_cancelled),
+                                duration = SnackbarDuration.Short
+                            )
+                        }
                     }
                 }
             )

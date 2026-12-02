@@ -62,9 +62,11 @@ fun AppPromptCoordinator(
     var showLowStorageDialog by remember { mutableStateOf(false) }
     var hasPromptedNotificationsSession by rememberSaveable { mutableStateOf(false) }
 
-    // Guard: Key on userId rather than full User object so toggling preferences in Room never restarts prompts
-    LaunchedEffect(currentUser?.userId) {
-        if (StorageUtils.isStorageCriticallyLow(context)) {
+    // Guard: Key on userId and showLowStorageDialog so toggling Room prefs never restarts prompts and battery/overlay dialogs wait until low-storage dialog dismisses
+    LaunchedEffect(currentUser?.userId, showLowStorageDialog) {
+        if (currentUser == null) return@LaunchedEffect
+        val criticallyLow = StorageUtils.isStorageCriticallyLow(context)
+        if (criticallyLow && !showLowStorageDialog) {
             showLowStorageDialog = true
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -74,7 +76,7 @@ fun AppPromptCoordinator(
             hasPromptedNotificationsSession = true
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        if (currentUser != null) {
+        if (!showLowStorageDialog && !criticallyLow) {
             // Guard: Read initial DataStore values via .first() so cold-start composition does not evaluate stale defaults before DataStore loads
             val dsBatteryDismissedAt = try { prefsStore.batteryPromptDismissedAtFlow.first() } catch (_: Exception) { 0L }
             val dsOverlayDismissed = try { prefsStore.overlayPromptDismissedFlow.first() } catch (_: Exception) { false }

@@ -385,4 +385,37 @@ class PdfReportGeneratorTest {
             PdfReportGenerator.needsPageBreak(300f, PdfReportGenerator.ADHERENCE_SUMMARY_NEEDED_HEIGHT)
         )
     }
+
+    @Test
+    fun truncateTextToWidth_surrogatePairEmoji_neverLeavesUnpairedHighSurrogate() {
+        val paint = android.graphics.Paint().apply { textSize = 10f }
+        // Build long text containing 2-char UTF-16 emoji surrogate pairs near truncation boundary
+        val emojiText = "Daily Med " + "\uD83D\uDC8A".repeat(30) + " End"
+        val truncated = generator.truncateTextToWidth(emojiText, paint, 35f)
+        assertTrue(truncated.endsWith("..."))
+        val prefix = truncated.removeSuffix("...")
+        if (prefix.isNotEmpty()) {
+            assertFalse(
+                "Truncation must not leave an unpaired UTF-16 high surrogate before '...'",
+                Character.isHighSurrogate(prefix.last())
+            )
+        }
+    }
+
+    @Test
+    fun checkPageBreak_dividerAndHeaderLookaheadThresholds_preventFooterLinesAndOrphanHeaders() {
+        // Section divider checkPageBreak(35f) must break when y is near bottom limit (e.g. y = 755f -> 790f > 780f)
+        assertTrue(PdfReportGenerator.needsPageBreak(755f, 35f))
+        assertFalse(PdfReportGenerator.needsPageBreak(740f, 35f))
+
+        // Section title + column header + first data row require at least 66f to prevent orphaned bottom headers
+        assertTrue(PdfReportGenerator.needsPageBreak(720f, 66f))
+        assertFalse(PdfReportGenerator.needsPageBreak(710f, 66f))
+
+        // Footer disclaimer clamping prevents overlapping Page X at x = 520f
+        val paint = android.graphics.Paint().apply { textSize = 10f }
+        val longDisclaimer = "Self-reported personal medication tracking log generated offline by Dosezy. ".repeat(10)
+        val clampedFooter = generator.truncateTextToWidth(longDisclaimer, paint, 470f)
+        assertTrue(paint.measureText(clampedFooter) <= 470f)
+    }
 }

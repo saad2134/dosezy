@@ -466,7 +466,9 @@ fun NotificationStatusItem(
                     imageVector = Icons.Default.ChevronRight,
                     contentDescription = "Fix issue",
                     tint = textColor,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier
+                        .size(24.dp)
+                        .mirrorInRtl()
                 )
             }
         }

@@ -311,4 +311,22 @@ class MedicineViewModelTest {
         verify { orderPreferences.removeMedicine("user_456", "med_active") }
         coVerify { medicineRepository.deleteMedicinePermanently(activeMedicine) }
     }
+
+    @Test
+    fun refreshOrderPreferences_reloadsSortModeAfterExternalRestoreForSameUser() = runTest {
+        val medA = activeMedicine.copy(medicineId = "med_a", medicationName = "Zzz")
+        val medB = activeMedicine.copy(medicineId = "med_b", medicationName = "Aaa")
+        every { medicineRepository.getMedicinesByUser("user_456") } returns flowOf(listOf(medA, medB))
+
+        val viewModel = createViewModel()
+        assertEquals(MedicineSortMode.DEFAULT, viewModel.sortMode.value)
+
+        // Simulate OVERWRITE/MERGE backup updating SharedPreferences for active user_456
+        every { orderPreferences.getSortMode("user_456") } returns MedicineSortMode.NAME_ASC
+        every { orderPreferences.getCustomOrder("user_456") } returns listOf("med_b", "med_a")
+
+        viewModel.refreshOrderPreferences()
+        assertEquals(MedicineSortMode.NAME_ASC, viewModel.sortMode.value)
+        assertEquals(listOf("med_b", "med_a"), viewModel.medicines.value.map { it.medicineId })
+    }
 }

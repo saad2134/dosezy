@@ -30,7 +30,8 @@ data class BackupResult(
     val profilesRestored: Int = 0,
     val medicinesRestored: Int = 0,
     val schedulesRestored: Int = 0,
-    val message: String = ""
+    val message: String = "",
+    val primaryRestoredUserId: String? = null
 )
 
 enum class ConflictStrategy {
@@ -881,7 +882,8 @@ class BackupRestoreManager(
                 profilesRestored = totalProfiles,
                 medicinesRestored = totalMedicines,
                 schedulesRestored = totalSchedules,
-                message = if (totalProfiles > 0) "Successfully imported $totalProfiles profile(s), $totalMedicines medicine(s), and $totalSchedules schedule entries!" else "No profiles were imported."
+                message = if (totalProfiles > 0) "Successfully imported $totalProfiles profile(s), $totalMedicines medicine(s), and $totalSchedules schedule entries!" else "No profiles were imported.",
+                primaryRestoredUserId = firstRestoredUserId
             )
         } catch (e: Exception) {
             e.printStackTrace()
@@ -908,12 +910,12 @@ class BackupRestoreManager(
 
     internal fun parseUserFromJson(jsonStr: String): User {
         val json = JsonParser.parseString(jsonStr).asJsonObject
-        // Guard: Defensively parse user enums with .trim().uppercase() to prevent IllegalArgumentException resetting preferences to defaults on lowercase or padded values
-        val genderVal = json.get("gender")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Gender.valueOf(it.trim().uppercase()) }.getOrNull() } ?: Gender.DO_NOT_SPECIFY
-        val themeVal = json.get("theme")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Theme.valueOf(it.trim().uppercase()) }.getOrNull() } ?: Theme.SYSTEM
-        val timeFormatVal = json.get("timeFormat")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { TimeFormat.valueOf(it.trim().uppercase()) }.getOrNull() } ?: TimeFormat.HOUR_12
-        val languageVal = json.get("language")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Language.valueOf(it.trim().uppercase()) }.getOrNull() } ?: Language.SYSTEM
-        val alarmSoundVal = json.get("alarmSound")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { AlarmSound.valueOf(it.trim().uppercase()) }.getOrNull() } ?: AlarmSound.SYSTEM_DEFAULT
+        // Guard: Defensively parse user enums with .trim().uppercase(Locale.ROOT) to avoid Turkish/Azerbaijani locale corruption
+        val genderVal = json.get("gender")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Gender.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: Gender.DO_NOT_SPECIFY
+        val themeVal = json.get("theme")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Theme.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: Theme.SYSTEM
+        val timeFormatVal = json.get("timeFormat")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { TimeFormat.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: TimeFormat.HOUR_12
+        val languageVal = json.get("language")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Language.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: Language.SYSTEM
+        val alarmSoundVal = json.get("alarmSound")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { AlarmSound.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: AlarmSound.SYSTEM_DEFAULT
 
         return User(
             userId = json.get("userId")?.takeUnless { it.isJsonNull }?.asString ?: UUID.randomUUID().toString(),
@@ -966,7 +968,7 @@ class BackupRestoreManager(
             lockscreenDetailsEnabled = json.get("lockscreenDetailsEnabled")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: true,
             customSnoozePopupEnabled = json.get("customSnoozePopupEnabled")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
             // Guard: Defensively parse reminder delivery style with fallback to ALARM for legacy backup archives (#111)
-            reminderType = json.get("reminderType")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { com.example.dosezy.data.model.ReminderType.valueOf(it.trim().uppercase()) }.getOrNull() } ?: com.example.dosezy.data.model.ReminderType.ALARM,
+            reminderType = json.get("reminderType")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { com.example.dosezy.data.model.ReminderType.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: com.example.dosezy.data.model.ReminderType.ALARM,
             // Guard: Defensively parse slotRollupEnabled with fallback to false for legacy backup archives (#138)
             slotRollupEnabled = json.get("slotRollupEnabled")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false
         )
@@ -997,7 +999,7 @@ class BackupRestoreManager(
 
             val frequency = if (freqObj != null) {
                 val freqPattern = try {
-                    FrequencyPattern.valueOf((freqObj.get("pattern")?.takeUnless { it.isJsonNull }?.asString ?: "DAILY").trim().uppercase())
+                    FrequencyPattern.valueOf((freqObj.get("pattern")?.takeUnless { it.isJsonNull }?.asString ?: "DAILY").trim().uppercase(java.util.Locale.ROOT))
                 } catch (_: Exception) {
                     FrequencyPattern.DAILY
                 }
@@ -1024,7 +1026,7 @@ class BackupRestoreManager(
                 // Guard: Support flattened frequency attributes from DataExporter exports and legacy backups to prevent silent schedule corruption
                 val rawPattern = (obj.get("frequencyPattern") ?: obj.get("pattern"))?.takeUnless { it.isJsonNull }?.asString ?: "DAILY"
                 val freqPattern = try {
-                    FrequencyPattern.valueOf(rawPattern.trim().uppercase())
+                    FrequencyPattern.valueOf(rawPattern.trim().uppercase(java.util.Locale.ROOT))
                 } catch (_: Exception) {
                     FrequencyPattern.DAILY
                 }
@@ -1051,8 +1053,8 @@ class BackupRestoreManager(
                 Frequency(FrequencyPattern.DAILY)
             }
 
-            // Guard: Defensively parse pill shape with .trim().uppercase() to prevent silent fallback to ROUND on lowercase strings
-            val pillShape = obj.get("pillShape")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { PillShape.valueOf(it.trim().uppercase()) }.getOrNull() } ?: PillShape.ROUND
+            // Guard: Defensively parse pill shape with .trim().uppercase(Locale.ROOT) to prevent silent fallback to ROUND on lowercase strings
+            val pillShape = obj.get("pillShape")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { PillShape.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: PillShape.ROUND
             val pillColor = obj.get("pillColor")?.takeUnless { it.isJsonNull }?.asString ?: "#1193D4"
             // Guard: Parse epoch-millis and ISO-8601 date strings to prevent dropping course bounds on restore
             val startDate = obj.get("startDate")?.takeUnless { it.isJsonNull }?.asString?.let { raw ->
@@ -1072,9 +1074,9 @@ class BackupRestoreManager(
             val uId = obj.get("userId")?.takeUnless { it.isJsonNull }?.asString ?: ""
             // Guard: Validate dosage amount to be positive and finite, defaulting to 1.0 to prevent corrupted or NaN dosage calculations (#BUG-BACKUP-NUMERIC-SANITIZATION)
             val dosageVal = obj.get("dosage")?.takeUnless { it.isJsonNull }?.runCatching { asDouble }?.getOrNull()?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
-            // Guard: Safe-parse dosage unit with normalization for aliases (puffs, actuations, ampules, mEq) and fallback to TABLET
+            // Guard: Safe-parse dosage unit with Locale.ROOT normalization for aliases (puffs, actuations, ampules, mEq) and fallback to TABLET
             val dosageUnitVal = obj.get("dosageUnit")?.takeUnless { it.isJsonNull }?.asString?.let { raw ->
-                val normalized = raw.trim().uppercase()
+                val normalized = raw.trim().uppercase(java.util.Locale.ROOT)
                 when (normalized) {
                     "MEQ", "MILLIEQUIVALENT", "MILLIEQUIVALENTS" -> DosageUnit.MEQ
                     "PUFF", "PUFFS", "ACTUATION", "ACTUATIONS" -> DosageUnit.PUFF
@@ -1088,7 +1090,7 @@ class BackupRestoreManager(
             // Guard: Ensure timesPerDay is at least 1 to prevent division by zero in recurrence calculations (#BUG-BACKUP-NUMERIC-SANITIZATION)
             val timesPerDayVal = obj.get("timesPerDay")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.coerceAtLeast(1) ?: 1
             // Guard: Defensively parse per-medicine reminderType override with fallback to null (#111)
-            val reminderTypeVal = obj.get("reminderType")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { com.example.dosezy.data.model.ReminderType.valueOf(it.trim().uppercase()) }.getOrNull() }
+            val reminderTypeVal = obj.get("reminderType")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { com.example.dosezy.data.model.ReminderType.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() }
 
             val med = Medicine(
                 medicineId = medId,
@@ -1159,8 +1161,8 @@ class BackupRestoreManager(
             val entryIdVal = obj.get("entryId")?.takeUnless { it.isJsonNull }?.asString ?: UUID.randomUUID().toString()
             val userIdVal = obj.get("userId")?.takeUnless { it.isJsonNull }?.asString ?: ""
             val medicineIdVal = obj.get("medicineId")?.takeUnless { it.isJsonNull }?.asString ?: continue
-            // Guard: Defensively parse medication status with .trim().uppercase() to prevent resetting completed or skipped history to PENDING on lowercase values
-            val statusVal = obj.get("status")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { MedicationStatus.valueOf(it.trim().uppercase()) }.getOrNull() } ?: MedicationStatus.PENDING
+            // Guard: Defensively parse medication status with .trim().uppercase(Locale.ROOT) to prevent resetting history to PENDING under non-English locales
+            val statusVal = obj.get("status")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { MedicationStatus.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: MedicationStatus.PENDING
 
             val entry = ScheduleEntry(
                 entryId = entryIdVal,

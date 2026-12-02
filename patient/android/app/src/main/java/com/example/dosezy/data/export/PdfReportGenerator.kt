@@ -206,7 +206,12 @@ class PdfReportGenerator(private val context: Context) {
         if (paint.measureText(text) <= maxWidth) return text
         var truncated = text
         while (truncated.isNotEmpty() && paint.measureText("$truncated...") > maxWidth) {
-            truncated = truncated.dropLast(1)
+            // Guard: Step back 2 chars when slicing low UTF-16 surrogate to prevent emitting unpaired surrogate replacement chars before "..."
+            truncated = if (Character.isLowSurrogate(truncated.last()) && truncated.length >= 2) {
+                truncated.dropLast(2)
+            } else {
+                truncated.dropLast(1)
+            }
         }
         return "$truncated..."
     }
@@ -249,8 +254,8 @@ class PdfReportGenerator(private val context: Context) {
 
         fun drawFooter(c: android.graphics.Canvas, pNum: Int) {
             c.drawLine(40f, 800f, 555f, 800f, linePaint)
-            // Guard: Non-clinical self-reported log disclaimer to prevent SaMD/MDR misclassification (#FDA, #MDR)
-            val footerText = context.getString(R.string.pdf_report_disclaimer_footer)
+            // Guard: Non-clinical self-reported log disclaimer to prevent SaMD/MDR misclassification (#FDA, #MDR); clamp width so verbose translations cannot overlap Page number
+            val footerText = truncateTextToWidth(context.getString(R.string.pdf_report_disclaimer_footer), subtitlePaint, 470f)
             c.drawText(footerText, 40f, 816f, subtitlePaint)
             c.drawText("Page $pNum", 520f, 816f, subtitlePaint)
         }
@@ -375,7 +380,8 @@ class PdfReportGenerator(private val context: Context) {
             subtitlePaint.isFakeBoldText = false
         }
 
-        checkPageBreak(50f)
+        // Guard: Reserve 66f so section title, column header row, and first medication row stay together without orphaned bottom headers
+        checkPageBreak(66f)
         canvas.drawText(formatActiveMedicationsHeader(activeMeds.size), 40f, y, headerPaint)
         y += 18f
 
@@ -399,6 +405,8 @@ class PdfReportGenerator(private val context: Context) {
         }
 
         if (archivedMeds.isNotEmpty()) {
+            // Guard: Check page break before drawing inter-section divider so divider lines never land inside the footer zone
+            checkPageBreak(35f)
             y += 10f
             canvas.drawLine(40f, y, 555f, y, linePaint)
             y += 20f
@@ -414,7 +422,7 @@ class PdfReportGenerator(private val context: Context) {
                 subtitlePaint.isFakeBoldText = false
             }
 
-            checkPageBreak(50f)
+            checkPageBreak(66f)
             canvas.drawText(formatDiscontinuedMedicationsHeader(archivedMeds.size), 40f, y, headerPaint)
             y += 18f
 
@@ -433,12 +441,14 @@ class PdfReportGenerator(private val context: Context) {
             }
         }
 
+        // Guard: Check page break before drawing inter-section divider so divider lines never land inside the footer zone
+        checkPageBreak(35f)
         y += 10f
         canvas.drawLine(40f, y, 555f, y, linePaint)
         y += 25f
 
         // Schedule Logs Table
-        checkPageBreak(50f)
+        checkPageBreak(66f)
         val sortedSchedules = schedules.sortedByDescending { it.scheduledDateTime }
         val medMap = medicines.associateBy { it.medicineId }
         // Guard: Explicitly clarify entry count in dose history header when total schedules exceed the 150-item PDF page limit

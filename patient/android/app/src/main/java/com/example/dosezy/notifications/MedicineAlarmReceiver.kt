@@ -67,8 +67,8 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                 // Guard: Re-arm active persisted snooze and nagging alarms after reboot or MY_PACKAGE_REPLACED (#BUG-BOOT-SNOOZE-NAGGING)
                 restorePersistedSnoozeAndNaggingAlarms(context, database)
                 Log.d(TAG, "Successfully rescheduled alarms for ${allUsers.size} users after boot/timezone/update change")
-                // Guard: Reconcile in-progress ADHD intake countdown timer state after reboot or timezone change
-                IntakeSafeguardManager.initialize(context)
+                // Guard: Force expired safeguard evaluation on boot/package-replace/time change because AlarmManager alarms may have been wiped
+                IntakeSafeguardManager.initialize(context, forceExpiredExecution = true)
                 com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
             } catch (e: Exception) {
                 Log.e(TAG, "Error rescheduling alarms after boot/timezone change", e)
@@ -102,6 +102,8 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     } else emptyList()
 
                     if (validPairs.isEmpty()) {
+                        // Guard: Cancel raw AlarmManager PendingIntents when persisted snooze expires or becomes invalid during timezone/time shifts
+                        alarmScheduler.cancelRawSnoozeAlarm(primaryId)
                         val editor = prefs.edit()
                             .remove("snooze_group_ids_$primaryId")
                             .remove("snooze_group_names_$primaryId")
@@ -119,6 +121,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                             val editor = prefs.edit()
                             rawIds.forEach { if (it !in validIds) editor.remove("snooze_member_$it") }
                             if (newPrimary != primaryId) {
+                                alarmScheduler.cancelRawSnoozeAlarm(primaryId)
                                 editor.remove("snooze_group_ids_$primaryId")
                                     .remove("snooze_group_names_$primaryId")
                                     .remove("snooze_group_trigger_$primaryId")
@@ -169,6 +172,8 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     } ?: false
 
                     if (validPairs.isEmpty() || isMissed || user?.naggingRemindersEnabled == false) {
+                        // Guard: Cancel raw AlarmManager PendingIntents when nagging becomes invalid, missed, or disabled
+                        alarmScheduler.cancelRawNaggingAlarm(primaryId)
                         val editor = prefs.edit()
                             .remove("nagging_group_ids_$primaryId")
                             .remove("nagging_group_names_$primaryId")
@@ -186,6 +191,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                             val editor = prefs.edit()
                             rawIds.forEach { if (it !in validIds) editor.remove("nagging_member_$it") }
                             if (newPrimary != primaryId) {
+                                alarmScheduler.cancelRawNaggingAlarm(primaryId)
                                 editor.remove("nagging_group_ids_$primaryId")
                                     .remove("nagging_group_names_$primaryId")
                                     .remove("nagging_group_trigger_$primaryId")

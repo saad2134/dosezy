@@ -59,17 +59,19 @@ object IntakeSafeguardManager {
     private val _activeCountdown = MutableStateFlow<IntakeCountdownState?>(null)
     val activeCountdown: StateFlow<IntakeCountdownState?> = _activeCountdown.asStateFlow()
 
-    // Guard: Track recently fired (entryId, targetTimestamp) expirations so Application.onCreate + BroadcastReceiver do not fire duplicate re-alerts
+    // Guard: Track recently fired (entryId, targetTimestamp) expirations and in-flight IO callbacks so Application.onCreate + BroadcastReceiver never double-trigger or release WakeLocks prematurely
     private var lastExpiredSignature: String? = null
     private var lastExpiredElapsedAt: Long = 0L
+    private val inFlightSignatures = mutableSetOf<String>()
+    private val pendingCallbacksBySignature = mutableMapOf<String, MutableList<() -> Unit>>()
 
-    fun initialize(context: Context) {
+    fun initialize(context: Context, forceExpiredExecution: Boolean = false) {
         val state = restoreState(context)
         if (state != null) {
             val now = System.currentTimeMillis()
             if (now >= state.targetTimestamp) {
-                // Guard: Defer expiration within 5s grace window so the queued AlarmManager broadcast handles it under WakeLock without duplicate firing
-                if (now - state.targetTimestamp >= 5_000L) {
+                // Guard: Execute immediately on boot/package-replace/system reschedule even within 5s window since AlarmManager alarms may be cleared
+                if (forceExpiredExecution || now - state.targetTimestamp >= 5_000L) {
                     handleCountdownExpired(
                         context = context,
                         entryId = state.entryId,
@@ -114,17 +116,20 @@ object IntakeSafeguardManager {
     ): IntakeCountdownState {
         val scheduler = AlarmScheduler(context)
 
-        // Guard: Restore pending reminder notifications/nagging for prior active countdown before preempting so prior doses are never stranded
+        val allTargetIds = if (entryIds.isEmpty()) listOf(entryId) else entryIds.distinct()
+        // Guard: Preserve 1:1 non-distinct medicineNames alignment with allTargetIds so reconcileCountdown() removes individual resolved drugs cleanly
+        val alignedMedicineNames = when {
+            medicineNames.size == allTargetIds.size -> medicineNames
+            medicineNames.isEmpty() -> List(allTargetIds.size) { medicineName }
+            else -> medicineNames
+        }
+
+        // Guard: Capture prior countdown before updating state; restore pending notifications AFTER updating _activeCountdown so restorePendingReminders excludes the newly buffered IDs
         val priorState = _activeCountdown.value ?: restoreState(context)
         if (priorState != null && priorState.entryId != entryId) {
             scheduler.cancelIntakeSafeguardAlarm(priorState.entryId)
             dismissIntakeNotification(context, priorState.entryId)
-            CoroutineScope(Dispatchers.IO).launch {
-                restorePendingReminders(context, priorState)
-            }
         }
-
-        val allTargetIds = if (entryIds.isEmpty()) listOf(entryId) else entryIds.distinct()
 
         // Guard: Cancel active nagging reminders and snooze alarms across all entries in the cohort so alarms do not ring over the user during the countdown buffer
         allTargetIds.forEach { id ->
@@ -143,7 +148,7 @@ object IntakeSafeguardManager {
             entryId = entryId,
             entryIds = allTargetIds,
             medicineName = medicineName,
-            medicineNames = if (medicineNames.isEmpty()) listOf(medicineName) else medicineNames.distinct(),
+            medicineNames = alignedMedicineNames,
             scheduledTime = scheduledTime,
             startTimestamp = now,
             targetTimestamp = target,
@@ -154,6 +159,13 @@ object IntakeSafeguardManager {
 
         saveState(context, state)
         _activeCountdown.value = state
+
+        if (priorState != null && priorState.entryId != entryId) {
+            val excludedSet = allTargetIds.toSet()
+            CoroutineScope(Dispatchers.IO).launch {
+                restorePendingReminders(context, priorState, excludedSet)
+            }
+        }
 
         // Guard: Schedule exact re-alert alarm via AlarmManager in case the user leaves the app or puts phone to sleep (#104)
         scheduler.scheduleIntakeSafeguardAlarm(
@@ -290,23 +302,29 @@ object IntakeSafeguardManager {
         }
     }
 
-    internal suspend fun restorePendingReminders(context: Context, current: IntakeCountdownState) {
+    internal suspend fun restorePendingReminders(
+        context: Context,
+        current: IntakeCountdownState,
+        excludedEntryIds: Set<String> = emptySet()
+    ) {
         try {
+            val activeCountdownIds = _activeCountdown.value?.entryIds?.toSet().orEmpty()
+            val allExcluded = excludedEntryIds + activeCountdownIds
             val db = DosezyDatabase.getInstance(context)
-            val candidateEntries = current.entryIds.mapNotNull { id ->
+            val candidateEntries = current.entryIds.filterNot { it in allExcluded }.mapNotNull { id ->
                 db.scheduleDao().getScheduleEntryById(id)
             }.filter { it.status == MedicationStatus.PENDING }
 
             if (candidateEntries.isNotEmpty()) {
                 val primary = candidateEntries.first()
-                // Guard: Reconcile sibling pending entries in the same slot and populate medicineDetails so cancelled safeguard never drops cohort siblings or dosages
+                // Guard: Reconcile sibling pending entries in the same slot excluding currently buffered countdown entries so same-slot preemption never re-arms nagging over the new buffer
                 val slotMillis = primary.scheduledDateTime.withSecond(0).withNano(0)
                     .atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
                 val slotPending = db.scheduleDao().getScheduleForDateRangeDirect(
                     primary.userId,
                     slotMillis,
                     slotMillis + 59999L
-                ).filter { !it.entryId.startsWith("PRN_") && it.status == MedicationStatus.PENDING }
+                ).filter { !it.entryId.startsWith("PRN_") && it.status == MedicationStatus.PENDING && it.entryId !in allExcluded }
                 val pendingEntries = (candidateEntries + slotPending).distinctBy { it.entryId }
 
                 val user = db.userDao().getUserByIdDirect(primary.userId)
@@ -403,7 +421,7 @@ object IntakeSafeguardManager {
             current.medicineNames
         }.ifEmpty { listOf(current.medicineName) }
         val newPrimary = remainingIds.first()
-        val newMedName = remainingMedNames.joinToString(", ")
+        val newMedName = remainingMedNames.distinct().joinToString(", ")
 
         // Guard: Resolve user ID for new primary entry to preserve profile isolation when cohort entries cross user profiles (#BUG-SAFEGUARD-PROFILE-RECONCILE)
         val resolvedUserId = try {
@@ -460,22 +478,41 @@ object IntakeSafeguardManager {
         userId: String? = null,
         onComplete: (() -> Unit)? = null
     ) {
-        // Guard: Deduplicate repeated expiration callbacks within 10s so initialize() and BroadcastReceiver cannot double-trigger re-alerts
+        // Guard: Deduplicate repeated expiration callbacks within 10s; defer receiver onComplete until any in-flight IO expiration completes so WakeLock is never released mid-flight
         val signature = "$entryId|${scheduledTime ?: ""}|${userId ?: ""}"
         val nowMs = System.currentTimeMillis()
+        var shouldInvokeOnCompleteNow = false
         synchronized(this) {
             if (lastExpiredSignature == signature && nowMs - lastExpiredElapsedAt < 10_000L) {
-                onComplete?.invoke()
-                return
+                if (signature in inFlightSignatures) {
+                    if (onComplete != null) {
+                        pendingCallbacksBySignature.getOrPut(signature) { mutableListOf() }.add(onComplete)
+                    }
+                } else {
+                    shouldInvokeOnCompleteNow = true
+                }
+                return@synchronized
             }
             lastExpiredSignature = signature
             lastExpiredElapsedAt = nowMs
+            inFlightSignatures.add(signature)
+            if (onComplete != null) {
+                pendingCallbacksBySignature.getOrPut(signature) { mutableListOf() }.add(onComplete)
+            }
+        }
+        if (shouldInvokeOnCompleteNow) {
+            onComplete?.invoke()
+            return
         }
 
         // Guard: Verify countdown ownership BEFORE dismissing shared notification ID so stale expirations never wipe a newer active countdown
         val currentActive = _activeCountdown.value ?: restoreState(context)
         if (currentActive != null && currentActive.entryId != entryId && !currentActive.entryIds.contains(entryId)) {
-            onComplete?.invoke()
+            val callbacksToNotify = synchronized(this) {
+                inFlightSignatures.remove(signature)
+                pendingCallbacksBySignature.remove(signature).orEmpty()
+            }
+            callbacksToNotify.forEach { try { it.invoke() } catch (_: Exception) {} }
             return
         }
 
@@ -487,6 +524,13 @@ object IntakeSafeguardManager {
                 com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
             } catch (_: Exception) {}
         }
+
+        val workWakeLock = try {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            pm?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "Dosezy:IntakeSafeguardWorkWakeLock")?.apply {
+                acquire(30 * 1000L)
+            }
+        } catch (_: Exception) { null }
 
         // Trigger the re-alert via MedicineAlarmReceiver
         CoroutineScope(Dispatchers.IO).launch {
@@ -559,8 +603,17 @@ object IntakeSafeguardManager {
             } catch (e: Exception) {
                 Log.e(TAG, "Error handling expired intake safeguard", e)
             } finally {
-                // Guard: Always invoke onComplete to release WakeLock and finish goAsync BroadcastReceiver lifecycle
-                onComplete?.invoke()
+                // Guard: Release work WakeLock and invoke all queued onComplete callbacks (including any deduplicated receiver calls that arrived mid-flight)
+                try {
+                    workWakeLock?.let { if (it.isHeld) it.release() }
+                } catch (_: Exception) {}
+                val callbacksToNotify = synchronized(this@IntakeSafeguardManager) {
+                    inFlightSignatures.remove(signature)
+                    pendingCallbacksBySignature.remove(signature).orEmpty()
+                }
+                callbacksToNotify.forEach { cb ->
+                    try { cb.invoke() } catch (_: Exception) {}
+                }
             }
         }
     }

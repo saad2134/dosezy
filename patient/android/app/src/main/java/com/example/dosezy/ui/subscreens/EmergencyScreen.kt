@@ -1,6 +1,7 @@
 package com.example.dosezy.ui.subscreens
 
 import androidx.activity.compose.BackHandler
+import com.example.dosezy.ui.components.mirrorInRtl
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -349,7 +350,10 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp)
                         )
                         if (user.contactNumber.isNotBlank()) {
                             Text(
@@ -658,13 +662,14 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                         shape = RoundedCornerShape(12.dp),
                         singleLine = true
                     )
+                    val hasDialableChar = contactPhone.normalizeArabicDigits().any { it in '0'..'9' || it in "*#+" }
                     OutlinedTextField(
                         value = contactPhone,
                         onValueChange = {
                             contactPhone = it
                             isPhoneTouched = true
                         },
-                        isError = isPhoneTouched && contactPhone.isBlank(),
+                        isError = isPhoneTouched && !hasDialableChar,
                         label = { Text(stringResource(R.string.personal_contacts_phone_label)) },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         shape = RoundedCornerShape(12.dp),
@@ -676,16 +681,17 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                 }
             },
             confirmButton = {
+                val hasDialableChar = contactPhone.normalizeArabicDigits().any { it in '0'..'9' || it in "*#+" }
                 androidx.compose.material3.TextButton(
                     onClick = {
-                        if (contactName.isNotBlank() && contactPhone.isNotBlank()) {
+                        if (contactName.isNotBlank() && hasDialableChar) {
                             // Guard: Normalize Arabic/Indic numerals when saving contact phone to maintain consistent ASCII digit representation
                             customContacts.add(Pair(contactName.trim(), contactPhone.normalizeArabicDigits().trim()))
                             saveContacts()
                             showAddContactDialog = false
                         }
                     },
-                    enabled = contactName.isNotBlank() && contactPhone.isNotBlank()
+                    enabled = contactName.isNotBlank() && hasDialableChar
                 ) { Text(stringResource(R.string.personal_contacts_save)) }
             },
             dismissButton = {
@@ -803,7 +809,8 @@ fun EmergencyCard(
             Icon(
                 imageVector = Icons.Outlined.ChevronRight,
                 contentDescription = "Navigate",
-                tint = Color(0xFF94A3B8)
+                tint = Color(0xFF94A3B8),
+                modifier = Modifier.mirrorInRtl()
             )
         }
     }
@@ -886,6 +893,12 @@ internal fun createDialIntent(phoneNumber: String): android.content.Intent {
 }
 
 private fun openPhone(context: android.content.Context, phoneNumber: String) {
+    // Guard: Reject phone strings without any dialable digit or DTMF char rather than launching an empty "tel:" dialer intent
+    val cleaned = phoneNumber.normalizeArabicDigits().replace(Regex("[^0-9+*#]"), "")
+    if (cleaned.isEmpty()) {
+        android.widget.Toast.makeText(context, context.getString(R.string.err_cannot_make_call), android.widget.Toast.LENGTH_SHORT).show()
+        return
+    }
     try {
         val intent = createDialIntent(phoneNumber)
         context.startActivity(intent)

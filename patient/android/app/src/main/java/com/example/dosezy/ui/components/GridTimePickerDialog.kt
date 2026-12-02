@@ -26,6 +26,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,8 +34,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
@@ -62,7 +65,8 @@ fun GridTimePickerDialog(
     onTimeSelected: (LocalTime) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var selectedTimeState by remember { mutableStateOf(initialTime) }
+    // Guard: Key selectedTimeState on initialTime so updated picker defaults reset stale state
+    var selectedTimeState by remember(initialTime) { mutableStateOf(initialTime) }
 
     val is12Hour = timeFormat == TimeFormat.HOUR_12
     val isAm = selectedTimeState.hour < 12
@@ -75,6 +79,11 @@ fun GridTimePickerDialog(
     val activeLocale = remember(context) {
         LocaleHelper.getCurrentLocale(context)
     }
+    val amPmLabels = remember(activeLocale) {
+        java.text.DateFormatSymbols.getInstance(activeLocale).amPmStrings
+    }
+    val amLabel = amPmLabels.getOrElse(0) { "AM" }
+    val pmLabel = amPmLabels.getOrElse(1) { "PM" }
     val displayString = TimeFormatUtils.formatLocalTime(selectedTimeState, timeFormat, activeLocale)
 
     AlertDialog(
@@ -110,7 +119,7 @@ fun GridTimePickerDialog(
                                     selectedTimeState = selectedTimeState.minusHours(12)
                                 }
                             },
-                            label = { Text("AM", fontWeight = FontWeight.Bold) },
+                            label = { Text(amLabel, fontWeight = FontWeight.Bold) },
                             modifier = Modifier.padding(end = 8.dp)
                         )
                         FilterChip(
@@ -120,7 +129,7 @@ fun GridTimePickerDialog(
                                     selectedTimeState = selectedTimeState.plusHours(12)
                                 }
                             },
-                            label = { Text("PM", fontWeight = FontWeight.Bold) }
+                            label = { Text(pmLabel, fontWeight = FontWeight.Bold) }
                         )
                     }
 
@@ -206,7 +215,7 @@ fun GridTimePickerDialog(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = String.format("%02d", h24),
+                                        text = String.format(activeLocale, "%02d", h24),
                                         color = if (isSelected) MaterialTheme.colorScheme.onPrimary
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontWeight = FontWeight.Bold,
@@ -238,8 +247,12 @@ fun GridTimePickerDialog(
                         FilterChip(
                             selected = isSelected,
                             onClick = { selectedTimeState = selectedTimeState.withMinute(min) },
-                            // Guard: Zero-pad minute notation (:00 instead of :0) for standard digital clock formatting
-                            label = { Text(String.format(":%02d", min), fontWeight = FontWeight.Bold) },
+                            // Guard: Zero-pad minute notation (:00 instead of :0) using activeLocale under LTR direction so RTL does not flip colon position
+                            label = {
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    Text(String.format(activeLocale, ":%02d", min), fontWeight = FontWeight.Bold)
+                                }
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     }

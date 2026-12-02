@@ -412,8 +412,8 @@ class DataExporter(
 
             // Medicines Section
             csvBuilder.append("MEDICINES\n")
-            // Guard: Include Refill Threshold, Auto Deduct Stock, Is Archived, Custom Dosages, Days of Week/Month, and Rolling Interval to preserve complete inventory and frequency metadata in CSV exports
-            csvBuilder.append("Medicine ID,User ID,Medication Name,Dosage,Dosage Unit,Times Per Day,Frequency Pattern,Interval Hours,Interval Days,Interval Weeks,Rolling Interval,Days Per Week,Days Per Month,Selected Days Of Week,Selected Days Of Month,Scheduled Times,Pill Shape,Pill Color,Doctor Notes,Start Date,End Date,Duration Days,Stock,Refill Threshold,Auto Deduct Stock,Is Archived,Custom Dosages,Image URI,Reminder Type\n")
+            // Guard: Include Refill Threshold, Auto Deduct Stock, Is Archived, Custom Dosages, Days of Week/Month, Rolling Interval, and Cyclical/PRN fields in CSV exports
+            csvBuilder.append("Medicine ID,User ID,Medication Name,Dosage,Dosage Unit,Times Per Day,Frequency Pattern,Interval Hours,Interval Days,Interval Weeks,Rolling Interval,Days Per Week,Days Per Month,Selected Days Of Week,Selected Days Of Month,Scheduled Times,Pill Shape,Pill Color,Doctor Notes,Start Date,End Date,Duration Days,Stock,Refill Threshold,Auto Deduct Stock,Is Archived,Custom Dosages,Image URI,Reminder Type,Cycle Active Days,Cycle Rest Days,As-Needed Min Interval Hours,As-Needed Notify Eligible\n")
             medicines.forEach { medicine ->
                 val scheduledTimesStr = medicine.scheduledTimes.joinToString(";") { it.toString() }
                 val customDosagesStr = medicine.customDosages?.entries?.joinToString(";") { "${it.key}:${it.value}" } ?: ""
@@ -448,7 +448,11 @@ class DataExporter(
                     "${medicine.isArchived}," +
                     "${escapeCsv(customDosagesStr)}," +
                     "${escapeCsv(medicine.imageUri ?: "")}," +
-                    "${medicine.reminderType?.name ?: ""}\n"
+                    "${medicine.reminderType?.name ?: ""}," +
+                    "${medicine.frequency.cycleActiveDays ?: ""}," +
+                    "${medicine.frequency.cycleRestDays ?: ""}," +
+                    "${medicine.frequency.asNeededIntervalHours ?: ""}," +
+                    "${medicine.frequency.asNeededNotifyEligible}\n"
                 )
             }
             csvBuilder.append("\n")

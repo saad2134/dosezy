@@ -557,6 +557,7 @@ fun ManageProfileScreen(navController: NavController) {
                     enabled = deleteCountdown == 0,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFDC2626),
+                        contentColor = Color.White,
                         disabledContainerColor = Color(0xFFDC2626).copy(alpha = 0.4f),
                         disabledContentColor = Color.White.copy(alpha = 0.7f)
                     )
@@ -574,7 +575,8 @@ fun ManageProfileScreen(navController: NavController) {
                 Button(
                     onClick = { showDeleteDialog = false },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF6B7280)
+                        containerColor = Color(0xFF6B7280),
+                        contentColor = Color.White
                     )
                 ) {
                     Text(stringResource(R.string.cancel))

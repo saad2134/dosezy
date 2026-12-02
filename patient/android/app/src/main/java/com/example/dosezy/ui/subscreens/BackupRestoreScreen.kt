@@ -85,6 +85,7 @@ import com.example.dosezy.data.DosezyDatabase
 import com.example.dosezy.data.export.BackupRestoreManager
 import com.example.dosezy.data.repository.ScheduleRepository
 import com.example.dosezy.ui.components.TopBar
+import com.example.dosezy.utils.sharedMedicineViewModel
 import com.example.dosezy.utils.sharedUserViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -102,6 +103,7 @@ fun BackupRestoreScreen(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     val userViewModel = sharedUserViewModel()
+    val medicineViewModel = sharedMedicineViewModel()
     val currentUser by userViewModel.currentUser.collectAsState()
 
     val uiState by viewModel.uiState.collectAsState()
@@ -707,6 +709,8 @@ fun BackupRestoreScreen(
                                     val targetUser = updatedUsers.find { it.isCurrentUser } ?: updatedUsers.first()
                                     withContext(Dispatchers.Main) {
                                         userViewModel.setCurrentUser(targetUser)
+                                        // Guard: Reload in-memory sortMode and customOrder when OVERWRITE/MERGE modifies preferences for an unchanged active user
+                                        medicineViewModel.refreshOrderPreferences()
                                     }
                                 }
                             }
@@ -894,7 +898,7 @@ fun BackupRestoreScreen(
                             .height(56.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = Color(0xFF6B7280)
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     ) {
                         Icon(

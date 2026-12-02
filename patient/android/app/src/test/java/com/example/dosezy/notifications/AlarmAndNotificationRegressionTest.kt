@@ -1815,6 +1815,87 @@ class AlarmAndNotificationRegressionTest {
             db.close()
         }
     }
+
+    @Test
+    fun restorePersistedSnoozeAndNaggingAlarms_cancelsRawPendingIntentsOnPrimaryTransferAndMissed() = kotlinx.coroutines.runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        try {
+            val user = User(
+                userId = "user_restore_cancel",
+                fullName = "Restore Cancel",
+                age = 40,
+                gender = Gender.MALE,
+                contactNumber = "+111",
+                considerMissedAfter = 60,
+                naggingRemindersEnabled = true
+            )
+            val med1 = com.example.dosezy.data.model.Medicine(
+                medicineId = "med_rc_1",
+                userId = user.userId,
+                medicationName = "MedOne",
+                dosage = 1.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+                scheduledTimes = listOf(java.time.LocalTime.of(8, 0))
+            )
+            val med2 = med1.copy(medicineId = "med_rc_2", medicationName = "MedTwo")
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(med1)
+            db.medicineDao().insertMedicine(med2)
+
+            // Primary entry is ALREADY TAKEN, sibling entry2 is still PENDING
+            val futureSlot = LocalDateTime.now().plusHours(1)
+            val eTaken = ScheduleEntry("rc_e1", user.userId, med1.medicineId, futureSlot, status = MedicationStatus.TAKEN_ON_TIME)
+            val ePending = ScheduleEntry("rc_e2", user.userId, med2.medicineId, futureSlot, status = MedicationStatus.PENDING)
+            // Separate nagging group whose entry is already past missedAfterMinutes
+            val missedSlot = LocalDateTime.now().minusMinutes(120)
+            val eMissed = ScheduleEntry("rc_missed_nag", user.userId, med1.medicineId, missedSlot, status = MedicationStatus.PENDING)
+            db.scheduleDao().insertScheduleEntries(listOf(eTaken, ePending, eMissed))
+
+            val scheduler = AlarmScheduler(context)
+            scheduler.scheduleGroupedSnooze(
+                entryIds = listOf(eTaken.entryId, ePending.entryId),
+                minutes = 15,
+                medicineNames = listOf("MedOne", "MedTwo"),
+                userId = user.userId
+            )
+            scheduler.scheduleNaggingReminder(
+                entryId = eMissed.entryId,
+                minutes = 15,
+                medicineName = "MedOne",
+                naggingCount = 1,
+                entryIds = arrayListOf(eMissed.entryId),
+                medicineNames = arrayListOf("MedOne"),
+                userId = user.userId
+            )
+
+            MedicineAlarmReceiver.restorePersistedSnoozeAndNaggingAlarms(context, db)
+
+            // Old primary snooze intent (rc_e1.hashCode() + 1000) and missed nagging intent (rc_missed_nag.hashCode() + 2000) must be cancelled
+            val oldSnoozePi = android.app.PendingIntent.getBroadcast(
+                context,
+                eTaken.entryId.hashCode() + 1000,
+                Intent(context, MedicineAlarmReceiver::class.java),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            val missedNagPi = android.app.PendingIntent.getBroadcast(
+                context,
+                eMissed.entryId.hashCode() + 2000,
+                Intent(context, MedicineAlarmReceiver::class.java),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            assertNull("Old primary snooze PendingIntent must be cancelled after transfer to newPrimary", oldSnoozePi)
+            assertNull("Missed nagging PendingIntent must be cancelled when restorePersistedSnoozeAndNaggingAlarms clears prefs", missedNagPi)
+        } finally {
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
 }
 
 

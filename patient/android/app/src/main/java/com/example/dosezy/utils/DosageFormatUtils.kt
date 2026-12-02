@@ -102,14 +102,12 @@ object DosageFormatUtils {
      * When medication dosage is measured in chemical strength (MG, MCG, MEQ), inventory stock counts
      * discrete physical units (e.g. tablets/pills in the prescription bottle), so R.string.unit_units ("units")
      * is returned instead of displaying raw milligram strength as inventory stock.
-     * For bottle formulations (DROP, SPRAY), returns bottle or bottles based on quantity.
-     * For discrete physical formulations (TABLET, CAPSULE, etc.), returns their respective localized names.
+     * For drop formulations (DROP / PillShape.DROPS), returns bottle or bottles based on quantity.
+     * For SPRAY and discrete physical formulations (TABLET, CAPSULE, etc.), returns their respective localized names matching dose deduction counts.
      */
     fun formatStockUnit(context: Context, unit: DosageUnit, shape: PillShape, quantity: Double = 1.0): String {
-        val isBottle = unit == DosageUnit.DROP ||
-                unit == DosageUnit.SPRAY ||
-                shape == PillShape.DROPS ||
-                shape == PillShape.SPRAY
+        // Guard: Only DROP formulations track stock and refills by bottles; SPRAY tracks individual metered sprays matching getStockDeductionAmount (#BUG-SPRAY-UNIT)
+        val isBottle = unit == DosageUnit.DROP || (unit != DosageUnit.SPRAY && shape == PillShape.DROPS)
         // Guard: Use unit_units for chemical strength to prevent displaying stock as "30 mg" instead of "30 units" (#129)
         return if (isBottle) {
             if (quantity > 1.0) context.getString(R.string.unit_bottles) else context.getString(R.string.unit_bottle)
@@ -126,10 +124,7 @@ object DosageFormatUtils {
      */
     @Composable
     fun formatLocalizedStockUnit(unit: DosageUnit, shape: PillShape, quantity: Double = 1.0): String {
-        val isBottle = unit == DosageUnit.DROP ||
-                unit == DosageUnit.SPRAY ||
-                shape == PillShape.DROPS ||
-                shape == PillShape.SPRAY
+        val isBottle = unit == DosageUnit.DROP || (unit != DosageUnit.SPRAY && shape == PillShape.DROPS)
         // Guard: Use unit_units for chemical strength to prevent displaying stock as "30 mg" instead of "30 units" (#129)
         return if (isBottle) {
             if (quantity > 1.0) stringResource(R.string.unit_bottles) else stringResource(R.string.unit_bottle)
@@ -145,10 +140,7 @@ object DosageFormatUtils {
      * Resolves the appropriate localized display unit for pharmacy refill order quantities (#129).
      */
     fun formatOrderUnit(context: Context, unit: DosageUnit, shape: PillShape, quantity: Int = 1): String {
-        val isBottle = unit == DosageUnit.DROP ||
-                unit == DosageUnit.SPRAY ||
-                shape == PillShape.DROPS ||
-                shape == PillShape.SPRAY
+        val isBottle = unit == DosageUnit.DROP || (unit != DosageUnit.SPRAY && shape == PillShape.DROPS)
         return if (isBottle) {
             if (quantity > 1) context.getString(R.string.unit_bottles) else context.getString(R.string.unit_bottle)
         } else when (unit) {
@@ -164,10 +156,7 @@ object DosageFormatUtils {
      */
     @Composable
     fun formatLocalizedOrderUnit(unit: DosageUnit, shape: PillShape, quantity: Int = 1): String {
-        val isBottle = unit == DosageUnit.DROP ||
-                unit == DosageUnit.SPRAY ||
-                shape == PillShape.DROPS ||
-                shape == PillShape.SPRAY
+        val isBottle = unit == DosageUnit.DROP || (unit != DosageUnit.SPRAY && shape == PillShape.DROPS)
         return if (isBottle) {
             if (quantity > 1) stringResource(R.string.unit_bottles) else stringResource(R.string.unit_bottle)
         } else when (unit) {

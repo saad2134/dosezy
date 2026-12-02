@@ -224,7 +224,8 @@ private fun CalendarNavigation(
         ) {
             Icon(
                 imageVector = Icons.Default.ChevronLeft,
-                contentDescription = prevDescription
+                contentDescription = prevDescription,
+                modifier = Modifier.mirrorInRtl()
             )
         }
 
@@ -291,7 +292,8 @@ private fun CalendarNavigation(
             ) {
                 Icon(
                     imageVector = Icons.Default.ChevronRight,
-                    contentDescription = nextDescription
+                    contentDescription = nextDescription,
+                    modifier = Modifier.mirrorInRtl()
                 )
             }
         }
@@ -744,7 +746,7 @@ fun ScheduleListItem(
                         androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.schedule_tap_to_manage)
                     },
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isLocked) 0.4f else 0.6f),
-                    modifier = Modifier.size(18.dp)
+                    modifier = if (isLocked) Modifier.size(18.dp) else Modifier.size(18.dp).mirrorInRtl()
                 )
             }
         }
@@ -793,7 +795,8 @@ private fun StatusItem(
         Icon(
             imageVector = Icons.Default.ChevronRight,
             contentDescription = null,
-            tint = color
+            tint = color,
+            modifier = Modifier.mirrorInRtl()
         )
     }
 }

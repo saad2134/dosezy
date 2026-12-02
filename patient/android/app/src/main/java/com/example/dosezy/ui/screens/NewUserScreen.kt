@@ -267,8 +267,8 @@ fun NewUserScreen(
                             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                             if (success && targetUser != null) {
                                 userViewModel.setCurrentUser(targetUser)
-                                // Guard: Clear onboarding/profile-creation flow cleanly without relying on "home" being on back stack
-                                val popTarget = if (isCreatingNewProfile) "create_profile/1" else "newuser/1"
+                                // Guard: Pop back to root "home" when creating a new profile so SwitchProfile/Menu and duplicate HomeScreen are not stranded on the back stack
+                                val popTarget = if (isCreatingNewProfile) "home" else "newuser/1"
                                 navController.navigate("home") {
                                     popUpTo(popTarget) { inclusive = true }
                                     launchSingleTop = true

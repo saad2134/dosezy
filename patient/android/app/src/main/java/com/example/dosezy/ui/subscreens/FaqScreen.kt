@@ -1,6 +1,7 @@
 package com.example.dosezy.ui.subscreens
 
 import android.content.Context
+import com.example.dosezy.ui.components.mirrorInRtl
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -391,7 +392,9 @@ fun FaqScreen(navController: NavController) {
                                     imageVector = Icons.Outlined.ArrowOutward,
                                     contentDescription = "Open",
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .mirrorInRtl()
                                 )
                             }
                         }

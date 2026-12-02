@@ -525,5 +525,26 @@ class ScheduleViewModelTest {
         )
         // Must not throw uncaught exceptions out of viewModelScope
     }
+
+    @Test
+    fun loadCurrentUserAndSchedule_tracksLoadedTodayUserIdAcrossProfileSwitch() = runTest {
+        val user1 = testUser.copy(userId = "user_1", isCurrentUser = true)
+        val user2 = testUser.copy(userId = "user_2", isCurrentUser = false)
+        val usersFlow = kotlinx.coroutines.flow.MutableStateFlow(listOf(user1, user2))
+        every { userRepository.getAllUsers() } returns usersFlow
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_1", any()) } returns flowOf(emptyList())
+        val user2Flow = kotlinx.coroutines.flow.MutableSharedFlow<List<ScheduleWithMedicine>>()
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_2", any()) } returns user2Flow
+
+        val viewModel = ScheduleViewModel(scheduleRepository, userRepository, context)
+        assertEquals("user_1", viewModel.loadedTodayUserId.value)
+
+        // Switch active profile to user_2 -> before user_2 schedule emits, loadedTodayUserId must NOT equal "user_2"
+        usersFlow.value = listOf(user1.copy(isCurrentUser = false), user2.copy(isCurrentUser = true))
+        org.junit.Assert.assertNull("loadedTodayUserId must clear during switch until new user's schedule emits", viewModel.loadedTodayUserId.value)
+
+        user2Flow.emit(emptyList())
+        assertEquals("user_2", viewModel.loadedTodayUserId.value)
+    }
 }
 

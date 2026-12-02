@@ -25,9 +25,9 @@ class Converters {
     @TypeConverter
     fun fromGender(gender: Gender): String = gender.name
 
-    // Guard: Prevent IllegalArgumentException crash on legacy, malformed, or whitespace-padded enum strings (#BUG-CONVERTER-ENUM-FALLBACK)
+    // Guard: Prevent IllegalArgumentException crash on legacy, malformed, or whitespace-padded enum strings; normalize with Locale.ROOT (#BUG-CONVERTER-ENUM-FALLBACK)
     @TypeConverter
-    fun toGender(gender: String): Gender = runCatching { enumValueOf<Gender>(gender.trim().uppercase()) }.getOrDefault(Gender.DO_NOT_SPECIFY)
+    fun toGender(gender: String): Gender = runCatching { enumValueOf<Gender>(gender.trim().uppercase(java.util.Locale.ROOT)) }.getOrDefault(Gender.DO_NOT_SPECIFY)
 
     // DosageUnit converters
     @TypeConverter
@@ -35,7 +35,7 @@ class Converters {
 
     // Guard: Prevent IllegalArgumentException crash on legacy, malformed, or whitespace-padded enum strings; fallback to TABLET
     @TypeConverter
-    fun toDosageUnit(unit: String): DosageUnit = runCatching { enumValueOf<DosageUnit>(unit.trim().uppercase()) }.getOrDefault(DosageUnit.TABLET)
+    fun toDosageUnit(unit: String): DosageUnit = runCatching { enumValueOf<DosageUnit>(unit.trim().uppercase(java.util.Locale.ROOT)) }.getOrDefault(DosageUnit.TABLET)
 
     // MedicationStatus converters
     @TypeConverter
@@ -43,7 +43,7 @@ class Converters {
 
     // Guard: Prevent IllegalArgumentException crash on legacy, malformed, or whitespace-padded enum strings (#BUG-CONVERTER-ENUM-FALLBACK)
     @TypeConverter
-    fun toMedicationStatus(status: String): MedicationStatus = runCatching { enumValueOf<MedicationStatus>(status.trim().uppercase()) }.getOrDefault(MedicationStatus.PENDING)
+    fun toMedicationStatus(status: String): MedicationStatus = runCatching { enumValueOf<MedicationStatus>(status.trim().uppercase(java.util.Locale.ROOT)) }.getOrDefault(MedicationStatus.PENDING)
 
     // LocalDateTime converters
     @RequiresApi(Build.VERSION_CODES.O)
@@ -142,7 +142,7 @@ class Converters {
     // Guard: Prevent IllegalArgumentException fallback to ROUND on legacy, malformed, or lowercased pill shape strings
     @TypeConverter
     fun toPillShape(value: String?): com.example.dosezy.data.model.PillShape = try {
-        if (value != null) com.example.dosezy.data.model.PillShape.valueOf(value.trim().uppercase()) else com.example.dosezy.data.model.PillShape.ROUND
+        if (value != null) com.example.dosezy.data.model.PillShape.valueOf(value.trim().uppercase(java.util.Locale.ROOT)) else com.example.dosezy.data.model.PillShape.ROUND
     } catch (_: Exception) {
         com.example.dosezy.data.model.PillShape.ROUND
     }
@@ -188,9 +188,9 @@ class Converters {
         } else {
             try {
                 val jsonObject = JSONObject(value)
-                // Guard: Trim and uppercase pattern to prevent IllegalArgumentException fallback to DAILY on lowercased pattern strings
+                // Guard: Trim and uppercase pattern with Locale.ROOT to prevent Turkish/Azerbaijani dotted-I fallback to DAILY
                 val pattern = try {
-                    FrequencyPattern.valueOf(jsonObject.getString("pattern").trim().uppercase())
+                    FrequencyPattern.valueOf(jsonObject.getString("pattern").trim().uppercase(java.util.Locale.ROOT))
                 } catch (_: Exception) {
                     FrequencyPattern.DAILY
                 }
@@ -239,22 +239,22 @@ class Converters {
 
     // Guard: Prevent IllegalArgumentException crash on legacy, malformed, or whitespace-padded enum strings (#BUG-CONVERTER-ENUM-FALLBACK)
     @TypeConverter
-    fun toTheme(themeString: String): Theme = runCatching { Theme.valueOf(themeString.trim().uppercase()) }.getOrDefault(Theme.SYSTEM)
+    fun toTheme(themeString: String): Theme = runCatching { Theme.valueOf(themeString.trim().uppercase(java.util.Locale.ROOT)) }.getOrDefault(Theme.SYSTEM)
 
     @TypeConverter
     fun fromTimeFormat(timeFormat: TimeFormat): String = timeFormat.name
 
     // Guard: Prevent IllegalArgumentException crash on legacy, malformed, or whitespace-padded enum strings (#BUG-CONVERTER-ENUM-FALLBACK)
     @TypeConverter
-    fun toTimeFormat(timeFormatString: String): TimeFormat = runCatching { TimeFormat.valueOf(timeFormatString.trim().uppercase()) }.getOrDefault(TimeFormat.HOUR_12)
+    fun toTimeFormat(timeFormatString: String): TimeFormat = runCatching { TimeFormat.valueOf(timeFormatString.trim().uppercase(java.util.Locale.ROOT)) }.getOrDefault(TimeFormat.HOUR_12)
 
     @TypeConverter
     fun fromLanguage(language: Language): String = language.name
 
-    // Guard: Trim whitespace before uppercase to prevent IllegalArgumentException resetting user language to SYSTEM on padded strings
+    // Guard: Trim whitespace before Locale.ROOT uppercase to prevent resetting user language to SYSTEM under Turkish/Azerbaijani locales
     @TypeConverter
     fun toLanguage(languageString: String): Language = try {
-        Language.valueOf(languageString.trim().uppercase())
+        Language.valueOf(languageString.trim().uppercase(java.util.Locale.ROOT))
     } catch (e: Exception) {
         Language.SYSTEM
     }
@@ -262,10 +262,10 @@ class Converters {
     @TypeConverter
     fun fromAlarmSound(alarmSound: com.example.dosezy.data.model.AlarmSound): String = alarmSound.name
 
-    // Guard: Trim whitespace before uppercase to prevent IllegalArgumentException resetting user alarm sound on padded strings
+    // Guard: Trim whitespace before Locale.ROOT uppercase to prevent resetting user alarm sound on padded strings
     @TypeConverter
     fun toAlarmSound(alarmSoundString: String): com.example.dosezy.data.model.AlarmSound = try {
-        com.example.dosezy.data.model.AlarmSound.valueOf(alarmSoundString.trim().uppercase())
+        com.example.dosezy.data.model.AlarmSound.valueOf(alarmSoundString.trim().uppercase(java.util.Locale.ROOT))
     } catch (_: Exception) {
         com.example.dosezy.data.model.AlarmSound.SYSTEM_DEFAULT
     }
@@ -307,7 +307,7 @@ class Converters {
 
     @TypeConverter
     fun toReminderType(value: String?): com.example.dosezy.data.model.ReminderType? = try {
-        if (!value.isNullOrBlank()) com.example.dosezy.data.model.ReminderType.valueOf(value.trim().uppercase()) else null
+        if (!value.isNullOrBlank()) com.example.dosezy.data.model.ReminderType.valueOf(value.trim().uppercase(java.util.Locale.ROOT)) else null
     } catch (_: Exception) {
         null
     }

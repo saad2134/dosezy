@@ -411,7 +411,8 @@ fun PharmacyOrderScreen(
                             Text(
                                 text = "${stringResource(R.string.pharmacy_order_scope_low_stock)} (${lowStockMedicines.size})",
                                 fontSize = 12.sp,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
@@ -429,7 +430,8 @@ fun PharmacyOrderScreen(
                             Text(
                                 text = "${stringResource(R.string.pharmacy_order_scope_all)} (${activeMedicines.size})",
                                 fontSize = 12.sp,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(

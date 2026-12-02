@@ -88,8 +88,8 @@ class MedicineOrderPreferences @Inject constructor(
         fun getSortMode(context: Context, userId: String): MedicineSortMode {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val raw = prefs.getString("$KEY_SORT_MODE$userId", MedicineSortMode.DEFAULT.name)
-            // Guard: Trim and uppercase sort mode string to prevent IllegalArgumentException resetting preferences on lowercase or whitespace-padded values
-            val cleaned = raw?.trim()?.uppercase() ?: MedicineSortMode.DEFAULT.name
+            // Guard: Trim and uppercase sort mode string with Locale.ROOT to prevent Turkish/Azerbaijani locale enum resets
+            val cleaned = raw?.trim()?.uppercase(java.util.Locale.ROOT) ?: MedicineSortMode.DEFAULT.name
             return try {
                 MedicineSortMode.valueOf(cleaned)
             } catch (_: Exception) {
@@ -167,8 +167,8 @@ class MedicineOrderPreferences @Inject constructor(
         ) {
             try {
                 val json = org.json.JSONObject(configJson)
-                // Guard: Trim and uppercase sort mode string from JSON backup to prevent resetting to DEFAULT on lowercase values
-                val sortModeStr = json.optString("sortMode", MedicineSortMode.DEFAULT.name).trim().uppercase()
+                // Guard: Trim and uppercase sort mode string from JSON backup with Locale.ROOT to prevent resetting to DEFAULT under non-English locales
+                val sortModeStr = json.optString("sortMode", MedicineSortMode.DEFAULT.name).trim().uppercase(java.util.Locale.ROOT)
                 val sortMode = try {
                     MedicineSortMode.valueOf(sortModeStr)
                 } catch (_: Exception) {
@@ -205,8 +205,8 @@ class MedicineOrderPreferences @Inject constructor(
                 val json = org.json.JSONObject(configJson)
                 val existingMode = getSortMode(context, userId)
                 if (existingMode == MedicineSortMode.DEFAULT) {
-                    // Guard: Trim and uppercase sort mode string from JSON backup to prevent resetting to DEFAULT on lowercase values
-                    val sortModeStr = json.optString("sortMode", MedicineSortMode.DEFAULT.name).trim().uppercase()
+                    // Guard: Trim and uppercase sort mode string from JSON backup with Locale.ROOT to prevent resetting to DEFAULT under non-English locales
+                    val sortModeStr = json.optString("sortMode", MedicineSortMode.DEFAULT.name).trim().uppercase(java.util.Locale.ROOT)
                     val sortMode = try {
                         MedicineSortMode.valueOf(sortModeStr)
                     } catch (_: Exception) {

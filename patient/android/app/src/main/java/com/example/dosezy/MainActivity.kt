@@ -281,11 +281,6 @@ fun DosezyApp(
     val currentUser by userViewModel.currentUser.collectAsState()
     val isViewModelLoading by userViewModel.isLoading.collectAsState()
 
-    AppPromptCoordinator(
-        currentUser = currentUser,
-        preferencesDataStore = userViewModel.preferencesDataStore
-    )
-
     // Guard: Persist initialization flag across Activity recreation (dark mode, font scale) so NavHost back stack is never overwritten with a duplicate home route
     var isInitialized by rememberSaveable { mutableStateOf(false) }
 
@@ -306,6 +301,14 @@ fun DosezyApp(
             )
         }
         return
+    }
+
+    // Guard: Render AppPromptCoordinator only after initialization and active profile creation so POST_NOTIFICATIONS never fires over loading skeleton or disclaimer
+    if (currentUser != null) {
+        AppPromptCoordinator(
+            currentUser = currentUser,
+            preferencesDataStore = userViewModel.preferencesDataStore
+        )
     }
 
     // Guard: Latch initial route once Room load completes so currentUser == null never transiently mounts HomeScreen (#BUG-NAV-START-DEST)
@@ -351,10 +354,13 @@ fun DosezyApp(
         if (target != null && isInitialized && currentUser != null) {
             onRouteConsumed()
             navController.navigate(target) {
-                launchSingleTop = true
                 if (target == "home") {
                     popUpTo("home") { inclusive = false }
+                } else {
+                    popUpTo("home") { saveState = true }
+                    restoreState = true
                 }
+                launchSingleTop = true
             }
         }
     }

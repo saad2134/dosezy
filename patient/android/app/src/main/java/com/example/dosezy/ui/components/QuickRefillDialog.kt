@@ -116,7 +116,10 @@ fun QuickRefillDialog(
                     }
                 },
                 enabled = parsedQuantity > 0.0,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1193D4))
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF1193D4),
+                    contentColor = Color.White
+                )
             ) {
                 Text(stringResource(R.string.form_save))
             }

@@ -1132,7 +1132,10 @@ fun PillVisualDialog(
         confirmButton = {
             androidx.compose.material3.Button(
                 onClick = onDismiss,
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF1193D4))
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF1193D4),
+                    contentColor = Color.White
+                )
             ) {
                 Text(stringResource(android.R.string.ok))
             }

@@ -531,5 +531,22 @@ class ConvertersTest {
         assertFalse(map.containsKey("12:00"))
         assertFalse(map.containsKey("16:00"))
     }
+
+    @Test
+    fun enumConverters_underTurkishLocale_parseLowercaseIWithoutDottedIBug() {
+        val originalLocale = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale("tr", "TR"))
+            assertEquals(Language.ITALIAN, converters.toLanguage("italian"))
+            assertEquals(Language.HINDI, converters.toLanguage("hindi"))
+            assertEquals(com.example.dosezy.data.model.PillShape.INHALER, converters.toPillShape("inhaler"))
+            assertEquals(com.example.dosezy.data.model.ReminderType.NOTIFICATION, converters.toReminderType("notification"))
+            assertEquals(FrequencyPattern.DAILY, converters.toFrequency("""{"pattern":"daily"}""")?.pattern)
+            assertEquals(MedicationStatus.TAKEN_ON_TIME, converters.toMedicationStatus("taken_on_time"))
+            assertEquals(DosageUnit.CAPSULE, converters.toDosageUnit("capsule"))
+        } finally {
+            java.util.Locale.setDefault(originalLocale)
+        }
+    }
 }
 

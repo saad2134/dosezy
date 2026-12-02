@@ -80,6 +80,8 @@ class TakeCohortUseCase @Inject constructor(
             // Guard: Pass context with syncSlotNotification = false so stock deduction triggers refill alert while intermediate slot synchronization is deferred
             scheduleRepository.recordDoseTaken(id, status, nowStr, context, notes, syncSlotNotification = false)
         }
+        // Guard: Stop active alarm audio and AlarmActivity after batch take (runs under NonCancellable so slot sync finishes reliably)
+        com.example.dosezy.notifications.AlarmActivity.stopActiveAlarm()
 
         // Guard: Coordinate slot notification sync and widget updates across each distinct user and time slot (#BUG-MULTI-SLOT-COHORT, #BUG-MULTIUSER-COHORT)
         val entries = entryIds.mapNotNull { database.scheduleDao().getScheduleEntryById(it) }

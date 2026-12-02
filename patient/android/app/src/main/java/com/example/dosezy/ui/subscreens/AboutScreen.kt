@@ -1,6 +1,7 @@
 package com.example.dosezy.ui.subscreens
 
 import android.content.Context
+import com.example.dosezy.ui.components.mirrorInRtl
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -572,7 +573,9 @@ fun AboutLinkCard(
                 imageVector = Icons.Outlined.ArrowOutward,
                 contentDescription = "Open Link",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier
+                    .size(20.dp)
+                    .mirrorInRtl()
             )
         }
     }
@@ -639,7 +642,9 @@ fun AboutLinkCard(
                 imageVector = Icons.Outlined.ArrowOutward,
                 contentDescription = "Open Link",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier
+                    .size(20.dp)
+                    .mirrorInRtl()
             )
         }
     }
@@ -779,7 +784,9 @@ fun SocialMediaCard(
                 imageVector = Icons.Outlined.ArrowOutward,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier
+                    .size(16.dp)
+                    .mirrorInRtl()
             )
         }
     }

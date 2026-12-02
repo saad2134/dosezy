@@ -428,6 +428,18 @@ class DosezyAppWidgetProviderTest {
             db.close()
         }
     }
+
+    @Test
+    fun performUpdateAllWidgets_sameThemeUsesFilterEqualsStableServiceIntent() {
+        val intent1 = DosezyAppWidgetProvider.createServiceIntent(context, appWidgetId = 505, isDark = false)
+        Thread.sleep(5)
+        val intent2 = DosezyAppWidgetProvider.createServiceIntent(context, appWidgetId = 505, isDark = false)
+        val intentDark = DosezyAppWidgetProvider.createServiceIntent(context, appWidgetId = 505, isDark = true)
+
+        assertTrue("Repeated widget refreshes with same theme must produce filterEquals-stable service Intents", intent1.filterEquals(intent2))
+        assertEquals(intent1.data, intent2.data)
+        assertFalse("Theme toggle must alter service Intent data URI to trigger clean rebind", intent1.filterEquals(intentDark))
+    }
 }
 
 

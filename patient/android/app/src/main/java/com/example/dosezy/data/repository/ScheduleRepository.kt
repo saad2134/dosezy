@@ -669,20 +669,22 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                             }
                         } catch (_: Exception) { false }
 
-                        // Guard: Cancel prior notifications and any lingering cohort nagging/snooze PendingIntents across remaining siblings to prevent orphaned duplicate alarms after undo
+                        // Guard: Cancel prior notifications and any lingering cohort nagging/snooze PendingIntents across remaining siblings only on undo so partial resolution preserves nagging for remaining siblings
                         nManager.cancel(entryId.hashCode())
                         if (primaryId != null) {
                             nManager.cancel(primaryId.hashCode())
                         }
                         slotEntries.forEach { nManager.cancel(it.entryId.hashCode()) }
-                        try {
-                            val alarmScheduler = AlarmScheduler(context)
-                            remainingPending.forEach { pendingSibling ->
-                                if (pendingSibling.entryId != entryId) {
-                                    alarmScheduler.cancelNagging(pendingSibling.entryId)
+                        if (entry.status == MedicationStatus.PENDING) {
+                            try {
+                                val alarmScheduler = AlarmScheduler(context)
+                                remainingPending.forEach { pendingSibling ->
+                                    if (pendingSibling.entryId != entryId) {
+                                        alarmScheduler.cancelNagging(pendingSibling.entryId)
+                                    }
                                 }
-                            }
-                        } catch (_: Exception) {}
+                            } catch (_: Exception) {}
+                        }
 
                         if (hasActiveNotification) {
                             val newPrimary = remainingPending.first()
@@ -1025,7 +1027,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             }
         }
 
-        // Guard: If as-needed medicine has a minimum interval configured, schedule an alert when the next dose is eligible (#142)
+        // Guard: If as-needed medicine has a minimum interval configured, schedule an alert only when the eligible timestamp is in the future (#142)
         if (context != null && freshMedicine.frequency.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED) {
             val intervalHours = freshMedicine.frequency.asNeededIntervalHours
             if (intervalHours != null && intervalHours > 0 && freshMedicine.frequency.asNeededNotifyEligible) {
@@ -1033,14 +1035,16 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     .atZone(java.time.ZoneId.systemDefault())
                     .toInstant()
                     .toEpochMilli()
-                com.example.dosezy.notifications.AlarmScheduler(context)
-                    .schedulePrnEligibleNotification(
-                        medicineId = freshMedicine.medicineId,
-                        medicineName = freshMedicine.medicationName,
-                        triggerEpochMillis = triggerEpochMillis,
-                        intervalHours = intervalHours,
-                        userId = userId
-                    )
+                if (triggerEpochMillis > System.currentTimeMillis()) {
+                    com.example.dosezy.notifications.AlarmScheduler(context)
+                        .schedulePrnEligibleNotification(
+                            medicineId = freshMedicine.medicineId,
+                            medicineName = freshMedicine.medicationName,
+                            triggerEpochMillis = triggerEpochMillis,
+                            intervalHours = intervalHours,
+                            userId = userId
+                        )
+                }
             }
         }
 
@@ -1064,25 +1068,14 @@ class ScheduleRepository(private val database: DosezyDatabase) {
 
         val groupedByDate = allEntries.groupBy { it.scheduledDateTime.toLocalDate() }
         val today = LocalDate.now()
-
-        val todayList = groupedByDate[today]
-        val todayCompleted = todayList != null && todayList.isNotEmpty() &&
-                todayList.all {
-                    it.status == MedicationStatus.TAKEN_ON_TIME ||
-                    it.status == MedicationStatus.TAKEN_LATE ||
-                    it.status == MedicationStatus.SKIPPED
-                } &&
-                todayList.any {
-                    it.status == MedicationStatus.TAKEN_ON_TIME ||
-                    it.status == MedicationStatus.TAKEN_LATE
-                }
+        // Guard: Step over distinct scheduled dates <= today so rest/off-days in WEEKLY, EVERY_X_DAYS, and CYCLICAL regimens do not reset active streaks
+        val scheduledDates = groupedByDate.keys.filter { !it.isAfter(today) }.sortedDescending()
+        if (scheduledDates.isEmpty()) return 0
 
         var streak = 0
-        var checkDate = if (todayCompleted) today else today.minusDays(1)
-
-        while (true) {
-            val dayEntries = groupedByDate[checkDate]
-            if (dayEntries.isNullOrEmpty()) break
+        for (checkDate in scheduledDates) {
+            val dayEntries = groupedByDate[checkDate].orEmpty()
+            if (dayEntries.isEmpty()) continue
 
             val dayCompleted = dayEntries.all {
                 it.status == MedicationStatus.TAKEN_ON_TIME ||
@@ -1093,9 +1086,14 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                 it.status == MedicationStatus.TAKEN_LATE
             }
 
+            if (checkDate == today && !dayCompleted) {
+                // Pending doses remaining later today do not break prior days' streak, whereas an explicit MISSED today does
+                if (dayEntries.any { it.status == MedicationStatus.MISSED }) break
+                continue
+            }
+
             if (dayCompleted) {
                 streak++
-                checkDate = checkDate.minusDays(1)
             } else {
                 break
             }

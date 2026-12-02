@@ -503,17 +503,31 @@ fun EditMedScreen(
 
                                         isSubmitting = true
                                         isSaved = true
-                                        if (!medicineToEdit.imageUri.isNullOrBlank() && medicineToEdit.imageUri != medicineImagePath) {
-                                            com.example.dosezy.ui.components.deleteOldImage(context, medicineToEdit.imageUri)
-                                        }
-                                        medicineViewModel.updateMedicine(updatedMedicine, com.example.dosezy.data.model.ScheduleEffectiveDate.TODAY)
-                                        navController.previousBackStackEntry?.savedStateHandle?.set(
-                                            "snackbar_message",
-                                            context.getString(R.string.medication_updated_success)
+                                        val oldImageToDelete = medicineToEdit.imageUri?.takeIf { it.isNotBlank() && it != medicineImagePath }
+                                        // Guard: Delete old image and pop back stack only after async DB update succeeds
+                                        medicineViewModel.updateMedicine(
+                                            updatedMedicine,
+                                            com.example.dosezy.data.model.ScheduleEffectiveDate.TODAY,
+                                            onError = {
+                                                isSubmitting = false
+                                                isSaved = false
+                                                coroutineScope.launch {
+                                                    snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                                                }
+                                            },
+                                            onComplete = {
+                                                if (oldImageToDelete != null) {
+                                                    com.example.dosezy.ui.components.deleteOldImage(context, oldImageToDelete)
+                                                }
+                                                navController.previousBackStackEntry?.savedStateHandle?.set(
+                                                    "snackbar_message",
+                                                    context.getString(R.string.medication_updated_success)
+                                                )
+                                                if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
+                                                    navController.popBackStack()
+                                                }
+                                            }
                                         )
-                                        if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
-                                            navController.popBackStack()
-                                        }
                                     } else {
                                         isSubmitting = true
                                         isSaved = true
@@ -659,7 +673,8 @@ fun EditMedScreen(
                                         onDosageChange = { dosage = it },
                                         selectedDosageUnit = selectedDosageUnit,
                                         onDosageUnitChange = { selectedDosageUnit = it },
-                                        isDosageError = showValidationErrors && (!isBaseDosageValid || !validation.isDosageValid),
+                                        // Guard: Only highlight Step 1 base dosage field from Step 1 base validation so Step 2 per-time errors never bleed into Step 1
+                                        isDosageError = showValidationErrors && !isBaseDosageValid,
                                         dosageErrorMessage = stringResource(
                                             if (dosage.isBlank() && perTimeDosages.isEmpty()) R.string.form_error_dosage_required
                                             else R.string.form_error_dosage_invalid
@@ -951,6 +966,7 @@ fun EditMedScreen(
                     enabled = deleteCountdown == 0,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFDC2626),
+                        contentColor = Color.White,
                         disabledContainerColor = Color(0xFFDC2626).copy(alpha = 0.4f),
                         disabledContentColor = Color.White.copy(alpha = 0.7f)
                     )
@@ -984,18 +1000,31 @@ fun EditMedScreen(
                 pendingScheduleUpdateMedicine = null
                 isSaved = true
 
-                if (medicineToEdit != null && !medicineToEdit.imageUri.isNullOrBlank() && medicineToEdit.imageUri != medicineImagePath) {
-                    com.example.dosezy.ui.components.deleteOldImage(context, medicineToEdit.imageUri)
-                }
-
-                medicineViewModel.updateMedicine(medToSave, effectiveDate)
-                navController.previousBackStackEntry?.savedStateHandle?.set(
-                    "snackbar_message",
-                    context.getString(R.string.medication_updated_success)
+                val oldImageToDelete = medicineToEdit?.imageUri?.takeIf { it.isNotBlank() && it != medicineImagePath }
+                // Guard: Delete old image and pop back stack only after async DB update succeeds
+                medicineViewModel.updateMedicine(
+                    medToSave,
+                    effectiveDate,
+                    onError = {
+                        isSubmitting = false
+                        isSaved = false
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                        }
+                    },
+                    onComplete = {
+                        if (oldImageToDelete != null) {
+                            com.example.dosezy.ui.components.deleteOldImage(context, oldImageToDelete)
+                        }
+                        navController.previousBackStackEntry?.savedStateHandle?.set(
+                            "snackbar_message",
+                            context.getString(R.string.medication_updated_success)
+                        )
+                        if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
+                            navController.popBackStack()
+                        }
+                    }
                 )
-                if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
-                    navController.popBackStack()
-                }
             }
         )
     }

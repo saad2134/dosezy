@@ -1166,6 +1166,70 @@ class TakeAllCohortFunctionalityTest {
         val shadowAm = org.robolectric.Shadows.shadowOf(alarmManager)
         assertTrue(shadowAm.scheduledAlarms.size >= 2)
     }
+
+    @Test
+    fun snoozeCohortUseCase_excludesAlreadyTakenAndArchivedEntries() = runBlocking {
+        val takenMed = Medicine(
+            medicineId = "med_taken_excl",
+            userId = testUser.userId,
+            medicationName = "TakenMed",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0))
+        )
+        val pendingMed = takenMed.copy(medicineId = "med_pend_incl", medicationName = "PendingMed")
+        database.medicineDao().insertMedicine(takenMed)
+        database.medicineDao().insertMedicine(pendingMed)
+
+        val slot = LocalDateTime.now().minusMinutes(5)
+        val eTaken = ScheduleEntry("e_snz_taken", testUser.userId, takenMed.medicineId, slot, status = MedicationStatus.TAKEN_ON_TIME)
+        val ePend = ScheduleEntry("e_snz_pend", testUser.userId, pendingMed.medicineId, slot, status = MedicationStatus.PENDING)
+        database.scheduleDao().insertScheduleEntries(listOf(eTaken, ePend))
+
+        val snoozeCohortUseCase = SnoozeCohortUseCase(database, context)
+        snoozeCohortUseCase.invoke(listOf(eTaken.entryId, ePend.entryId), user = testUser)
+
+        val prefs = context.getSharedPreferences(com.example.dosezy.notifications.AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+        val groupIds = prefs.getString("snooze_group_ids_${ePend.entryId}", null)
+        assertNotNull("Pending entry must still be snoozed", groupIds)
+        assertTrue(groupIds!!.contains(ePend.entryId))
+        assertFalse("Already taken entry must be excluded from snooze group", groupIds.contains(eTaken.entryId))
+        assertNull("Completed primary entry must not hold snooze group key", prefs.getString("snooze_group_ids_${eTaken.entryId}", null))
+    }
+
+    @Test
+    fun takeCohortUseCase_stopsActiveAlarmAudioPlayerWhenInvokedOutsideAlarmActivity() = runBlocking {
+        val med = Medicine(
+            medicineId = "med_take_stop_audio",
+            userId = testUser.userId,
+            medicationName = "AudioStopMed",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0))
+        )
+        database.medicineDao().insertMedicine(med)
+        val entry = ScheduleEntry("e_stop_audio", testUser.userId, med.medicineId, LocalDateTime.now().minusMinutes(5), status = MedicationStatus.PENDING)
+        database.scheduleDao().insertScheduleEntry(entry)
+
+        val mpField = com.example.dosezy.notifications.AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer")
+        mpField.isAccessible = true
+        val mockPlayer = io.mockk.mockk<android.media.MediaPlayer>(relaxed = true)
+        io.mockk.every { mockPlayer.isPlaying } returns true
+        mpField.set(com.example.dosezy.notifications.AlarmAudioPlayer, mockPlayer)
+
+        try {
+            val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(database)
+            val useCase = TakeCohortUseCase(database, scheduleRepo, context)
+            useCase.invoke(listOf(entry.entryId), user = testUser)
+            io.mockk.verify { mockPlayer.stop() }
+        } finally {
+            com.example.dosezy.notifications.AlarmAudioPlayer.stop()
+        }
+    }
 }
 
 

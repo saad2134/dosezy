@@ -77,6 +77,10 @@ class BackupRestoreViewModel @Inject constructor(
                         inspectionResult = inspect
                     )
                 } else {
+                    // Guard: Clean up extracted tempDir when archive is valid but contains zero parseable profiles
+                    withContext(ioDispatcher) {
+                        try { inspect.tempDir?.deleteRecursively() } catch (_: Exception) {}
+                    }
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         loadingMessage = null,

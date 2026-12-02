@@ -301,7 +301,8 @@ fun ProfileImportDialog(
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 6.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF1193D4)
+                            containerColor = Color(0xFF1193D4),
+                            contentColor = Color.White
                         )
                     ) {
                         Text(

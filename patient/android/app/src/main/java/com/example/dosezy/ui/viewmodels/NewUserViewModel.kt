@@ -111,7 +111,10 @@ class NewUserViewModel @Inject constructor(
             val targetUser = if (result.success) {
                 withContext(Dispatchers.IO) {
                     val users = userRepository.getAllUsersList()
-                    users.find { it.isCurrentUser } ?: users.firstOrNull()
+                    // Guard: Prefer newly restored primaryRestoredUserId so CREATE_NEW imports from create_profile activate the imported profile rather than staying on an existing user
+                    result.primaryRestoredUserId?.let { id -> users.find { it.userId == id } }
+                        ?: users.find { it.isCurrentUser }
+                        ?: users.firstOrNull()
                 }
             } else null
 

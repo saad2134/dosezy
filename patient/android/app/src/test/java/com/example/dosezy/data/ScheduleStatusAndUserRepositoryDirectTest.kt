@@ -1046,6 +1046,130 @@ class ScheduleStatusAndUserRepositoryDirectTest {
             coordPrefs.getString("nagging_group_ids_${entry2.entryId}", null)
         )
     }
+
+    @Test
+    fun recordDoseTaken_partialCohortResolution_preservesRemainingSiblingNaggingAlarm() = runBlocking {
+        val user = sampleUser("user_partial_nagging").copy(
+            naggingRemindersEnabled = true,
+            naggingIntervalMinutes = 10,
+            naggingMaxRepeats = 3
+        )
+        userDao.insertUser(user)
+
+        val med1 = sampleMedicine("med_nag_1", user.userId, "Aspirin")
+        val med2 = sampleMedicine("med_nag_2", user.userId, "Statin")
+        medicineDao.insertMedicine(med1)
+        medicineDao.insertMedicine(med2)
+
+        val slotTime = LocalDateTime.now().withSecond(0).withNano(0).minusMinutes(5)
+        val entry1 = sampleScheduleEntry("entry_nag_1", user.userId, med1.medicineId, slotTime)
+        val entry2 = sampleScheduleEntry("entry_nag_2", user.userId, med2.medicineId, slotTime)
+        scheduleDao.insertScheduleEntry(entry1)
+        scheduleDao.insertScheduleEntry(entry2)
+
+        // Arm grouped nagging across [entry1, entry2]
+        val alarmScheduler = com.example.dosezy.notifications.AlarmScheduler(context)
+        alarmScheduler.scheduleNaggingReminder(
+            entryId = entry1.entryId,
+            minutes = 10,
+            medicineName = "Aspirin, Statin",
+            naggingCount = 1,
+            entryIds = arrayListOf(entry1.entryId, entry2.entryId),
+            medicineNames = arrayListOf("Aspirin", "Statin"),
+            scheduledTime = "08:00 AM",
+            userId = user.userId
+        )
+
+        // Take only entry1 -> nagging ownership must transfer cleanly to entry2 and stay intact
+        val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+        scheduleRepo.recordDoseTaken(
+            entryId = entry1.entryId,
+            status = "TAKEN_ON_TIME",
+            takenAt = LocalDateTime.now(),
+            context = context,
+            syncSlotNotification = true
+        )
+
+        val coordPrefs = context.getSharedPreferences(com.example.dosezy.notifications.AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+        assertEquals(
+            "Remaining sibling nagging group must stay active on entry2 after taking entry1",
+            entry2.entryId,
+            coordPrefs.getString("nagging_group_ids_${entry2.entryId}", null)
+        )
+        assertEquals(entry2.entryId, coordPrefs.getString("nagging_member_${entry2.entryId}", null))
+    }
+
+    @Test
+    fun calculateAdherenceStreak_nonDailyRegimen_preservesStreakAcrossOffDays() = runBlocking {
+        val user = sampleUser("user_weekly_streak")
+        userDao.insertUser(user)
+
+        val weeklyMed = sampleMedicine("med_weekly_streak", user.userId, "Weekly Med")
+        medicineDao.insertMedicine(weeklyMed)
+
+        // Log 3 completed doses spaced every 3 days (days -6, -3, today), with unscheduled off-days in between
+        val today = LocalDate.now()
+        val entries = listOf(0L, 3L, 6L).map { offset ->
+            val date = today.minusDays(offset)
+            ScheduleEntry(
+                entryId = "weekly_streak_$offset",
+                userId = user.userId,
+                medicineId = weeklyMed.medicineId,
+                scheduledDateTime = date.atTime(9, 0),
+                takenAt = date.atTime(9, 5),
+                status = MedicationStatus.TAKEN_ON_TIME,
+                dosage = 1.0
+            )
+        }
+        scheduleDao.insertScheduleEntries(entries)
+
+        val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+        assertEquals(
+            "Unscheduled off-days must not reset adherence streak for non-daily medications",
+            3,
+            scheduleRepo.calculateAdherenceStreak(user.userId)
+        )
+    }
+
+    @Test
+    fun logAsNeededDose_retrospectivePastDose_skipsPastPrnEligibleAlarm() = runBlocking {
+        val user = sampleUser("user_retro_prn")
+        userDao.insertUser(user)
+
+        val prnMed = Medicine(
+            medicineId = "med_retro_prn",
+            userId = user.userId,
+            medicationName = "Retro PRN",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 0,
+            frequency = Frequency(FrequencyPattern.AS_NEEDED, asNeededIntervalHours = 4, asNeededNotifyEligible = true),
+            scheduledTimes = emptyList()
+        )
+        medicineDao.insertMedicine(prnMed)
+
+        val am = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val shadowAm = org.robolectric.Shadows.shadowOf(am)
+        val prnAlarmsBefore = shadowAm.scheduledAlarms.count { scheduled ->
+            org.robolectric.Shadows.shadowOf(scheduled.operation).savedIntent.action ==
+                com.example.dosezy.notifications.MedicineAlarmReceiver.ACTION_PRN_ELIGIBLE_ALERT
+        }
+
+        val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+        // Taken 8 hours ago with 4-hour interval -> eligible 4 hours ago (past)
+        scheduleRepo.logAsNeededDose(
+            userId = user.userId,
+            medicine = prnMed,
+            dateTime = LocalDateTime.now().minusHours(8),
+            context = context
+        )
+
+        val prnAlarmsAfter = shadowAm.scheduledAlarms.count { scheduled ->
+            org.robolectric.Shadows.shadowOf(scheduled.operation).savedIntent.action ==
+                com.example.dosezy.notifications.MedicineAlarmReceiver.ACTION_PRN_ELIGIBLE_ALERT
+        }
+        assertEquals("Retrospective PRN dose already past interval must not schedule past AlarmManager trigger", prnAlarmsBefore, prnAlarmsAfter)
+    }
 }
 
 

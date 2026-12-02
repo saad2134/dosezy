@@ -256,7 +256,9 @@ private fun LegalPolicyLink(
                 imageVector = Icons.Outlined.ArrowOutward,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier
+                    .size(16.dp)
+                    .mirrorInRtl()
             )
         }
     }

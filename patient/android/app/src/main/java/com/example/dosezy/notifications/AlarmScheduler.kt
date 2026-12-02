@@ -597,6 +597,27 @@ class AlarmScheduler(private val context: Context) {
         Log.d(TAG, "Cancelled snooze for entry: $entryId")
     }
 
+    // Guard: Cancel raw AlarmManager snooze PendingIntents without running SharedPreferences group transfer (used by boot/timezone reconciliation)
+    fun cancelRawSnoozeAlarm(entryId: String) {
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            entryId.hashCode() + 1000,
+            Intent(context, MedicineAlarmReceiver::class.java),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        pendingIntent?.let {
+            alarmManager.cancel(it)
+            it.cancel()
+        }
+        val showIntent = PendingIntent.getActivity(
+            context,
+            entryId.hashCode() + 1500,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        showIntent?.cancel()
+    }
+
     @SuppressLint("ScheduleExactAlarm")
     fun scheduleNaggingReminder(
         entryId: String,
@@ -834,6 +855,27 @@ class AlarmScheduler(private val context: Context) {
         Log.d(TAG, "Cancelled nagging reminder for entry: $entryId")
     }
 
+    // Guard: Cancel raw AlarmManager nagging PendingIntents without running SharedPreferences group transfer (used by boot/timezone reconciliation)
+    fun cancelRawNaggingAlarm(entryId: String) {
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            entryId.hashCode() + 2000,
+            Intent(context, MedicineAlarmReceiver::class.java),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        pendingIntent?.let {
+            alarmManager.cancel(it)
+            it.cancel()
+        }
+        val showIntent = PendingIntent.getActivity(
+            context,
+            entryId.hashCode() + 2500,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        showIntent?.cancel()
+    }
+
     // Guard: Schedule exact re-alert alarm for ADHD intake safeguard expiration (#104)
     @SuppressLint("ScheduleExactAlarm")
     fun scheduleIntakeSafeguardAlarm(
@@ -929,6 +971,8 @@ class AlarmScheduler(private val context: Context) {
         intervalHours: Int,
         userId: String? = null
     ) {
+        // Guard: Ignore retrospective PRN eligible timestamps so logging a past PRN dose never fires an immediate spurious alert
+        if (triggerEpochMillis <= System.currentTimeMillis()) return
         val intent = Intent(context, MedicineAlarmReceiver::class.java).apply {
             action = MedicineAlarmReceiver.ACTION_PRN_ELIGIBLE_ALERT
             putExtra(MedicineAlarmReceiver.EXTRA_PRN_MEDICINE_ID, medicineId)

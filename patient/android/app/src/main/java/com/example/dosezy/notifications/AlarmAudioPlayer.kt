@@ -46,7 +46,7 @@ object AlarmAudioPlayer {
         if (isPlaying()) {
             Log.d(TAG, "Alarm sound is already playing, refreshing auto-silence timeout if needed")
             if (autoSilenceSeconds > 0) {
-                // Guard: Re-acquire WakeLock for the refreshed duration so a longer incoming timeout is not cut short by the prior lock
+                // Guard: Re-acquire WakeLock and upgrade single-play players to looping without OnCompletionListener so timed overlapping alarms are not cut short
                 try {
                     wakeLock?.let { if (it.isHeld) it.release() }
                     val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
@@ -54,6 +54,23 @@ object AlarmAudioPlayer {
                         acquire(((autoSilenceSeconds + 30) * 1000L).coerceAtLeast(30_000L))
                     }
                 } catch (_: Exception) {}
+                try {
+                    mediaPlayer?.let { player ->
+                        if (!player.isLooping) {
+                            player.isLooping = true
+                            player.setOnCompletionListener(null)
+                        }
+                    }
+                } catch (_: Exception) {}
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    try {
+                        ringtone?.let { rt ->
+                            if (!rt.isLooping) {
+                                rt.isLooping = true
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
                 autoSilenceJob?.cancel()
                 autoSilenceJob = scope.launch {
                     delay(autoSilenceSeconds * 1000L)
@@ -91,6 +108,24 @@ object AlarmAudioPlayer {
                     } catch (_: Exception) {}
                 }
             } else if (autoSilenceSeconds == -1) {
+                // Guard: Configure single-play mode on active players if incoming alarm specifies single play (-1)
+                try {
+                    mediaPlayer?.let { player ->
+                        if (player.isLooping) {
+                            player.isLooping = false
+                            player.setOnCompletionListener { stop() }
+                        }
+                    }
+                } catch (_: Exception) {}
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    try {
+                        ringtone?.let { rt ->
+                            if (rt.isLooping) {
+                                rt.isLooping = false
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
                 // Guard: Refresh single-play timeout watchdog if incoming alarm specifies single play
                 autoSilenceJob?.cancel()
                 autoSilenceJob = scope.launch {
@@ -311,17 +346,18 @@ object AlarmAudioPlayer {
             }
             val pattern = longArrayOf(0, 1000, 1000)
             val repeatIndex = if (repeat) 0 else -1
+            // Guard: Specify USAGE_ALARM AudioAttributes across all API 24+ devices so DND mode does not suppress medication alarm vibrations on Android 7.0/7.1
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val audioAttributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
                 // Guard: vibrate(VibrationEffect, AudioAttributes) deprecated in API 33+ but required for API 26-32 alarm audio attributes
                 @Suppress("DEPRECATION")
                 vibrator?.vibrate(android.os.VibrationEffect.createWaveform(pattern, repeatIndex), audioAttributes)
             } else {
                 @Suppress("DEPRECATION")
-                vibrator?.vibrate(pattern, repeatIndex)
+                vibrator?.vibrate(pattern, repeatIndex, audioAttributes)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error starting vibration", e)

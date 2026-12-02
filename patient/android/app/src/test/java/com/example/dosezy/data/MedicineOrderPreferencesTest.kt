@@ -321,5 +321,26 @@ class MedicineOrderPreferencesTest {
         val result = MedicineOrderPreferences.getCustomOrder(context, userId)
         assertEquals(listOf("id_1", "id_2", "id_3"), result)
     }
+
+    @Test
+    fun sortModeParsing_underTurkishLocale_parsesLowercaseTimeAscProperly() {
+        val originalLocale = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale("tr", "TR"))
+            val userId = "user_tr_sort"
+            val prefs = context.getSharedPreferences("medicine_order_prefs", Context.MODE_PRIVATE)
+            prefs.edit().putString("sort_mode_$userId", "time_asc").commit()
+            assertEquals(MedicineSortMode.TIME_ASC, MedicineOrderPreferences.getSortMode(context, userId))
+
+            val restoreJson = org.json.JSONObject().apply {
+                put("sortMode", "name_asc")
+                put("customOrder", org.json.JSONArray(emptyList<String>()))
+            }.toString()
+            MedicineOrderPreferences.restoreUserOrderConfig(context, userId, restoreJson, emptyMap())
+            assertEquals(MedicineSortMode.NAME_ASC, MedicineOrderPreferences.getSortMode(context, userId))
+        } finally {
+            java.util.Locale.setDefault(originalLocale)
+        }
+    }
 }
 

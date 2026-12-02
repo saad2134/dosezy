@@ -230,4 +230,28 @@ class BackupRestoreViewModelTest {
         assertFalse(state.isStatusSuccess)
         assertEquals("Corrupt stream", state.statusMessage)
     }
+
+    @Test
+    fun testInspectBackupZip_validArchiveZeroProfiles_deletesTempDir() = runTest(testDispatcher) {
+        val emptyProfileTempDir = File(context.cacheDir, "test_inspect_zero_profiles").apply {
+            mkdirs()
+            File(this, "manifest.json").writeText("{}")
+        }
+        assertTrue(emptyProfileTempDir.exists())
+
+        val mockUri = mockk<Uri>()
+        val inspectResult = ZipInspectionResult(
+            success = true,
+            tempDir = emptyProfileTempDir,
+            profiles = emptyList(),
+            message = "No profiles found"
+        )
+        coEvery { backupRestoreManager.inspectBackupZip(mockUri) } returns inspectResult
+
+        viewModel.inspectBackupZip(mockUri)
+        advanceUntilIdle()
+
+        assertFalse("Extracted tempDir must be deleted when valid zip has zero parseable profiles", emptyProfileTempDir.exists())
+        assertNull(viewModel.uiState.value.inspectionResult)
+    }
 }

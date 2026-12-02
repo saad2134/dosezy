@@ -40,9 +40,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.composed
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -57,6 +61,15 @@ import com.example.dosezy.data.model.User
 import com.example.dosezy.utils.NotificationUtils
 import kotlinx.coroutines.delay
 import java.io.File
+
+// Guard: Horizontally mirror directional icons (ArrowBack, ChevronRight, ArrowOutward) in RTL layouts since compose-bom 2023.10 lacks Icons.AutoMirrored
+fun Modifier.mirrorInRtl(): Modifier = composed {
+    if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
+        graphicsLayer { scaleX = -1f }
+    } else {
+        this
+    }
+}
 
 @Composable
 fun TopBar(
@@ -118,7 +131,9 @@ fun TopBar(
                         imageVector = Icons.Default.ArrowBack,
                         contentDescription = stringResource(R.string.btn_back),
                         tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier
+                            .size(24.dp)
+                            .mirrorInRtl()
                     )
                 }
 

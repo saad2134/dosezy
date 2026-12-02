@@ -1,6 +1,7 @@
 package com.example.dosezy.ui.subscreens
 
 import androidx.compose.foundation.Image
+import com.example.dosezy.ui.components.mirrorInRtl
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -273,7 +274,8 @@ private fun ProfileListItem(
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = "Select Profile",
-                tint = Color(0xFF9CA3AF)
+                tint = Color(0xFF9CA3AF),
+                modifier = Modifier.mirrorInRtl()
             )
         }
     }

@@ -59,6 +59,10 @@ class ScheduleViewModel @Inject constructor(
     private val _isTodayLoading = MutableStateFlow(true)
     val isTodayLoading: StateFlow<Boolean> = _isTodayLoading.asStateFlow()
 
+    // Guard: Track the userId backing the currently loaded todayScheduleWithMedicine so profile switches never flash previous-profile doses or drop deep-link scroll targets
+    private val _loadedTodayUserId = MutableStateFlow<String?>(null)
+    val loadedTodayUserId: StateFlow<String?> = _loadedTodayUserId.asStateFlow()
+
     private var scheduleJob: kotlinx.coroutines.Job? = null
     private var rawScheduleJob: kotlinx.coroutines.Job? = null
     private var todayJob: kotlinx.coroutines.Job? = null
@@ -82,10 +86,12 @@ class ScheduleViewModel @Inject constructor(
             try {
                 scheduleRepository.getScheduleWithMedicineForDate(userId, today).collect { entries ->
                     _todayScheduleWithMedicine.value = entries
+                    _loadedTodayUserId.value = userId
                     _isTodayLoading.value = false
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error observing today schedule", e)
+                _loadedTodayUserId.value = userId
                 _isTodayLoading.value = false
             }
         }
@@ -125,6 +131,7 @@ class ScheduleViewModel @Inject constructor(
                             todayJob?.cancel()
                             scheduleJob?.cancel()
                             rawScheduleJob?.cancel()
+                            _loadedTodayUserId.value = null
                             _todayScheduleWithMedicine.value = emptyList()
                             _scheduleWithMedicine.value = emptyList()
                             _scheduleEntries.value = emptyList()
@@ -142,6 +149,7 @@ class ScheduleViewModel @Inject constructor(
                     todayJob?.cancel()
                     scheduleJob?.cancel()
                     rawScheduleJob?.cancel()
+                    _loadedTodayUserId.value = null
                     _todayScheduleWithMedicine.value = emptyList()
                     _scheduleWithMedicine.value = emptyList()
                     _scheduleEntries.value = emptyList()

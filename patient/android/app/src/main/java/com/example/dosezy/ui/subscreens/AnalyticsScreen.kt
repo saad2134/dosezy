@@ -272,7 +272,8 @@ fun AnalyticsScreen(
                 item {
                     InsightCard(
                         adherenceRate = selectedData.rate,
-                        totalEntries = breakdown.totalEntries
+                        totalEntries = breakdown.totalEntries,
+                        decidedCount = breakdown.totalDecided
                     )
                 }
 
@@ -575,7 +576,8 @@ fun StatCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
     }
@@ -676,9 +678,10 @@ fun WeeklyTrendCard(past7Days: List<DayStat>) {
 }
 
 @Composable
-fun InsightCard(adherenceRate: Int, totalEntries: Int) {
+fun InsightCard(adherenceRate: Int, totalEntries: Int, decidedCount: Int = totalEntries) {
+    // Guard: Show onboarding prompt when decidedCount == 0 so future/skipped-only schedules do not display an amber warning at 0%
     val (insightText, insightColor) = when {
-        totalEntries == 0 -> Pair(
+        decidedCount == 0 -> Pair(
             stringResource(R.string.analytics_insights_start),
             MaterialTheme.colorScheme.primary
         )

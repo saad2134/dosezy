@@ -215,7 +215,8 @@ fun AddMedScreen(
     val nameErrorMessage = if (isNameError) stringResource(R.string.form_error_med_name_required) else null
 
     val isBaseDosageValid = dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true
-    val isDosageError = showValidationErrors && (!isBaseDosageValid || !validation.isDosageValid)
+    // Guard: Only highlight Step 1 base dosage field from Step 1 base validation so Step 2 per-time errors never bleed into Step 1
+    val isDosageError = showValidationErrors && !isBaseDosageValid
     val dosageErrorMessage = when {
         !isDosageError -> null
         dosage.isBlank() && (!hasDifferentDosages || scheduledTimesList.size <= 1) -> stringResource(R.string.form_error_dosage_required)

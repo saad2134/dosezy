@@ -60,9 +60,24 @@ class SnoozeCohortUseCase @Inject constructor(
             }
         } catch (_: Exception) {}
 
-        // Guard: Partition snooze scheduling by user profile so each patient receives an isolated snooze alarm matching their time format and preferences (#BUG-SNOOZE-MULTIUSER-PARTITION)
-        val entries = entryIds.mapNotNull { database.scheduleDao().getScheduleEntryById(it) }
-        val entriesByUser = entries.groupBy { it.userId }
+        // Guard: Partition snooze scheduling by user profile and filter resolved DB entries to PENDING active medications to avoid re-alerting taken or archived doses (#BUG-SNOOZE-MULTIUSER-PARTITION)
+        val rawEntries = entryIds.mapNotNull { database.scheduleDao().getScheduleEntryById(it) }
+        val pendingEntries = if (rawEntries.isNotEmpty()) {
+            rawEntries.filter { entry ->
+                if (entry.status != com.example.dosezy.data.model.MedicationStatus.PENDING) return@filter false
+                val med = database.medicineDao().getMedicineByIdDirect(entry.medicineId)
+                med != null && !med.isArchived
+            }
+        } else {
+            emptyList()
+        }
+
+        if (rawEntries.isNotEmpty() && pendingEntries.isEmpty()) {
+            Log.d(TAG, "All snooze target entries are already resolved or archived; skipping snooze")
+            return@withContext
+        }
+
+        val entriesByUser = pendingEntries.groupBy { it.userId }
 
         if (entriesByUser.isNotEmpty()) {
             entriesByUser.forEach { (userId, userEntries) ->

@@ -195,12 +195,8 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
                     )
                     views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
 
-                    // Connect scrollable ListView to DosezyWidgetService with theme in intent URI
-                    val serviceIntent = Intent(context, DosezyWidgetService::class.java).apply {
-                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                        putExtra("is_dark", isDark)
-                        data = Uri.parse("dosezy://widget/service/$appWidgetId?dark=$isDark&ts=${System.currentTimeMillis()}")
-                    }
+                    // Connect scrollable ListView to DosezyWidgetService with theme in intent URI; avoid dynamic timestamps so notifyAppWidgetViewDataChanged updates in place without adapter teardown
+                    val serviceIntent = createServiceIntent(context, appWidgetId, isDark)
                     // Guard: setRemoteAdapter(Intent) is deprecated in API 35+ in favor of RemoteCollectionItems (API 31+); required for API 24-30 backward compatibility
                     @Suppress("DEPRECATION")
                     views.setRemoteAdapter(R.id.widget_medicine_list, serviceIntent)
@@ -290,6 +286,15 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
                 appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_medicine_list)
             } catch (e: Exception) {
                 e.printStackTrace()
+            }
+        }
+
+        // Guard: Stable URI without changing timestamps ensures Intent.filterEquals returns true so launchers update list data in place
+        internal fun createServiceIntent(context: Context, appWidgetId: Int, isDark: Boolean): Intent {
+            return Intent(context, DosezyWidgetService::class.java).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                putExtra("is_dark", isDark)
+                data = Uri.parse("dosezy://widget/service/$appWidgetId?dark=$isDark")
             }
         }
     }

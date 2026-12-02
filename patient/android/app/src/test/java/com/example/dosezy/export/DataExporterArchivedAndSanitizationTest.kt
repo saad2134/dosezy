@@ -563,4 +563,74 @@ class DataExporterArchivedAndSanitizationTest {
         assertFalse("Order text must not contain negative quantity", orderText.contains("-5"))
         assertTrue("Order text must clamp negative quantity to 0", orderText.contains("0"))
     }
+
+    @Test
+    fun testPharmacyOrder_sprayMedication_usesSpraysInsteadOfBottles() {
+        val exporter = DataExporter(context, mockk(), mockk(), mockk())
+        val user = User(
+            userId = "u_spray",
+            fullName = "Spray Patient",
+            age = 38,
+            gender = Gender.FEMALE,
+            contactNumber = ""
+        )
+        val sprayMed = Medicine(
+            medicineId = "med_spray",
+            userId = user.userId,
+            medicationName = "Fluticasone Nasal Spray",
+            dosage = 2.0,
+            dosageUnit = DosageUnit.SPRAY,
+            timesPerDay = 2,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
+            pillShape = com.example.dosezy.data.model.PillShape.SPRAY,
+            currentStock = 118.0
+        )
+
+        val orderText = exporter.generateConsolidatedPharmacyOrderText(
+            profilesWithMedicines = listOf(user to listOf(sprayMed)),
+            supplyDays = 30,
+            includeStock = true
+        )
+
+        assertTrue("Refill order for 120 sprays must display '120 sprays'", orderText.contains("120 sprays"))
+        assertTrue("Current stock must display '118 sprays'", orderText.contains("118 sprays"))
+        assertFalse("SPRAY must never be labelled as 120 bottles", orderText.contains("120 bottles"))
+    }
+
+    @Test
+    fun testBuildCsvContent_preservesCyclicalAndPrnIntervalFields() {
+        val user = User(
+            userId = "u_csv_meta",
+            fullName = "CSV Meta User",
+            age = 29,
+            gender = Gender.FEMALE,
+            contactNumber = ""
+        )
+        val cyclicalMed = Medicine(
+            medicineId = "med_cyc",
+            userId = user.userId,
+            medicationName = "CyclePill",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.CYCLICAL, cycleActiveDays = 21, cycleRestDays = 7),
+            scheduledTimes = listOf(LocalTime.of(9, 0))
+        )
+        val prnMed = Medicine(
+            medicineId = "med_prn",
+            userId = user.userId,
+            medicationName = "PainRelief",
+            dosage = 500.0,
+            dosageUnit = DosageUnit.MG,
+            timesPerDay = 0,
+            frequency = Frequency(FrequencyPattern.AS_NEEDED, asNeededIntervalHours = 6, asNeededNotifyEligible = false),
+            scheduledTimes = emptyList()
+        )
+
+        val csv = DataExporter.buildCsvContent(user, listOf(cyclicalMed, prnMed), emptyList())
+        assertTrue(csv.contains("Cycle Active Days,Cycle Rest Days,As-Needed Min Interval Hours,As-Needed Notify Eligible"))
+        assertTrue("Cyclical row must include active=21 and rest=7", csv.contains(",21,7,,true"))
+        assertTrue("PRN row must include interval=6 and notify=false", csv.contains(",,,6,false"))
+    }
 }

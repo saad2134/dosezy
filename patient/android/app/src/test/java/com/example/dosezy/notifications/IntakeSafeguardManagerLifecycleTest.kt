@@ -1946,6 +1946,104 @@ class IntakeSafeguardManagerLifecycleTest {
         )
         IntakeSafeguardManager.cancelCountdown(context)
     }
+
+    @Test
+    fun initialize_forceExpiredExecutionWithin5s_triggersAndDuplicateNamesReconcileCleanly() = runBlocking {
+        // 1. Reconcile countdown with duplicate drug names + distinct drug preserves 1:1 removal alignment
+        val m1 = testMedicine.copy(medicineId = "med_dup_a", medicationName = "Aspirin")
+        val m2 = testMedicine.copy(medicineId = "med_dup_b", medicationName = "Aspirin")
+        val m3 = testMedicine.copy(medicineId = "med_dist_c", medicationName = "Vitamin D")
+        database.medicineDao().insertMedicine(m1)
+        database.medicineDao().insertMedicine(m2)
+        database.medicineDao().insertMedicine(m3)
+
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "dup_e1",
+            entryIds = listOf("dup_e1", "dup_e2", "dup_e3"),
+            medicineName = "Aspirin, Vitamin D",
+            medicineNames = listOf("Aspirin", "Aspirin", "Vitamin D"),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 120,
+            userId = testUser.userId
+        )
+        val started = IntakeSafeguardManager.activeCountdown.value!!
+        assertEquals(3, started.medicineNames.size)
+
+        IntakeSafeguardManager.reconcileCountdown(context, listOf("dup_e3"))
+        val afterResolve = IntakeSafeguardManager.activeCountdown.value!!
+        assertEquals(listOf("dup_e1", "dup_e2"), afterResolve.entryIds)
+        assertEquals(listOf("Aspirin", "Aspirin"), afterResolve.medicineNames)
+        assertEquals("Aspirin", afterResolve.medicineName)
+
+        // 2. initialize(..., forceExpiredExecution = true) inside [0, 5s) fires expired handler instead of stranding
+        val stateNearTarget = afterResolve.copy(targetTimestamp = System.currentTimeMillis() - 1000L)
+        val prefs = context.getSharedPreferences("dosezy_intake_safeguard", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("entry_id", stateNearTarget.entryId)
+            .putString("entry_ids", stateNearTarget.entryIds.joinToString(","))
+            .putString("med_name", stateNearTarget.medicineName)
+            .putString("med_names", stateNearTarget.medicineNames.joinToString("|||"))
+            .putString("scheduled_time", stateNearTarget.scheduledTime)
+            .putLong("start_time", stateNearTarget.startTimestamp)
+            .putLong("target_time", stateNearTarget.targetTimestamp)
+            .putInt("duration_sec", stateNearTarget.totalDurationSeconds)
+            .putString("user_id", stateNearTarget.userId)
+            .commit()
+
+        IntakeSafeguardManager.initialize(context, forceExpiredExecution = true)
+        val clearDeadline = System.currentTimeMillis() + 2000L
+        while (IntakeSafeguardManager.activeCountdown.value != null && System.currentTimeMillis() < clearDeadline) {
+            Thread.sleep(20)
+        }
+        assertNull("forceExpiredExecution = true must clear expired countdown even within 5s grace window", IntakeSafeguardManager.activeCountdown.value)
+        IntakeSafeguardManager.cancelCountdown(context)
+    }
+
+    @Test
+    fun startCountdown_sameSlotPreemption_doesNotReArmNaggingOverNewCountdownEntry() = runBlocking {
+        val nagUser = testUser.copy(naggingRemindersEnabled = true, naggingIntervalMinutes = 10)
+        database.userDao().updateUser(nagUser)
+
+        val med2 = testMedicine.copy(medicineId = "med_slot_preempt_2", medicationName = "Atorvastatin")
+        database.medicineDao().insertMedicine(med2)
+
+        val slotTime = LocalDateTime.now().minusMinutes(5)
+        val e1 = ScheduleEntry("slot_e1", nagUser.userId, testMedicine.medicineId, slotTime, status = MedicationStatus.PENDING)
+        val e2 = ScheduleEntry("slot_e2", nagUser.userId, med2.medicineId, slotTime, status = MedicationStatus.PENDING)
+        database.scheduleDao().insertScheduleEntries(listOf(e1, e2))
+
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = e1.entryId,
+            entryIds = listOf(e1.entryId),
+            medicineName = testMedicine.medicationName,
+            medicineNames = listOf(testMedicine.medicationName),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 120,
+            userId = nagUser.userId
+        )
+        // Preempt same-slot countdown with sibling e2
+        val e2State = IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = e2.entryId,
+            entryIds = listOf(e2.entryId),
+            medicineName = med2.medicationName,
+            medicineNames = listOf(med2.medicationName),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 120,
+            userId = nagUser.userId
+        )
+        // Synchronously invoke restorePendingReminders as launched by startCountdown to verify e2 exclusion deterministically
+        IntakeSafeguardManager.restorePendingReminders(context, e2State.copy(entryId = e1.entryId, entryIds = listOf(e1.entryId)), setOf(e2.entryId))
+
+        val coordPrefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+        assertNull(
+            "Preempting with same-slot sibling e2 must never re-arm nagging on buffered e2",
+            coordPrefs.getString("nagging_member_${e2.entryId}", null)
+        )
+        IntakeSafeguardManager.cancelCountdown(context)
+    }
 }
 
 

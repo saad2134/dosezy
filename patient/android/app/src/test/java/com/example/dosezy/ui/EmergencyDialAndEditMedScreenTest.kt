@@ -1150,6 +1150,23 @@ class EmergencyDialAndEditMedScreenTest {
             resolvedSameDay
         )
     }
+
+    @Test
+    fun emergencyContactPhone_dialableValidationRejectsNonDialablePunctuation() {
+        val validInputs = listOf("911", "+1 (555) 123-4567", "٠٥٥١٢٣", "*911#")
+        val invalidInputs = listOf("", "   ", "---", "Call Mom", "( ) -")
+
+        validInputs.forEach { phone ->
+            val hasDialable = phone.normalizeArabicDigits().any { it in '0'..'9' || it in "*#+" }
+            assertTrue("Expected dialable characters in '$phone'", hasDialable)
+        }
+        invalidInputs.forEach { phone ->
+            val hasDialable = phone.normalizeArabicDigits().any { it in '0'..'9' || it in "*#+" }
+            assertFalse("Expected no dialable characters in '$phone'", hasDialable)
+            val dialIntent = com.example.dosezy.ui.subscreens.createDialIntent(phone)
+            assertEquals("tel:", dialIntent.data.toString())
+        }
+    }
 }
 
 

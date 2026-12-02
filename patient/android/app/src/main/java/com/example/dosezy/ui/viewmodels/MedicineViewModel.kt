@@ -133,6 +133,14 @@ class MedicineViewModel @Inject constructor(
         }
     }
 
+    // Guard: Refresh persisted sortMode and customOrder in-memory after OVERWRITE/MERGE backup restores on the same active user
+    fun refreshOrderPreferences() {
+        val userId = _currentUserId.value ?: return
+        _sortMode.value = orderPreferences?.getSortMode(userId) ?: MedicineSortMode.DEFAULT
+        _customOrder.value = orderPreferences?.getCustomOrder(userId) ?: emptyList()
+        applySorting()
+    }
+
     private fun applySorting() {
         _medicines.value = MedicineOrderPreferences.sortMedicines(
             medicines = _rawMedicines.value,
@@ -219,6 +227,7 @@ class MedicineViewModel @Inject constructor(
     fun updateMedicine(
         medicine: Medicine,
         effectiveDate: com.example.dosezy.data.model.ScheduleEffectiveDate = com.example.dosezy.data.model.ScheduleEffectiveDate.TODAY,
+        onError: ((Throwable) -> Unit)? = null,
         onComplete: (() -> Unit)? = null
     ) {
         viewModelScope.launch {
@@ -227,6 +236,7 @@ class MedicineViewModel @Inject constructor(
                 onComplete?.invoke()
             } catch (e: Exception) {
                 android.util.Log.e("MedicineViewModel", "Failed to update medicine", e)
+                onError?.invoke(e)
             }
         }
     }
