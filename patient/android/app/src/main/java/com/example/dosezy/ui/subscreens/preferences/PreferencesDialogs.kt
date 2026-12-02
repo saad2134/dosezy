@@ -38,6 +38,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.dosezy.data.model.AlarmSound
 import com.example.dosezy.data.model.Language
 import com.example.dosezy.data.model.Theme
@@ -221,17 +225,23 @@ fun AlarmSoundSelectionDialog(
         }
     }
 
+    val scope = rememberCoroutineScope()
     val audioPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
-            val (savedFile, fileName) = SoundUtils.saveCustomAudio(context, uri)
-            if (savedFile != null) {
-                selectedSound = AlarmSound.CUSTOM
-                currentCustomPath = savedFile.absolutePath
-                currentCustomTitle = fileName
-                onSoundSelected(AlarmSound.CUSTOM, savedFile.absolutePath, fileName)
-                playPreview(AlarmSound.CUSTOM, savedFile.absolutePath)
+            scope.launch {
+                // Guard: Copy picked audio streams on Dispatchers.IO so large files or cloud SAF providers never block Main thread
+                val (savedFile, fileName) = withContext(Dispatchers.IO) {
+                    SoundUtils.saveCustomAudio(context, uri)
+                }
+                if (savedFile != null) {
+                    selectedSound = AlarmSound.CUSTOM
+                    currentCustomPath = savedFile.absolutePath
+                    currentCustomTitle = fileName
+                    onSoundSelected(AlarmSound.CUSTOM, savedFile.absolutePath, fileName)
+                    playPreview(AlarmSound.CUSTOM, savedFile.absolutePath)
+                }
             }
         }
     }

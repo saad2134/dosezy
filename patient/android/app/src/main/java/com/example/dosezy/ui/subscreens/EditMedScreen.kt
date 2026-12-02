@@ -166,7 +166,9 @@ fun EditMedScreen(
         if (medicineToEdit != null) {
             if (hydratedMedicineId != medicineToEdit.medicineId) {
                 medicationName = medicineToEdit.medicationName
-                dosage = if (medicineToEdit.dosage > 0) medicineToEdit.dosage.toString() else ""
+                dosage = if (medicineToEdit.dosage > 0) {
+                    if (medicineToEdit.dosage % 1.0 == 0.0) medicineToEdit.dosage.toLong().toString() else medicineToEdit.dosage.toString()
+                } else ""
                 selectedDosageUnit = medicineToEdit.dosageUnit
                 selectedTime = medicineToEdit.scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0)
                 scheduledTimesList = if (medicineToEdit.scheduledTimes.isNotEmpty()) medicineToEdit.scheduledTimes else listOf(selectedTime)

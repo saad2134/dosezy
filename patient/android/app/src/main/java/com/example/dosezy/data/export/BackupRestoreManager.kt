@@ -103,7 +103,10 @@ class BackupRestoreManager(
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun createFullBackupZip(): File = withContext(Dispatchers.IO) {
         val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
-        val exportDir = context.getExternalFilesDir(null) ?: context.filesDir
+        // Guard: Store unencrypted patient backup ZIPs in private internal cache instead of shared external storage to prevent cleartext PHI exposure over USB MTP
+        val exportDir = File(context.cacheDir, "backups").apply { mkdirs() }
+        exportDir.listFiles { f -> f.isFile && f.name.startsWith("dosezy_backup_") && f.name.endsWith(".zip") }
+            ?.forEach { oldZip -> runCatching { oldZip.delete() } }
         val zipFile = File(exportDir, "dosezy_backup_v${com.example.dosezy.BuildConfig.VERSION_NAME}_$timestamp.zip")
 
         val users = database.userDao().getAllUsersDirect()
@@ -495,41 +498,14 @@ class BackupRestoreManager(
                     ConflictStrategy.OVERWRITE -> {
                         val targetUserId = decision.summary.existingLocalUserId ?: originalUser.userId
 
-                        // Cancel existing alarms before deleting records to prevent orphaned alarms
-                        try {
-                            val alarmScheduler = com.example.dosezy.notifications.AlarmScheduler(context)
-                            val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
-                            val existingSchedules = scheduleRepository.getSchedulesByUserSync(targetUserId)
-                            existingSchedules.forEach { entry ->
-                                // Guard: Pass rearmSiblings = false to cancelAlarm to eliminate blocking DB lookups when wiping schedules for restore (#BUG-CANCEL-REARM-BYPASS)
-                                alarmScheduler.cancelAlarm(entry, rearmSiblings = false)
-                                alarmScheduler.cancelSnooze(entry.entryId)
-                                alarmScheduler.cancelNagging(entry.entryId)
-                                alarmScheduler.cancelSlotAlarm(entry.userId, entry.scheduledDateTime)
-                                // Guard: Cancel any active intake safeguard alarms for this entry to prevent orphaned re-alerts
-                                alarmScheduler.cancelIntakeSafeguardAlarm(entry.entryId)
-                                // Guard: Dismiss active reminder notifications from shade when overwriting profile
-                                notifManager?.cancel(entry.entryId.hashCode())
-                            }
-                            val existingLocalMedsBefore = database.medicineDao().getMedicinesByUserDirect(targetUserId)
-                            existingLocalMedsBefore.forEach { med ->
-                                notifManager?.cancel((med.medicineId + "_refill").hashCode())
-                                // Guard: Cancel PRN next-dose eligible alarms and notifications when OVERWRITE wipes local medications
-                                alarmScheduler.cancelPrnEligibleNotification(med.medicineId)
-                                notifManager?.cancel((med.medicineId + "_prn_eligible").hashCode())
-                            }
-                            // Guard: Dismiss active ADHD intake countdown notification if active countdown references overwritten profile
-                            val activeCountdown = com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
-                            if (activeCountdown != null && existingSchedules.any { it.entryId == activeCountdown.entryId || activeCountdown.entryIds.contains(it.entryId) }) {
-                                com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
-                            }
-                        } catch (_: Exception) {}
+                        // Capture prior schedules and medicines before Room transaction so alarm cancellation only runs AFTER transaction commit (preserving existing alarms on rollback)
+                        val existingSchedulesBefore = scheduleRepository.getSchedulesByUserSync(targetUserId)
+                        val existingLocalMeds = database.medicineDao().getMedicinesByUserDirect(targetUserId)
 
                         val localUsers = database.userDao().getAllUsersDirect()
                         val existingLocalUser = localUsers.firstOrNull { it.userId == targetUserId }
                         // Guard: Preserve existing local user's active status, or promote only if no local profile is currently active and this is the first restored profile, preventing duplicate active users
                         val shouldBeCurrent = existingLocalUser?.isCurrentUser ?: (localUsers.none { it.isCurrentUser } && totalProfiles == 0)
-                        val existingLocalMeds = database.medicineDao().getMedicinesByUserDirect(targetUserId)
 
                         val avatarFile = File(pDir, "avatar.jpg")
                         val stagedNewFiles = mutableListOf<File>()
@@ -623,6 +599,31 @@ class BackupRestoreManager(
                             stagedNewFiles.forEach { runCatching { it.delete() } }
                             throw txEx
                         }
+
+                        // Guard: Cancel overwritten profile's previous alarms and notifications ONLY after Room transaction commits so rollback never strands a profile with 0 alarms
+                        try {
+                            val alarmScheduler = com.example.dosezy.notifications.AlarmScheduler(context)
+                            val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+                            existingSchedulesBefore.forEach { entry ->
+                                // Guard: Pass rearmSiblings = false to cancelAlarm to eliminate blocking DB lookups when wiping schedules for restore (#BUG-CANCEL-REARM-BYPASS)
+                                alarmScheduler.cancelAlarm(entry, rearmSiblings = false)
+                                alarmScheduler.cancelSnooze(entry.entryId)
+                                alarmScheduler.cancelNagging(entry.entryId)
+                                alarmScheduler.cancelSlotAlarm(entry.userId, entry.scheduledDateTime)
+                                alarmScheduler.cancelIntakeSafeguardAlarm(entry.entryId)
+                                notifManager?.cancel(entry.entryId.hashCode())
+                            }
+                            existingLocalMeds.forEach { med ->
+                                notifManager?.cancel((med.medicineId + "_refill").hashCode())
+                                // Guard: Cancel PRN next-dose eligible alarms and notifications when OVERWRITE wipes local medications
+                                alarmScheduler.cancelPrnEligibleNotification(med.medicineId)
+                                notifManager?.cancel((med.medicineId + "_prn_eligible").hashCode())
+                            }
+                            val activeCountdown = com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
+                            if (activeCountdown != null && existingSchedulesBefore.any { it.entryId == activeCountdown.entryId || activeCountdown.entryIds.contains(it.entryId) }) {
+                                com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+                            }
+                        } catch (_: Exception) {}
 
                         // Guard: Delete superseded local avatar, custom alarm audio, and medicine images only after transaction succeeds
                         val filesDir = context.filesDir
@@ -720,7 +721,14 @@ class BackupRestoreManager(
                         val medIdMap = mutableMapOf<String, String>()
                         val newMedsToInsert = mutableListOf<Medicine>()
                         for (med in medicines) {
-                            val match = existingMeds.firstOrNull { it.medicationName.trim().equals(med.medicationName.trim(), ignoreCase = true) }
+                            val trimmedIncomingName = med.medicationName.trim()
+                            // Guard: Prefer active local matches when restoring active meds so discontinued archived meds never hide newly restored schedules
+                            val match = if (!med.isArchived) {
+                                existingMeds.firstOrNull { !it.isArchived && it.medicationName.trim().equals(trimmedIncomingName, ignoreCase = true) }
+                            } else {
+                                existingMeds.firstOrNull { it.isArchived && it.medicationName.trim().equals(trimmedIncomingName, ignoreCase = true) }
+                                    ?: existingMeds.firstOrNull { it.medicationName.trim().equals(trimmedIncomingName, ignoreCase = true) }
+                            }
                             if (match != null) {
                                 medIdMap[med.medicineId] = match.medicineId
                             } else {

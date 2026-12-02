@@ -27,6 +27,8 @@ object AlarmAudioPlayer {
     private var autoSilenceJob: Job? = null
     private var audioManager: android.media.AudioManager? = null
     private var audioFocusRequest: android.media.AudioFocusRequest? = null
+    private var activeSound: AlarmSound? = null
+    private var activeCustomPath: String? = null
     private val scope = CoroutineScope(Dispatchers.Main)
 
     @Synchronized
@@ -43,7 +45,13 @@ object AlarmAudioPlayer {
         customPath: String? = null,
         autoSilenceSeconds: Int = 0
     ) {
-        if (isPlaying()) {
+        val normalizedCustomPath = customPath?.removePrefix("file://")
+        // Guard: Switch audio stream when an incoming overlapping alarm targets a different sound or custom track
+        val isDifferentSource = activeSound != null && (
+            sound != activeSound ||
+            (sound == AlarmSound.CUSTOM && normalizedCustomPath != activeCustomPath)
+        )
+        if (isPlaying() && !isDifferentSource) {
             Log.d(TAG, "Alarm sound is already playing, refreshing auto-silence timeout if needed")
             if (autoSilenceSeconds > 0) {
                 // Guard: Re-acquire WakeLock and upgrade single-play players to looping without OnCompletionListener so timed overlapping alarms are not cut short
@@ -143,6 +151,9 @@ object AlarmAudioPlayer {
         }
 
         stop()
+
+        activeSound = sound
+        activeCustomPath = normalizedCustomPath
 
         val shouldLoop = autoSilenceSeconds != -1
 
@@ -368,6 +379,8 @@ object AlarmAudioPlayer {
     fun stop() {
         autoSilenceJob?.cancel()
         autoSilenceJob = null
+        activeSound = null
+        activeCustomPath = null
 
         // Guard: Catch and release MediaPlayer independently so an IllegalStateException during isPlaying or stop does not leak native mediaserver decoders
         mediaPlayer?.let { player ->

@@ -128,8 +128,10 @@ fun MedicinesScreen(
     }
 
 
-    var medicineToRefill by remember { mutableStateOf<Medicine?>(null) }
-    var medicineToPermanentlyDelete by remember { mutableStateOf<Medicine?>(null) }
+    // Guard: Key refill and delete confirmation dialogs on active userId to prevent cross-profile modal leakage
+    val activeUserIdKey = currentUser?.userId
+    var medicineToRefill by remember(activeUserIdKey) { mutableStateOf<Medicine?>(null) }
+    var medicineToPermanentlyDelete by remember(activeUserIdKey) { mutableStateOf<Medicine?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()

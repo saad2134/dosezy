@@ -1946,6 +1946,53 @@ class AlarmAndNotificationRegressionTest {
         assertFalse(focusLostField.getBoolean(activity))
         assertEquals(initialCounter + 1, counterState.value)
     }
+
+    @Test
+    fun updateCohortNotification_oneMinuteApartEntries_neverCollideActionPendingIntents() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id1 = "medX_2026_12_02_08_00"
+        val id2 = "medX_2026_12_02_08_01"
+        // Sanity check: base hashCodes differ by exactly +1
+        assertEquals(id1.hashCode() + 1, id2.hashCode())
+
+        MedicineAlarmReceiver.updateCohortNotification(
+            context = context,
+            entryId = id1,
+            entryIds = arrayListOf(id1),
+            medicineName = "MedAt0800",
+            medicineNames = arrayListOf("MedAt0800"),
+            scheduledTime = "8:00 AM",
+            snoozeMinutes = 10,
+            isAlarmMode = false
+        )
+        MedicineAlarmReceiver.updateCohortNotification(
+            context = context,
+            entryId = id2,
+            entryIds = arrayListOf(id2),
+            medicineName = "MedAt0801",
+            medicineNames = arrayListOf("MedAt0801"),
+            scheduledTime = "8:01 AM",
+            snoozeMinutes = 10,
+            isAlarmMode = false
+        )
+
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val shadowNm = org.robolectric.Shadows.shadowOf(nm)
+        val notif1 = shadowNm.getNotification(id1.hashCode())
+        val notif2 = shadowNm.getNotification(id2.hashCode())
+        assertNotNull(notif1)
+        assertNotNull(notif2)
+
+        val taken1 = org.robolectric.Shadows.shadowOf(notif1.actions[0].actionIntent).savedIntent
+        val snooze1 = org.robolectric.Shadows.shadowOf(notif1.actions[1].actionIntent).savedIntent
+        val taken2 = org.robolectric.Shadows.shadowOf(notif2.actions[0].actionIntent).savedIntent
+        assertEquals("TAKEN_ACTION", taken1.action)
+        assertEquals(id1, taken1.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID))
+        assertEquals("SNOOZE_ACTION", snooze1.action)
+        assertEquals(id1, snooze1.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID))
+        assertEquals("TAKEN_ACTION", taken2.action)
+        assertEquals(id2, taken2.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID))
+    }
 }
 
 

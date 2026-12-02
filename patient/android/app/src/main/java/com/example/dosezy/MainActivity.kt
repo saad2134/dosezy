@@ -221,7 +221,8 @@ class MainActivity : ComponentActivity() {
                 currentUser?.language?.let { lang ->
                     val currentSaved = com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
                     if (currentSaved != lang) {
-                        com.example.dosezy.utils.LocaleHelper.applyLanguage(context, lang, forceRecreate = false)
+                        // Guard: Single authoritative locale application path so changing language never triggers double Activity recreation on API 33+ (#BUG-DOUBLE-LOCALE-RECREATE)
+                        com.example.dosezy.utils.LocaleHelper.applyLanguage(context, lang, forceRecreate = true)
                     }
                 }
             }

@@ -637,9 +637,10 @@ object IntakeSafeguardManager {
             // Guard: Attach target user ID so clicking intake safeguard notification switches to correct profile
             state.userId?.let { putExtra("switch_to_user_id", it) }
         }
+        // Guard: Use suffixed string hashes instead of linear +4001..+4004 offsets to prevent requestCode collisions across 1-minute-apart entries
         val contentPendingIntent = PendingIntent.getActivity(
             context,
-            state.entryId.hashCode() + 4001,
+            "${state.entryId}_safeguard_content".hashCode(),
             mainIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -651,7 +652,7 @@ object IntakeSafeguardManager {
         }
         val confirmPendingIntent = PendingIntent.getBroadcast(
             context,
-            state.entryId.hashCode() + 4002,
+            "${state.entryId}_safeguard_confirm".hashCode(),
             confirmIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -662,7 +663,7 @@ object IntakeSafeguardManager {
         }
         val extendPendingIntent = PendingIntent.getBroadcast(
             context,
-            state.entryId.hashCode() + 4003,
+            "${state.entryId}_safeguard_extend".hashCode(),
             extendIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -673,7 +674,7 @@ object IntakeSafeguardManager {
         }
         val cancelPendingIntent = PendingIntent.getBroadcast(
             context,
-            state.entryId.hashCode() + 4004,
+            "${state.entryId}_safeguard_cancel".hashCode(),
             cancelIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

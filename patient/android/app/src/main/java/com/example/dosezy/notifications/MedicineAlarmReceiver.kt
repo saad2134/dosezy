@@ -843,31 +843,31 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             action = ACTION_DISMISS_ALARM
             putExtra(EXTRA_ENTRY_ID, entryId)
         }
+        // Guard: Use suffixed string hashes instead of linear +1..+4 offsets so 1-minute-apart schedules (where hashCode differs by 1) never overwrite each other's action PendingIntents
         val dismissPendingIntent = PendingIntent.getBroadcast(
             context,
-            entryId.hashCode() + 4,
+            "${entryId}_action_dismiss".hashCode(),
             dismissIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val takenPendingIntent = PendingIntent.getBroadcast(
             context,
-            entryId.hashCode() + 1,
+            "${entryId}_action_taken".hashCode(),
             takenIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val snoozePendingIntent = PendingIntent.getBroadcast(
             context,
-            entryId.hashCode() + 2,
+            "${entryId}_action_snooze".hashCode(),
             snoozeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Guard: Distinct requestCode (+3) prevents collision with primary snooze PendingIntent
         val alternateSnoozePendingIntent = PendingIntent.getBroadcast(
             context,
-            entryId.hashCode() + 3,
+            "${entryId}_action_alt_snooze".hashCode(),
             alternateSnoozeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -919,7 +919,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
 
         val fullScreenPendingIntent = PendingIntent.getActivity(
             context,
-            entryId.hashCode() + 10,
+            "${entryId}_fullscreen".hashCode(),
             alarmIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             optionsBundle

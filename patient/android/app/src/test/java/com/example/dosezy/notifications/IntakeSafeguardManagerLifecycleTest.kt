@@ -2171,6 +2171,62 @@ class IntakeSafeguardManagerLifecycleTest {
         assertNull("Already taken entry must not be re-snoozed by stale notification action", coordPrefs.getString("snooze_group_ids_${eTaken.entryId}", null))
         assertNull("Archived medicine entry must not be snoozed by stale notification action", coordPrefs.getString("snooze_group_ids_${eArch.entryId}", null))
     }
+
+    @Test
+    fun showIntakeNotification_oneMinuteApartEntries_useNonCollidingRequestCodes() {
+        val id1 = "safeguard_2026_12_02_08_00"
+        val id2 = "safeguard_2026_12_02_08_01"
+        assertEquals(id1.hashCode() + 1, id2.hashCode())
+
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = id1,
+            entryIds = listOf(id1),
+            medicineName = "MedA",
+            medicineNames = listOf("MedA"),
+            scheduledTime = "8:00 AM",
+            durationSeconds = 60,
+            userId = testUser.userId
+        )
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = id2,
+            entryIds = listOf(id2),
+            medicineName = "MedB",
+            medicineNames = listOf("MedB"),
+            scheduledTime = "8:01 AM",
+            durationSeconds = 60,
+            userId = testUser.userId
+        )
+
+        val confirmCode2 = "${id2}_safeguard_confirm".hashCode()
+        val extendCode1 = "${id1}_safeguard_extend".hashCode()
+        assertTrue(
+            "Safeguard button requestCodes for 1-minute-apart entries must not collide",
+            confirmCode2 != extendCode1
+        )
+        val pi1Extend = android.app.PendingIntent.getBroadcast(
+            context,
+            extendCode1,
+            Intent(context, NotificationActionReceiver::class.java).apply {
+                action = IntakeSafeguardManager.ACTION_INTAKE_EXTEND
+            },
+            android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val pi2Confirm = android.app.PendingIntent.getBroadcast(
+            context,
+            confirmCode2,
+            Intent(context, NotificationActionReceiver::class.java).apply {
+                action = IntakeSafeguardManager.ACTION_INTAKE_CONFIRM
+            },
+            android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        assertNotNull(pi1Extend)
+        assertNotNull(pi2Confirm)
+        assertEquals(id1, org.robolectric.Shadows.shadowOf(pi1Extend).savedIntent.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID))
+        assertEquals(id2, org.robolectric.Shadows.shadowOf(pi2Confirm).savedIntent.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID))
+        IntakeSafeguardManager.cancelCountdown(context)
+    }
 }
 
 

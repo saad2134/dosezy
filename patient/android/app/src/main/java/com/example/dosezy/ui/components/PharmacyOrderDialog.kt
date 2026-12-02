@@ -87,12 +87,20 @@ fun PharmacyOrderDialog(
     val context = LocalContext.current
     val selectedUserIds = remember { mutableStateListOf(user.userId) }
 
+    // Guard: Reset selected profile list when active user changes so prior profile medicines never linger
+    androidx.compose.runtime.LaunchedEffect(user.userId) {
+        if (selectedUserIds.toList() != listOf(user.userId)) {
+            selectedUserIds.clear()
+            selectedUserIds.add(user.userId)
+        }
+    }
+
     // Map of userId -> list of active medicines
     var allProfilesMedicines by remember {
         mutableStateOf<Map<String, List<Medicine>>>(mapOf(user.userId to medicines.filter { !it.isArchived }))
     }
 
-    androidx.compose.runtime.LaunchedEffect(selectedUserIds.toList(), allUsers) {
+    androidx.compose.runtime.LaunchedEffect(selectedUserIds.toList(), allUsers, medicines, user.userId) {
         val map = mutableMapOf<String, List<Medicine>>()
         selectedUserIds.forEach { uid ->
             if (uid == user.userId) {
@@ -121,8 +129,8 @@ fun PharmacyOrderDialog(
     }
 
     // Guard: By default the filter opens on a list that already has items (#155 Idea 4)
-    var onlyLowStock by remember { mutableStateOf(false) }
-    var hasAutoSelectedFilter by remember { mutableStateOf(false) }
+    var onlyLowStock by remember(user.userId) { mutableStateOf(false) }
+    var hasAutoSelectedFilter by remember(user.userId) { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(activeMedicines, lowStockMedicines) {
         if (!hasAutoSelectedFilter && activeMedicines.isNotEmpty()) {
@@ -768,8 +776,11 @@ fun PharmacyOrderDialog(
                                                 text = "$currentQty$unitSuffix",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier
-                                                    .widthIn(min = 28.dp)
+                                                    .widthIn(min = 28.dp, max = 96.dp)
                                                     .padding(horizontal = 4.dp),
                                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                                 color = MaterialTheme.colorScheme.primary

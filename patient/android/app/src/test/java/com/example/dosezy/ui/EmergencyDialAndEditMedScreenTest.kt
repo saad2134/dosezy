@@ -1196,6 +1196,15 @@ class EmergencyDialAndEditMedScreenTest {
         navController.popBackStackSafe()
         io.mockk.verify(exactly = 1) { navController.popBackStack() }
     }
+
+    @Test
+    fun italianLocalization_usesIntervalloSpellingNotFrenchIntervalle() {
+        val baseContext = ApplicationProvider.getApplicationContext<Context>()
+        val itContext = com.example.dosezy.utils.LocaleHelper.updateContextLocale(baseContext, Language.ITALIAN)
+        val msg = itContext.getString(com.example.dosezy.R.string.form_error_interval_days)
+        assertTrue("Expected Italian 'intervallo' in '$msg'", msg.contains("intervallo", ignoreCase = true))
+        assertFalse("Must not contain French typo 'intervalle' in '$msg'", msg.contains("intervalle", ignoreCase = true))
+    }
 }
 
 

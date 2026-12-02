@@ -632,12 +632,8 @@ fun PreferencesScreen(navController: NavController) {
                 onLanguageSelected = { newLanguage ->
                     showLanguageDialog = false
                     if (currentUser != null) {
-                        userViewModel.updateCurrentUser(
-                            onComplete = {
-                                // Guard: Apply locale only after DB update commits so MainActivity does not snap back to previous user language
-                                LocaleHelper.applyLanguage(context, newLanguage, forceRecreate = true)
-                            }
-                        ) { it.copy(language = newLanguage) }
+                        // Guard: MainActivity's reactive LaunchedEffect(currentUser?.language) applies locale & recreation once when language changes
+                        userViewModel.updateCurrentUser { it.copy(language = newLanguage) }
                     }
                 },
                 onDismiss = { showLanguageDialog = false }

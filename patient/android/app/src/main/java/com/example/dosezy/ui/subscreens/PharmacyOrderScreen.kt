@@ -817,8 +817,11 @@ fun PharmacyOrderScreen(
                                                 text = "$currentQty$unitSuffix",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier
-                                                    .widthIn(min = 30.dp)
+                                                    .widthIn(min = 30.dp, max = 96.dp)
                                                     .padding(horizontal = 4.dp),
                                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                                 color = MaterialTheme.colorScheme.primary

@@ -81,13 +81,14 @@ fun ScheduleScreen(navController: NavController) {
         com.example.dosezy.utils.LocaleHelper.getLocale(currentUser?.language ?: com.example.dosezy.data.model.Language.SYSTEM)
     }
 
-    // State for interactive dose actions on past and current schedule items (#109)
-    var actionDialogEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var manualRecordEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var skippingEntryId by remember { mutableStateOf<String?>(null) }
-    var notePromptEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var noteEditEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var undoConfirmTarget by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
+    // Guard: Key transient dialog states on active userId so profile switches never expose or mutate another patient's schedule entries
+    val activeUserIdKey = currentUser?.userId
+    var actionDialogEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var manualRecordEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var skippingEntryId by remember(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var notePromptEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var noteEditEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var undoConfirmTarget by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
 
     // Get user's time format preference
     val timeFormat = currentUser?.timeFormat ?: TimeFormat.HOUR_12

@@ -472,5 +472,27 @@ class AlarmAudioPlayerAnd24HourFormatTest {
             AlarmAudioPlayer.stop()
         }
     }
+
+    @Test
+    fun alarmAudioPlayer_overlappingDifferentSound_stopsPriorPlayerAndSwitchesSource() {
+        val mpField = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer").apply { isAccessible = true }
+        val soundField = AlarmAudioPlayer::class.java.getDeclaredField("activeSound").apply { isAccessible = true }
+        val mockPlayer = mockk<MediaPlayer>(relaxed = true)
+        every { mockPlayer.isPlaying } returns true
+        mpField.set(AlarmAudioPlayer, mockPlayer)
+        soundField.set(AlarmAudioPlayer, com.example.dosezy.data.model.AlarmSound.BRISK_PULSE)
+
+        try {
+            AlarmAudioPlayer.play(
+                context = context,
+                sound = com.example.dosezy.data.model.AlarmSound.GENTLE_CHIME,
+                autoSilenceSeconds = 0
+            )
+            io.mockk.verify { mockPlayer.stop() }
+            assertEquals(com.example.dosezy.data.model.AlarmSound.GENTLE_CHIME, soundField.get(AlarmAudioPlayer))
+        } finally {
+            AlarmAudioPlayer.stop()
+        }
+    }
 }
 

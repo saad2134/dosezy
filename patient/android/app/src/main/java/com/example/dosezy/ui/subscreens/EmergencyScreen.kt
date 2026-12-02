@@ -540,7 +540,8 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
             )
 
             androidx.compose.material3.TextButton(
-                onClick = { showAddContactDialog = true }
+                onClick = { showAddContactDialog = true },
+                enabled = currentUser != null
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
