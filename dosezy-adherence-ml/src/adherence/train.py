@@ -121,18 +121,25 @@ def noise_sweep(base: CohortConfig, noise_levels: tuple[float, ...] = (0.5, 1.0,
     return pd.DataFrame(rows)
 
 
+SELECTED_MODEL = "logistic/sigmoid"  # the model the API serves
+PLOTTED = [SELECTED_MODEL, "lightgbm/raw", "lightgbm/sigmoid"]
+
+
 def plot_calibration(y: pd.Series, preds: dict[str, np.ndarray], path: Path) -> None:
+    """Reliability curves: the selected model plus LightGBM before/after calibration."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from sklearn.calibration import calibration_curve
 
+    keys = [k for k in PLOTTED if k in preds] or list(preds)
     fig, ax = plt.subplots(figsize=(6, 6))
     ax.plot([0, 1], [0, 1], "k--", label="perfectly calibrated")
-    for key, p in preds.items():
-        if key.startswith("lightgbm"):
-            frac, mean = calibration_curve(y, p, n_bins=10, strategy="quantile")
-            ax.plot(mean, frac, marker="o", label=key)
+    for key in keys:
+        frac, mean = calibration_curve(y, preds[key], n_bins=10, strategy="quantile")
+        selected = key == SELECTED_MODEL
+        ax.plot(mean, frac, marker="o", linewidth=3 if selected else 1.5,
+                label=f"{key} (selected)" if selected else key)
     ax.set_xlabel("Mean predicted probability")
     ax.set_ylabel("Observed non-adherence rate")
     ax.set_title("Calibration (out-of-fold)")

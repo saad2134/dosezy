@@ -1,6 +1,7 @@
 numpy
 pandas
 scikit-learn
+joblib
 lightgbm
 fastapi
 pydantic

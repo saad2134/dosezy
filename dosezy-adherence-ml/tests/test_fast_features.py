@@ -130,3 +130,28 @@ def test_refill_for_unknown_medicine_is_ignored():
 def test_as_of_must_be_a_datetime():
     with pytest.raises(ValueError):
         single_patient_features([], MEDS, [], "2026-10-11")  # type: ignore[arg-type]
+
+
+@pytest.mark.negative
+def test_mixed_timezone_offsets_match_pandas_path():
+    """Both paths keep the written wall-clock time (no UTC conversion)."""
+    import pandas as pd
+    from adherence.schema import LOG_COLUMNS, MEDICINE_COLUMNS, REFILL_COLUMNS
+
+    strings = ["2026-10-01T08:00:00+05:30", "2026-10-02T08:00:00+00:00",
+               "2026-10-03T08:00:00-07:00", "2026-10-04T08:00:00"]
+    statuses = ["TAKEN_ON_TIME", "MISSED", "TAKEN_LATE", "SKIPPED"]
+    taken = ["2026-10-01T08:10:00+05:30", None, "2026-10-03T08:45:00-07:00", None]
+    logs = pd.DataFrame({"patient_id": "P1", "medicine_id": "M1",
+                         "scheduled_at": strings, "status": statuses,
+                         "taken_at": taken})[LOG_COLUMNS]
+    meds = pd.DataFrame([["P1", "M1", 1, 10]], columns=MEDICINE_COLUMNS)
+    refills = pd.DataFrame(columns=REFILL_COLUMNS)
+    reference = build_features(logs, meds, refills, AS_OF)
+
+    events = [{"medicine_id": "M1", "scheduled_at": datetime.fromisoformat(s),
+               "status": st, "taken_at": datetime.fromisoformat(t) if t else None}
+              for s, st, t in zip(strings, statuses, taken)]
+    fast = single_patient_features(events, MEDS, [], AS_OF)
+    for name in FEATURE_COLUMNS:
+        assert fast[name] == pytest.approx(reference.loc["P1", name]), name

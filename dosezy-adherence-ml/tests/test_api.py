@@ -97,6 +97,13 @@ def test_scoring_latency_is_under_20ms(bundle):
 # ---------------------------------------------------------------- negative
 
 @pytest.mark.negative
+def test_missing_as_of_is_rejected(client):
+    body = payload()
+    del body["as_of"]
+    assert client.post(URL, json=body).status_code == 422
+
+
+@pytest.mark.negative
 def test_missing_patient_id_is_rejected(client):
     body = payload()
     del body["patient_id"]

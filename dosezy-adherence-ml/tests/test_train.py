@@ -54,8 +54,9 @@ def test_benchmark_reports_every_model_and_calibration(small_data):
 def test_calibration_plot_is_written(small_data, tmp_path):
     X, y = small_data
     oof = out_of_fold(wrap(get_models(7)["lightgbm"], "sigmoid"), X, y, 3, 7)
+    selected = out_of_fold(wrap(get_models(7)["logistic"], "sigmoid"), X, y, 3, 7)
     out = tmp_path / "figs" / "cal.png"
-    plot_calibration(y, {"lightgbm/sigmoid": oof}, out)
+    plot_calibration(y, {"lightgbm/sigmoid": oof, "logistic/sigmoid": selected}, out)
     assert out.exists() and out.stat().st_size > 0
 
 

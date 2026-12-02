@@ -1,0 +1,10 @@
+﻿{
+  "patient_id": "P-001",
+  "as_of": "2026-10-11T00:00:00",
+  "events": [
+    {"medicine_id": "M1", "scheduled_at": "2026-10-10T08:00:00", "status": "MISSED"},
+    {"medicine_id": "M1", "scheduled_at": "2026-10-09T08:00:00", "status": "MISSED"},
+    {"medicine_id": "M1", "scheduled_at": "2026-10-08T08:00:00", "status": "SKIPPED"}
+  ],
+  "medicines": [{"medicine_id": "M1", "doses_per_day": 1, "initial_stock": 10}]
+}

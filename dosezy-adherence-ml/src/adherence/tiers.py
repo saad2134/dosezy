@@ -43,16 +43,25 @@ def recommend_snooze(tier: str, current_min: int) -> int:
 
 
 def _reasons(features: Mapping[str, float]) -> list[str]:
+    """Human-readable reasons for an alert. Never empty."""
     reasons = []
     if features.get("skip_ratio_7d", 0) >= 0.3:
         reasons.append(f"{features['skip_ratio_7d']:.0%} of doses skipped or missed "
                        "in the last 7 days")
+    if features.get("skip_ratio_30d", 0) >= 0.3:
+        reasons.append(f"{features['skip_ratio_30d']:.0%} of doses skipped or missed "
+                       "in the last 30 days")
     if features.get("dose_time_std_min", 0) >= 45:
         reasons.append("Dose times vary widely from the scheduled alarm")
+    if features.get("refill_delay_days", 0) >= 3:
+        reasons.append(f"Refills arrive about {features['refill_delay_days']:.0f} "
+                       "days late")
     if features.get("stock_risk_flag", 0) >= 1:
         reasons.append("Medicine stock is nearly out")
     if features.get("weekday_weekend_delta", 0) >= 0.15:
         reasons.append("Weekend adherence is lower than weekdays")
+    if not reasons:
+        reasons.append("Overall adherence pattern indicates a high risk of missed doses")
     return reasons
 
 

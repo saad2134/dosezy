@@ -14,7 +14,10 @@ import numpy as np
 import pandas as pd
 
 from .schema import (
+    FEATURE_COLUMNS,
     LOG_COLUMNS,
+    LOW_STOCK_DAYS,
+    MAX_STOCK_DAYS,
     MEDICINE_COLUMNS,
     NON_ADHERENT_STATUSES,
     REFILL_COLUMNS,
@@ -22,20 +25,7 @@ from .schema import (
     VALID_STATUSES,
 )
 
-FEATURE_COLUMNS = [
-    "skip_ratio_7d",
-    "skip_ratio_30d",
-    "dose_time_std_min",
-    "depletion_rate_per_day",
-    "days_of_stock_left",
-    "refill_delay_days",
-    "stock_risk_flag",
-    "weekday_weekend_delta",
-    "has_history",
-]
-
-MAX_STOCK_DAYS = 365.0
-LOW_STOCK_DAYS = 3.0
+__all__ = ["FEATURE_COLUMNS", "build_features"]
 
 
 def _require(df: pd.DataFrame, columns: list[str], name: str) -> None:
@@ -44,12 +34,23 @@ def _require(df: pd.DataFrame, columns: list[str], name: str) -> None:
         raise ValueError(f"{name} is missing required columns: {missing}")
 
 
+def _strip_offset(value: object) -> pd.Timestamp:
+    """Parse one value and keep its written wall-clock time (drop any offset)."""
+    try:
+        ts = pd.Timestamp(value)  # type: ignore[arg-type]
+    except (ValueError, TypeError):
+        return pd.NaT  # type: ignore[return-value]
+    if ts is pd.NaT:
+        return pd.NaT  # type: ignore[return-value]
+    return ts.tz_localize(None) if ts.tzinfo is not None else ts
+
+
 def _to_naive(series: pd.Series) -> pd.Series:
     """Parse timestamps; keep local wall-clock time and drop any timezone.
 
     The app anchors reminders to the user's local routine, so a dose logged at
-    08:00 local stays 08:00 even if the device timezone later changes.
-    Mixed or unparseable values never raise: bad values become NaT.
+    08:00 local stays 08:00. Mixed offsets are handled value by value (never
+    converted to UTC), which matches fast_features.py. Bad values become NaT.
     """
     parsed = None
     try:
@@ -59,7 +60,7 @@ def _to_naive(series: pd.Series) -> pd.Series:
     except (ValueError, TypeError):
         pass
     if parsed is None or not pd.api.types.is_datetime64_any_dtype(parsed):
-        parsed = pd.to_datetime(series, errors="coerce", utc=True)
+        parsed = pd.to_datetime(series.map(_strip_offset), errors="coerce")
     if getattr(parsed.dt, "tz", None) is not None:
         parsed = parsed.dt.tz_localize(None)
     return parsed
@@ -95,13 +96,15 @@ def _refill_delay(refills: pd.DataFrame, medicines: pd.DataFrame,
     r["quantity"] = pd.to_numeric(r["quantity"], errors="coerce")
     r = r.dropna(subset=["refill_at", "quantity"])
     r = r[r["refill_at"] < as_of].sort_values("refill_at")
-    r = r.merge(medicines[["medicine_id", "doses_per_day"]], on="medicine_id",
-                how="inner")
+    keys = ["patient_id", "medicine_id"]
+    meds = medicines[keys + ["doses_per_day"]].drop_duplicates(keys, keep="last")
+    r = r.merge(meds, on=keys, how="inner")
     r = r[r["doses_per_day"] > 0]
     if r.empty:
         return pd.Series(dtype=float)
-    r["gap_days"] = r.groupby("medicine_id")["refill_at"].diff().dt.total_seconds() / 86400
-    r["prev_supply_days"] = r.groupby("medicine_id")["quantity"].shift() / r["doses_per_day"]
+    per_medicine = r.groupby(keys)  # never mix refill timelines across patients
+    r["gap_days"] = per_medicine["refill_at"].diff().dt.total_seconds() / 86400
+    r["prev_supply_days"] = per_medicine["quantity"].shift() / r["doses_per_day"]
     r["delay"] = (r["gap_days"] - r["prev_supply_days"]).clip(lower=0)
     return r.dropna(subset=["delay"]).groupby("patient_id")["delay"].mean()
 

@@ -48,7 +48,8 @@ class RefillEvent(Strict):
 
 class ScoreRequest(Strict):
     patient_id: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,64}$")
-    as_of: datetime | None = None
+    # Required: the server cannot know the client's timezone, so it never guesses.
+    as_of: datetime
     current_snooze_min: SnoozeMinutes = 15
     events: list[DoseEvent] = Field(default_factory=list, max_length=5000)
     medicines: list[MedicineInfo] = Field(default_factory=list, max_length=50)
@@ -80,13 +81,12 @@ class ScoreResponse(Strict):
 
 def score_request(bundle: ModelBundle, req: ScoreRequest) -> ScoreResponse:
     started = time.perf_counter()
-    as_of = req.as_of or datetime.now()
     features = single_patient_features(
         [{"medicine_id": e.medicine_id, "scheduled_at": e.scheduled_at,
           "status": e.status, "taken_at": e.taken_at} for e in req.events],
         [m.model_dump() for m in req.medicines],
         [r.model_dump() for r in req.refills],
-        as_of,
+        req.as_of,
     )
     has_history = bool(features["has_history"])
     probability = predict_probability(

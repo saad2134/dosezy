@@ -101,3 +101,18 @@ def test_high_probability_without_history_never_pages_caregiver():
 def test_nan_probability_in_plan_raises():
     with pytest.raises(ValueError):
         build_alert_plan("P1", math.nan, 15, {}, True)
+
+
+@pytest.mark.negative
+def test_high_risk_alert_never_has_empty_reasons():
+    alert = build_alert_plan("P1", 0.95, 15, {}, True).caregiver_alert
+    assert alert is not None and len(alert["reasons"]) >= 1
+
+
+@pytest.mark.negative
+def test_thirty_day_skips_and_refill_delay_are_reported():
+    features = {"skip_ratio_30d": 0.5, "refill_delay_days": 6.0}
+    alert = build_alert_plan("P1", 0.9, 15, features, True).caregiver_alert
+    assert alert is not None
+    text = " ".join(alert["reasons"])
+    assert "30 days" in text and "late" in text

@@ -13,8 +13,14 @@ import math
 from datetime import datetime, timedelta
 from typing import Any, Iterable, Mapping
 
-from .features import FEATURE_COLUMNS, LOW_STOCK_DAYS, MAX_STOCK_DAYS
-from .schema import NON_ADHERENT_STATUSES, TAKEN_STATUSES, VALID_STATUSES
+from .schema import (
+    FEATURE_COLUMNS,
+    LOW_STOCK_DAYS,
+    MAX_STOCK_DAYS,
+    NON_ADHERENT_STATUSES,
+    TAKEN_STATUSES,
+    VALID_STATUSES,
+)
 
 
 def _naive(value: Any) -> datetime | None:

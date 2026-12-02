@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import joblib
 import numpy as np
@@ -18,9 +18,10 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from .features import FEATURE_COLUMNS
-from .simulate import CohortConfig
-from .train import make_dataset
+from .schema import FEATURE_COLUMNS
+
+if TYPE_CHECKING:
+    from .simulate import CohortConfig
 
 DEFAULT_MODEL_PATH = Path(os.environ.get("ADHERENCE_MODEL_PATH",
                                          "artifacts/model.joblib"))
@@ -36,7 +37,11 @@ class ModelBundle:
 
 
 def train_model(config: CohortConfig | None = None) -> ModelBundle:
-    config = config or CohortConfig()
+    # Imported here so that serving a saved model never imports pandas.
+    from .simulate import CohortConfig as Config
+    from .train import make_dataset
+
+    config = config or Config()
     X, y = make_dataset(config)
     base = make_pipeline(StandardScaler(),
                          LogisticRegression(max_iter=1000, random_state=config.seed))

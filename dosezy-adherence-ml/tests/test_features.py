@@ -232,3 +232,25 @@ def test_non_numeric_refill_quantity_is_ignored():
     )
     out = run(refills=refills).loc["P1"]
     assert out["refill_delay_days"] == 0.0
+
+
+@pytest.mark.negative
+def test_refill_delay_does_not_mix_patients_sharing_a_medicine_id():
+    meds = pd.DataFrame([["P1", "M1", 1, 10], ["P2", "M1", 2, 10]],
+                        columns=MEDICINE_COLUMNS)
+    refills = pd.DataFrame(
+        [["P1", "M1", pd.Timestamp("2026-09-01"), 30],
+         ["P1", "M1", pd.Timestamp("2026-10-08"), 30],
+         ["P2", "M1", pd.Timestamp("2026-09-20"), 60],
+         ["P2", "M1", pd.Timestamp("2026-10-02"), 60]],
+        columns=REFILL_COLUMNS,
+    )
+    logs = pd.concat([make_logs(), make_logs().assign(patient_id="P2")],
+                     ignore_index=True)
+    together = build_features(logs, meds, refills, AS_OF)
+    p1_alone = build_features(make_logs(), meds[meds.patient_id == "P1"],
+                              refills[refills.patient_id == "P1"], AS_OF)
+    assert together.loc["P1", "refill_delay_days"] == pytest.approx(7.0)
+    assert together.loc["P2", "refill_delay_days"] == pytest.approx(0.0)
+    assert (together.loc["P1", "refill_delay_days"]
+            == p1_alone.loc["P1", "refill_delay_days"])
