@@ -235,4 +235,23 @@ class DosageUnitsTest {
         assertTrue(shapes.contains("SACHET"))
         assertEquals(10, PillShape.values().size)
     }
+
+    @Test
+    fun testSprayDosageWithDropsShape_usesSprayRefillQuantityInsteadOfBottles() {
+        val sprayWithDropsShape = Medicine(
+            medicineId = "med_spray_drops_shape",
+            userId = "user_1",
+            medicationName = "Nasal Spray",
+            dosage = 2.0,
+            dosageUnit = DosageUnit.SPRAY,
+            timesPerDay = 2,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
+            pillShape = PillShape.DROPS
+        )
+        assertEquals(120, sprayWithDropsShape.calculateRefillQuantity(30))
+
+        val eyeDropWithDropsShape = sprayWithDropsShape.copy(dosageUnit = DosageUnit.DROP, pillShape = PillShape.DROPS)
+        assertEquals(2, eyeDropWithDropsShape.calculateRefillQuantity(30))
+    }
 }

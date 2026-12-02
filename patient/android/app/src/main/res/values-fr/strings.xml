@@ -589,6 +589,9 @@ Voulez-vous continuer ?</string>
     <string name="freq_as_needed_notify_eligible">Notifier quand la prochaine dose est autorisée</string>
     <string name="freq_as_needed_interval_none">Aucun</string>
     <string name="freq_as_needed_interval_hours_label">Intervalle minimal (heures)</string>
+    <string name="freq_as_needed_interval_4h">4 h</string>
+    <string name="freq_as_needed_interval_6h">6 h</string>
+    <string name="freq_as_needed_interval_8h">8 h</string>
     <string name="prn_eligible_channel_name">Prochaine dose disponible (au besoin)</string>
     <string name="prn_eligible_channel_desc">Notifications lorsque l\'intervalle minimal pour les médicaments au besoin est écoulé.</string>
     <string name="prn_eligible_notification_title">Prochaine dose disponible</string>
@@ -1037,6 +1040,7 @@ Voulez-vous continuer ?</string>
     <string name="pref_setting_count_single">1 paramètre</string>
     <string name="form_error_interval_hours">Entrez un intervalle valide entre 1 et 24 heures</string>
     <string name="form_error_interval_days">L\'intervalle doit être d\'au moins 1 jour</string>
+    <string name="form_error_interval_weeks">L\'intervalle doit être d\'au moins 1 semaine</string>
     <string name="form_error_cycle_days">Entrez des jours actifs (&gt; 0) et jours de repos (&gt;= 0) valides</string>
     <string name="edit_med_not_found">Médicament introuvable ou supprimé</string>
 

@@ -102,21 +102,20 @@ class NewUserViewModel @Inject constructor(
         viewModelScope.launch {
             _isImporting.value = true
             _loadingMessage.value = restoringMessage
-            val result = withContext(Dispatchers.IO) {
-                backupManager.executeSelectiveRestore(tempDir, decisions)
+            // Guard: Execute multi-profile restore under NonCancellable so committing the first profile cannot abort alarms/prefs/additional profiles if NewUserScreen leaves composition
+            val (result, targetUser) = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                val res = backupManager.executeSelectiveRestore(tempDir, decisions)
+                val target = if (res.success) {
+                    val users = userRepository.getAllUsersList()
+                    // Guard: Prefer newly restored primaryRestoredUserId so CREATE_NEW imports from create_profile activate the imported profile rather than staying on an existing user
+                    res.primaryRestoredUserId?.let { id -> users.find { it.userId == id } }
+                        ?: users.find { it.isCurrentUser }
+                        ?: users.firstOrNull()
+                } else null
+                Pair(res, target)
             }
             _isImporting.value = false
             _loadingMessage.value = null
-
-            val targetUser = if (result.success) {
-                withContext(Dispatchers.IO) {
-                    val users = userRepository.getAllUsersList()
-                    // Guard: Prefer newly restored primaryRestoredUserId so CREATE_NEW imports from create_profile activate the imported profile rather than staying on an existing user
-                    result.primaryRestoredUserId?.let { id -> users.find { it.userId == id } }
-                        ?: users.find { it.isCurrentUser }
-                        ?: users.firstOrNull()
-                }
-            } else null
 
             onComplete(result.success, result.message, targetUser)
         }

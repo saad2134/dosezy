@@ -633,4 +633,48 @@ class DataExporterArchivedAndSanitizationTest {
         assertTrue("Cyclical row must include active=21 and rest=7", csv.contains(",21,7,,true"))
         assertTrue("PRN row must include interval=6 and notify=false", csv.contains(",,,6,false"))
     }
+
+    @Test
+    fun testPharmacyOrder_fractionalDosageInTitle_usesSingularUnitLabel() {
+        val exporter = DataExporter(context, mockk(), mockk(), mockk())
+        val user = User(
+            userId = "u_frac_title",
+            fullName = "Fraction Title User",
+            age = 35,
+            gender = Gender.MALE,
+            contactNumber = ""
+        )
+        val halfSprayMed = Medicine(
+            medicineId = "med_half_spray",
+            userId = user.userId,
+            medicationName = "LowDoseSpray",
+            dosage = 0.5,
+            dosageUnit = DosageUnit.SPRAY,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            pillShape = com.example.dosezy.data.model.PillShape.SPRAY
+        )
+        val twoTabletMed = Medicine(
+            medicineId = "med_two_tab",
+            userId = user.userId,
+            medicationName = "TwoTabMed",
+            dosage = 2.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(9, 0)),
+            pillShape = com.example.dosezy.data.model.PillShape.ROUND
+        )
+
+        val orderText = exporter.generateConsolidatedPharmacyOrderText(
+            profilesWithMedicines = listOf(user to listOf(halfSprayMed, twoTabletMed)),
+            supplyDays = 30,
+            includeDosage = true
+        )
+
+        assertTrue("Expected singular '(0.5 spray)' in title, got:\n$orderText", orderText.contains("(0.5 spray)"))
+        assertFalse("Must not pluralize 0.5 spray as '(0.5 sprays)'", orderText.contains("(0.5 sprays)"))
+        assertTrue("Expected plural '(2 tablets)' in title, got:\n$orderText", orderText.contains("(2 tablets)"))
+    }
 }

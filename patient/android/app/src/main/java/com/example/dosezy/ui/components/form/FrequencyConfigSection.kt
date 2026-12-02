@@ -42,12 +42,43 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.data.model.normalizeArabicDigits
+
+// Guard: Preserve explicit custom PRN interval entry state across empty Backspace edits so clearing a digit never collapses the input field
+internal data class PrnIntervalChipState(
+    val isNone: Boolean,
+    val is4h: Boolean,
+    val is6h: Boolean,
+    val is8h: Boolean,
+    val isCustomPrn: Boolean,
+    val showHoursInput: Boolean
+)
+
+internal fun resolvePrnIntervalChipState(
+    intervalHoursText: String,
+    isCustomMode: Boolean
+): PrnIntervalChipState {
+    val parsed = intervalHoursText.normalizeArabicDigits().toIntOrNull()
+    val isNone = !isCustomMode && (intervalHoursText.isBlank() || parsed == 0)
+    val is4h = !isCustomMode && parsed == 4
+    val is6h = !isCustomMode && parsed == 6
+    val is8h = !isCustomMode && parsed == 8
+    val isCustomPrn = isCustomMode || (!isNone && !is4h && !is6h && !is8h)
+    return PrnIntervalChipState(
+        isNone = isNone,
+        is4h = is4h,
+        is6h = is6h,
+        is8h = is8h,
+        isCustomPrn = isCustomPrn,
+        showHoursInput = isCustomMode || !isNone
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +96,7 @@ fun FrequencyConfigSection(
     selectedDaysOfMonth: List<Int>,
     onDaysOfMonthChange: (List<Int>) -> Unit,
     modifier: Modifier = Modifier,
+    isFrequencyError: Boolean = false,
     isRollingInterval: Boolean = false,
     onRollingIntervalChange: (Boolean) -> Unit = {},
     cycleActiveDaysText: String = "21",
@@ -164,31 +196,41 @@ fun FrequencyConfigSection(
 
             // Guard: Interval preset chips with squircle corners (None, 4h, 6h, 8h, Custom) and Arabic-Indic normalization (#142)
             val currentIntervalInt = asNeededIntervalHoursText.normalizeArabicDigits().toIntOrNull()
-            val isNone = asNeededIntervalHoursText.isBlank() || currentIntervalInt == 0
-            val is4h = currentIntervalInt == 4
-            val is6h = currentIntervalInt == 6
-            val is8h = currentIntervalInt == 8
-            val isCustomPrn = !isNone && !is4h && !is6h && !is8h
+            var isCustomIntervalSelected by remember(selectedFrequency) {
+                mutableStateOf(
+                    currentIntervalInt != null &&
+                        currentIntervalInt > 0 &&
+                        currentIntervalInt !in listOf(4, 6, 8)
+                )
+            }
+            val prnState = resolvePrnIntervalChipState(asNeededIntervalHoursText, isCustomIntervalSelected)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 listOf(
-                    Triple(stringResource(R.string.freq_as_needed_interval_none), isNone) {
+                    Triple(stringResource(R.string.freq_as_needed_interval_none), prnState.isNone) {
+                        isCustomIntervalSelected = false
                         onAsNeededIntervalHoursChange("")
                     },
-                    Triple("4 hrs", is4h) {
+                    Triple(stringResource(R.string.freq_as_needed_interval_4h), prnState.is4h) {
+                        isCustomIntervalSelected = false
                         onAsNeededIntervalHoursChange("4")
                     },
-                    Triple("6 hrs", is6h) {
+                    Triple(stringResource(R.string.freq_as_needed_interval_6h), prnState.is6h) {
+                        isCustomIntervalSelected = false
                         onAsNeededIntervalHoursChange("6")
                     },
-                    Triple("8 hrs", is8h) {
+                    Triple(stringResource(R.string.freq_as_needed_interval_8h), prnState.is8h) {
+                        isCustomIntervalSelected = false
                         onAsNeededIntervalHoursChange("8")
                     },
-                    Triple(stringResource(R.string.freq_cycle_preset_custom), isCustomPrn) {
-                        if (isNone) onAsNeededIntervalHoursChange("3")
+                    Triple(stringResource(R.string.freq_cycle_preset_custom), prnState.isCustomPrn) {
+                        isCustomIntervalSelected = true
+                        if (asNeededIntervalHoursText.isBlank() || currentIntervalInt == 0) {
+                            onAsNeededIntervalHoursChange("3")
+                        }
                     }
                 ).forEach { (label, isSelected, onClick) ->
                     Box(
@@ -207,17 +249,24 @@ fun FrequencyConfigSection(
                             text = label,
                             color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
 
-            if (!isNone) {
+            if (prnState.showHoursInput) {
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(
                     value = asNeededIntervalHoursText,
-                    onValueChange = { if (it.all { c -> c.isDigit() }) onAsNeededIntervalHoursChange(it) },
+                    onValueChange = {
+                        if (it.all { c -> c.isDigit() }) {
+                            isCustomIntervalSelected = true
+                            onAsNeededIntervalHoursChange(it)
+                        }
+                    },
                     label = { Text(stringResource(R.string.freq_as_needed_interval_hours_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(16.dp),
@@ -415,6 +464,7 @@ fun FrequencyConfigSection(
                 value = intervalWeeksText,
                 onValueChange = { if (it.all { c -> c.isDigit() }) onIntervalWeeksChange(it) },
                 label = { Text(stringResource(R.string.custom_recurrence_interval_label)) },
+                isError = isFrequencyError && (intervalWeeksText.normalizeArabicDigits().toIntOrNull() ?: 0) < 1,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),

@@ -129,6 +129,7 @@ fun MedicineTimingsAndDosagesCard(
                 onDaysOfWeekChange = onDaysOfWeekChange,
                 selectedDaysOfMonth = selectedDaysOfMonth,
                 onDaysOfMonthChange = onDaysOfMonthChange,
+                isFrequencyError = isFrequencyError,
                 isRollingInterval = isRollingInterval,
                 onRollingIntervalChange = onRollingIntervalChange,
                 cycleActiveDaysText = cycleActiveDaysText,

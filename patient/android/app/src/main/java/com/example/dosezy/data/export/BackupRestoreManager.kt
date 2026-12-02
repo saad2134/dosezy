@@ -324,6 +324,8 @@ class BackupRestoreManager(
                 exportedAt = exportedAtStr,
                 profiles = summaries
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             e.printStackTrace()
             // Guard: Clean up temporary extraction folder on corrupt or interrupted backup inspection to prevent disk cache leakage
@@ -512,6 +514,9 @@ class BackupRestoreManager(
                             val existingLocalMedsBefore = database.medicineDao().getMedicinesByUserDirect(targetUserId)
                             existingLocalMedsBefore.forEach { med ->
                                 notifManager?.cancel((med.medicineId + "_refill").hashCode())
+                                // Guard: Cancel PRN next-dose eligible alarms and notifications when OVERWRITE wipes local medications
+                                alarmScheduler.cancelPrnEligibleNotification(med.medicineId)
+                                notifManager?.cancel((med.medicineId + "_prn_eligible").hashCode())
                             }
                             // Guard: Dismiss active ADHD intake countdown notification if active countdown references overwritten profile
                             val activeCountdown = com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
@@ -885,6 +890,8 @@ class BackupRestoreManager(
                 message = if (totalProfiles > 0) "Successfully imported $totalProfiles profile(s), $totalMedicines medicine(s), and $totalSchedules schedule entries!" else "No profiles were imported.",
                 primaryRestoredUserId = firstRestoredUserId
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             e.printStackTrace()
             tempDir.deleteRecursively()

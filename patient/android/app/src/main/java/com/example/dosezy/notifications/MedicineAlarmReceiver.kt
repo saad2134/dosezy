@@ -69,7 +69,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                 Log.d(TAG, "Successfully rescheduled alarms for ${allUsers.size} users after boot/timezone/update change")
                 // Guard: Force expired safeguard evaluation on boot/package-replace/time change because AlarmManager alarms may have been wiped
                 IntakeSafeguardManager.initialize(context, forceExpiredExecution = true)
-                com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
+                com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgetsImmediate(context)
             } catch (e: Exception) {
                 Log.e(TAG, "Error rescheduling alarms after boot/timezone change", e)
             }

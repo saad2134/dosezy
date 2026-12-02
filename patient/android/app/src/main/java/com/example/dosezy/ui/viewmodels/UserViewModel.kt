@@ -65,6 +65,14 @@ class UserViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    // Guard: Suppress automatic onboarding redirect in MainActivity while NewUserScreen multi-profile restore is still running
+    private val _isOnboardingRestoreInProgress = MutableStateFlow(false)
+    val isOnboardingRestoreInProgress: StateFlow<Boolean> = _isOnboardingRestoreInProgress.asStateFlow()
+
+    fun setOnboardingRestoreInProgress(inProgress: Boolean) {
+        _isOnboardingRestoreInProgress.value = inProgress
+    }
+
     // Guard: Serialize profile switches, insertions, updates, and deletions so concurrent coroutines never interleave DB/prefs/alarm state
     private val profileMutationMutex = Mutex()
 

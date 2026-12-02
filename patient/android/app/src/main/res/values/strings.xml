@@ -57,6 +57,7 @@
     <string name="form_error_select_days">Please select at least one day</string>
     <string name="form_error_interval_hours">Enter a valid interval between 1 and 24 hours</string>
     <string name="form_error_interval_days">Interval must be at least 1 day</string>
+    <string name="form_error_interval_weeks">Interval must be at least 1 week</string>
     <string name="form_error_cycle_days">Enter valid active days (&gt; 0) and rest days (&gt;= 0)</string>
     <string name="form_error_course_duration">Course duration must be at least 1 day</string>
     <string name="form_error_fix_fields">Please fill in the required fields highlighted above</string>
@@ -628,6 +629,9 @@ Do you want to continue?</string>
     <string name="freq_as_needed_notify_eligible">Notify when next dose is eligible</string>
     <string name="freq_as_needed_interval_none">None</string>
     <string name="freq_as_needed_interval_hours_label">Minimum spacing (hours)</string>
+    <string name="freq_as_needed_interval_4h">4 hrs</string>
+    <string name="freq_as_needed_interval_6h">6 hrs</string>
+    <string name="freq_as_needed_interval_8h">8 hrs</string>
     <string name="prn_eligible_channel_name">Next Dose Available (As Needed)</string>
     <string name="prn_eligible_channel_desc">Notifications when the minimum interval for as-needed medications has elapsed.</string>
     <string name="prn_eligible_notification_title">Next Dose Available</string>

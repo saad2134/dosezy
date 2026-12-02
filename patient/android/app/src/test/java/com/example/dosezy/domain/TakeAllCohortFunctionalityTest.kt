@@ -1230,6 +1230,49 @@ class TakeAllCohortFunctionalityTest {
             com.example.dosezy.notifications.AlarmAudioPlayer.stop()
         }
     }
+
+    @Test
+    fun partialCohortSkip_andTake_cancelMissingIdsAfterSlotSyncWithoutDroppingSiblingNotification() = runBlocking {
+        val med1 = Medicine(
+            medicineId = "med_part_1",
+            userId = testUser.userId,
+            medicationName = "PartialMedOne",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(9, 0))
+        )
+        val med2 = med1.copy(medicineId = "med_part_2", medicationName = "PartialMedTwo")
+        database.medicineDao().insertMedicine(med1)
+        database.medicineDao().insertMedicine(med2)
+
+        val slot = LocalDateTime.now().minusMinutes(5)
+        val e1 = ScheduleEntry("part_e1", testUser.userId, med1.medicineId, slot, status = MedicationStatus.PENDING)
+        val e2 = ScheduleEntry("part_e2", testUser.userId, med2.medicineId, slot, status = MedicationStatus.PENDING)
+        database.scheduleDao().insertScheduleEntries(listOf(e1, e2))
+
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val dummyNotif = androidx.core.app.NotificationCompat.Builder(context, "med_channel")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Active Cohort")
+            .build()
+        val staleId = "non_existent_entry_id"
+        nm.notify(e1.entryId.hashCode(), dummyNotif)
+        nm.notify(staleId.hashCode(), dummyNotif)
+
+        val skipUseCase = SkipCohortUseCase(scheduleRepository, context)
+        skipUseCase.invoke(listOf(e1.entryId, staleId), "Skipped one")
+
+        val shadowNm = org.robolectric.Shadows.shadowOf(nm)
+        assertNull("Missing/unresolvable ID notification must be cancelled after slot sync", shadowNm.getNotification(staleId.hashCode()))
+        assertTrue(
+            "Sibling pending notification must remain active when skipping only part of a slot",
+            shadowNm.allNotifications.isNotEmpty()
+        )
+        assertEquals(MedicationStatus.SKIPPED, database.scheduleDao().getScheduleEntryById(e1.entryId)?.status)
+        assertEquals(MedicationStatus.PENDING, database.scheduleDao().getScheduleEntryById(e2.entryId)?.status)
+    }
 }
 
 

@@ -1,6 +1,7 @@
 package com.example.dosezy.ui.subscreens
 
 import androidx.activity.compose.BackHandler
+import com.example.dosezy.ui.components.popBackStackSafe
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -547,7 +548,7 @@ fun ManageProfileScreen(navController: NavController) {
                         currentUser?.let { user ->
                             if (users.size > 1) {
                                 userViewModel.deleteUser(user)
-                                navController.popBackStack()
+                                navController.popBackStackSafe()
                             } else {
                                 android.widget.Toast.makeText(context, cannotDeleteMsg, android.widget.Toast.LENGTH_SHORT).show()
                             }

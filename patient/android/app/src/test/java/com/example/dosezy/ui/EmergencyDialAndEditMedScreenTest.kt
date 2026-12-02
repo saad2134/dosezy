@@ -22,6 +22,7 @@ import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.normalizeArabicDigits
 import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.ui.components.deleteOldImage
+import com.example.dosezy.ui.components.popBackStackSafe
 import com.example.dosezy.ui.subscreens.DEFAULT_OFFLINE_FAQS
 import com.example.dosezy.ui.subscreens.FaqCategory
 import com.example.dosezy.ui.subscreens.FaqItem
@@ -1166,6 +1167,34 @@ class EmergencyDialAndEditMedScreenTest {
             val dialIntent = com.example.dosezy.ui.subscreens.createDialIntent(phone)
             assertEquals("tel:", dialIntent.data.toString())
         }
+    }
+
+    @Test
+    fun popBackStackSafe_ignoresRapidSecondTapWhenLifecycleNotResumed() {
+        val navController = io.mockk.mockk<androidx.navigation.NavController>(relaxed = true)
+        val backEntry = io.mockk.mockk<androidx.navigation.NavBackStackEntry>()
+        val prevEntry = io.mockk.mockk<androidx.navigation.NavBackStackEntry>()
+        val lifecycle = io.mockk.mockk<androidx.lifecycle.Lifecycle>()
+        io.mockk.every { navController.currentBackStackEntry } returns backEntry
+        io.mockk.every { navController.previousBackStackEntry } returns prevEntry
+        io.mockk.every { backEntry.lifecycle } returns lifecycle
+
+        // Mid-transition state (STARTED): second rapid tap must be ignored
+        io.mockk.every { lifecycle.currentState } returns androidx.lifecycle.Lifecycle.State.STARTED
+        navController.popBackStackSafe()
+        io.mockk.verify(exactly = 0) { navController.popBackStack() }
+
+        // No previous back stack entry while RESUMED: must not pop root Home destination
+        io.mockk.every { lifecycle.currentState } returns androidx.lifecycle.Lifecycle.State.RESUMED
+        io.mockk.every { navController.previousBackStackEntry } returns null
+        navController.popBackStackSafe()
+        io.mockk.verify(exactly = 0) { navController.popBackStack() }
+
+        // RESUMED state with previous entry: normal single tap pops cleanly
+        io.mockk.every { navController.previousBackStackEntry } returns prevEntry
+        io.mockk.every { navController.popBackStack() } returns true
+        navController.popBackStackSafe()
+        io.mockk.verify(exactly = 1) { navController.popBackStack() }
     }
 }
 

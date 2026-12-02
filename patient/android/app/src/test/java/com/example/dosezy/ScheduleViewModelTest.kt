@@ -546,5 +546,42 @@ class ScheduleViewModelTest {
         user2Flow.emit(emptyList())
         assertEquals("user_2", viewModel.loadedTodayUserId.value)
     }
+
+    @Test
+    fun observeTodaySchedule_cancellationException_doesNotPolluteLoadedTodayUserId() = runTest {
+        val user1 = testUser.copy(userId = "user_c1", isCurrentUser = true)
+        val user2 = testUser.copy(userId = "user_c2", isCurrentUser = false)
+        val user3 = testUser.copy(userId = "user_c3", isCurrentUser = false)
+        val usersFlow = MutableStateFlow(listOf(user1, user2, user3))
+        every { userRepository.getAllUsers() } returns usersFlow
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_c1", any()) } returns flowOf(emptyList())
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_c2", any()) } returns kotlinx.coroutines.flow.flow {
+            kotlinx.coroutines.delay(5_000L)
+            emit(emptyList())
+        }
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_c3", any()) } returns flowOf(emptyList())
+
+        val viewModel = ScheduleViewModel(scheduleRepository, userRepository, context)
+        assertEquals("user_c1", viewModel.loadedTodayUserId.value)
+
+        // Rapidly switch c1 -> c2 (cancels mid-delay with CancellationException) -> c3
+        usersFlow.value = listOf(user1.copy(isCurrentUser = false), user2.copy(isCurrentUser = true), user3)
+        usersFlow.value = listOf(user1.copy(isCurrentUser = false), user2.copy(isCurrentUser = false), user3.copy(isCurrentUser = true))
+
+        assertEquals("user_c3", viewModel.loadedTodayUserId.value)
+        assertFalse(viewModel.isRefreshing.value)
+    }
+
+    @Test
+    fun logAsNeededDose_rejectsCrossProfileMedicine() = runTest {
+        val viewModel = ScheduleViewModel(scheduleRepository, userRepository, context)
+        val foreignMed = testMedicine.copy(medicineId = "med_foreign", userId = "user_other_profile")
+
+        viewModel.logAsNeededDose(foreignMed)
+
+        coVerify(exactly = 0) {
+            scheduleRepository.logAsNeededDose(any(), any(), any(), any())
+        }
+    }
 }
 

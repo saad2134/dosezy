@@ -152,16 +152,18 @@ fun HomeScreen(
     // Guard: Key collapsedSlots by active userId to prevent cross-profile collapse contamination from concealing doses on profile switch (#BUG-COLLAPSED-SLOTS-PROFILE)
     var collapsedSlots by remember(currentUser?.userId) { mutableStateOf<Set<String>>(emptySet()) }
     val isRollupEnabled = currentUser?.slotRollupEnabled == true
-    var isPrnExpanded by remember { mutableStateOf(false) }
-    var medToLogConfirm by remember { mutableStateOf<Medicine?>(null) }
-    var skippingEntryId by remember { mutableStateOf<String?>(null) }
-    var manualRecordEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var undoConfirmTarget by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var notePromptEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var noteEditEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var markAllConfirmSlot by remember { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
-    var markAllRecordTimeSlot by remember { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
-    var markAllNotePromptSlot by remember { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
+    // Guard: Key dialog states and PRN section on active userId so profile switches never leak another patient's open dialog or log cross-profile PRN entries
+    val activeUserIdKey = currentUser?.userId
+    var isPrnExpanded by remember(activeUserIdKey) { mutableStateOf(false) }
+    var medToLogConfirm by remember(activeUserIdKey) { mutableStateOf<Medicine?>(null) }
+    var skippingEntryId by remember(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var manualRecordEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var undoConfirmTarget by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var notePromptEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var noteEditEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var markAllConfirmSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
+    var markAllRecordTimeSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
+    var markAllNotePromptSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val reviewPrompter = remember(context) { ReviewPrompterImpl(context) }

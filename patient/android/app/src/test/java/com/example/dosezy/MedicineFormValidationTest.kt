@@ -674,4 +674,32 @@ class MedicineFormValidationTest {
         // Arabic digits normalized on PRN chip comparison
         assertEquals(6, "٦".normalizeArabicDigits().toIntOrNull())
     }
+
+    @Test
+    fun prnIntervalChipState_backspaceToBlankPreservesCustomModeWithoutCollapsing() {
+        val initialCustom = com.example.dosezy.ui.components.form.resolvePrnIntervalChipState(
+            intervalHoursText = "3",
+            isCustomMode = true
+        )
+        assertTrue(initialCustom.isCustomPrn)
+        assertFalse(initialCustom.isNone)
+        assertTrue(initialCustom.showHoursInput)
+
+        // Backspace to empty string while custom interval entry is active must stay open
+        val afterBackspace = com.example.dosezy.ui.components.form.resolvePrnIntervalChipState(
+            intervalHoursText = "",
+            isCustomMode = true
+        )
+        assertTrue("Custom chip must remain selected when clearing text", afterBackspace.isCustomPrn)
+        assertFalse("None chip must not hijack active custom entry on backspace", afterBackspace.isNone)
+        assertTrue("PRN hours TextField must stay visible during backspace edit", afterBackspace.showHoursInput)
+
+        // Explicit None tap (isCustomMode = false, blank text) collapses input
+        val explicitNone = com.example.dosezy.ui.components.form.resolvePrnIntervalChipState(
+            intervalHoursText = "",
+            isCustomMode = false
+        )
+        assertTrue(explicitNone.isNone)
+        assertFalse(explicitNone.showHoursInput)
+    }
 }

@@ -120,9 +120,9 @@ class SnoozeCohortUseCase @Inject constructor(
                 userId = resolvedUser?.userId
             )
         }
-        // Guard: Refresh app widgets to reflect updated snooze status immediately
+        // Guard: Refresh app widgets synchronously within suspending call so goAsync() receivers flush updates before process sleep
         try {
-            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
+            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgetsImmediate(context)
         } catch (_: Exception) {}
         Log.d(TAG, "Scheduled snooze for ${entryIds.size} medicines (explicit: $explicitSnoozeMinutes)")
     }

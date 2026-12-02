@@ -1842,5 +1842,89 @@ class DatabaseRestoreTransactionAndMigrationTest {
         tempDir.deleteRecursively()
         Unit
     }
+
+    @Test
+    fun selectiveRestore_overwrite_cancelsPrnNextDoseEligibleNotificationAndAlarm() = runBlocking {
+        val localUser = User(
+            userId = "user_prn_wipe",
+            fullName = "PRN Wipe User",
+            age = 35,
+            gender = Gender.FEMALE,
+            contactNumber = "+3000",
+            isCurrentUser = true
+        )
+        val prnMedId = "med_local_prn_to_wipe"
+        val prnMed = Medicine(
+            medicineId = prnMedId,
+            userId = localUser.userId,
+            medicationName = "LocalPrnMed",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 0,
+            frequency = Frequency(FrequencyPattern.AS_NEEDED, asNeededIntervalHours = 4, asNeededNotifyEligible = true),
+            scheduledTimes = emptyList()
+        )
+        db.userDao().insertUser(localUser)
+        db.medicineDao().insertMedicine(prnMed)
+
+        val scheduler = com.example.dosezy.notifications.AlarmScheduler(context)
+        scheduler.schedulePrnEligibleNotification(
+            medicineId = prnMedId,
+            medicineName = prnMed.medicationName,
+            triggerEpochMillis = System.currentTimeMillis() + 3_600_000L,
+            intervalHours = 4,
+            userId = localUser.userId
+        )
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val dummyNotif = androidx.core.app.NotificationCompat.Builder(context, "med_channel")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("PRN Eligible")
+            .build()
+        nm.notify((prnMedId + "_prn_eligible").hashCode(), dummyNotif)
+
+        val tempDir = File(context.cacheDir, "test_overwrite_prn_cancel_${System.currentTimeMillis()}")
+        val profileFolder = File(tempDir, "profiles/${localUser.userId}").apply { mkdirs() }
+        File(profileFolder, "profile.json").writeText(testGson.toJson(localUser))
+        File(profileFolder, "medicines.json").writeText("[]")
+        File(profileFolder, "schedules.json").writeText("[]")
+
+        val decision = ProfileImportDecision(
+            summary = ImportableProfileSummary(
+                originalUserId = localUser.userId,
+                name = localUser.fullName,
+                age = localUser.age,
+                gender = "FEMALE",
+                medicineCount = 0,
+                scheduleCount = 0,
+                avatarTempPath = null,
+                isConflict = true,
+                existingLocalUserId = localUser.userId,
+                profileFolder = profileFolder
+            ),
+            isSelected = true,
+            conflictStrategy = ConflictStrategy.OVERWRITE
+        )
+
+        val result = backupManager.executeSelectiveRestore(tempDir, listOf(decision))
+        assertTrue(result.success)
+
+        val shadowNm = org.robolectric.Shadows.shadowOf(nm)
+        assertNull(
+            "OVERWRITE restore must cancel stale _prn_eligible notification for wiped local medicine",
+            shadowNm.getNotification((prnMedId + "_prn_eligible").hashCode())
+        )
+        val prnPendingIntent = android.app.PendingIntent.getBroadcast(
+            context,
+            (prnMedId + "_prn_eligible").hashCode(),
+            android.content.Intent(context, com.example.dosezy.notifications.MedicineAlarmReceiver::class.java).apply {
+                action = com.example.dosezy.notifications.MedicineAlarmReceiver.ACTION_PRN_ELIGIBLE_ALERT
+                putExtra(com.example.dosezy.notifications.MedicineAlarmReceiver.EXTRA_PRN_MEDICINE_ID, prnMedId)
+            },
+            android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        assertNull("OVERWRITE restore must cancel PRN eligible alarm PendingIntent", prnPendingIntent)
+        tempDir.deleteRecursively()
+        Unit
+    }
 }
 

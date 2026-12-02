@@ -140,7 +140,7 @@ object DosageFormatUtils {
      * Resolves the appropriate localized display unit for pharmacy refill order quantities (#129).
      */
     fun formatOrderUnit(context: Context, unit: DosageUnit, shape: PillShape, quantity: Int = 1): String {
-        val isBottle = unit == DosageUnit.DROP || (unit != DosageUnit.SPRAY && shape == PillShape.DROPS)
+        val isBottle = isBottleOrderContainer(unit, shape)
         return if (isBottle) {
             if (quantity > 1) context.getString(R.string.unit_bottles) else context.getString(R.string.unit_bottle)
         } else when (unit) {
@@ -149,6 +149,22 @@ object DosageFormatUtils {
             }
             else -> unit.getLocalizedName(context, isPlural = quantity > 1)
         }
+    }
+
+    // Guard: Keep SPRAY distinct from DROPS even when PillShape.DROPS is set so spray rows display "spray(s)" rather than "bottle(s)"
+    fun isBottleOrderContainer(unit: DosageUnit, shape: PillShape): Boolean =
+        unit == DosageUnit.DROP || (unit != DosageUnit.SPRAY && shape == PillShape.DROPS)
+
+    fun isSprayOrderContainer(unit: DosageUnit, shape: PillShape): Boolean =
+        unit == DosageUnit.SPRAY || (unit != DosageUnit.DROP && shape == PillShape.SPRAY)
+
+    @Composable
+    fun formatPharmacyRowContainerSuffix(unit: DosageUnit, shape: PillShape, quantity: Int): String = when {
+        isBottleOrderContainer(unit, shape) ->
+            if (quantity > 1) " ${stringResource(R.string.unit_bottles)}" else " ${stringResource(R.string.unit_bottle)}"
+        isSprayOrderContainer(unit, shape) ->
+            if (quantity > 1) " ${stringResource(R.string.unit_sprays)}" else " ${stringResource(R.string.unit_spray)}"
+        else -> ""
     }
 
     /**

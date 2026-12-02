@@ -107,6 +107,22 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        // Guard: Suspend helper for goAsync() broadcast receivers and countdown workers so widget IPC finishes before background freezing
+        suspend fun updateAppWidgetsImmediate(context: Context) {
+            val appContext = context.applicationContext
+            synchronized(this) {
+                debounceJob?.cancel()
+                debounceJob = null
+            }
+            try {
+                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    performUpdateAllWidgets(appContext)
+                }
+            } catch (_: Exception) {
+                updateAppWidgets(appContext)
+            }
+        }
+
         // Guard: Suspend helper for UI configure activity to update widget on Dispatchers.IO without blocking the main thread
         suspend fun updateWidgetImmediate(context: Context, appWidgetId: Int) {
             if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return

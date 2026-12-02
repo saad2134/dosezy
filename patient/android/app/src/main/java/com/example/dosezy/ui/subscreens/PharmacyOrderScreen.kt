@@ -700,14 +700,12 @@ fun PharmacyOrderScreen(
                             @Composable
                             fun MedicineItemRow(med: Medicine) {
                                 val isChecked = med.medicineId in selectedMedicineIds
-                                val isBottle = med.dosageUnit == com.example.dosezy.data.model.DosageUnit.DROP ||
-                                        med.dosageUnit == com.example.dosezy.data.model.DosageUnit.SPRAY ||
-                                        med.pillShape == com.example.dosezy.data.model.PillShape.DROPS ||
-                                        med.pillShape == com.example.dosezy.data.model.PillShape.SPRAY
                                 val currentQty = customQuantities[med.medicineId] ?: calculateDefaultQty(med, supplyDays)
-                                val unitSuffix = if (isBottle) {
-                                    if (currentQty > 1) " ${stringResource(R.string.unit_bottles)}" else " ${stringResource(R.string.unit_bottle)}"
-                                } else ""
+                                val unitSuffix = com.example.dosezy.utils.DosageFormatUtils.formatPharmacyRowContainerSuffix(
+                                    med.dosageUnit,
+                                    med.pillShape,
+                                    currentQty
+                                )
 
                                 Row(
                                     modifier = Modifier
@@ -760,8 +758,9 @@ fun PharmacyOrderScreen(
                                             )
                                             if (includeDosageInOrder && med.dosage > 0) {
                                                 val dStr = if (med.dosage % 1.0 == 0.0) "${med.dosage.toInt()}" else "${med.dosage}"
+                                                // Guard: Pluralize dosage unit only strictly above 1.0 (e.g. "0.5 spray") to match export formatting
                                                 Text(
-                                                    text = " ($dStr ${med.dosageUnit.getLocalizedName(isPlural = med.dosage != 1.0)})",
+                                                    text = " ($dStr ${med.dosageUnit.getLocalizedName(isPlural = med.dosage > 1.0)})",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     maxLines = 1,

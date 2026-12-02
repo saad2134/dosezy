@@ -63,6 +63,7 @@ import com.example.dosezy.ui.components.MedicineReminderStyleCard
 import com.example.dosezy.ui.components.MedicineStockInventoryCard
 import com.example.dosezy.ui.components.MedicineTimingsAndDosagesCard
 import com.example.dosezy.ui.components.TopBar
+import com.example.dosezy.ui.components.popBackStackSafe
 import com.example.dosezy.ui.components.validateMedicineForm
 import com.example.dosezy.ui.viewmodels.MedicineViewModel
 import com.example.dosezy.ui.viewmodels.UserViewModel
@@ -228,6 +229,12 @@ fun AddMedScreen(
         when (selectedFrequency) {
             FrequencyPattern.EVERY_X_HOURS -> stringResource(R.string.form_error_interval_hours)
             FrequencyPattern.EVERY_X_DAYS -> stringResource(R.string.form_error_interval_days)
+            // Guard: Distinguish empty days vs invalid week interval (< 1) in CUSTOM mode so user receives actionable guidance
+            FrequencyPattern.CUSTOM -> if (selectedDaysOfWeek.isEmpty()) {
+                stringResource(R.string.form_error_select_days)
+            } else {
+                stringResource(R.string.form_error_interval_weeks)
+            }
             FrequencyPattern.CYCLICAL -> stringResource(R.string.form_error_cycle_days)
             else -> stringResource(R.string.form_error_select_days)
         }
@@ -250,7 +257,8 @@ fun AddMedScreen(
                     if (currentStep > 1) {
                         currentStep -= 1
                     } else {
-                        navController.popBackStack()
+                        // Guard: Ignore rapid double-taps after navigation leaves RESUMED so wizard back button cannot pop Home
+                        navController.popBackStackSafe()
                     }
                 }
             )

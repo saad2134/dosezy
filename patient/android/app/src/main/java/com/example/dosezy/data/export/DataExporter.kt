@@ -589,7 +589,8 @@ class DataExporter(
                 val dosageDisplay = if (med.dosage > 0) {
                     com.example.dosezy.utils.DosageFormatUtils.formatDosageAmount(med.dosage, med.dosageUnit)
                 } else ""
-                val strengthUnitStr = med.dosageUnit.getLocalizedName(context)
+                // Guard: Singularize fractional dosages (<= 1.0) in pharmacy order exports (e.g. "0.5 spray")
+                val strengthUnitStr = med.dosageUnit.getLocalizedName(context, isPlural = med.dosage > 1.0)
 
                 // Guard: Format order unit via DosageFormatUtils to accurately show countable units instead of chemical strengths (#129)
                 val orderUnitStr = com.example.dosezy.utils.DosageFormatUtils.formatOrderUnit(

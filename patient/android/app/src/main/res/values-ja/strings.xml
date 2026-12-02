@@ -589,6 +589,9 @@
     <string name="freq_as_needed_notify_eligible">次回服用可能になったら通知する</string>
     <string name="freq_as_needed_interval_none">間隔なし</string>
     <string name="freq_as_needed_interval_hours_label">最小間隔（時間）</string>
+    <string name="freq_as_needed_interval_4h">4時間</string>
+    <string name="freq_as_needed_interval_6h">6時間</string>
+    <string name="freq_as_needed_interval_8h">8時間</string>
     <string name="prn_eligible_channel_name">次回服用可能（頓服・必要時）</string>
     <string name="prn_eligible_channel_desc">頓服薬の最小服用間隔が経過した際の通知です。</string>
     <string name="prn_eligible_notification_title">次回の服用が可能です</string>
@@ -1037,6 +1040,7 @@
     <string name="pref_setting_count_single">1個の設定</string>
     <string name="form_error_interval_hours">1〜24時間の有効な間隔を入力してください</string>
     <string name="form_error_interval_days">間隔は1日以上である必要があります</string>
+    <string name="form_error_interval_weeks">間隔は1週間以上である必要があります</string>
     <string name="form_error_cycle_days">有効な服用日数 (&gt; 0) と休薬日数 (&gt;= 0) を入力してください</string>
     <string name="edit_med_not_found">お薬が見つからないか削除されました</string>
 

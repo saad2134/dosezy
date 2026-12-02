@@ -89,6 +89,8 @@ class ScheduleViewModel @Inject constructor(
                     _loadedTodayUserId.value = userId
                     _isTodayLoading.value = false
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error observing today schedule", e)
                 _loadedTodayUserId.value = userId
@@ -192,6 +194,8 @@ class ScheduleViewModel @Inject constructor(
                         Log.d(TAG, "Successfully loaded ${entries.size} user schedule entries for month-wide indicators")
                         _scheduleEntries.value = entries
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Error loading user schedule", e)
                 }
@@ -206,6 +210,8 @@ class ScheduleViewModel @Inject constructor(
                     _scheduleWithMedicine.value = scheduleWithMedicine
                     _isRefreshing.value = false
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error loading schedule with medicine", e)
                 _isRefreshing.value = false
@@ -443,6 +449,8 @@ class ScheduleViewModel @Inject constructor(
                 // Guard: Invalidate cached calendar user ID so month-wide calendar indicators re-query and reflect logged PRN doses
                 currentCalendarUserId = null
                 _currentUserId.value?.let { userId ->
+                    // Guard: Reject cross-profile PRN logging if medicine belongs to a different user after profile switch
+                    if (medicine.userId.isNotBlank() && medicine.userId != userId) return@launch
                     scheduleRepository.logAsNeededDose(medicine, userId, LocalDateTime.now(), context)
                     loadScheduleForDate(userId, _selectedDate.value)
                 }

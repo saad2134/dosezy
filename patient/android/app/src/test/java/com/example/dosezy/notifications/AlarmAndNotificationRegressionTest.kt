@@ -1896,6 +1896,56 @@ class AlarmAndNotificationRegressionTest {
             db.close()
         }
     }
+
+    @Test
+    fun alarmActivity_resolveAlarmDarkTheme_prioritizesUserProfileThemeOverAppPrefs() {
+        assertFalse(
+            "User Theme.LIGHT must override app_prefs='dark' and system dark mode",
+            AlarmActivity.resolveAlarmDarkTheme(userTheme = Theme.LIGHT, spTheme = "dark", systemIsDark = true)
+        )
+        assertTrue(
+            "User Theme.DARK must override app_prefs='light' and system light mode",
+            AlarmActivity.resolveAlarmDarkTheme(userTheme = Theme.DARK, spTheme = "light", systemIsDark = false)
+        )
+        assertTrue(
+            "Null user profile must fall back to app_prefs='dark'",
+            AlarmActivity.resolveAlarmDarkTheme(userTheme = null, spTheme = "dark", systemIsDark = false)
+        )
+        assertTrue(
+            "Theme.SYSTEM must follow systemIsDark",
+            AlarmActivity.resolveAlarmDarkTheme(userTheme = Theme.SYSTEM, spTheme = "light", systemIsDark = true)
+        )
+    }
+
+    @Test
+    @Config(sdk = [25])
+    fun alarmActivity_resetLegacyUnlockState_preventsStaleUnlockActionFromFiringAfterNewIntent() {
+        val controller = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java)
+        val activity = controller.get()
+
+        var staleActionExecuted = false
+        val pendingField = AlarmActivity::class.java.getDeclaredField("pendingUnlockAction").apply { isAccessible = true }
+        val awaitingField = AlarmActivity::class.java.getDeclaredField("awaitingLegacyUnlock").apply { isAccessible = true }
+        val focusLostField = AlarmActivity::class.java.getDeclaredField("legacyUnlockFocusLost").apply { isAccessible = true }
+        val resetCounterField = AlarmActivity::class.java.getDeclaredField("unlockResetCounterState").apply { isAccessible = true }
+        val checkMethod = AlarmActivity::class.java.getDeclaredMethod("checkKeyguardState").apply { isAccessible = true }
+
+        @Suppress("UNCHECKED_CAST")
+        val counterState = resetCounterField.get(activity) as androidx.compose.runtime.MutableState<Int>
+        val initialCounter = counterState.value
+
+        pendingField.set(activity, { staleActionExecuted = true })
+        awaitingField.setBoolean(activity, true)
+        focusLostField.setBoolean(activity, true)
+
+        activity.resetLegacyUnlockState()
+        checkMethod.invoke(activity)
+
+        assertFalse("Stale pendingUnlockAction from previous alarm must not execute on keyguard unlock", staleActionExecuted)
+        assertFalse(awaitingField.getBoolean(activity))
+        assertFalse(focusLostField.getBoolean(activity))
+        assertEquals(initialCounter + 1, counterState.value)
+    }
 }
 
 

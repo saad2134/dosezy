@@ -1,5 +1,6 @@
 package com.example.dosezy.ui.components
 
+import com.example.dosezy.data.model.getLocalizedName
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -178,8 +179,12 @@ fun ProfileImportDialog(
                                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                             color = textPrimary
                                         )
+                                        val localizedGender = com.example.dosezy.data.model.Gender.values()
+                                            .firstOrNull { it.name == profile.gender }
+                                            ?.getLocalizedName()
+                                            ?: androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.gender_other)
                                         Text(
-                                            text = "${androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.years_format, profile.age)} • ${profile.gender} • ${profile.medicineCount} ${androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.nav_medicines)}",
+                                            text = "${androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.years_format, profile.age)} • $localizedGender • ${profile.medicineCount} ${androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.nav_medicines)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             maxLines = 1,
                                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,

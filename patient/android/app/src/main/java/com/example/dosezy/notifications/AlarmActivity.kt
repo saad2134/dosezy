@@ -47,6 +47,24 @@ class AlarmActivity : ComponentActivity() {
     companion object {
         private var activeInstance: WeakReference<AlarmActivity>? = null
 
+        // Guard: Prioritize recipient user's persisted profile theme over app_prefs so multi-profile alarms honor profile dark/light mode
+        internal fun resolveAlarmDarkTheme(
+            userTheme: Theme?,
+            spTheme: String?,
+            systemIsDark: Boolean
+        ): Boolean {
+            val effectiveTheme = userTheme ?: when (spTheme) {
+                "dark" -> Theme.DARK
+                "light" -> Theme.LIGHT
+                else -> Theme.SYSTEM
+            }
+            return when (effectiveTheme) {
+                Theme.DARK -> true
+                Theme.LIGHT -> false
+                Theme.SYSTEM -> systemIsDark
+            }
+        }
+
         fun stopActiveAlarm() {
             try {
                 AlarmAudioPlayer.stop()
@@ -79,6 +97,14 @@ class AlarmActivity : ComponentActivity() {
     private var awaitingLegacyUnlock: Boolean = false
     private var legacyUnlockFocusLost: Boolean = false
 
+    internal fun resetLegacyUnlockState() {
+        // Guard: Clear deferred API 24-25 unlock callback from prior alarm before checkKeyguardState() runs (#BUG-NEWINTENT-LEGACY-UNLOCK)
+        pendingUnlockAction = null
+        awaitingLegacyUnlock = false
+        legacyUnlockFocusLost = false
+        unlockResetCounterState.value += 1
+    }
+
     private fun checkKeyguardState() {
         val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         val locked = keyguardManager?.isKeyguardLocked == true
@@ -97,10 +123,7 @@ class AlarmActivity : ComponentActivity() {
     }
 
     private fun cancelLegacyUnlockPrompt() {
-        pendingUnlockAction = null
-        awaitingLegacyUnlock = false
-        legacyUnlockFocusLost = false
-        unlockResetCounterState.value += 1
+        resetLegacyUnlockState()
         setupWindowFlags()
     }
 
@@ -165,6 +188,8 @@ class AlarmActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // Guard: Reset stale API 24-25 pending unlock state before checkKeyguardState() evaluates lock status (#BUG-NEWINTENT-LEGACY-UNLOCK)
+        resetLegacyUnlockState()
         checkKeyguardState()
         setupWindowFlags()
 
@@ -273,15 +298,11 @@ class AlarmActivity : ComponentActivity() {
             val unlockResetCounter by unlockResetCounterState
 
             val systemIsDark = isSystemInDarkTheme()
-            val isDark = when (spTheme) {
-                "dark" -> true
-                "light" -> false
-                else -> when (user?.theme) {
-                    Theme.DARK -> true
-                    Theme.LIGHT -> false
-                    else -> systemIsDark
-                }
-            }
+            val isDark = resolveAlarmDarkTheme(
+                userTheme = user?.theme,
+                spTheme = spTheme,
+                systemIsDark = systemIsDark
+            )
 
             val currentLang = user?.language ?: LocaleHelper.getSavedLanguage(context)
             val currentLocale = LocaleHelper.getLocale(currentLang, context)
@@ -323,26 +344,41 @@ class AlarmActivity : ComponentActivity() {
                 finish()
             }
 
+            val submitLock = remember(currentEntryIds, unlockResetCounter) { java.util.concurrent.atomic.AtomicBoolean(false) }
+            val unlockPendingLock = remember(currentEntryIds, unlockResetCounter) { java.util.concurrent.atomic.AtomicBoolean(false) }
+            var isActionSubmitting by remember(currentEntryIds, unlockResetCounter) { mutableStateOf(false) }
+
             val executeTakeAction: () -> Unit = {
-                // Guard: Silence alarm audio immediately upon take confirmation and resolve IntakeSafeguard via ViewModel so rapid taps before loadCohort cannot bypass ADHD safeguard (#BUG-ALARM-SCREAMING-LOCKSCREEN)
-                stopAlarm()
-                val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
-                alarmViewModel.confirmTakeWithSafeguardOrComplete(
-                    entryIds = allTargetIds,
-                    fallbackMedName = currentMedName,
-                    scheduledTime = currentSchedTime,
-                    isIntakeReAlert = currentIsIntakeReAlert,
-                    onComplete = dismissAction
-                )
+                // Guard: Enforce single terminal action submission per alarm cohort so double-taps/Back cannot race (#BUG-ALARM-DOUBLE-SUBMIT)
+                if (submitLock.compareAndSet(false, true)) {
+                    isActionSubmitting = true
+                    // Guard: Silence alarm audio immediately upon take confirmation and resolve IntakeSafeguard via ViewModel so rapid taps before loadCohort cannot bypass ADHD safeguard (#BUG-ALARM-SCREAMING-LOCKSCREEN)
+                    stopAlarm()
+                    val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
+                    alarmViewModel.confirmTakeWithSafeguardOrComplete(
+                        entryIds = allTargetIds,
+                        fallbackMedName = currentMedName,
+                        scheduledTime = currentSchedTime,
+                        isIntakeReAlert = currentIsIntakeReAlert,
+                        onComplete = dismissAction
+                    )
+                }
             }
 
             val handleTakeAction: () -> Unit = {
-                if (isDetailsMasked) {
-                    // Guard: Silence alarm audio immediately when user initiates take on locked screen, then prompt for biometric/PIN unlock and execute intake on success (#BUG-ALARM-SCREAMING-LOCKSCREEN)
-                    stopAlarm()
-                    requestDeviceUnlock(onSuccess = executeTakeAction)
-                } else {
-                    executeTakeAction()
+                if (!submitLock.get()) {
+                    if (isDetailsMasked) {
+                        // Guard: Silence alarm audio immediately when user initiates take on locked screen, then prompt for biometric/PIN unlock and execute intake on success (#BUG-ALARM-SCREAMING-LOCKSCREEN)
+                        if (unlockPendingLock.compareAndSet(false, true)) {
+                            stopAlarm()
+                            requestDeviceUnlock(onSuccess = {
+                                unlockPendingLock.set(false)
+                                executeTakeAction()
+                            })
+                        }
+                    } else {
+                        executeTakeAction()
+                    }
                 }
             }
 
@@ -363,29 +399,40 @@ class AlarmActivity : ComponentActivity() {
                         isDetailsMasked = isDetailsMasked,
                         isIntakeReAlert = currentIsIntakeReAlert,
                         slideResetTrigger = unlockResetCounter,
+                        actionsEnabled = !isActionSubmitting,
                         onUnlockRequest = { callback -> requestDeviceUnlock(callback) },
                         onTakeAction = handleTakeAction,
                         // Guard: Support dynamic snooze duration chosen directly on alarm screen (#103)
                         onSnoozeAction = { minutes ->
-                            try {
-                                // Guard: Use localizedContext so snooze confirmation toast renders in the active alarm recipient's language (#BUG-ALARM-SNOOZE-TOAST-LOCALE)
-                                Toast.makeText(
-                                    context,
-                                    localizedContext.getString(R.string.alarm_snoozed_toast, minutes),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            } catch (_: Exception) {}
-                            // Guard: Scope snooze cohort strictly to active user's medicines list to prevent multi-profile contamination (#BUG-ALARM-ISOLATE)
-                            val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
-                            alarmViewModel.snoozeCohort(allTargetIds, minutes, currentMedName) {
-                                dismissAction()
+                            if (submitLock.compareAndSet(false, true)) {
+                                isActionSubmitting = true
+                                // Guard: Stop alarm audio immediately on snooze to prevent sound continuing during IO write
+                                stopAlarm()
+                                try {
+                                    // Guard: Use localizedContext so snooze confirmation toast renders in the active alarm recipient's language (#BUG-ALARM-SNOOZE-TOAST-LOCALE)
+                                    Toast.makeText(
+                                        context,
+                                        localizedContext.getString(R.string.alarm_snoozed_toast, minutes),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                } catch (_: Exception) {}
+                                // Guard: Scope snooze cohort strictly to active user's medicines list to prevent multi-profile contamination (#BUG-ALARM-ISOLATE)
+                                val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
+                                alarmViewModel.snoozeCohort(allTargetIds, minutes, currentMedName) {
+                                    dismissAction()
+                                }
                             }
                         },
                         onSkipAction = { reason ->
-                            // Guard: Scope skip cohort strictly to active user's medicines list to prevent multi-profile contamination (#BUG-ALARM-ISOLATE)
-                            val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
-                            alarmViewModel.skipCohort(allTargetIds, reason) {
-                                dismissAction()
+                            if (submitLock.compareAndSet(false, true)) {
+                                isActionSubmitting = true
+                                // Guard: Stop alarm audio immediately on skip to prevent sound continuing during IO write
+                                stopAlarm()
+                                // Guard: Scope skip cohort strictly to active user's medicines list to prevent multi-profile contamination (#BUG-ALARM-ISOLATE)
+                                val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
+                                alarmViewModel.skipCohort(allTargetIds, reason) {
+                                    dismissAction()
+                                }
                             }
                         }
                     )

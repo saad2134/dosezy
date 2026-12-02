@@ -258,12 +258,14 @@ fun NewUserScreen(
                     onConfirmImport = { decisions ->
                         val tempDir = inspectionResult!!.tempDir!!
                         newUserViewModel.setInspectionResult(null)
+                        userViewModel.setOnboardingRestoreInProgress(true)
                         newUserViewModel.executeRestore(
                             tempDir = tempDir,
                             decisions = decisions,
                             backupManager = backupManager,
                             restoringMessage = context.getString(R.string.backup_status_restoring)
                         ) { success, message, targetUser ->
+                            userViewModel.setOnboardingRestoreInProgress(false)
                             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                             if (success && targetUser != null) {
                                 userViewModel.setCurrentUser(targetUser)

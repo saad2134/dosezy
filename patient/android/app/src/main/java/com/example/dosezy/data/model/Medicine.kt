@@ -201,7 +201,8 @@ data class Medicine(
      */
     fun calculateRefillQuantity(supplyDays: Int): Int {
         val days = supplyDays.coerceAtLeast(1)
-        val isDrop = dosageUnit == DosageUnit.DROP || pillShape == PillShape.DROPS
+        // Guard: Exclude nasal/oral sprays from bottle drop defaults even when PillShape.DROPS is selected
+        val isDrop = dosageUnit == DosageUnit.DROP || (dosageUnit != DosageUnit.SPRAY && pillShape == PillShape.DROPS)
 
         val totalIntakes: Double = when (frequency.pattern) {
             FrequencyPattern.DAILY -> {

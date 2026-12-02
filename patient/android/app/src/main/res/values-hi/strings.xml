@@ -605,6 +605,9 @@
     <string name="freq_as_needed_notify_eligible">अगली खुराक योग्य होने पर सूचित करें</string>
     <string name="freq_as_needed_interval_none">कोई नहीं</string>
     <string name="freq_as_needed_interval_hours_label">न्यूनतम अंतराल (घंटे)</string>
+    <string name="freq_as_needed_interval_4h">4 घंटे</string>
+    <string name="freq_as_needed_interval_6h">6 घंटे</string>
+    <string name="freq_as_needed_interval_8h">8 घंटे</string>
     <string name="prn_eligible_channel_name">अगली खुराक उपलब्ध (ज़रूरत अनुसार दवा)</string>
     <string name="prn_eligible_channel_desc">ज़रूरत अनुसार दवाओं के लिए न्यूनतम अंतराल बीतने पर सूचनाएं।</string>
     <string name="prn_eligible_notification_title">अगली खुराक उपलब्ध</string>
@@ -1053,6 +1056,7 @@
     <string name="pref_setting_count_single">1 सेटिंग</string>
     <string name="form_error_interval_hours">1 से 24 घंटे के बीच एक मान्य अंतराल दर्ज करें</string>
     <string name="form_error_interval_days">अंतराल कम से कम 1 दिन होना चाहिए</string>
+    <string name="form_error_interval_weeks">अंतराल कम से कम 1 सप्ताह होना चाहिए</string>
     <string name="form_error_cycle_days">मान्य सक्रिय दिन (&gt; 0) और विश्राम दिन (&gt;= 0) दर्ज करें</string>
     <string name="edit_med_not_found">दवा नहीं मिली या हटा दी गई थी</string>
 

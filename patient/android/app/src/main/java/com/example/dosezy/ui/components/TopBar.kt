@@ -71,6 +71,15 @@ fun Modifier.mirrorInRtl(): Modifier = composed {
     }
 }
 
+// Guard: Pop back stack only while the current destination is RESUMED and has a previous entry so rapid double-taps cannot pop multiple destinations
+fun NavController.popBackStackSafe() {
+    if (currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true &&
+        previousBackStackEntry != null
+    ) {
+        popBackStack()
+    }
+}
+
 @Composable
 fun TopBar(
     navController: NavController,
@@ -124,7 +133,7 @@ fun TopBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
-                    onClick = { onBackClick?.invoke() ?: navController.popBackStack() },
+                    onClick = { onBackClick?.invoke() ?: navController.popBackStackSafe() },
                     modifier = Modifier.size(44.dp)
                 ) {
                     Icon(

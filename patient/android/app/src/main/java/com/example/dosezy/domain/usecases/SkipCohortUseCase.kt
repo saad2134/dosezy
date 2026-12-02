@@ -44,7 +44,6 @@ class SkipCohortUseCase @Inject constructor(
             alarmScheduler.cancelSnooze(id)
             // Guard: Cancel active intake safeguard alarm for each entry to prevent orphaned re-alerts after skipping dose (#104)
             alarmScheduler.cancelIntakeSafeguardAlarm(id)
-            notificationManager?.cancel(id.hashCode())
             scheduleRepository.recordDoseSkipped(id, reason, null)
         }
 
@@ -70,9 +69,14 @@ class SkipCohortUseCase @Inject constructor(
                 scheduleRepository.syncSlotNotificationAndAlarms(anchorEntry.entryId, anchorEntry, context)
             } else {
                 try {
-                    DosezyAppWidgetProvider.updateAppWidgets(context)
+                    DosezyAppWidgetProvider.updateAppWidgetsImmediate(context)
                 } catch (_: Exception) {}
             }
+        }
+        // Guard: Cancel only missing/unresolvable IDs AFTER slot sync so active sibling notification updates cleanly in place without dropping or flickering (#BUG-PARTIAL-COHORT-NOTIF)
+        val foundIds = entries.map { it.entryId }.toSet()
+        entryIds.filterNot { it in foundIds }.forEach { missingId ->
+            notificationManager?.cancel(missingId.hashCode())
         }
         Log.d(TAG, "Marked ${entryIds.size} doses as skipped")
     }

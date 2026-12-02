@@ -589,6 +589,9 @@ Möchten Sie fortfahren?</string>
     <string name="freq_as_needed_notify_eligible">Benachrichtigen, sobald nächste Dosis möglich</string>
     <string name="freq_as_needed_interval_none">Keiner</string>
     <string name="freq_as_needed_interval_hours_label">Mindestabstand (Stunden)</string>
+    <string name="freq_as_needed_interval_4h">4 Std.</string>
+    <string name="freq_as_needed_interval_6h">6 Std.</string>
+    <string name="freq_as_needed_interval_8h">8 Std.</string>
     <string name="prn_eligible_channel_name">Nächste Dosis möglich (Bedarfsmedikation)</string>
     <string name="prn_eligible_channel_desc">Benachrichtigungen, wenn der Mindestabstand für Bedarfsmedikation abgelaufen ist.</string>
     <string name="prn_eligible_notification_title">Nächste Dosis möglich</string>
@@ -1037,6 +1040,7 @@ Möchten Sie fortfahren?</string>
     <string name="pref_setting_count_single">1 Einstellung</string>
     <string name="form_error_interval_hours">Geben Sie ein gültiges Intervall zwischen 1 und 24 Stunden ein</string>
     <string name="form_error_interval_days">Das Intervall muss mindestens 1 Tag betragen</string>
+    <string name="form_error_interval_weeks">Das Intervall muss mindestens 1 Woche betragen</string>
     <string name="form_error_cycle_days">Geben Sie gültige aktive Tage (&gt; 0) und Ruhetage (&gt;= 0) ein</string>
     <string name="edit_med_not_found">Medikament nicht gefunden oder wurde gelöscht</string>
 

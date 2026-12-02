@@ -27,6 +27,7 @@ import com.example.dosezy.data.repository.MedicineRepository
 import com.example.dosezy.data.repository.ScheduleRepository
 import com.example.dosezy.data.repository.UserRepository
 import com.example.dosezy.notifications.IntakeSafeguardManager
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -2043,6 +2044,132 @@ class IntakeSafeguardManagerLifecycleTest {
             coordPrefs.getString("nagging_member_${e2.entryId}", null)
         )
         IntakeSafeguardManager.cancelCountdown(context)
+    }
+
+    @Test
+    fun initialize_withinFiveSecondSlackWindow_populatesActiveCountdownForUi() {
+        val now = System.currentTimeMillis()
+        val prefs = context.getSharedPreferences("dosezy_intake_safeguard", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("entry_id", "slack_e1")
+            .putString("entry_ids", "slack_e1")
+            .putString("med_name", "Adderall")
+            .putString("med_names", "Adderall")
+            .putString("scheduled_time", "08:00 AM")
+            .putLong("start_time", now - 60_000L)
+            .putLong("target_time", now - 1_500L) // Expired 1.5s ago (< 5s slack window)
+            .putInt("duration_sec", 60)
+            .putString("user_id", testUser.userId)
+            .commit()
+
+        IntakeSafeguardManager.initialize(context, forceExpiredExecution = false)
+
+        val restored = IntakeSafeguardManager.activeCountdown.value
+        assertNotNull("Sub-5s slack initialize() must still populate activeCountdown for HomeScreen UI", restored)
+        assertEquals("slack_e1", restored?.entryId)
+        IntakeSafeguardManager.cancelCountdown(context)
+    }
+
+    @Test
+    fun restorePendingReminders_skipsArchivedPrimaryAndRestoresActiveSibling() = runBlocking {
+        val nagUser = testUser.copy(naggingRemindersEnabled = true, naggingIntervalMinutes = 10)
+        database.userDao().updateUser(nagUser)
+
+        val archivedMed = testMedicine.copy(medicineId = "med_arch_primary", medicationName = "ArchivedMed", isArchived = true)
+        val activeMed = testMedicine.copy(medicineId = "med_active_sibling", medicationName = "ActiveSiblingMed", isArchived = false)
+        database.medicineDao().insertMedicine(archivedMed)
+        database.medicineDao().insertMedicine(activeMed)
+
+        val archivedPastTime = LocalDateTime.now().plusHours(2) // Would trigger early return if checked as primary
+        val activeDueTime = LocalDateTime.now().minusMinutes(5)
+        val eArch = ScheduleEntry("e_arch_pri", nagUser.userId, archivedMed.medicineId, archivedPastTime, status = MedicationStatus.PENDING)
+        val eAct = ScheduleEntry("e_act_sib", nagUser.userId, activeMed.medicineId, activeDueTime, status = MedicationStatus.PENDING)
+        database.scheduleDao().insertScheduleEntries(listOf(eArch, eAct))
+
+        val state = IntakeSafeguardManager.IntakeCountdownState(
+            entryId = eArch.entryId,
+            entryIds = listOf(eArch.entryId, eAct.entryId),
+            medicineName = "ArchivedMed, ActiveSiblingMed",
+            medicineNames = listOf("ArchivedMed", "ActiveSiblingMed"),
+            scheduledTime = "08:00 AM",
+            startTimestamp = System.currentTimeMillis(),
+            targetTimestamp = System.currentTimeMillis() + 60_000L,
+            totalDurationSeconds = 60,
+            userId = nagUser.userId
+        )
+
+        IntakeSafeguardManager.restorePendingReminders(context, state)
+
+        val coordPrefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+        assertNotNull(
+            "Active sibling must have nagging alarm restored even when primary archived entry has future timestamp",
+            coordPrefs.getString("nagging_member_${eAct.entryId}", null)
+        )
+    }
+
+    @Test
+    fun confirmIntake_runsInsideNonCancellableWhenCallerJobCancelsMidFlight() = runBlocking {
+        val entry = ScheduleEntry(
+            entryId = "e_noncancel_confirm",
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = LocalDateTime.now().minusMinutes(5),
+            status = MedicationStatus.PENDING,
+            dosage = 1.0
+        )
+        database.scheduleDao().insertScheduleEntry(entry)
+
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = entry.entryId,
+            entryIds = listOf(entry.entryId),
+            medicineName = testMedicine.medicationName,
+            medicineNames = listOf(testMedicine.medicationName),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 60,
+            userId = testUser.userId
+        )
+
+        val job = kotlinx.coroutines.Job()
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default + job)
+        // Guard: Start UNDISPATCHED so confirmIntake enters withContext(NonCancellable) before parent job.cancel() fires
+        val exec = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            IntakeSafeguardManager.confirmIntake(context, database)
+        }
+        job.cancel()
+        exec.join()
+
+        val updated = database.scheduleDao().getScheduleEntryById(entry.entryId)
+        assertTrue(
+            "confirmIntake must finish persisting dose taken under NonCancellable even if caller scope cancels",
+            updated?.status == MedicationStatus.TAKEN_ON_TIME || updated?.status == MedicationStatus.TAKEN_LATE
+        )
+    }
+
+    @Test
+    fun notificationActionReceiver_ignoresAlreadyTakenAndArchivedEntries() = runBlocking {
+        val takenMed = testMedicine.copy(medicineId = "med_rx_taken", medicationName = "AlreadyTakenMed")
+        val archMed = testMedicine.copy(medicineId = "med_rx_arch", medicationName = "ArchivedRxMed", isArchived = true)
+        database.medicineDao().insertMedicine(takenMed)
+        database.medicineDao().insertMedicine(archMed)
+
+        val eTaken = ScheduleEntry("e_rx_taken", testUser.userId, takenMed.medicineId, LocalDateTime.now().minusMinutes(10), status = MedicationStatus.TAKEN_ON_TIME)
+        val eArch = ScheduleEntry("e_rx_arch", testUser.userId, archMed.medicineId, LocalDateTime.now().minusMinutes(10), status = MedicationStatus.PENDING)
+        database.scheduleDao().insertScheduleEntries(listOf(eTaken, eArch))
+
+        val receiver = NotificationActionReceiver()
+        receiver.database = database
+        receiver.handleAction(
+            context = context,
+            action = "SNOOZE_ACTION",
+            allIds = listOf(eTaken.entryId, eArch.entryId),
+            primaryEntryId = eTaken.entryId,
+            intent = Intent("SNOOZE_ACTION")
+        )
+
+        val coordPrefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+        assertNull("Already taken entry must not be re-snoozed by stale notification action", coordPrefs.getString("snooze_group_ids_${eTaken.entryId}", null))
+        assertNull("Archived medicine entry must not be snoozed by stale notification action", coordPrefs.getString("snooze_group_ids_${eArch.entryId}", null))
     }
 }
 

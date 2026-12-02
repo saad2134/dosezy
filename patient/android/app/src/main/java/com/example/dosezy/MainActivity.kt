@@ -134,6 +134,15 @@ class MainActivity : ComponentActivity() {
         consumeLaunchIntentExtras(intent, isNewIntent = true)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Guard: Preserve unconsumed notification/widget deep-link extras across Activity recreation (e.g. API 33+ per-profile language switch)
+        pendingRouteState.value?.let { outState.putString("pending_route", it) }
+        pendingTargetEntryIdState.value?.let { outState.putString("pending_target_entry_id", it) }
+        pendingTargetTimeState.value?.let { outState.putString("pending_target_time", it) }
+        pendingTargetUserIdState.value?.let { outState.putString("pending_target_user_id", it) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -144,6 +153,11 @@ class MainActivity : ComponentActivity() {
 
         if (savedInstanceState == null) {
             consumeLaunchIntentExtras(intent, isNewIntent = false)
+        } else {
+            pendingRouteState.value = savedInstanceState.getString("pending_route")
+            pendingTargetEntryIdState.value = savedInstanceState.getString("pending_target_entry_id")
+            pendingTargetTimeState.value = savedInstanceState.getString("pending_target_time")
+            pendingTargetUserIdState.value = savedInstanceState.getString("pending_target_user_id")
         }
 
         // Safety fallback: if an uncaught locale/formatting error occurs, reset language to SYSTEM so app opens cleanly on next launch
@@ -280,6 +294,7 @@ fun DosezyApp(
     val users by userViewModel.users.collectAsState()
     val currentUser by userViewModel.currentUser.collectAsState()
     val isViewModelLoading by userViewModel.isLoading.collectAsState()
+    val isOnboardingRestoreInProgress by userViewModel.isOnboardingRestoreInProgress.collectAsState()
 
     // Guard: Persist initialization flag across Activity recreation (dark mode, font scale) so NavHost back stack is never overwritten with a duplicate home route
     var isInitialized by rememberSaveable { mutableStateOf(false) }
@@ -333,15 +348,16 @@ fun DosezyApp(
         }
     }
 
-    LaunchedEffect(currentDestination?.route) {
-        if (currentDestination?.route == "home" && navController.graph.startDestinationRoute != "home") {
+    // Guard: Ensure NavGraph startDestination becomes "home" whenever an active user exists, including after Activity recreation on non-home tabs
+    LaunchedEffect(currentUser != null, currentDestination?.route) {
+        if (currentUser != null && navController.graph.startDestinationRoute != "home") {
             navController.graph.setStartDestination("home")
         }
     }
 
-    // Guard: Recover to home if user data finishes arriving while accidentally on onboarding step 1
-    LaunchedEffect(currentUser?.userId, currentDestination?.route) {
-        if (currentUser != null && currentDestination?.route == "newuser/1") {
+    // Guard: Recover to home if user data finishes arriving on onboarding step 1, unless a multi-profile backup restore is actively running
+    LaunchedEffect(currentUser?.userId, currentDestination?.route, isOnboardingRestoreInProgress) {
+        if (currentUser != null && currentDestination?.route == "newuser/1" && !isOnboardingRestoreInProgress) {
             navController.navigate("home") {
                 popUpTo("newuser/1") { inclusive = true }
             }

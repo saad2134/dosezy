@@ -85,6 +85,7 @@ fun AlarmScreenContent(
     isDetailsMasked: Boolean = false,
     isIntakeReAlert: Boolean = false,
     slideResetTrigger: Int = 0,
+    actionsEnabled: Boolean = true,
     onUnlockRequest: ((() -> Unit)?) -> Unit = {},
     onTakeAction: () -> Unit,
     onSnoozeAction: (Int) -> Unit,
@@ -100,7 +101,7 @@ fun AlarmScreenContent(
     }
 
     // Guard: Intercept hardware/system back gesture to safely trigger personalized snooze with alert feedback
-    BackHandler {
+    BackHandler(enabled = actionsEnabled) {
         onSnoozeAction(selectedSnoozeMinutes)
     }
 
@@ -544,13 +545,14 @@ fun AlarmScreenContent(
                         trackColor = Color(0xFF10B981),
                         thumbColor = Color(0xFF10B981),
                         slideToLeft = false,
-                        onConfirmed = onTakeAction,
+                        onConfirmed = { if (actionsEnabled) onTakeAction() },
                         resetKey = slideResetTrigger
                     )
                 } else {
                     // Standard Tap Buttons when sliding is turned off in preferences
                     Button(
                         onClick = onTakeAction,
+                        enabled = actionsEnabled,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp),
@@ -635,11 +637,12 @@ fun AlarmScreenContent(
                         trackColor = Color(0xFFF59E0B),
                         thumbColor = Color(0xFFF59E0B),
                         slideToLeft = true,
-                        onConfirmed = { onSnoozeAction(selectedSnoozeMinutes) }
+                        onConfirmed = { if (actionsEnabled) onSnoozeAction(selectedSnoozeMinutes) }
                     )
                 } else {
                     Button(
                         onClick = { onSnoozeAction(selectedSnoozeMinutes) },
+                        enabled = actionsEnabled,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp),
@@ -670,6 +673,7 @@ fun AlarmScreenContent(
                                 showSkipReasonDialog = true
                             }
                         },
+                        enabled = actionsEnabled,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp),
@@ -692,7 +696,7 @@ fun AlarmScreenContent(
         }
     }
 
-    if (showSkipReasonDialog) {
+    if (showSkipReasonDialog && actionsEnabled) {
         SkipReasonDialog(
             onConfirm = { reason ->
                 showSkipReasonDialog = false

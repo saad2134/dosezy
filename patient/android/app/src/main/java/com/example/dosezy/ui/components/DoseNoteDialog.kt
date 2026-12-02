@@ -88,20 +88,22 @@ fun DoseNoteDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     quickTags.forEach { tag ->
+                        val cleanTag = tag.substringAfter(" ")
+                        val alreadyAdded = noteText.contains(cleanTag, ignoreCase = true)
+                        val candidate = if (noteText.isBlank()) cleanTag else "$noteText, $cleanTag"
+                        // Guard: Enforce 250-char limit on quick-tag chip appends so tags cannot push noteText into an uneditable >250 char lockup
+                        val canAppend = !alreadyAdded && candidate.length <= 250
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.clickable {
-                                val cleanTag = tag.substringAfter(" ")
-                                if (!noteText.contains(cleanTag, ignoreCase = true)) {
-                                    noteText = if (noteText.isBlank()) cleanTag else "$noteText, $cleanTag"
-                                }
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (canAppend || alreadyAdded) 0.6f else 0.3f),
+                            modifier = Modifier.clickable(enabled = canAppend) {
+                                noteText = candidate
                             }
                         ) {
                             Text(
                                 text = tag,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (canAppend || alreadyAdded) 1f else 0.5f),
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
@@ -111,7 +113,8 @@ fun DoseNoteDialog(
                 OutlinedTextField(
                     value = noteText,
                     onValueChange = {
-                        if (it.length <= 250) {
+                        // Guard: Allow deletions even if legacy/initial noteText exceeds 250 chars
+                        if (it.length <= 250 || it.length < noteText.length) {
                             noteText = it
                         }
                     },

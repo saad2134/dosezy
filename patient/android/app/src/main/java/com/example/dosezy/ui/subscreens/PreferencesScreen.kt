@@ -260,10 +260,11 @@ fun PreferencesScreen(navController: NavController) {
                             },
                             onLockscreenDetailsChange = { isChecked ->
                                 userViewModel.updateCurrentUser { it.copy(lockscreenDetailsEnabled = isChecked) }
+                                // Guard: Use non-blocking apply() on UI thread instead of synchronous disk commit() to prevent frame drops
                                 context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
                                     .edit()
                                     .putBoolean("lockscreen_details_enabled", isChecked)
-                                    .commit()
+                                    .apply()
                             },
                             onCustomSnoozePopupChange = { isChecked ->
                                 userViewModel.updateCurrentUser { it.copy(customSnoozePopupEnabled = isChecked) }
@@ -446,10 +447,11 @@ fun PreferencesScreen(navController: NavController) {
                                     },
                                     onLockscreenDetailsChange = { isChecked ->
                                         userViewModel.updateCurrentUser { it.copy(lockscreenDetailsEnabled = isChecked) }
+                                        // Guard: Use non-blocking apply() on UI thread instead of synchronous disk commit() to prevent frame drops
                                         context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
                                             .edit()
                                             .putBoolean("lockscreen_details_enabled", isChecked)
-                                            .commit()
+                                            .apply()
                                     },
                                     onCustomSnoozePopupChange = { isChecked ->
                                         userViewModel.updateCurrentUser { it.copy(customSnoozePopupEnabled = isChecked) }

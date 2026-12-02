@@ -589,6 +589,9 @@
     <string name="freq_as_needed_notify_eligible">পরবর্তী ডোজের সময় হলে সতর্কবার্তা দিন</string>
     <string name="freq_as_needed_interval_none">কিছুই নয়</string>
     <string name="freq_as_needed_interval_hours_label">ন্যূনতম ব্যবধান (ঘণ্টা)</string>
+    <string name="freq_as_needed_interval_4h">৪ ঘণ্টা</string>
+    <string name="freq_as_needed_interval_6h">৬ ঘণ্টা</string>
+    <string name="freq_as_needed_interval_8h">৮ ঘণ্টা</string>
     <string name="prn_eligible_channel_name">পরবর্তী ডোজ প্রস্তুত (প্রয়োজনমতো ওষুধ)</string>
     <string name="prn_eligible_channel_desc">প্রয়োজনমতো ওষুধের ন্যূনতম সময়ের ব্যবধান পার হলে বিজ্ঞপ্তি।</string>
     <string name="prn_eligible_notification_title">পরবর্তী ডোজ প্রস্তুত</string>
@@ -1036,6 +1039,7 @@
     <string name="pref_setting_count_single">১টি সেটিংস</string>
     <string name="form_error_interval_hours">১ থেকে ২৪ ঘণ্টার মধ্যে একটি সঠিক ব্যবধান দিন</string>
     <string name="form_error_interval_days">ব্যবধান কমপক্ষে ১ দিন হতে হবে</string>
+    <string name="form_error_interval_weeks">ব্যবধান কমপক্ষে ১ সপ্তাহ হতে হবে</string>
     <string name="form_error_cycle_days">সঠিক সক্রিয় দিন (&gt; 0) ও বিশ্রামের দিন (&gt;= 0) দিন</string>
     <string name="edit_med_not_found">ওষুধটি খুঁজে পাওয়া যায়নি বা মুছে ফেলা হয়েছে</string>
 

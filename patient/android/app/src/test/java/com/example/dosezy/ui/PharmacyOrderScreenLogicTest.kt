@@ -201,4 +201,24 @@ class PharmacyOrderScreenLogicTest {
         assertFalse(isValid500)
         assertTrue(isValid90)
     }
+
+    @Test
+    fun bottleVsSprayContainerResolution_keepsSprayDistinctFromDropsShape() {
+        assertFalse(
+            "DosageUnit.SPRAY with PillShape.DROPS must not be labelled as bottle",
+            com.example.dosezy.utils.DosageFormatUtils.isBottleOrderContainer(DosageUnit.SPRAY, PillShape.DROPS)
+        )
+        assertTrue(
+            "DosageUnit.SPRAY with PillShape.DROPS must resolve as spray container",
+            com.example.dosezy.utils.DosageFormatUtils.isSprayOrderContainer(DosageUnit.SPRAY, PillShape.DROPS)
+        )
+        assertTrue(
+            "DosageUnit.DROP with PillShape.DROPS must remain bottle container",
+            com.example.dosezy.utils.DosageFormatUtils.isBottleOrderContainer(DosageUnit.DROP, PillShape.DROPS)
+        )
+        assertTrue(
+            "PillShape.SPRAY with MG dosage must resolve as spray container",
+            com.example.dosezy.utils.DosageFormatUtils.isSprayOrderContainer(DosageUnit.MG, PillShape.SPRAY)
+        )
+    }
 }

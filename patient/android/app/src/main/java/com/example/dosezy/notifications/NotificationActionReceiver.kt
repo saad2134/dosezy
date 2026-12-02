@@ -19,7 +19,7 @@ import javax.inject.Inject
 
 class NotificationActionReceiver : BroadcastReceiver() {
 
-    private lateinit var database: DosezyDatabase
+    internal lateinit var database: DosezyDatabase
 
     companion object {
         private const val TAG = "NotificationActionReceiver"
@@ -45,7 +45,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     try {
                         IntakeSafeguardManager.confirmIntake(context, database)
                         try {
-                            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
+                            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgetsImmediate(context)
                         } catch (_: Exception) {}
                     } catch (e: Exception) {
                         Log.e(TAG, "Error handling intake confirmation", e)
@@ -88,7 +88,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         }
     }
 
-    private suspend fun handleAction(
+    internal suspend fun handleAction(
         context: Context,
         action: String?,
         allIds: List<String>,
@@ -123,16 +123,36 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 }
             }
         }
-        // Guard: Filter targetIds strictly to primaryEntry profile to prevent cross-profile notification hijacking and pollution (#BUG-RECEIVER-PROFILE-ISOLATION)
+        // Guard: Filter targetIds strictly to primaryEntry profile and actionable non-archived PENDING/MISSED entries (#BUG-RECEIVER-PROFILE-ISOLATION)
         val targetUserId = firstEntry?.userId
-        val userEntries = if (targetUserId != null) {
-            targetIds.mapNotNull { database.scheduleDao().getScheduleEntryById(it) }
-                .filter { it.userId == targetUserId }
+        val resolvedEntries = targetIds.distinct().mapNotNull { database.scheduleDao().getScheduleEntryById(it) }
+        val finalAllIds = if (resolvedEntries.isNotEmpty()) {
+            resolvedEntries
+                .filter { targetUserId == null || it.userId == targetUserId }
+                .filter { entry ->
+                    val isPendingOrMissed = entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING ||
+                        entry.status == com.example.dosezy.data.model.MedicationStatus.MISSED
+                    if (!isPendingOrMissed) return@filter false
+                    val med = database.medicineDao().getMedicineByIdDirect(entry.medicineId)
+                    med != null && !med.isArchived
+                }
                 .map { it.entryId }
         } else {
-            targetIds
+            targetIds.distinct()
         }
-        val finalAllIds = userEntries.distinct()
+
+        // Cancel notification for both Taken and Snooze actions (and dismiss stale notifications when no actionable entries remain)
+        val notificationManager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        notificationManager.cancel(primaryEntryId.hashCode())
+        targetIds.forEach { id ->
+            notificationManager.cancel(id.hashCode())
+        }
+
+        if (resolvedEntries.isNotEmpty() && finalAllIds.isEmpty()) {
+            AlarmActivity.stopActiveAlarm()
+            return
+        }
 
         val alarmScheduler = AlarmScheduler(context)
         finalAllIds.forEach { id ->
@@ -145,14 +165,6 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 // Guard: Cancel active intake safeguard alarm for each entry to prevent orphaned re-alerts after snoozing (#104)
                 alarmScheduler.cancelIntakeSafeguardAlarm(id)
             }
-        }
-
-        // Cancel notification for both Taken and Snooze actions
-        val notificationManager =
-            context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
-        notificationManager.cancel(primaryEntryId.hashCode())
-        finalAllIds.forEach { id ->
-            notificationManager.cancel(id.hashCode())
         }
 
         when (action) {
@@ -231,7 +243,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         scheduleRepository.syncSlotNotificationAndAlarms(primaryEntryId, updatedFirstEntry, context)
                     } else {
                         try {
-                            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
+                            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgetsImmediate(context)
                         } catch (_: Exception) {}
                     }
                 }
