@@ -84,9 +84,6 @@ class MedicineRepository @Inject constructor(
     ) {
         val oldMedicine = database.medicineDao().getMedicineByIdDirect(medicine.medicineId)
 
-        // Update the medicine metadata
-        database.medicineDao().updateMedicine(medicine)
-
         // Guard: Dismiss active refill warning notification from shade when stock is replenished above refill threshold
         val currentStock = medicine.currentStock
         val threshold = medicine.refillThreshold ?: 0.0
@@ -120,8 +117,9 @@ class MedicineRepository @Inject constructor(
                 // Guard: When applying schedule change from TOMORROW, scope alarm cancellation to >= tomorrowStart so today's snoozes/nagging/safeguards remain intact
                 if (effectiveDate == ScheduleEffectiveDate.TOMORROW) {
                     scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context, tomorrowStart)
-                    // Guard: When applying schedule change starting tomorrow, keep today's schedule entries intact and atomically delete untaken entries from tomorrow 00:00 onwards in a Room transaction
+                    // Guard: Wrap medicine metadata update and schedule regeneration atomically in withTransaction (#BUG-ATOMIC-MED-UPDATE)
                     database.withTransaction {
+                        database.medicineDao().updateMedicine(medicine)
                         val tomorrowEpochMillis = tomorrowStart.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
                         database.scheduleDao().deleteUntakenScheduleEntriesFrom(medicine.medicineId, tomorrowEpochMillis)
 
@@ -132,8 +130,9 @@ class MedicineRepository @Inject constructor(
                 } else {
                     // Cancel existing alarms for this medicine BEFORE modifying or deleting schedule entries
                     scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context)
-                    // Guard: Clamp deletion cutoff to start of today and atomically regenerate entries in a Room transaction to prevent wiped schedules (#BUG-MIDNIGHT-CUTOFF)
+                    // Guard: Wrap medicine metadata update and schedule regeneration atomically in withTransaction (#BUG-ATOMIC-MED-UPDATE)
                     database.withTransaction {
+                        database.medicineDao().updateMedicine(medicine)
                         val startOfToday = LocalDate.now().atStartOfDay()
                         val startOfTodayEpochMillis = startOfToday.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
 
@@ -153,13 +152,15 @@ class MedicineRepository @Inject constructor(
                     scheduleRepository.resyncDueCohortNotificationsForSlots(medicine.userId, affectedDueSlots, this.context)
                 }
             } else {
+                database.medicineDao().updateMedicine(medicine)
                 scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
             }
         } else {
             // Fallback if old medicine wasn't in DB: cancel existing alarms first
             scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context)
-            // Guard: Atomically delete only untaken entries from start of today and insert new entries to protect historical adherence records
+            // Guard: Atomically update medicine metadata, delete untaken entries, and insert new entries (#BUG-ATOMIC-MED-UPDATE)
             database.withTransaction {
+                database.medicineDao().updateMedicine(medicine)
                 val startOfToday = LocalDate.now().atStartOfDay()
                 val startOfTodayEpochMillis = startOfToday.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
                 database.scheduleDao().deleteUntakenScheduleEntriesFrom(medicine.medicineId, startOfTodayEpochMillis)
@@ -173,6 +174,34 @@ class MedicineRepository @Inject constructor(
         try {
             com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(this.context)
         } catch (_: Exception) {}
+    }
+
+    /**
+     * Atomically replenishes medicine inventory from fresh database state inside a Room transaction
+     * and rounds to 2 decimals to prevent stale-UI-snapshot overwrites and IEEE 754 float drift.
+     */
+    suspend fun refillMedicineStock(medicineId: String, addedQuantity: Double): Double? {
+        if (addedQuantity <= 0.0 || !addedQuantity.isFinite()) return null
+        var updatedMedicine: Medicine? = null
+        database.withTransaction {
+            val fresh = database.medicineDao().getMedicineByIdDirect(medicineId) ?: return@withTransaction
+            val newStock = kotlin.math.round(((fresh.currentStock ?: 0.0) + addedQuantity) * 100.0) / 100.0
+            val nextMed = fresh.copy(currentStock = newStock)
+            database.medicineDao().updateMedicine(nextMed)
+            updatedMedicine = nextMed
+        }
+        val persisted = updatedMedicine ?: return null
+        val threshold = persisted.refillThreshold ?: 0.0
+        if ((persisted.currentStock ?: 0.0) > threshold) {
+            try {
+                val nManager = this.context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+                nManager?.cancel((medicineId + "_refill").hashCode())
+            } catch (_: Exception) {}
+        }
+        try {
+            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(this.context)
+        } catch (_: Exception) {}
+        return persisted.currentStock
     }
 
 

@@ -15,7 +15,6 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- Guard: SYSTEM_ALERT_WINDOW enables full-screen alarm popups over active apps and assists Xiaomi/HyperOS background window display -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Guard: INTERNET enables dynamic developer avatar and publishing partner asset updates (#152) with zero trackers -->
@@ -102,6 +101,8 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.DATE_CHANGED" />
+                <!-- Guard: Re-arm alarms after app updates because Android cancels package alarms on APK/store updates -->
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <!-- Guard: Reschedule exact alarms immediately on Android 12+ (API 31+) when user grants exact alarm permission -->
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>

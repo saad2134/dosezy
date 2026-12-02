@@ -1001,6 +1001,51 @@ class ScheduleStatusAndUserRepositoryDirectTest {
         assertEquals(u2.userId, remaining.first().userId)
         assertTrue("Promoted profile must become current atomically", remaining.first().isCurrentUser)
     }
+
+    @Test
+    fun recordDoseTaken_withDismissedNotification_doesNotRePostOrResetNaggingOnSibling() = runBlocking {
+        val user = sampleUser("user_dismissed_sync").copy(
+            naggingRemindersEnabled = true,
+            naggingIntervalMinutes = 10,
+            naggingMaxRepeats = 3
+        )
+        userDao.insertUser(user)
+
+        val med1 = sampleMedicine("med_sync_1", user.userId, "Metformin")
+        val med2 = sampleMedicine("med_sync_2", user.userId, "Lisinopril")
+        medicineDao.insertMedicine(med1)
+        medicineDao.insertMedicine(med2)
+
+        val slotTime = LocalDateTime.now().withSecond(0).withNano(0).minusMinutes(5)
+        val entry1 = sampleScheduleEntry("entry_sync_1", user.userId, med1.medicineId, slotTime)
+        val entry2 = sampleScheduleEntry("entry_sync_2", user.userId, med2.medicineId, slotTime)
+        scheduleDao.insertScheduleEntry(entry1)
+        scheduleDao.insertScheduleEntry(entry2)
+
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancelAll()
+
+        val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+        scheduleRepo.recordDoseTaken(
+            entryId = entry1.entryId,
+            status = "TAKEN_ON_TIME",
+            takenAt = LocalDateTime.now(),
+            context = context,
+            syncSlotNotification = true
+        )
+
+        assertEquals(
+            "Taking one dose after dismissing notification must NOT re-post sibling shade notification",
+            0,
+            nm.activeNotifications.count { it.id == entry2.entryId.hashCode() }
+        )
+
+        val coordPrefs = context.getSharedPreferences(com.example.dosezy.notifications.AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+        assertNull(
+            "Taking one dose must NOT arm fresh nagging count=1 on sibling",
+            coordPrefs.getString("nagging_group_ids_${entry2.entryId}", null)
+        )
+    }
 }
 
 

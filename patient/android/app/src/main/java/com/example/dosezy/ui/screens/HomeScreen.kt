@@ -103,6 +103,7 @@ fun HomeScreen(
     shouldRefresh: Boolean = false,
     targetEntryId: String? = null,
     targetTime: String? = null,
+    targetUserId: String? = null,
     onTargetScrolled: (() -> Unit)? = null
 ) {
     val userViewModel: UserViewModel = sharedUserViewModel()
@@ -263,27 +264,43 @@ fun HomeScreen(
         }
     }
 
-    // Guard: Auto-scroll LazyColumn to targeted medication group when opened from alert notification (#137)
-    LaunchedEffect(targetEntryId, targetTime, groupedEntries) {
-        if ((targetEntryId != null || targetTime != null) && groupedEntries.isNotEmpty()) {
-            val slotIndex = groupedEntries.indexOfFirst { (time, entries) ->
-                (targetTime != null && time.equals(targetTime, ignoreCase = true)) ||
-                        (targetEntryId != null && entries.any { it.scheduleEntry.entryId == targetEntryId })
+    // Guard: Auto-scroll LazyColumn only after active user matches targetUserId and prioritize entryId before time fallback (#BUG-HOME-TARGET-USER)
+    LaunchedEffect(targetEntryId, targetTime, targetUserId, currentUser?.userId, isTodayLoading, groupedEntries) {
+        if (targetEntryId != null || targetTime != null) {
+            if (targetUserId != null && currentUser?.userId != targetUserId) {
+                return@LaunchedEffect
             }
-            if (slotIndex >= 0) {
-                // If the targeted slot is collapsed, expand it so the medication card is immediately visible
-                val targetTimeSlot = groupedEntries[slotIndex].first
-                if (targetTimeSlot in collapsedSlots) {
-                    collapsedSlots = collapsedSlots - targetTimeSlot
+            if (groupedEntries.isNotEmpty()) {
+                val entryMatchIdx = if (targetEntryId != null) {
+                    groupedEntries.indexOfFirst { (_, entries) ->
+                        entries.any { it.scheduleEntry.entryId == targetEntryId }
+                    }
+                } else -1
+                val slotIndex = if (entryMatchIdx >= 0) {
+                    entryMatchIdx
+                } else if (targetTime != null) {
+                    groupedEntries.indexOfFirst { (time, _) ->
+                        time.equals(targetTime, ignoreCase = true)
+                    }
+                } else -1
+
+                if (slotIndex >= 0) {
+                    val targetTimeSlot = groupedEntries[slotIndex].first
+                    if (targetTimeSlot in collapsedSlots) {
+                        collapsedSlots = collapsedSlots - targetTimeSlot
+                    }
+                    val bannerOffset = if (allCompleted && hasTaken) 1 else 0
+                    val targetIndex = if (currentUser?.timelineModeEnabled == true) {
+                        bannerOffset
+                    } else {
+                        bannerOffset + slotIndex
+                    }
+                    listState.animateScrollToItem(targetIndex)
+                    onTargetScrolled?.invoke()
+                } else if (!isTodayLoading) {
+                    onTargetScrolled?.invoke()
                 }
-                val bannerOffset = if (allCompleted && hasTaken) 1 else 0
-                // Guard: In timeline view, HomeTimelineView is a single LazyColumn item; target timeline view directly (#BUG-TIMELINE-SCROLL)
-                val targetIndex = if (currentUser?.timelineModeEnabled == true) {
-                    bannerOffset
-                } else {
-                    bannerOffset + slotIndex
-                }
-                listState.animateScrollToItem(targetIndex)
+            } else if (!isTodayLoading) {
                 onTargetScrolled?.invoke()
             }
         }

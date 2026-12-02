@@ -1102,5 +1102,23 @@ class UserViewModelProfileAlarmTest {
         assertFalse("Stale snapshot must not revert isCurrentUser = false in SQLite", freshA.isCurrentUser)
         assertTrue("Newly switched active profile must stay isCurrentUser = true", freshB.isCurrentUser)
     }
+
+    @Test
+    fun updateCurrentUser_whenUpdateThrows_revertsOptimisticStateWithoutCrashing() = runTest(testDispatcher) {
+        val failingRepo = io.mockk.spyk(userRepository)
+        failingRepo.insertUser(testUser)
+        val vm = UserViewModel(failingRepo, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        awaitCondition { vm.currentUser.value?.userId == testUser.userId }
+
+        io.mockk.coEvery { failingRepo.updateUser(any()) } throws RuntimeException("Disk full")
+        vm.updateCurrentUser { it.copy(timelineModeEnabled = true) }
+        awaitCondition { vm.currentUser.value?.timelineModeEnabled == false }
+        advanceUntilIdle()
+
+        assertFalse(
+            "Optimistic timelineModeEnabled must revert when updateUser throws",
+            vm.currentUser.value?.timelineModeEnabled ?: true
+        )
+    }
 }
 

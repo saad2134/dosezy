@@ -467,7 +467,7 @@ private fun CalendarDay(
         else -> Color.Transparent
     }
     val textColor = when {
-        isSelected -> Color.White
+        isSelected -> MaterialTheme.colorScheme.onPrimary
         else -> MaterialTheme.colorScheme.onSurface
     }
 
@@ -507,7 +507,7 @@ private fun CalendarDay(
                     .clip(RoundedCornerShape(2.dp))
                     .background(
                         when {
-                            showIndicatorBar && isSelected -> Color.White
+                            showIndicatorBar && isSelected -> MaterialTheme.colorScheme.onPrimary
                             showIndicatorBar -> statusColor
                             else -> Color.Transparent
                         }

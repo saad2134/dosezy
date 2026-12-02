@@ -71,12 +71,15 @@ fun ProfilePicturePicker(
 ) {
     val context = LocalContext.current
     var showImageSourceDialog by remember { mutableStateOf(false) }
+    // Guard: Persist camera capture URIs/paths across Activity recreation or low-memory process death (#BUG-CAMERA-STATE-LOSS)
+    var tempUriStr by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var tempFilePath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var tempUri by remember { mutableStateOf<Uri?>(null) }
     var tempFile by remember { mutableStateOf<File?>(null) }
     var showError by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
 
-    var uncommittedDraftPath by remember { mutableStateOf<String?>(null) }
+    var uncommittedDraftPath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
 
     // Gallery launcher
     val galleryLauncher = rememberLauncherForActivityResult(
@@ -105,8 +108,10 @@ fun ProfilePicturePicker(
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture(),
         onResult = { success ->
+            val resolvedUri = tempUri ?: tempUriStr?.let { runCatching { Uri.parse(it) }.getOrNull() }
+            val resolvedFile = tempFile ?: tempFilePath?.let { File(it) }
             if (success) {
-                tempUri?.let { uri ->
+                resolvedUri?.let { uri ->
                     try {
                         // Guard: Save image draft and clean up prior uncommitted draft in same session (parent updates pic path immediately)
                         val savedPath = saveImageToInternalStorage(context, uri)
@@ -129,10 +134,12 @@ fun ProfilePicturePicker(
             }
             // Guard: Clean up temporary camera capture file from cache on both success and cancellation to prevent storage leaks
             try {
-                tempFile?.let { if (it.exists()) it.delete() }
+                resolvedFile?.let { if (it.exists()) it.delete() }
             } catch (_: Exception) {}
             tempUri = null
             tempFile = null
+            tempUriStr = null
+            tempFilePath = null
         }
     )
 
@@ -140,11 +147,15 @@ fun ProfilePicturePicker(
     val openCamera = {
         try {
             // Guard: Clean up any prior unconfirmed camera capture file before launching new capture
-            try { tempFile?.let { if (it.exists()) it.delete() } } catch (_: Exception) {}
+            try {
+                (tempFile ?: tempFilePath?.let { File(it) })?.let { if (it.exists()) it.delete() }
+            } catch (_: Exception) {}
             val fileResult = createImageFile(context)
             if (fileResult != null) {
                 tempUri = fileResult.first
                 tempFile = fileResult.second
+                tempUriStr = fileResult.first.toString()
+                tempFilePath = fileResult.second.absolutePath
                 cameraLauncher.launch(fileResult.first)
             } else {
                 errorMessage = context.getString(R.string.image_picker_error_temp_file)
@@ -283,7 +294,7 @@ fun ProfilePicturePicker(
                 Icon(
                     imageVector = Icons.Default.CameraAlt,
                     contentDescription = stringResource(R.string.cd_change_profile_picture),
-                    tint = Color.White,
+                    tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -448,12 +459,15 @@ fun MedicinePhotoVisualPicker(
     val context = LocalContext.current
     var showImageSourceDialog by remember { mutableStateOf(false) }
     var showPillVisualDialog by remember { mutableStateOf(false) }
+    // Guard: Persist camera capture URIs/paths across Activity recreation or low-memory process death (#BUG-CAMERA-STATE-LOSS)
+    var tempUriStr by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var tempFilePath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var tempUri by remember { mutableStateOf<Uri?>(null) }
     var tempFile by remember { mutableStateOf<File?>(null) }
     var showError by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
 
-    var uncommittedDraftPath by remember { mutableStateOf<String?>(null) }
+    var uncommittedDraftPath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
@@ -480,8 +494,10 @@ fun MedicinePhotoVisualPicker(
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture(),
         onResult = { success ->
+            val resolvedUri = tempUri ?: tempUriStr?.let { runCatching { Uri.parse(it) }.getOrNull() }
+            val resolvedFile = tempFile ?: tempFilePath?.let { File(it) }
             if (success) {
-                tempUri?.let { uri ->
+                resolvedUri?.let { uri ->
                     try {
                         // Guard: Save image draft and clean up prior uncommitted draft in same session (parent updates imagePath immediately)
                         val savedPath = saveImageToInternalStorage(context, uri)
@@ -500,21 +516,27 @@ fun MedicinePhotoVisualPicker(
             }
             // Guard: Clean up temporary camera capture file from cache on both success and cancellation to prevent storage leaks
             try {
-                tempFile?.let { if (it.exists()) it.delete() }
+                resolvedFile?.let { if (it.exists()) it.delete() }
             } catch (_: Exception) {}
             tempUri = null
             tempFile = null
+            tempUriStr = null
+            tempFilePath = null
         }
     )
 
     val openCamera = {
         try {
             // Guard: Clean up any prior unconfirmed camera capture file before launching new capture
-            try { tempFile?.let { if (it.exists()) it.delete() } } catch (_: Exception) {}
+            try {
+                (tempFile ?: tempFilePath?.let { File(it) })?.let { if (it.exists()) it.delete() }
+            } catch (_: Exception) {}
             val fileResult = createImageFile(context)
             if (fileResult != null) {
                 tempUri = fileResult.first
                 tempFile = fileResult.second
+                tempUriStr = fileResult.first.toString()
+                tempFilePath = fileResult.second.absolutePath
                 cameraLauncher.launch(fileResult.first)
             } else {
                 errorMessage = context.getString(R.string.image_picker_error_temp_file)

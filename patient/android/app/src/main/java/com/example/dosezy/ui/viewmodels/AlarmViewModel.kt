@@ -114,10 +114,10 @@ class AlarmViewModel @Inject constructor(
                 if (fallbackFirstEntry == null && entry != null) {
                     fallbackFirstEntry = entry
                 }
-                // Guard: Accept both PENDING and MISSED entries (e.g. safeguard re-alerts after missed threshold) so cohort never drops MISSED alarms
+                // Guard: Accept both PENDING and MISSED non-archived entries so archived medicines never re-appear in alarm popup
                 if (entry != null && (entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING || entry.status == com.example.dosezy.data.model.MedicationStatus.MISSED)) {
                     val med = database.medicineDao().getMedicineByIdDirect(entry.medicineId)
-                    if (med != null) {
+                    if (med != null && !med.isArchived) {
                         list.add(Pair(entry, med))
                         foundIds.add(entry.entryId)
                         if (targetUser == null) {
@@ -155,7 +155,8 @@ class AlarmViewModel @Inject constructor(
                 for (sibling in slotEntries) {
                     if (sibling.entryId !in foundIds && sibling.userId == firstEntry.userId) {
                         val med = database.medicineDao().getMedicineByIdDirect(sibling.medicineId)
-                        if (med != null) {
+                        // Guard: Exclude archived sibling medicines from alarm cohort reconciliation (#BUG-ARCHIVED-COHORT)
+                        if (med != null && !med.isArchived) {
                             filteredList.add(Pair(sibling, med))
                             foundIds.add(sibling.entryId)
                         }

@@ -325,5 +325,72 @@ class MedicineRepositoryAlarmLifecycleTest {
             scheduleRepository.cancelAlarmsForMedicine(medId, context)
         }
     }
+
+    @Test
+    fun refillMedicineStock_readsFreshEntityAndAppliesRounding() = runBlocking {
+        val medicineDao = mockk<MedicineDao>(relaxed = true)
+        val scheduleDao = mockk<ScheduleDao>(relaxed = true)
+        val database = createMockDatabase(medicineDao, scheduleDao)
+        val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
+        val context = mockk<Context>(relaxed = true)
+
+        val medId = "med_refill_atomic"
+        val freshMed = Medicine(
+            medicineId = medId,
+            userId = "u_refill",
+            medicationName = "Solution",
+            dosage = 0.1,
+            dosageUnit = com.example.dosezy.data.model.DosageUnit.ML,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            currentStock = 0.1,
+            refillThreshold = 0.2
+        )
+        coEvery { medicineDao.getMedicineByIdDirect(medId) } returns freshMed
+
+        val updatedSlot = slot<Medicine>()
+        coEvery { medicineDao.updateMedicine(capture(updatedSlot)) } returns Unit
+
+        val repository = MedicineRepository(database, scheduleRepository, context)
+        val result = repository.refillMedicineStock(medId, 0.2)
+
+        assertTrue(result == 0.3)
+        assertTrue(updatedSlot.isCaptured && updatedSlot.captured.currentStock == 0.3)
+    }
+
+    @Test
+    fun updateMedicine_scheduleChanged_cancelsAlarmsBeforeAtomicDbUpdate() = runBlocking {
+        val medicineDao = mockk<MedicineDao>(relaxed = true)
+        val scheduleDao = mockk<ScheduleDao>(relaxed = true)
+        val database = createMockDatabase(medicineDao, scheduleDao)
+        val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
+        val context = mockk<Context>(relaxed = true)
+
+        val medId = "med_atomic_order"
+        val oldMed = Medicine(
+            medicineId = medId,
+            userId = "u_ord",
+            medicationName = "Metformin",
+            dosage = 500.0,
+            dosageUnit = com.example.dosezy.data.model.DosageUnit.MG,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            startDate = LocalDate.now()
+        )
+        val newMed = oldMed.copy(scheduledTimes = listOf(LocalTime.of(9, 0)))
+        coEvery { medicineDao.getMedicineByIdDirect(medId) } returns oldMed
+
+        val repository = MedicineRepository(database, scheduleRepository, context)
+        repository.updateMedicine(newMed, ScheduleEffectiveDate.TODAY)
+
+        coVerifyOrder {
+            scheduleRepository.cancelAlarmsForMedicine(medId, context)
+            medicineDao.updateMedicine(newMed)
+            scheduleDao.deleteUntakenScheduleEntriesFrom(medId, any())
+            scheduleDao.insertScheduleEntries(any())
+        }
+    }
 }
 

@@ -503,5 +503,27 @@ class ScheduleViewModelTest {
             scheduleRepository.recordDoseMissed("entry_1", any())
         }
     }
+
+    @Test
+    fun markAsTaken_and_logAsNeededDose_catchRepositoryExceptionsGracefully() = runTest {
+        val viewModel = createViewModel()
+        coEvery { scheduleRepository.recordDoseTaken(any(), any(), any<String>(), any(), any(), any()) } throws RuntimeException("DB write error")
+        coEvery { scheduleRepository.logAsNeededDose(any(), any(), any(), any()) } throws RuntimeException("PRN DB error")
+
+        viewModel.markAsTaken("entry_1", "2026-10-30T08:00:00", null)
+        viewModel.logAsNeededDose(
+            com.example.dosezy.data.model.Medicine(
+                medicineId = "med_prn_err",
+                userId = "user_123",
+                medicationName = "PRN",
+                dosage = 1.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                timesPerDay = 0,
+                frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED),
+                scheduledTimes = emptyList()
+            )
+        )
+        // Must not throw uncaught exceptions out of viewModelScope
+    }
 }
 

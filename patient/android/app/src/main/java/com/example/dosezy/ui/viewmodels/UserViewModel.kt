@@ -92,11 +92,14 @@ class UserViewModel @Inject constructor(
                         _currentUser.value = current
                         if (current != null) {
                             try {
-                                // Guard: Persist lock screen privacy toggle synchronously to app_prefs for receivers
-                                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                                    .edit()
-                                    .putBoolean("lockscreen_details_enabled", current.lockscreenDetailsEnabled)
-                                    .commit()
+                                // Guard: Persist lock screen privacy toggle off the Main thread to prevent ANR/StrictMode fsync jank (#BUG-MAIN-COMMIT)
+                                val lockscreenEnabled = current.lockscreenDetailsEnabled
+                                withContext(Dispatchers.IO) {
+                                    val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                                    if (!prefs.contains("lockscreen_details_enabled") || prefs.getBoolean("lockscreen_details_enabled", true) != lockscreenEnabled) {
+                                        prefs.edit().putBoolean("lockscreen_details_enabled", lockscreenEnabled).commit()
+                                    }
+                                }
                             } catch (_: Exception) {}
                             try {
                                 syncAppTheme(current.theme.name.lowercase())
@@ -104,10 +107,12 @@ class UserViewModel @Inject constructor(
                             } catch (_: Exception) {}
                         } else if (userList.isEmpty()) {
                             try {
-                                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                                    .edit()
-                                    .putBoolean("lockscreen_details_enabled", true)
-                                    .commit()
+                                withContext(Dispatchers.IO) {
+                                    val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                                    if (!prefs.contains("lockscreen_details_enabled") || !prefs.getBoolean("lockscreen_details_enabled", true)) {
+                                        prefs.edit().putBoolean("lockscreen_details_enabled", true).commit()
+                                    }
+                                }
                             } catch (_: Exception) {}
                         }
 
@@ -235,40 +240,44 @@ class UserViewModel @Inject constructor(
             _currentUser.value = user
         }
         viewModelScope.launch {
-            val effectiveUser = profileMutationMutex.withLock {
-                val resolved = withContext(Dispatchers.IO) {
-                    // Guard: Preserve latest persisted isCurrentUser under mutex so concurrent profile switches cannot be reverted by a stale UI snapshot
-                    val latest = userRepository.getUserByIdSync(user.userId)
-                    val mergedUser = if (latest != null) user.copy(isCurrentUser = latest.isCurrentUser) else user
-                    userRepository.updateUser(mergedUser)
-                    if (mergedUser.isCurrentUser) {
-                        try {
-                            // Guard: Persist lock screen privacy toggle synchronously to app_prefs for receivers
-                            context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                                .edit()
-                                .putBoolean("lockscreen_details_enabled", mergedUser.lockscreenDetailsEnabled)
-                                .commit()
-                        } catch (_: Exception) {}
-                    }
-                    mergedUser
-                }
-                if (resolved.isCurrentUser) {
-                    _currentUser.value = resolved
-                }
-                onComplete?.invoke()
-                resolved
-            }
-            // Guard: Run alarm rescheduling, DataStore theme sync, and widget refresh outside mutex lock
-            medicineNotificationManager.scheduleAlarmsForUser(effectiveUser.userId)
-            if (effectiveUser.isCurrentUser) {
-                try {
-                    syncAppTheme(effectiveUser.theme.name.lowercase())
-                } catch (_: Exception) {}
-            }
             try {
-                com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, effectiveUser.userId, effectiveUser.theme.name.lowercase(), isCurrentProfile = effectiveUser.isCurrentUser)
-                com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
-            } catch (_: Exception) {}
+                val effectiveUser = profileMutationMutex.withLock {
+                    val resolved = withContext(Dispatchers.IO) {
+                        // Guard: Preserve latest persisted isCurrentUser under mutex so concurrent profile switches cannot be reverted by a stale UI snapshot
+                        val latest = userRepository.getUserByIdSync(user.userId)
+                        val mergedUser = if (latest != null) user.copy(isCurrentUser = latest.isCurrentUser) else user
+                        userRepository.updateUser(mergedUser)
+                        if (mergedUser.isCurrentUser) {
+                            try {
+                                // Guard: Persist lock screen privacy toggle synchronously to app_prefs for receivers
+                                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                                    .edit()
+                                    .putBoolean("lockscreen_details_enabled", mergedUser.lockscreenDetailsEnabled)
+                                    .commit()
+                            } catch (_: Exception) {}
+                        }
+                        mergedUser
+                    }
+                    if (resolved.isCurrentUser) {
+                        _currentUser.value = resolved
+                    }
+                    onComplete?.invoke()
+                    resolved
+                }
+                // Guard: Run alarm rescheduling, DataStore theme sync, and widget refresh outside mutex lock
+                medicineNotificationManager.scheduleAlarmsForUser(effectiveUser.userId)
+                if (effectiveUser.isCurrentUser) {
+                    try {
+                        syncAppTheme(effectiveUser.theme.name.lowercase())
+                    } catch (_: Exception) {}
+                }
+                try {
+                    com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, effectiveUser.userId, effectiveUser.theme.name.lowercase(), isCurrentProfile = effectiveUser.isCurrentUser)
+                    com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
+                } catch (_: Exception) {}
+            } catch (e: Exception) {
+                android.util.Log.e("UserViewModel", "Error updating user profile", e)
+            }
         }
     }
 
@@ -278,37 +287,43 @@ class UserViewModel @Inject constructor(
         val optimistic = transform(snapshot)
         _currentUser.value = optimistic
         viewModelScope.launch {
-            val updated = profileMutationMutex.withLock {
-                val resolved = withContext(Dispatchers.IO) {
-                    val latest = userRepository.getUserByIdSync(snapshot.userId) ?: snapshot
-                    val transformed = transform(latest)
-                    userRepository.updateUser(transformed)
-                    if (transformed.isCurrentUser) {
-                        try {
-                            context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                                .edit()
-                                .putBoolean("lockscreen_details_enabled", transformed.lockscreenDetailsEnabled)
-                                .commit()
-                        } catch (_: Exception) {}
-                    }
-                    transformed
-                }
-                if (resolved.isCurrentUser) {
-                    _currentUser.value = resolved
-                }
-                onComplete?.invoke()
-                resolved
-            }
-            medicineNotificationManager.scheduleAlarmsForUser(updated.userId)
-            if (updated.isCurrentUser) {
-                try {
-                    syncAppTheme(updated.theme.name.lowercase())
-                } catch (_: Exception) {}
-            }
             try {
-                com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, updated.userId, updated.theme.name.lowercase(), isCurrentProfile = updated.isCurrentUser)
-                com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
-            } catch (_: Exception) {}
+                val updated = profileMutationMutex.withLock {
+                    val resolved = withContext(Dispatchers.IO) {
+                        val latest = userRepository.getUserByIdSync(snapshot.userId) ?: snapshot
+                        val transformed = transform(latest)
+                        userRepository.updateUser(transformed)
+                        if (transformed.isCurrentUser) {
+                            try {
+                                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                                    .edit()
+                                    .putBoolean("lockscreen_details_enabled", transformed.lockscreenDetailsEnabled)
+                                    .commit()
+                            } catch (_: Exception) {}
+                        }
+                        transformed
+                    }
+                    if (resolved.isCurrentUser) {
+                        _currentUser.value = resolved
+                    }
+                    onComplete?.invoke()
+                    resolved
+                }
+                medicineNotificationManager.scheduleAlarmsForUser(updated.userId)
+                if (updated.isCurrentUser) {
+                    try {
+                        syncAppTheme(updated.theme.name.lowercase())
+                    } catch (_: Exception) {}
+                }
+                try {
+                    com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, updated.userId, updated.theme.name.lowercase(), isCurrentProfile = updated.isCurrentUser)
+                    com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
+                } catch (_: Exception) {}
+            } catch (e: Exception) {
+                // Guard: Revert optimistic state if persisted profile update fails
+                _currentUser.value = snapshot
+                android.util.Log.e("UserViewModel", "Error updating current user profile", e)
+            }
         }
     }
 

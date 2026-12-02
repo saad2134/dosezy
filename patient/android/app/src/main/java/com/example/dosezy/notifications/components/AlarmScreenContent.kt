@@ -84,6 +84,7 @@ fun AlarmScreenContent(
     isDarkTheme: Boolean,
     isDetailsMasked: Boolean = false,
     isIntakeReAlert: Boolean = false,
+    slideResetTrigger: Int = 0,
     onUnlockRequest: ((() -> Unit)?) -> Unit = {},
     onTakeAction: () -> Unit,
     onSnoozeAction: (Int) -> Unit,
@@ -543,7 +544,8 @@ fun AlarmScreenContent(
                         trackColor = Color(0xFF10B981),
                         thumbColor = Color(0xFF10B981),
                         slideToLeft = false,
-                        onConfirmed = onTakeAction
+                        onConfirmed = onTakeAction,
+                        resetKey = slideResetTrigger
                     )
                 } else {
                     // Standard Tap Buttons when sliding is turned off in preferences

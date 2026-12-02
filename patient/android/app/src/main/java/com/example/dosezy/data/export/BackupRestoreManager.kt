@@ -695,8 +695,11 @@ class BackupRestoreManager(
                             MedicineOrderPreferences.clearPreferencesForUser(context, targetUserId)
                         }
 
-                        // Guard: Scrub stale preferences for conflicting original user ID when overwritten into existing local profile (#BUG-RESTORE-ID-COLLISION)
-                        if (decision.summary.existingLocalUserId != null && decision.summary.existingLocalUserId != originalUser.userId) {
+                        // Guard: Scrub stale preferences only when no unrelated local profile owns originalUser.userId (#BUG-RESTORE-ID-COLLISION)
+                        if (decision.summary.existingLocalUserId != null &&
+                            decision.summary.existingLocalUserId != originalUser.userId &&
+                            localUsers.none { it.userId == originalUser.userId }
+                        ) {
                             emPrefs.edit().remove("contacts_json_${originalUser.userId}").apply()
                             emergencyPrefs.edit().remove("selected_country_code_${originalUser.userId}").apply()
                             MedicineOrderPreferences.clearPreferencesForUser(context, originalUser.userId)
@@ -969,6 +972,12 @@ class BackupRestoreManager(
         )
     }
 
+    private fun JsonObject.optJsonIntList(key: String): List<Int>? {
+        val elem = get(key) ?: return null
+        if (elem.isJsonNull || !elem.isJsonArray) return null
+        return elem.asJsonArray.mapNotNull { if (it.isJsonNull) null else runCatching { it.asInt }.getOrNull() }
+    }
+
     internal fun parseMedicinesFromJson(jsonStr: String): List<Medicine> {
         val array = try { JsonParser.parseString(jsonStr).asJsonArray } catch (_: Exception) { return emptyList() }
         val list = mutableListOf<Medicine>()
@@ -992,8 +1001,9 @@ class BackupRestoreManager(
                 } catch (_: Exception) {
                     FrequencyPattern.DAILY
                 }
-                val selectedDaysOfWeek = freqObj.getAsJsonArray("selectedDaysOfWeek")?.mapNotNull { if (it.isJsonNull) null else runCatching { it.asInt }.getOrNull() }
-                val selectedDaysOfMonth = freqObj.getAsJsonArray("selectedDaysOfMonth")?.mapNotNull { if (it.isJsonNull) null else runCatching { it.asInt }.getOrNull() }
+                // Guard: Safely handle JSON null or non-array selectedDaysOfWeek/Month so serializeNulls backups never throw ClassCastException
+                val selectedDaysOfWeek = freqObj.optJsonIntList("selectedDaysOfWeek")
+                val selectedDaysOfMonth = freqObj.optJsonIntList("selectedDaysOfMonth")
                 Frequency(
                     pattern = freqPattern,
                     daysPerWeek = freqObj.get("daysPerWeek")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
@@ -1018,8 +1028,9 @@ class BackupRestoreManager(
                 } catch (_: Exception) {
                     FrequencyPattern.DAILY
                 }
-                val selectedDaysOfWeek = obj.getAsJsonArray("selectedDaysOfWeek")?.mapNotNull { if (it.isJsonNull) null else runCatching { it.asInt }.getOrNull() }
-                val selectedDaysOfMonth = obj.getAsJsonArray("selectedDaysOfMonth")?.mapNotNull { if (it.isJsonNull) null else runCatching { it.asInt }.getOrNull() }
+                // Guard: Safely handle JSON null or non-array selectedDaysOfWeek/Month on flattened backup records
+                val selectedDaysOfWeek = obj.optJsonIntList("selectedDaysOfWeek")
+                val selectedDaysOfMonth = obj.optJsonIntList("selectedDaysOfMonth")
                 Frequency(
                     pattern = freqPattern,
                     daysPerWeek = obj.get("daysPerWeek")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),

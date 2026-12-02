@@ -75,7 +75,8 @@ import java.util.UUID
 @Composable
 fun AddMedScreen(
     navController: NavController,
-    medicineViewModel: MedicineViewModel = hiltViewModel(),
+    // Guard: Scope MedicineViewModel to hosting Activity so popBackStack() never cancels addMedicine() mid-transaction (#BUG-ADDMED-SCOPE)
+    medicineViewModel: MedicineViewModel = com.example.dosezy.utils.sharedMedicineViewModel(),
     userViewModel: UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
 ) {
     val currentUser by userViewModel.currentUser.collectAsState()
@@ -86,18 +87,20 @@ fun AddMedScreen(
         LocalTime.of(now.hour, 0).plusHours(1)
     }
 
-    var selectedTime by remember { mutableStateOf(defaultInitialTime) }
-    var medicationName by remember { mutableStateOf("") }
-    var dosage by remember { mutableStateOf("") }
-    var selectedDosageUnit by remember { mutableStateOf(DosageUnit.MG) }
-    var selectedFrequency by remember { mutableStateOf(FrequencyPattern.DAILY) }
-    var medicineImagePath by remember { mutableStateOf<String?>(null) }
-    val createdDraftImages = remember { androidx.compose.runtime.mutableStateListOf<String>() }
-    var isSaved by remember { mutableStateOf(false) }
+    // Guard: Persist all multi-step wizard fields across Activity recreation / camera process death (#BUG-FORM-STATE-LOSS)
+    var selectedTime by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.LocalTimeSaver) { mutableStateOf(defaultInitialTime) }
+    var medicationName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var dosage by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var selectedDosageUnit by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(DosageUnit.MG)) { mutableStateOf(DosageUnit.MG) }
+    var selectedFrequency by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(FrequencyPattern.DAILY)) { mutableStateOf(FrequencyPattern.DAILY) }
+    var medicineImagePath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val createdDraftImages = androidx.compose.runtime.saveable.rememberSaveable(saver = com.example.dosezy.utils.FormStateSavers.StringSnapshotListSaver) { androidx.compose.runtime.mutableStateListOf<String>() }
+    var isSaved by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose {
-            // Guard: Delete uncommitted draft medication photos when cancelling or navigating back without saving
+            // Guard: Skip cleanup across Activity configuration changes so saved photo drafts survive recreation (#BUG-FORM-STATE-LOSS)
+            if (com.example.dosezy.utils.findActivityOrNull(context)?.isChangingConfigurations == true) return@onDispose
             val keepPath = if (isSaved) medicineImagePath else null
             createdDraftImages.forEach { draft ->
                 if (draft != keepPath) {
@@ -108,37 +111,38 @@ fun AddMedScreen(
     }
     var showTimePicker by remember { mutableStateOf(false) }
     var editingTimeIndex by remember { mutableStateOf<Int?>(null) }
-    var selectedDaysOfWeek by remember { mutableStateOf(listOf<Int>()) }
-    var selectedDaysOfMonth by remember { mutableStateOf(listOf<Int>()) }
+    var selectedDaysOfWeek by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver) { mutableStateOf(listOf<Int>()) }
+    var selectedDaysOfMonth by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver) { mutableStateOf(listOf<Int>()) }
 
     // Multi-Dose Presets & Stock Inventory State
-    var selectedDosePreset by remember { mutableStateOf("1x") }
-    var scheduledTimesList by remember { mutableStateOf(listOf(defaultInitialTime)) }
-    var hasDifferentDosages by remember { mutableStateOf(false) }
-    var perTimeDosages by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var currentStockText by remember { mutableStateOf("") }
-    var refillThresholdText by remember { mutableStateOf("") }
+    var selectedDosePreset by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("1x") }
+    var scheduledTimesList by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.LocalTimeListSaver) { mutableStateOf(listOf(defaultInitialTime)) }
+    var hasDifferentDosages by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var perTimeDosages by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.StringMapSaver) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var currentStockText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var refillThresholdText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
     // Pill Visual, Notes, Course Duration & Interval
-    var selectedPillShape by remember { mutableStateOf(PillShape.ROUND) }
-    var selectedPillColor by remember { mutableStateOf("#1193D4") }
-    var doctorNotes by remember { mutableStateOf("") }
-    var isFiniteCourse by remember { mutableStateOf(false) }
-    var selectedStartDate by remember { mutableStateOf(LocalDate.now()) }
-    var durationDaysText by remember { mutableStateOf("") }
-    var intervalHoursText by remember { mutableStateOf("4") }
-    var intervalDaysText by remember { mutableStateOf("2") }
-    var intervalWeeksText by remember { mutableStateOf("2") }
-    var isRollingInterval by remember { mutableStateOf(false) }
-    var cycleActiveDaysText by remember { mutableStateOf("21") }
-    var cycleRestDaysText by remember { mutableStateOf("7") }
-    var asNeededIntervalHoursText by remember { mutableStateOf("") }
-    var asNeededNotifyEligible by remember { mutableStateOf(true) }
-    var selectedReminderType by remember { mutableStateOf<ReminderType?>(null) }
+    var selectedPillShape by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(PillShape.ROUND)) { mutableStateOf(PillShape.ROUND) }
+    var selectedPillColor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("#1193D4") }
+    var doctorNotes by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var isFiniteCourse by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var selectedStartDate by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.LocalDateSaver) { mutableStateOf(LocalDate.now()) }
+    var durationDaysText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var intervalHoursText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("4") }
+    var intervalDaysText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("2") }
+    var intervalWeeksText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("2") }
+    var isRollingInterval by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var cycleActiveDaysText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("21") }
+    var cycleRestDaysText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("7") }
+    var asNeededIntervalHoursText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var asNeededNotifyEligible by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
+    var selectedReminderType by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.nullableEnumSaver<ReminderType>()) { mutableStateOf<ReminderType?>(null) }
 
     // Multi-Step Form Wizard State (#145, F13)
-    var currentStep by remember { mutableStateOf(1) }
-    var maxStepUnlocked by remember { mutableStateOf(1) }
+    var currentStep by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(1) }
+    var maxStepUnlocked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(1) }
+    var isSubmitting by remember { mutableStateOf(false) }
 
     // Guard: Intercept system back gestures to step backward through the form wizard before popping back stack (#145)
     BackHandler(enabled = currentStep > 1) {
@@ -319,6 +323,7 @@ fun AddMedScreen(
                     } else {
                         Button(
                             onClick = {
+                                if (isSubmitting) return@Button
                                 if (!isFormValid) {
                                     showValidationErrors = true
                                     // Guard: Automatically route user back to the first invalid stage on submit (#145)
@@ -335,6 +340,7 @@ fun AddMedScreen(
                                     return@Button
                                 }
                                 val targetUserId = currentUser?.userId?.takeIf { it.isNotBlank() } ?: return@Button
+                                isSubmitting = true
 
                                 val baseDose = if (hasDifferentDosages && scheduledTimesList.size > 1) {
                                     val firstKey = scheduledTimesList.firstOrNull()?.let { String.format(java.util.Locale.US, "%02d:%02d", it.hour, it.minute) }
@@ -396,11 +402,15 @@ fun AddMedScreen(
                                     reminderType = selectedReminderType
                                 )
                                 isSaved = true
-                                medicineViewModel.addMedicine(newMedicine)
-                                navController.previousBackStackEntry?.savedStateHandle?.set("snackbar_message", context.getString(R.string.medication_added_success))
-                                navController.popBackStack()
+                                // Guard: Await persistence completion and check RESUMED lifecycle before popping to prevent duplicate submits or cancelled writes (#BUG-ADDMED-SCOPE)
+                                medicineViewModel.addMedicine(newMedicine) {
+                                    navController.previousBackStackEntry?.savedStateHandle?.set("snackbar_message", context.getString(R.string.medication_added_success))
+                                    if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
+                                        navController.popBackStack()
+                                    }
+                                }
                             },
-                            enabled = !currentUser?.userId.isNullOrBlank(),
+                            enabled = !isSubmitting && !currentUser?.userId.isNullOrBlank(),
                             modifier = Modifier
                                 .weight(if (currentStep > 1) 1.5f else 1f)
                                 .height(52.dp),

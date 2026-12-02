@@ -60,45 +60,24 @@ class ReviewPrompterImpl(private val context: Context) : ReviewPrompter {
 
     private fun launchStoreFallback(activity: Activity) {
         val packageName = activity.packageName
-        val installer = getInstallerPackage(activity)
-
-        val uriString = when (installer) {
-            "com.sec.android.app.samsungapps" -> "samsungapps://ProductDetail/$packageName"
-            "com.amazon.venezia" -> "amzn://apps/android?p=$packageName"
-            else -> "market://details?id=$packageName"
-        }
-
+        // Guard: Play flavor always routes directly to Google Play without runtime installer sniffing (AGENTS.md Section 3B)
         try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uriString)).apply {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             activity.startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
-            val webUrl = when (installer) {
-                "com.sec.android.app.samsungapps" -> "https://galaxystore.samsung.com/detail/$packageName"
-                "com.amazon.venezia" -> "https://www.amazon.com/gp/mas/dl/android?p=$packageName"
-                else -> "https://play.google.com/store/apps/details?id=$packageName"
-            }
+        } catch (_: ActivityNotFoundException) {
             try {
-                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(webUrl)).apply {
+                val webIntent = Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://play.google.com/store/apps/details?id=$packageName")
+                ).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                })
+                }
+                activity.startActivity(webIntent)
             } catch (_: Exception) {
                 // Silently ignore if no web browser is available
             }
-        }
-    }
-
-    private fun getInstallerPackage(context: Context): String? {
-        return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getInstallerPackageName(context.packageName)
-            }
-        } catch (_: Exception) {
-            null
         }
     }
 }

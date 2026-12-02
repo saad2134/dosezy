@@ -84,11 +84,13 @@ class MedicineNotificationManager @Inject constructor(
                 // Guard: Dismiss active reminder notifications from shade when cancelling user alarms
                 nManager?.cancel(entry.entryId.hashCode())
             }
-            // Guard: Dismiss any active refill alert notifications for the user's medicines
+            // Guard: Dismiss refill and PRN eligible alarms/notifications for user's medicines when profile alarms are cancelled
             try {
                 val userMeds = database.medicineDao().getMedicinesByUserDirect(userId)
                 userMeds.forEach { med ->
+                    alarmScheduler.cancelPrnEligibleNotification(med.medicineId)
                     nManager?.cancel((med.medicineId + "_refill").hashCode())
+                    nManager?.cancel((med.medicineId + "_prn_eligible").hashCode())
                 }
             } catch (_: Exception) {}
 

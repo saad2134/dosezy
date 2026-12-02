@@ -35,7 +35,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -103,6 +105,7 @@ fun SwitchProfileScreen(navController: NavController) {
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
 
+                    var isSelectingProfile by remember { mutableStateOf(false) }
                     if (users.isEmpty()) {
                         // Empty state
                         Column(
@@ -134,6 +137,10 @@ fun SwitchProfileScreen(navController: NavController) {
                                     user = user,
                                     isCurrentUser = user.userId == currentUser?.userId,
                                     onClick = {
+                                        // Guard: Ignore double-taps during exit animation to avoid popping twice (#BUG-DOUBLE-TAP-POP)
+                                        if (isSelectingProfile) return@ProfileListItem
+                                        if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) != true) return@ProfileListItem
+                                        isSelectingProfile = true
                                         if (user.userId != currentUser?.userId) {
                                             userViewModel.setCurrentUser(user)
                                         }

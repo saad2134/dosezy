@@ -37,6 +37,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,13 +55,21 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-// Guard: SlideToConfirmButton provides distinct slide-to-act tracks (Take drags left-to-right, Snooze drags right-to-left) with vector arrows to prevent corrupted unicode symbols
+// Guard: Convert physical horizontal drag delta to progress delta accounting for both slideToLeft and RTL layout mirroring (#BUG-SLIDE-RTL)
+internal fun resolveSlideDelta(dragAmount: Float, slideToLeft: Boolean, isRtl: Boolean): Float {
+    val physicalSlideLeft = slideToLeft xor isRtl
+    return if (physicalSlideLeft) -dragAmount else dragAmount
+}
+
+// Guard: SlideToConfirmButton provides distinct slide-to-act tracks with vector arrows to prevent corrupted unicode symbols
 @Composable
 fun SlideToConfirmButton(
     text: String,
@@ -68,18 +78,29 @@ fun SlideToConfirmButton(
     thumbColor: Color,
     slideToLeft: Boolean,
     onConfirmed: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    resetKey: Any = 0
 ) {
     val coroutineScope = rememberCoroutineScope()
     val dragOffset = remember { Animatable(0f) }
     var trackWidthPx by remember { mutableStateOf(0f) }
     val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val physicalSlideLeft = slideToLeft xor isRtl
     val thumbSizeDp = 58.dp
     val thumbPaddingDp = 5.dp
     val thumbSizePx = with(density) { thumbSizeDp.toPx() }
     val paddingPx = with(density) { thumbPaddingDp.toPx() }
     val maxTravelPx = (trackWidthPx - thumbSizePx - (2 * paddingPx)).coerceAtLeast(1f)
     var isConfirmed by remember { mutableStateOf(false) }
+
+    // Guard: Reset confirmation lock and thumb position when external resetKey increments (e.g. cancelled lockscreen unlock) (#BUG-SLIDE-UNLOCK-CANCEL)
+    LaunchedEffect(resetKey) {
+        if (isConfirmed || dragOffset.value != 0f) {
+            isConfirmed = false
+            dragOffset.animateTo(0f, spring())
+        }
+    }
 
     // Guard: Remember latest onConfirmed lambda reference so pointerInput gesture handlers never execute stale callbacks across recompositions (#113, #BUG-SLIDE-STALE-CALLBACK)
     val currentOnConfirmed by rememberUpdatedState(onConfirmed)
@@ -141,7 +162,7 @@ fun SlideToConfirmButton(
             ) {
                 if (slideToLeft) {
                     SleekAnimatedChevrons(
-                        pointingLeft = true,
+                        pointingLeft = physicalSlideLeft,
                         chevronColor = Color.White
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -164,7 +185,7 @@ fun SlideToConfirmButton(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     SleekAnimatedChevrons(
-                        pointingLeft = false,
+                        pointingLeft = physicalSlideLeft,
                         chevronColor = Color.White
                     )
                 }
@@ -186,7 +207,7 @@ fun SlideToConfirmButton(
                 .size(thumbSizeDp)
                 .clip(RoundedCornerShape(17.dp))
                 .background(thumbColor)
-                .pointerInput(slideToLeft, maxTravelPx, isConfirmed) {
+                .pointerInput(slideToLeft, isRtl, maxTravelPx, isConfirmed) {
                     if (isConfirmed) return@pointerInput
                     detectHorizontalDragGestures(
                         onDragEnd = {
@@ -204,9 +225,16 @@ fun SlideToConfirmButton(
                                 }
                             }
                         },
+                        onDragCancel = {
+                            if (!isConfirmed) {
+                                coroutineScope.launch {
+                                    dragOffset.animateTo(0f, spring())
+                                }
+                            }
+                        },
                         onHorizontalDrag = { _, dragAmount ->
                             if (isConfirmed) return@detectHorizontalDragGestures
-                            val effectiveDelta = if (slideToLeft) -dragAmount else dragAmount
+                            val effectiveDelta = resolveSlideDelta(dragAmount, slideToLeft, isRtl)
                             val nextVal = (dragOffset.value + effectiveDelta).coerceIn(0f, maxTravelPx)
                             coroutineScope.launch {
                                 dragOffset.snapTo(nextVal)
@@ -247,39 +275,42 @@ fun SleekAnimatedChevrons(
     val density = LocalDensity.current
     val chevronIcon = if (pointingLeft) Icons.Default.ChevronLeft else Icons.Default.ChevronRight
 
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy((-7).dp)
-    ) {
-        for (i in 0..2) {
-            // Guard: Staggered pulse wave travels in slide direction (left-to-right for take, right-to-left for snooze)
-            val effectiveIndex = if (pointingLeft) (2 - i) else i
-            val phase = (waveProgress - (effectiveIndex * 0.18f) + 1f) % 1f
-            val pulse = if (phase in 0f..0.42f) {
-                kotlin.math.sin((phase / 0.42f) * Math.PI.toFloat())
-            } else {
-                0f
+    // Guard: Force LTR child ordering inside chevron group because graphicsLayer translationX and pulse index order are physical coordinates
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            modifier = modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy((-7).dp)
+        ) {
+            for (i in 0..2) {
+                // Guard: Staggered pulse wave travels in physical slide direction
+                val effectiveIndex = if (pointingLeft) (2 - i) else i
+                val phase = (waveProgress - (effectiveIndex * 0.18f) + 1f) % 1f
+                val pulse = if (phase in 0f..0.42f) {
+                    kotlin.math.sin((phase / 0.42f) * Math.PI.toFloat())
+                } else {
+                    0f
+                }
+
+                val alpha = (0.28f + (0.72f * pulse)).coerceIn(0.28f, 1f)
+                val nudgeX = if (pointingLeft) (-2.5f * pulse) else (2.5f * pulse)
+                val nudgePx = with(density) { nudgeX.dp.toPx() }
+                val scale = 0.94f + (0.14f * pulse)
+
+                Icon(
+                    imageVector = chevronIcon,
+                    contentDescription = null,
+                    tint = chevronColor,
+                    modifier = Modifier
+                        .size(19.dp)
+                        .graphicsLayer {
+                            this.alpha = alpha
+                            this.translationX = nudgePx
+                            this.scaleX = scale
+                            this.scaleY = scale
+                        }
+                )
             }
-
-            val alpha = (0.28f + (0.72f * pulse)).coerceIn(0.28f, 1f)
-            val nudgeX = if (pointingLeft) (-2.5f * pulse) else (2.5f * pulse)
-            val nudgePx = with(density) { nudgeX.dp.toPx() }
-            val scale = 0.94f + (0.14f * pulse)
-
-            Icon(
-                imageVector = chevronIcon,
-                contentDescription = null,
-                tint = chevronColor,
-                modifier = Modifier
-                    .size(19.dp)
-                    .graphicsLayer {
-                        this.alpha = alpha
-                        this.translationX = nudgePx
-                        this.scaleX = scale
-                        this.scaleY = scale
-                    }
-            )
         }
     }
 }

@@ -244,7 +244,7 @@ class AlarmScheduler(private val context: Context) {
     ) {
         if (entryIds.isEmpty()) return
         val primaryId = entryIds.first()
-        val medNameSummary = if (medicineNames.isNotEmpty()) medicineNames.joinToString(", ") else "Medicine"
+        val medNameSummary = if (medicineNames.isNotEmpty()) medicineNames.distinct().joinToString(", ") else "Medicine"
 
         // Guard: Support explicitTriggerTime so transferred group alarms preserve exact original target timestamp
         val triggerTime = explicitTriggerTime ?: (System.currentTimeMillis() + (minutes * 60 * 1000))
@@ -385,16 +385,33 @@ class AlarmScheduler(private val context: Context) {
                     kotlinx.coroutines.withTimeoutOrNull(500L) {
                         db.scheduleDao().getScheduleForDateRangeDirect(resolvedUserId, slotMillis, slotMillis + 59999L)
                     }
-                }?.filter { it.entryId != entryId && it.status == com.example.dosezy.data.model.MedicationStatus.PENDING } ?: emptyList()
+                // Guard: Exclude PRN_ entries and archived sibling medicines when re-arming a slot alarm (#BUG-CANCEL-REARM-ARCHIVED)
+                }?.filter { it.entryId != entryId && it.status == com.example.dosezy.data.model.MedicationStatus.PENDING && !it.entryId.startsWith("PRN_") } ?: emptyList()
 
                 if (remaining.isNotEmpty()) {
-                    val medNames = kotlinx.coroutines.runBlocking {
+                    val siblingInfo = kotlinx.coroutines.runBlocking {
                         kotlinx.coroutines.withTimeoutOrNull(500L) {
-                            remaining.mapNotNull { db.medicineDao().getMedicineByIdDirect(it.medicineId)?.medicationName }
+                            val activeEntries = mutableListOf<ScheduleEntry>()
+                            val activeNames = mutableListOf<String>()
+                            remaining.forEach { rem ->
+                                val m = db.medicineDao().getMedicineByIdDirect(rem.medicineId)
+                                if (m != null && !m.isArchived) {
+                                    activeEntries.add(rem)
+                                    activeNames.add(m.medicationName)
+                                }
+                            }
+                            val user = db.userDao().getUserByIdDirect(resolvedUserId)
+                            Triple(activeEntries, activeNames, user)
                         }
-                    } ?: emptyList()
-                    if (medNames.isNotEmpty() && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                        scheduleGroupedMedicineAlarm(cleanDt, remaining, medNames)
+                    }
+                    if (siblingInfo != null && siblingInfo.first.isNotEmpty() && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                        scheduleGroupedMedicineAlarm(
+                            scheduledDateTime = cleanDt,
+                            entries = siblingInfo.first,
+                            medicineNames = siblingInfo.second,
+                            timeFormat = siblingInfo.third?.timeFormat,
+                            userLanguage = siblingInfo.third?.language
+                        )
                         rearmedSibling = true
                     }
                 }
@@ -470,7 +487,8 @@ class AlarmScheduler(private val context: Context) {
                 val idx = currentIds.indexOf(entryId)
                 if (idx >= 0) {
                     currentIds.removeAt(idx)
-                    if (idx < currentNames.size) {
+                    // Guard: Only remove paired name when names are aligned 1:1 with IDs so distinct legacy lists never lose remaining names
+                    if (idx < currentNames.size && currentNames.size >= currentIds.size + 1) {
                         currentNames.removeAt(idx)
                     }
                 }
@@ -543,7 +561,7 @@ class AlarmScheduler(private val context: Context) {
                             .putString("snooze_group_names_$primaryId", currentNames.joinToString("|||"))
                         editor.apply()
 
-                        val medNameSummary = if (currentNames.isNotEmpty()) currentNames.joinToString(", ") else "Medicine"
+                        val medNameSummary = if (currentNames.isNotEmpty()) currentNames.distinct().joinToString(", ") else "Medicine"
                         // Guard: Format snooze time respecting 24h vs 12h user preference and active locale instead of hardcoded 12h pattern
                         val is24 = userTimeFormat == TimeFormat.HOUR_24 ||
                                 (userTimeFormat == null && android.text.format.DateFormat.is24HourFormat(context))
@@ -705,7 +723,8 @@ class AlarmScheduler(private val context: Context) {
                 val idx = currentIds.indexOf(entryId)
                 if (idx >= 0) {
                     currentIds.removeAt(idx)
-                    if (idx < currentNames.size) {
+                    // Guard: Only remove paired name when names are aligned 1:1 with IDs so distinct legacy lists never lose remaining names
+                    if (idx < currentNames.size && currentNames.size >= currentIds.size + 1) {
                         currentNames.removeAt(idx)
                     }
                 }
@@ -765,7 +784,7 @@ class AlarmScheduler(private val context: Context) {
 
                         if (triggerTime > System.currentTimeMillis()) {
                             val remMins = ((triggerTime - System.currentTimeMillis()) / (60 * 1000)).toInt().coerceAtLeast(1)
-                            val summaryName = if (currentNames.isNotEmpty()) currentNames.joinToString(", ") else "Medicine"
+                            val summaryName = if (currentNames.isNotEmpty()) currentNames.distinct().joinToString(", ") else "Medicine"
                             scheduleNaggingReminder(
                                 entryId = newPrimary,
                                 minutes = remMins,
@@ -783,7 +802,7 @@ class AlarmScheduler(private val context: Context) {
                             .putString("nagging_group_names_$primaryId", currentNames.joinToString("|||"))
                         editor.apply()
 
-                        val summaryName = if (currentNames.isNotEmpty()) currentNames.joinToString(", ") else "Medicine"
+                        val summaryName = if (currentNames.isNotEmpty()) currentNames.distinct().joinToString(", ") else "Medicine"
                         val savedUserId = prefs.getString("nagging_group_user_$primaryId", null)
                         val updateIntent = Intent(context, MedicineAlarmReceiver::class.java).apply {
                             putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, primaryId)

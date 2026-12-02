@@ -252,7 +252,12 @@ fun RecordDoseTimeDialog(
                         DoseTimeSelectionMode.JUST_NOW -> LocalDateTime.now()
                         DoseTimeSelectionMode.SCHEDULED_TIME -> entry.scheduledDateTime
                         DoseTimeSelectionMode.CUSTOM_TIME -> {
-                            entry.scheduledDateTime.toLocalDate().atTime(customTime)
+                            // Guard: Resolve post-midnight late intake cleanly onto today's date rather than backdating ~24h (#BUG-CUSTOM-MIDNIGHT)
+                            com.example.dosezy.utils.FormStateSavers.resolveCustomDoseDateTime(
+                                scheduledDateTime = entry.scheduledDateTime,
+                                customTime = customTime,
+                                now = now
+                            )
                         }
                     }
                     onConfirm(resolvedDateTime, doseNote.trim().takeIf { it.isNotBlank() })

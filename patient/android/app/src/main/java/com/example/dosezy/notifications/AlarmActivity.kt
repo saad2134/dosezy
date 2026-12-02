@@ -72,6 +72,8 @@ class AlarmActivity : ComponentActivity() {
     private val isIntakeReAlertState = mutableStateOf(false)
 
     private val isKeyguardLockedState = mutableStateOf(false)
+    // Guard: Incremented whenever keyguard unlock is cancelled/errored so SlideToConfirmButton unlocks and springs back (#BUG-SLIDE-UNLOCK-CANCEL)
+    private val unlockResetCounterState = mutableStateOf(0)
     // Guard: Defer API 24-25 unlock actions until OS keyguard is actually dismissed (#BUG-KEYGUARD-API24)
     private var pendingUnlockAction: (() -> Unit)? = null
     private var awaitingLegacyUnlock: Boolean = false
@@ -98,6 +100,7 @@ class AlarmActivity : ComponentActivity() {
         pendingUnlockAction = null
         awaitingLegacyUnlock = false
         legacyUnlockFocusLost = false
+        unlockResetCounterState.value += 1
         setupWindowFlags()
     }
 
@@ -113,11 +116,13 @@ class AlarmActivity : ComponentActivity() {
 
                 override fun onDismissCancelled() {
                     super.onDismissCancelled()
+                    unlockResetCounterState.value += 1
                     checkKeyguardState()
                 }
 
                 override fun onDismissError() {
                     super.onDismissError()
+                    unlockResetCounterState.value += 1
                     checkKeyguardState()
                 }
             }) ?: run {
@@ -265,6 +270,7 @@ class AlarmActivity : ComponentActivity() {
             val lockscreenDetailsAllowed = user?.lockscreenDetailsEnabled
                 ?: intent.getBooleanExtra("allow_lockscreen_details", prefs.getBoolean("lockscreen_details_enabled", true))
             val isDetailsMasked = !lockscreenDetailsAllowed && isKeyguardLocked
+            val unlockResetCounter by unlockResetCounterState
 
             val systemIsDark = isSystemInDarkTheme()
             val isDark = when (spTheme) {
@@ -356,6 +362,7 @@ class AlarmActivity : ComponentActivity() {
                         isDarkTheme = isDark,
                         isDetailsMasked = isDetailsMasked,
                         isIntakeReAlert = currentIsIntakeReAlert,
+                        slideResetTrigger = unlockResetCounter,
                         onUnlockRequest = { callback -> requestDeviceUnlock(callback) },
                         onTakeAction = handleTakeAction,
                         // Guard: Support dynamic snooze duration chosen directly on alarm screen (#103)

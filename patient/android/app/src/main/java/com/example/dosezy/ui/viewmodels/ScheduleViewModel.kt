@@ -110,7 +110,8 @@ class ScheduleViewModel @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.O)
     private fun loadCurrentUserAndSchedule() {
         viewModelScope.launch {
-            userRepository.getAllUsers().collect { users ->
+            try {
+                userRepository.getAllUsers().collect { users ->
                 val currentUser = users.find { it.isCurrentUser }
                 val newUserId = currentUser?.userId
                 _currentUserId.value = newUserId
@@ -148,6 +149,11 @@ class ScheduleViewModel @Inject constructor(
                     _isTodayLoading.value = false
                     _isRefreshing.value = false
                 }
+            }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Error observing user schedule", e)
             }
         }
     }
@@ -228,6 +234,8 @@ class ScheduleViewModel @Inject constructor(
                 _currentUserId.value?.let { activeUserId ->
                     loadScheduleForDate(activeUserId, _selectedDate.value)
                 }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error marking dose as taken", e)
             } finally {
                 inFlightEntryIds.remove(entryId)
             }
@@ -244,6 +252,8 @@ class ScheduleViewModel @Inject constructor(
                 _currentUserId.value?.let { userId ->
                     loadScheduleForDate(userId, _selectedDate.value)
                 }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error marking dose as late", e)
             } finally {
                 inFlightEntryIds.remove(entryId)
             }
@@ -289,6 +299,8 @@ class ScheduleViewModel @Inject constructor(
                 _currentUserId.value?.let { userId ->
                     loadScheduleForDate(userId, _selectedDate.value)
                 }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error marking cohort as taken", e)
             } finally {
                 inFlightEntryIds.removeAll(pendingIds.toSet())
             }
@@ -297,10 +309,14 @@ class ScheduleViewModel @Inject constructor(
 
     fun updateDoseNotes(entryId: String, notes: String?) {
         viewModelScope.launch {
-            scheduleRepository.updateDoseNotes(entryId, notes)
-            currentCalendarUserId = null
-            _currentUserId.value?.let { userId ->
-                loadScheduleForDate(userId, _selectedDate.value)
+            try {
+                scheduleRepository.updateDoseNotes(entryId, notes)
+                currentCalendarUserId = null
+                _currentUserId.value?.let { userId ->
+                    loadScheduleForDate(userId, _selectedDate.value)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error updating dose notes", e)
             }
         }
     }
@@ -315,6 +331,8 @@ class ScheduleViewModel @Inject constructor(
                 _currentUserId.value?.let { userId ->
                     loadScheduleForDate(userId, _selectedDate.value)
                 }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error undoing dose taken", e)
             } finally {
                 inFlightEntryIds.remove(entryId)
             }
@@ -332,6 +350,8 @@ class ScheduleViewModel @Inject constructor(
                 _currentUserId.value?.let { userId ->
                     loadScheduleForDate(userId, _selectedDate.value)
                 }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error marking dose as missed", e)
             } finally {
                 inFlightEntryIds.remove(entryId)
             }
@@ -353,6 +373,8 @@ class ScheduleViewModel @Inject constructor(
                 _currentUserId.value?.let { userId ->
                     loadScheduleForDate(userId, _selectedDate.value)
                 }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error marking dose as skipped", e)
             } finally {
                 inFlightEntryIds.remove(entryId)
             }
@@ -409,11 +431,15 @@ class ScheduleViewModel @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.O)
     fun logAsNeededDose(medicine: com.example.dosezy.data.model.Medicine) {
         viewModelScope.launch {
-            // Guard: Invalidate cached calendar user ID so month-wide calendar indicators re-query and reflect logged PRN doses
-            currentCalendarUserId = null
-            _currentUserId.value?.let { userId ->
-                scheduleRepository.logAsNeededDose(medicine, userId, LocalDateTime.now(), context)
-                loadScheduleForDate(userId, _selectedDate.value)
+            try {
+                // Guard: Invalidate cached calendar user ID so month-wide calendar indicators re-query and reflect logged PRN doses
+                currentCalendarUserId = null
+                _currentUserId.value?.let { userId ->
+                    scheduleRepository.logAsNeededDose(medicine, userId, LocalDateTime.now(), context)
+                    loadScheduleForDate(userId, _selectedDate.value)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error logging as-needed dose", e)
             }
         }
     }

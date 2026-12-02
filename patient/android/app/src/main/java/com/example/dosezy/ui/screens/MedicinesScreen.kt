@@ -199,13 +199,18 @@ fun MedicinesScreen(
         com.example.dosezy.ui.components.QuickRefillDialog(
             medicine = medToRefill,
             onConfirmRefill = { added ->
-                val newStock = (medToRefill.currentStock ?: 0.0) + added
-                medicineViewModel.updateMedicine(medToRefill.copy(currentStock = newStock))
-                coroutineScope.launch {
-                    val stockStr = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(newStock)
-                    snackbarHostState.showSnackbar(
-                        context.getString(R.string.quick_refill_success, medToRefill.medicationName, stockStr)
-                    )
+                // Guard: Refill atomically against fresh Room stock inside transaction to avoid overwriting concurrent deductions (#BUG-REFILL-STALE)
+                val targetMedId = medToRefill.medicineId
+                val targetMedName = medToRefill.medicationName
+                val optimisticStock = kotlin.math.round(((medToRefill.currentStock ?: 0.0) + added) * 100.0) / 100.0
+                medicineViewModel.refillMedicineStock(targetMedId, added) { persistedStock ->
+                    val displayStock = persistedStock ?: optimisticStock
+                    coroutineScope.launch {
+                        val stockStr = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(displayStock)
+                        snackbarHostState.showSnackbar(
+                            context.getString(R.string.quick_refill_success, targetMedName, stockStr)
+                        )
+                    }
                 }
                 medicineToRefill = null
             },

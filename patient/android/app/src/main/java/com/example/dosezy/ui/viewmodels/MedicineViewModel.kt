@@ -51,28 +51,35 @@ class MedicineViewModel @Inject constructor(
 
     private fun loadCurrentUserAndMedicines() {
         viewModelScope.launch {
-            userRepository.getAllUsers().collect { users ->
-                val currentUser = users.find { it.isCurrentUser }
-                val newUserId = currentUser?.userId
-                _currentUserId.value = newUserId
+            try {
+                userRepository.getAllUsers().collect { users ->
+                    val currentUser = users.find { it.isCurrentUser }
+                    val newUserId = currentUser?.userId
+                    _currentUserId.value = newUserId
 
-                if (newUserId != null) {
-                    if (newUserId != lastLoadedUserId) {
-                        lastLoadedUserId = newUserId
-                        loadUserMedicines(newUserId)
+                    if (newUserId != null) {
+                        if (newUserId != lastLoadedUserId) {
+                            lastLoadedUserId = newUserId
+                            loadUserMedicines(newUserId)
+                        }
+                    } else {
+                        // Guard: Cancel observation jobs and flush cached StateFlow lists when no active user exists to prevent stale patient data leakage across profile lifecycles
+                        lastLoadedUserId = null
+                        medicinesJob?.cancel()
+                        archivedMedicinesJob?.cancel()
+                        _medicines.value = emptyList()
+                        _rawMedicines.value = emptyList()
+                        _archivedMedicines.value = emptyList()
+                        _sortMode.value = MedicineSortMode.DEFAULT
+                        _customOrder.value = emptyList()
+                        _isLoading.value = false
                     }
-                } else {
-                    // Guard: Cancel observation jobs and flush cached StateFlow lists when no active user exists to prevent stale patient data leakage across profile lifecycles
-                    lastLoadedUserId = null
-                    medicinesJob?.cancel()
-                    archivedMedicinesJob?.cancel()
-                    _medicines.value = emptyList()
-                    _rawMedicines.value = emptyList()
-                    _archivedMedicines.value = emptyList()
-                    _sortMode.value = MedicineSortMode.DEFAULT
-                    _customOrder.value = emptyList()
-                    _isLoading.value = false
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _isLoading.value = false
+                android.util.Log.e("MedicineViewModel", "Error observing user medicines", e)
             }
         }
     }
@@ -100,15 +107,28 @@ class MedicineViewModel @Inject constructor(
         _customOrder.value = initialOrder
 
         medicinesJob = viewModelScope.launch {
-            medicineRepository.getMedicinesByUser(userId).collect { medicines ->
-                _rawMedicines.value = medicines
-                applySorting()
+            try {
+                medicineRepository.getMedicinesByUser(userId).collect { medicines ->
+                    _rawMedicines.value = medicines
+                    applySorting()
+                    _isLoading.value = false
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 _isLoading.value = false
+                android.util.Log.e("MedicineViewModel", "Error loading medicines", e)
             }
         }
         archivedMedicinesJob = viewModelScope.launch {
-            medicineRepository.getArchivedMedicinesByUser(userId).collect { archived ->
-                _archivedMedicines.value = archived
+            try {
+                medicineRepository.getArchivedMedicinesByUser(userId).collect { archived ->
+                    _archivedMedicines.value = archived
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("MedicineViewModel", "Error loading archived medicines", e)
             }
         }
     }
@@ -180,11 +200,15 @@ class MedicineViewModel @Inject constructor(
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    fun addMedicine(medicine: Medicine) {
+    fun addMedicine(
+        medicine: Medicine,
+        onComplete: (() -> Unit)? = null
+    ) {
         viewModelScope.launch {
             _isLoading.value = true
             try {
                 medicineRepository.insertMedicine(medicine)
+                onComplete?.invoke()
             } finally {
                 _isLoading.value = false
             }
@@ -194,10 +218,32 @@ class MedicineViewModel @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.O)
     fun updateMedicine(
         medicine: Medicine,
-        effectiveDate: com.example.dosezy.data.model.ScheduleEffectiveDate = com.example.dosezy.data.model.ScheduleEffectiveDate.TODAY
+        effectiveDate: com.example.dosezy.data.model.ScheduleEffectiveDate = com.example.dosezy.data.model.ScheduleEffectiveDate.TODAY,
+        onComplete: (() -> Unit)? = null
     ) {
         viewModelScope.launch {
-            medicineRepository.updateMedicine(medicine, effectiveDate)
+            try {
+                medicineRepository.updateMedicine(medicine, effectiveDate)
+                onComplete?.invoke()
+            } catch (e: Exception) {
+                android.util.Log.e("MedicineViewModel", "Failed to update medicine", e)
+            }
+        }
+    }
+
+    fun refillMedicineStock(
+        medicineId: String,
+        addedQuantity: Double,
+        onComplete: ((Double?) -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            val newStock = try {
+                medicineRepository.refillMedicineStock(medicineId, addedQuantity)
+            } catch (e: Exception) {
+                android.util.Log.e("MedicineViewModel", "Failed to refill medicine stock", e)
+                null
+            }
+            onComplete?.invoke(newStock)
         }
     }
 

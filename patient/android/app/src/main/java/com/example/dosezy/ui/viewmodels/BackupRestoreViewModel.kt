@@ -55,38 +55,48 @@ class BackupRestoreViewModel @Inject constructor(
     val uiState: StateFlow<BackupRestoreUiState> = _uiState.asStateFlow()
 
     fun inspectBackupZip(uri: Uri) {
+        if (_uiState.value.isLoading) return
         viewModelScope.launch {
-            // Guard: Clean up any prior uncommitted inspection directory before unpacking new archive to prevent cache directory leakage
-            try {
-                _uiState.value.inspectionResult?.tempDir?.deleteRecursively()
-            } catch (_: Exception) {}
+            // Guard: Offload prior tempDir cleanup to IO dispatcher and wrap inspection in try/catch (#BUG-BACKUP-MAIN-IO)
+            val staleTempDir = _uiState.value.inspectionResult?.tempDir
             _uiState.value = _uiState.value.copy(
                 isLoading = true,
                 loadingMessage = context.getString(R.string.backup_status_inspecting),
                 inspectionResult = null
             )
-            val inspect = withContext(ioDispatcher) {
-                backupRestoreManager.inspectBackupZip(uri)
-            }
-            if (inspect.success && inspect.profiles.isNotEmpty()) {
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    loadingMessage = null,
-                    statusMessage = null,
-                    inspectionResult = inspect
-                )
-            } else {
+            try {
+                val inspect = withContext(ioDispatcher) {
+                    try { staleTempDir?.deleteRecursively() } catch (_: Exception) {}
+                    backupRestoreManager.inspectBackupZip(uri)
+                }
+                if (inspect.success && inspect.profiles.isNotEmpty()) {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        loadingMessage = null,
+                        statusMessage = null,
+                        inspectionResult = inspect
+                    )
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        loadingMessage = null,
+                        isStatusSuccess = false,
+                        statusMessage = inspect.message.ifEmpty { context.getString(R.string.backup_status_no_profiles) }
+                    )
+                }
+            } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     loadingMessage = null,
                     isStatusSuccess = false,
-                    statusMessage = inspect.message.ifEmpty { context.getString(R.string.backup_status_no_profiles) }
+                    statusMessage = e.localizedMessage ?: context.getString(R.string.backup_status_no_profiles)
                 )
             }
         }
     }
 
     fun createFullBackup() {
+        if (_uiState.value.isLoading) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 isLoading = true,
@@ -119,6 +129,7 @@ class BackupRestoreViewModel @Inject constructor(
         decisions: List<ProfileImportDecision>,
         onSuccess: (suspend (com.example.dosezy.data.export.BackupResult) -> Unit)? = null
     ) {
+        if (_uiState.value.isLoading) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 isLoading = true,
@@ -126,27 +137,41 @@ class BackupRestoreViewModel @Inject constructor(
                 inspectionResult = null,
                 statusMessage = null
             )
-            val result = withContext(ioDispatcher) {
-                backupRestoreManager.executeSelectiveRestore(tempDir, decisions)
-            }
-            _uiState.value = _uiState.value.copy(
-                isLoading = false,
-                loadingMessage = null,
-                isStatusSuccess = result.success,
-                statusMessage = result.message
-            )
-            if (result.success && onSuccess != null) {
-                onSuccess(result)
+            try {
+                val result = withContext(ioDispatcher) {
+                    backupRestoreManager.executeSelectiveRestore(tempDir, decisions)
+                }
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    loadingMessage = null,
+                    isStatusSuccess = result.success,
+                    statusMessage = result.message
+                )
+                if (result.success && onSuccess != null) {
+                    onSuccess(result)
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    loadingMessage = null,
+                    isStatusSuccess = false,
+                    statusMessage = e.localizedMessage ?: ""
+                )
             }
         }
     }
 
     fun dismissInspection() {
-        _uiState.value.inspectionResult?.tempDir?.deleteRecursively()
+        val tempDir = _uiState.value.inspectionResult?.tempDir
         _uiState.value = _uiState.value.copy(
             inspectionResult = null,
             statusMessage = null
         )
+        if (tempDir != null) {
+            viewModelScope.launch(ioDispatcher) {
+                try { tempDir.deleteRecursively() } catch (_: Exception) {}
+            }
+        }
     }
 
     fun dismissBackupSuccessDialog() {
@@ -157,11 +182,12 @@ class BackupRestoreViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(statusMessage = null)
     }
 
-    // Guard: Clean up unzipped archive extraction directory from cache when ViewModel is destroyed or screen is exited
+    // Guard: Clean up unzipped archive extraction directory off the Main thread when ViewModel is destroyed (#BUG-BACKUP-MAIN-IO)
     override fun onCleared() {
         super.onCleared()
-        try {
-            _uiState.value.inspectionResult?.tempDir?.deleteRecursively()
-        } catch (_: Exception) {}
+        val tempDir = _uiState.value.inspectionResult?.tempDir ?: return
+        kotlinx.coroutines.CoroutineScope(ioDispatcher).launch {
+            try { tempDir.deleteRecursively() } catch (_: Exception) {}
+        }
     }
 }

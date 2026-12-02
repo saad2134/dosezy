@@ -64,12 +64,153 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     Log.d(TAG, "Rescheduling alarms for user: ${user.fullName} (${user.userId})")
                     scheduleRepository.rescheduleAllAlarms(user.userId, context)
                 }
-                Log.d(TAG, "Successfully rescheduled alarms for ${allUsers.size} users after boot/timezone change")
+                // Guard: Re-arm active persisted snooze and nagging alarms after reboot or MY_PACKAGE_REPLACED (#BUG-BOOT-SNOOZE-NAGGING)
+                restorePersistedSnoozeAndNaggingAlarms(context, database)
+                Log.d(TAG, "Successfully rescheduled alarms for ${allUsers.size} users after boot/timezone/update change")
                 // Guard: Reconcile in-progress ADHD intake countdown timer state after reboot or timezone change
                 IntakeSafeguardManager.initialize(context)
                 com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
             } catch (e: Exception) {
                 Log.e(TAG, "Error rescheduling alarms after boot/timezone change", e)
+            }
+        }
+
+        internal suspend fun restorePersistedSnoozeAndNaggingAlarms(context: Context, database: DosezyDatabase) {
+            try {
+                val prefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+                val nowMillis = System.currentTimeMillis()
+                val nowDt = java.time.LocalDateTime.now()
+                val alarmScheduler = AlarmScheduler(context)
+                val allKeys = prefs.all.keys.toList()
+
+                // Restore active grouped snooze alarms
+                allKeys.filter { it.startsWith("snooze_group_ids_") }.forEach { key ->
+                    val primaryId = key.removePrefix("snooze_group_ids_")
+                    val idsStr = prefs.getString(key, "") ?: ""
+                    val triggerTime = prefs.getLong("snooze_group_trigger_$primaryId", 0L)
+                    val savedUserId = prefs.getString("snooze_group_user_$primaryId", null)
+                    val rawIds = idsStr.split(",").filter { it.isNotBlank() }
+
+                    val validPairs = if (triggerTime > nowMillis && rawIds.isNotEmpty()) {
+                        rawIds.mapNotNull { id ->
+                            val entry = database.scheduleDao().getScheduleEntryById(id)
+                            if (entry != null && !entry.entryId.startsWith("PRN_") && entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING) {
+                                val med = database.medicineDao().getMedicineByIdDirect(entry.medicineId)
+                                if (med != null && !med.isArchived) Pair(entry, med) else null
+                            } else null
+                        }
+                    } else emptyList()
+
+                    if (validPairs.isEmpty()) {
+                        val editor = prefs.edit()
+                            .remove("snooze_group_ids_$primaryId")
+                            .remove("snooze_group_names_$primaryId")
+                            .remove("snooze_group_trigger_$primaryId")
+                            .remove("snooze_group_user_$primaryId")
+                        rawIds.forEach { editor.remove("snooze_member_$it") }
+                        editor.apply()
+                    } else {
+                        val validIds = validPairs.map { it.first.entryId }
+                        val validNames = validPairs.map { it.second.medicationName }
+                        val newPrimary = validIds.first()
+                        val effectiveUserId = savedUserId ?: validPairs.first().first.userId
+                        val user = database.userDao().getUserByIdDirect(effectiveUserId)
+                        if (newPrimary != primaryId || validIds.size != rawIds.size) {
+                            val editor = prefs.edit()
+                            rawIds.forEach { if (it !in validIds) editor.remove("snooze_member_$it") }
+                            if (newPrimary != primaryId) {
+                                editor.remove("snooze_group_ids_$primaryId")
+                                    .remove("snooze_group_names_$primaryId")
+                                    .remove("snooze_group_trigger_$primaryId")
+                                    .remove("snooze_group_user_$primaryId")
+                            }
+                            editor.apply()
+                        }
+                        val remMins = ((triggerTime - nowMillis) / (60 * 1000L)).toInt().coerceAtLeast(1)
+                        alarmScheduler.scheduleGroupedSnooze(
+                            entryIds = validIds,
+                            minutes = remMins,
+                            medicineNames = validNames,
+                            explicitTriggerTime = triggerTime,
+                            timeFormat = user?.timeFormat,
+                            userId = effectiveUserId
+                        )
+                    }
+                }
+
+                // Restore active grouped nagging reminders
+                allKeys.filter { it.startsWith("nagging_group_ids_") }.forEach { key ->
+                    val primaryId = key.removePrefix("nagging_group_ids_")
+                    val idsStr = prefs.getString(key, "") ?: ""
+                    val triggerTime = prefs.getLong("nagging_group_trigger_$primaryId", 0L)
+                    val count = prefs.getInt("nagging_group_count_$primaryId", 1)
+                    val schedTime = prefs.getString("nagging_group_sched_$primaryId", "") ?: ""
+                    val savedUserId = prefs.getString("nagging_group_user_$primaryId", null)
+                    val rawIds = idsStr.split(",").filter { it.isNotBlank() }
+
+                    val validPairs = if (triggerTime > nowMillis && rawIds.isNotEmpty()) {
+                        rawIds.mapNotNull { id ->
+                            val entry = database.scheduleDao().getScheduleEntryById(id)
+                            if (entry != null && !entry.entryId.startsWith("PRN_") && entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING) {
+                                val med = database.medicineDao().getMedicineByIdDirect(entry.medicineId)
+                                if (med != null && !med.isArchived) Pair(entry, med) else null
+                            } else null
+                        }
+                    } else emptyList()
+
+                    val effectiveUserId = savedUserId ?: validPairs.firstOrNull()?.first?.userId
+                    val user = effectiveUserId?.let { database.userDao().getUserByIdDirect(it) }
+                    val isMissed = validPairs.firstOrNull()?.let { (entry, _) ->
+                        user != null && com.example.dosezy.utils.TimeCalculationUtils.isMissed(
+                            entry.scheduledDateTime,
+                            nowDt,
+                            user.missedAfterMinutes
+                        )
+                    } ?: false
+
+                    if (validPairs.isEmpty() || isMissed || user?.naggingRemindersEnabled == false) {
+                        val editor = prefs.edit()
+                            .remove("nagging_group_ids_$primaryId")
+                            .remove("nagging_group_names_$primaryId")
+                            .remove("nagging_group_trigger_$primaryId")
+                            .remove("nagging_group_count_$primaryId")
+                            .remove("nagging_group_sched_$primaryId")
+                            .remove("nagging_group_user_$primaryId")
+                        rawIds.forEach { editor.remove("nagging_member_$it") }
+                        editor.apply()
+                    } else {
+                        val validIds = ArrayList(validPairs.map { it.first.entryId })
+                        val validNames = ArrayList(validPairs.map { it.second.medicationName })
+                        val newPrimary = validIds.first()
+                        if (newPrimary != primaryId || validIds.size != rawIds.size) {
+                            val editor = prefs.edit()
+                            rawIds.forEach { if (it !in validIds) editor.remove("nagging_member_$it") }
+                            if (newPrimary != primaryId) {
+                                editor.remove("nagging_group_ids_$primaryId")
+                                    .remove("nagging_group_names_$primaryId")
+                                    .remove("nagging_group_trigger_$primaryId")
+                                    .remove("nagging_group_count_$primaryId")
+                                    .remove("nagging_group_sched_$primaryId")
+                                    .remove("nagging_group_user_$primaryId")
+                            }
+                            editor.apply()
+                        }
+                        val remMins = ((triggerTime - nowMillis) / (60 * 1000L)).toInt().coerceAtLeast(1)
+                        alarmScheduler.scheduleNaggingReminder(
+                            entryId = newPrimary,
+                            minutes = remMins,
+                            medicineName = validNames.distinct().joinToString(", "),
+                            naggingCount = count,
+                            entryIds = validIds,
+                            medicineNames = validNames,
+                            scheduledTime = schedTime.ifBlank { null },
+                            explicitTriggerTime = triggerTime,
+                            userId = effectiveUserId
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error restoring persisted snooze and nagging alarms", e)
             }
         }
 
@@ -313,7 +454,20 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             val interval = intent.getIntExtra(EXTRA_PRN_INTERVAL_HOURS, 0)
             val targetUserId = intent.getStringExtra(EXTRA_USER_ID)
             if (medId != null) {
-                showPrnEligibleNotification(context, medId, medName, interval, targetUserId)
+                val pendingResult = try { goAsync() } catch (_: Exception) { null }
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        // Guard: Verify medicine and user profile still exist and are unarchived before posting PRN eligible alert (#BUG-PRN-ORPHAN)
+                        val med = database.medicineDao().getMedicineByIdDirect(medId)
+                        if (med == null || med.isArchived) return@launch
+                        val effectiveUserId = targetUserId ?: med.userId
+                        val user = database.userDao().getUserByIdDirect(effectiveUserId) ?: return@launch
+                        showPrnEligibleNotification(context, medId, med.medicationName.ifBlank { medName }, interval, user.userId)
+                    } catch (_: Exception) {
+                    } finally {
+                        try { pendingResult?.finish() } catch (_: Exception) {}
+                    }
+                }
             }
             return
         }
@@ -325,6 +479,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             action == Intent.ACTION_TIMEZONE_CHANGED ||
             action == Intent.ACTION_TIME_CHANGED ||
             action == Intent.ACTION_DATE_CHANGED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
             action == "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED") {
 
             Log.d(TAG, "Received system broadcast action: $action - rescheduling all alarms")
@@ -386,7 +541,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     val primary = validPendingEntries.first()
                     val targetUserId = primary.userId
                     // Guard: Isolate cohort strictly to primary entry profile to prevent cross-profile notification and alarm contamination (#BUG-RECEIVER-MULTIUSER)
-                    val userPendingEntries = validPendingEntries.filter { it.userId == targetUserId }.toMutableList()
+                    val userPendingEntriesRaw = validPendingEntries.filter { it.userId == targetUserId }.toMutableList()
 
                     val slotMillis = primary.scheduledDateTime.withSecond(0).withNano(0)
                         .atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -395,11 +550,24 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                         slotMillis,
                         slotMillis + 59999L
                     ).filter { it.status == com.example.dosezy.data.model.MedicationStatus.PENDING && !it.entryId.startsWith("PRN_") }
-                    val existingIds = userPendingEntries.map { it.entryId }.toSet()
+                    val existingIds = userPendingEntriesRaw.map { it.entryId }.toSet()
                     for (sibling in slotEntries) {
                         if (sibling.entryId !in existingIds) {
-                            userPendingEntries.add(sibling)
+                            userPendingEntriesRaw.add(sibling)
                         }
+                    }
+
+                    // Guard: Exclude entries whose medicine was deleted or archived so earlier-today PENDING rows never resurrect (#BUG-ARCHIVED-COHORT)
+                    val activeMedsCache = mutableMapOf<String, com.example.dosezy.data.model.Medicine>()
+                    val userPendingEntries = userPendingEntriesRaw.filter { e ->
+                        val med = activeMedsCache[e.medicineId] ?: database.medicineDao().getMedicineByIdDirect(e.medicineId)?.also {
+                            if (!it.isArchived) activeMedsCache[e.medicineId] = it
+                        }
+                        med != null && !med.isArchived
+                    }
+                    if (userPendingEntries.isEmpty()) {
+                        Log.d(TAG, "Ignoring alarm - all target entries belong to deleted or archived medicines")
+                        return@launch
                     }
 
                     val primaryEntry = userPendingEntries.first()
@@ -408,15 +576,17 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
 
                     // Retrieve medicine dosage details for each valid pending entry
                     val medicineDetails = userPendingEntries.mapNotNull { e ->
-                        val m = database.medicineDao().getMedicineByIdDirect(e.medicineId) ?: return@mapNotNull null
+                        val m = activeMedsCache[e.medicineId] ?: return@mapNotNull null
                         val dose = m.getDosageDisplay(e.scheduledDateTime.toLocalTime(), e.dosage)
                         Pair(m.medicationName, dose)
                     }
 
+                    // Guard: Keep 1:1 non-distinct name alignment with activeEntryIds so cancelSnooze/cancelNagging never loses names on duplicates
                     val activeMedicineNames = ArrayList(userPendingEntries.mapNotNull { e ->
-                        database.medicineDao().getMedicineByIdDirect(e.medicineId)?.medicationName
-                    }.distinct())
-                    val effectiveMedicineName = if (activeMedicineNames.isNotEmpty()) activeMedicineNames.joinToString(", ") else medicineName
+                        activeMedsCache[e.medicineId]?.medicationName
+                    })
+                    val distinctMedicineNames = activeMedicineNames.distinct()
+                    val effectiveMedicineName = if (distinctMedicineNames.isNotEmpty()) distinctMedicineNames.joinToString(", ") else medicineName
                     val activeEntryIds = ArrayList(userPendingEntries.map { it.entryId })
 
                     // Guard: Check if any medication in the cohort requires full alarm behavior (#111)

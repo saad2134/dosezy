@@ -247,8 +247,13 @@ fun NewUserScreen(
                 ProfileImportDialog(
                     inspectionResult = inspectionResult!!,
                     onDismiss = {
-                        inspectionResult?.tempDir?.deleteRecursively()
+                        val staleDir = inspectionResult?.tempDir
                         newUserViewModel.setInspectionResult(null)
+                        if (staleDir != null) {
+                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                try { staleDir.deleteRecursively() } catch (_: Exception) {}
+                            }
+                        }
                     },
                     onConfirmImport = { decisions ->
                         val tempDir = inspectionResult!!.tempDir!!
@@ -262,9 +267,11 @@ fun NewUserScreen(
                             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                             if (success && targetUser != null) {
                                 userViewModel.setCurrentUser(targetUser)
-                                val popTarget = if (isCreatingNewProfile) "home" else "newuser/1"
+                                // Guard: Clear onboarding/profile-creation flow cleanly without relying on "home" being on back stack
+                                val popTarget = if (isCreatingNewProfile) "create_profile/1" else "newuser/1"
                                 navController.navigate("home") {
                                     popUpTo(popTarget) { inclusive = true }
+                                    launchSingleTop = true
                                 }
                             }
                         }

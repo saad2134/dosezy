@@ -94,20 +94,22 @@ fun ManageProfileScreen(navController: NavController) {
 
     var showDeleteDialog by remember { mutableStateOf(false) }
 
-    // Form state
-    var fullName by remember { mutableStateOf("") }
-    var age by remember { mutableStateOf("") }
-    var gender by remember { mutableStateOf<Gender?>(null) }
-    var contactNumber by remember { mutableStateOf("") }
-    var allergies by remember { mutableStateOf("") }
-    var medicalConditions by remember { mutableStateOf("") }
-    var profilePicPath by remember { mutableStateOf<String?>(null) }
-    val createdDraftImages = remember { androidx.compose.runtime.mutableStateListOf<String>() }
-    var isSaved by remember { mutableStateOf(false) }
+    // Guard: Persist form state across Activity recreation / camera process death (#BUG-FORM-STATE-LOSS)
+    var fullName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var age by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var gender by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.nullableEnumSaver<Gender>()) { mutableStateOf<Gender?>(null) }
+    var contactNumber by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var allergies by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var medicalConditions by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var profilePicPath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val createdDraftImages = androidx.compose.runtime.saveable.rememberSaveable(saver = com.example.dosezy.utils.FormStateSavers.StringSnapshotListSaver) { androidx.compose.runtime.mutableStateListOf<String>() }
+    var isSaved by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var isSubmitting by remember { mutableStateOf(false) }
 
     androidx.compose.runtime.DisposableEffect(currentUser?.userId) {
         onDispose {
-            // Guard: Delete uncommitted profile picture drafts if navigating back without saving
+            // Guard: Skip cleanup across Activity configuration changes so saved avatar drafts survive recreation (#BUG-FORM-STATE-LOSS)
+            if (com.example.dosezy.utils.findActivityOrNull(context)?.isChangingConfigurations == true) return@onDispose
             val keepPath = if (isSaved) profilePicPath else currentUser?.profilePicPath
             createdDraftImages.forEach { draft ->
                 if (draft != keepPath && draft != currentUser?.profilePicPath) {
@@ -395,6 +397,7 @@ fun ManageProfileScreen(navController: NavController) {
                     // Save Changes Button
                     Button(
                         onClick = {
+                            if (isSubmitting) return@Button
                             if (!isFormValid) {
                                 fullNameError = fullName.isBlank()
                                 ageError = parsedAge <= 0
@@ -421,6 +424,7 @@ fun ManageProfileScreen(navController: NavController) {
                             }
 
                             currentUser?.let { user ->
+                                isSubmitting = true
                                 isSaved = true
                                 // Guard: Clean up previous active profile picture file when saving a new picture to prevent disk storage leaks and avoid deleting during uncommitted drafts
                                 if (!user.profilePicPath.isNullOrBlank() && user.profilePicPath != profilePicPath) {
@@ -437,10 +441,12 @@ fun ManageProfileScreen(navController: NavController) {
                                 )
                                 userViewModel.updateUser(updatedUser)
                                 android.widget.Toast.makeText(context, updatedSuccessStr, android.widget.Toast.LENGTH_SHORT).show()
-                                navController.popBackStack()
+                                if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
+                                    navController.popBackStack()
+                                }
                             }
                         },
-                        enabled = true,
+                        enabled = !isSubmitting,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp),

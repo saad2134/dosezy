@@ -156,12 +156,9 @@ fun CustomNavigationBar(
             ) {
                 IconButton(
                     onClick = {
+                        // Guard: Navigate to add_med as a transient destination without saveState/restoreState so Back always returns to active tab
                         navController.navigate(navItems[2].route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
                             launchSingleTop = true
-                            restoreState = true
                         }
                     },
                     modifier = Modifier
@@ -186,7 +183,7 @@ fun CustomNavigationBar(
                         imageVector = Icons.Default.Add,
                         contentDescription = "Add New Medicine",
                         modifier = Modifier.size(28.dp),
-                        tint = Color.White
+                        tint = MaterialTheme.colorScheme.onPrimary
                     )
                 }
             }

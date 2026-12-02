@@ -379,6 +379,55 @@ class DosezyAppWidgetProviderTest {
         assertEquals("user_profile_b", intent.getStringExtra("switch_to_user_id"))
         assertTrue((intent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP) != 0)
     }
+
+    @Test
+    fun widgetServiceRemoteViewsFactory_excludesArchivedMedicinePendingEntries() = kotlinx.coroutines.runBlocking {
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, com.example.dosezy.data.DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        com.example.dosezy.data.DosezyDatabase.setInstance(db)
+        try {
+            val user = com.example.dosezy.data.model.User(
+                userId = "user_widget_arch",
+                fullName = "Widget Archive",
+                age = 45,
+                gender = com.example.dosezy.data.model.Gender.MALE,
+                contactNumber = "+111",
+                isCurrentUser = true
+            )
+            val nowTime = java.time.LocalTime.now().withSecond(0).withNano(0)
+            val todaySlot = java.time.LocalDate.now().atTime(nowTime)
+            val activeMed = Medicine(
+                medicineId = "w_med_act",
+                userId = user.userId,
+                medicationName = "ActiveWidgetMed",
+                dosage = 1.0,
+                dosageUnit = DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(nowTime)
+            )
+            val archivedMed = activeMed.copy(
+                medicineId = "w_med_arch",
+                medicationName = "ArchivedWidgetMed",
+                isArchived = true
+            )
+            val eActive = ScheduleEntry("w_e_act", user.userId, activeMed.medicineId, todaySlot, status = MedicationStatus.PENDING)
+            val eArch = ScheduleEntry("w_e_arch", user.userId, archivedMed.medicineId, todaySlot, status = MedicationStatus.PENDING)
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(activeMed)
+            db.medicineDao().insertMedicine(archivedMed)
+            db.scheduleDao().insertScheduleEntries(listOf(eActive, eArch))
+            DosezyWidgetPrefs.saveWidgetProfile(context, 404, user.userId)
+
+            val factory = DosezyRemoteViewsFactory(context, 404, isDark = false)
+            factory.onDataSetChanged()
+            assertEquals("Only non-archived pending entry must show in widget", 1, factory.count)
+        } finally {
+            com.example.dosezy.data.DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
 }
 
 

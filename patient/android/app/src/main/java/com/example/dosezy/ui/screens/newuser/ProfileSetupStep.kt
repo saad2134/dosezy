@@ -87,17 +87,34 @@ fun ProfileSetupPage(
     onValidationError: (() -> Unit)? = null,
     setCompleteAction: (() -> Unit) -> Unit = {}
 ) {
-    var fullName by remember { mutableStateOf("") }
-    var age by remember { mutableStateOf("") }
-    var gender by remember { mutableStateOf<Gender?>(null) }
-    var contactNumber by remember { mutableStateOf("") }
-    var allergies by remember { mutableStateOf("") }
-    var medicalConditions by remember { mutableStateOf("") }
-    var profilePicPath by remember { mutableStateOf<String?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Guard: Persist onboarding form inputs and draft avatar paths across Activity recreation (#BUG-ONBOARDING-STATE-LOSS)
+    var fullName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var age by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var gender by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.nullableEnumSaver<Gender>()) { mutableStateOf<Gender?>(null) }
+    var contactNumber by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var allergies by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var medicalConditions by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var profilePicPath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val createdDraftImages = androidx.compose.runtime.saveable.rememberSaveable(saver = com.example.dosezy.utils.FormStateSavers.StringSnapshotListSaver) { androidx.compose.runtime.mutableStateListOf<String>() }
+    var isSaved by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showGenderDropdown by remember { mutableStateOf(false) }
 
     // Validation state
-    var showValidationErrors by remember { mutableStateOf(false) }
+    var showValidationErrors by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            // Guard: Skip cleanup across Activity configuration changes so saved avatar drafts survive recreation (#BUG-ONBOARDING-STATE-LOSS)
+            if (com.example.dosezy.utils.findActivityOrNull(context)?.isChangingConfigurations == true) return@onDispose
+            val keepPath = if (isSaved) profilePicPath else null
+            createdDraftImages.forEach { draft ->
+                if (draft != keepPath) {
+                    com.example.dosezy.ui.components.deleteOldImage(context, draft)
+                }
+            }
+        }
+    }
 
     // Guard: Normalize Arabic/Indic numerals before parsing age to prevent onboarding lockouts in Arabic locales
     val parsedAge = age.normalizeArabicDigits().toIntOrNull() ?: 0
@@ -174,6 +191,9 @@ fun ProfileSetupPage(
                 profilePicPath = profilePicPath,
                 onProfilePictureSelected = { path ->
                     profilePicPath = path
+                },
+                onDraftImageCreated = { draftPath ->
+                    createdDraftImages.add(draftPath)
                 },
                 modifier = Modifier.size(128.dp)
             )
@@ -357,6 +377,7 @@ fun ProfileSetupPage(
                 }
             }
         } else {
+            isSaved = true
             val user = User(
                 profilePicPath = profilePicPath,
                 fullName = fullName.trim(),

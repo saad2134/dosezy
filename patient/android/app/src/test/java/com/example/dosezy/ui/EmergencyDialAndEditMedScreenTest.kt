@@ -1120,6 +1120,36 @@ class EmergencyDialAndEditMedScreenTest {
         val noteChipShape = RoundedCornerShape(8.dp)
         assertNotNull(noteChipShape)
     }
+
+    @Test
+    fun resolveCustomDoseDateTime_postMidnightLateIntakeResolvesOntoTodayRatherThanBackdating() {
+        val day1Scheduled = java.time.LocalDateTime.of(2026, 12, 1, 23, 30)
+        val day2Now = java.time.LocalDateTime.of(2026, 12, 2, 0, 20)
+        val pickedTime = java.time.LocalTime.of(0, 15)
+
+        val resolved = com.example.dosezy.utils.FormStateSavers.resolveCustomDoseDateTime(
+            scheduledDateTime = day1Scheduled,
+            customTime = pickedTime,
+            now = day2Now
+        )
+
+        assertEquals(
+            "Post-midnight dose logged at 00:15 after 23:30 schedule must resolve onto Dec 2, not backdate to Dec 1",
+            java.time.LocalDateTime.of(2026, 12, 2, 0, 15),
+            resolved
+        )
+
+        val sameDayTime = java.time.LocalTime.of(23, 45)
+        val resolvedSameDay = com.example.dosezy.utils.FormStateSavers.resolveCustomDoseDateTime(
+            scheduledDateTime = day1Scheduled,
+            customTime = sameDayTime,
+            now = day2Now
+        )
+        assertEquals(
+            java.time.LocalDateTime.of(2026, 12, 1, 23, 45),
+            resolvedSameDay
+        )
+    }
 }
 
 

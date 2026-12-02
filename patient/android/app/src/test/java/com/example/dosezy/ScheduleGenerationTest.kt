@@ -724,4 +724,28 @@ class ScheduleGenerationTest {
         val lastActive = LocalDate.of(2020, 1, 1).minusDays(8)
         assertTrue(m.shouldTakeOnDate(lastActive))
     }
+
+    @Test
+    fun every24Hours_preservesExactDailyAnchorWithout23hDrift() {
+        val startDate = LocalDate.of(2026, 5, 1)
+        val anchorTime = LocalTime.of(8, 0)
+        val m = med(
+            freq = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 24, isRollingInterval = true),
+            times = listOf(anchorTime),
+            start = startDate
+        )
+
+        assertEquals(1440L, com.example.dosezy.domain.ScheduleRecurrenceEngine.getRollingIntervalMinutes(m))
+
+        val entries = com.example.dosezy.domain.ScheduleRecurrenceEngine.generateScheduleEntries(
+            medicine = m,
+            startDateRange = startDate,
+            days = 10
+        )
+        assertEquals(11, entries.size)
+        assertTrue(
+            "Every 24h entries must stay anchored at 08:00 without drifting 1h earlier daily",
+            entries.all { it.scheduledDateTime.toLocalTime() == anchorTime }
+        )
+    }
 }

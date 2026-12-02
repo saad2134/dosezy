@@ -1724,5 +1724,123 @@ class DatabaseRestoreTransactionAndMigrationTest {
         )
         assertNull("Unreadable audio URI must return null File instead of a non-existent path", savedFile)
     }
+
+    @Test
+    fun parseMedicinesFromJson_explicitNullDayArrays_parsesGracefullyWithoutClassCast() {
+        val json = """
+            [
+              {
+                "medicineId": "m_null_1",
+                "userId": "u1",
+                "medicationName": "Aspirin",
+                "dosage": 100.0,
+                "dosageUnit": "MG",
+                "timesPerDay": 1,
+                "frequency": {
+                  "pattern": "WEEKLY",
+                  "daysPerWeek": null,
+                  "selectedDaysOfWeek": null,
+                  "selectedDaysOfMonth": null
+                },
+                "scheduledTimes": ["08:00"]
+              },
+              {
+                "medicineId": "m_null_2",
+                "userId": "u1",
+                "medicationName": "Vitamin D",
+                "dosage": 1000.0,
+                "dosageUnit": "IU",
+                "timesPerDay": 1,
+                "pattern": "MONTHLY",
+                "selectedDaysOfWeek": null,
+                "selectedDaysOfMonth": null,
+                "scheduledTimes": ["09:00"]
+              }
+            ]
+        """.trimIndent()
+
+        val parsed = backupManager.parseMedicinesFromJson(json)
+        assertEquals(2, parsed.size)
+        assertNull(parsed[0].frequency.selectedDaysOfWeek)
+        assertNull(parsed[0].frequency.selectedDaysOfMonth)
+        assertNull(parsed[1].frequency.selectedDaysOfWeek)
+        assertNull(parsed[1].frequency.selectedDaysOfMonth)
+    }
+
+    @Test
+    fun selectiveRestore_overwrite_preservesUnrelatedLocalUserSharedPrefsOnIdCollision() = runBlocking {
+        val alice = User(
+            userId = "local_alice_uid",
+            fullName = "Alice",
+            age = 30,
+            gender = Gender.FEMALE,
+            contactNumber = "+1000",
+            isCurrentUser = true
+        )
+        val collidingBob = User(
+            userId = "shared_collision_uid",
+            fullName = "Bob",
+            age = 40,
+            gender = Gender.MALE,
+            contactNumber = "+2000",
+            isCurrentUser = false
+        )
+        db.userDao().insertUser(alice)
+        db.userDao().insertUser(collidingBob)
+
+        val emPrefs = context.getSharedPreferences("emergency_contacts", Context.MODE_PRIVATE)
+        val emergencyPrefs = context.getSharedPreferences("emergency_prefs", Context.MODE_PRIVATE)
+        emPrefs.edit().putString("contacts_json_${collidingBob.userId}", """[{"name":"ICE"}]""").commit()
+        emergencyPrefs.edit().putString("selected_country_code_${collidingBob.userId}", "US").commit()
+        com.example.dosezy.data.repository.MedicineOrderPreferences.setSortMode(
+            context,
+            collidingBob.userId,
+            com.example.dosezy.data.model.MedicineSortMode.NAME_ASC
+        )
+
+        val tempDir = File(context.cacheDir, "test_overwrite_prefs_preserve_${System.currentTimeMillis()}")
+        val profileFolder = File(tempDir, "profiles/${collidingBob.userId}").apply { mkdirs() }
+        val backupAlice = User(
+            userId = collidingBob.userId,
+            fullName = "Alice",
+            age = 31,
+            gender = Gender.FEMALE,
+            contactNumber = "+1000"
+        )
+        File(profileFolder, "profile.json").writeText(testGson.toJson(backupAlice))
+        File(profileFolder, "medicines.json").writeText("[]")
+        File(profileFolder, "schedules.json").writeText("[]")
+
+        val decision = ProfileImportDecision(
+            summary = ImportableProfileSummary(
+                originalUserId = collidingBob.userId,
+                name = "Alice",
+                age = 31,
+                gender = "FEMALE",
+                medicineCount = 0,
+                scheduleCount = 0,
+                avatarTempPath = null,
+                isConflict = true,
+                existingLocalUserId = alice.userId,
+                profileFolder = profileFolder
+            ),
+            isSelected = true,
+            conflictStrategy = ConflictStrategy.OVERWRITE
+        )
+
+        val result = backupManager.executeSelectiveRestore(tempDir, listOf(decision))
+        assertTrue(result.success)
+        assertNotNull(
+            "Bob's emergency contacts must remain intact on ID collision",
+            emPrefs.getString("contacts_json_${collidingBob.userId}", null)
+        )
+        assertEquals("US", emergencyPrefs.getString("selected_country_code_${collidingBob.userId}", null))
+        assertEquals(
+            com.example.dosezy.data.model.MedicineSortMode.NAME_ASC,
+            com.example.dosezy.data.repository.MedicineOrderPreferences.getSortMode(context, collidingBob.userId)
+        )
+        tempDir.deleteRecursively()
+        Unit
+    }
 }
 

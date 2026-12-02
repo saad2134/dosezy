@@ -511,9 +511,10 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         }
 
         // 5. Synchronize active slot notifications, cancel armed alarms, and update widgets
-        // Guard: Allow suppressing intermediate slot synchronization during coordinated batch processing (e.g. IntakeSafeguardManager) to avoid redundant notification churn (#BUG-01)
+        // Guard: Pass post-update status snapshot (never stale PENDING) so recordDoseTaken is not treated as an undo (#BUG-STALE-SLOT-SYNC)
         if (context != null && syncSlotNotification) {
-            syncSlotNotificationAndAlarms(entryId, prevForNotif, context)
+            val resolvedStatus = runCatching { MedicationStatus.valueOf(status) }.getOrDefault(MedicationStatus.TAKEN_ON_TIME)
+            syncSlotNotificationAndAlarms(entryId, prevForNotif?.copy(status = resolvedStatus), context)
         }
 
         // 6. Track user dose intake count for smart in-app review prompting (#146)
@@ -550,8 +551,9 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         com.example.dosezy.notifications.AlarmActivity.stopActiveAlarm()
 
         // 3. Synchronize active slot notifications, cancel armed alarms, and update widgets
+        // Guard: Forward SKIPPED status so syncSlotNotificationAndAlarms does not re-post dismissed notifications or reset nagging (#BUG-STALE-SLOT-SYNC)
         if (context != null) {
-            syncSlotNotificationAndAlarms(entryId, entry, context)
+            syncSlotNotificationAndAlarms(entryId, entry?.copy(status = MedicationStatus.SKIPPED), context)
         }
     }
 
@@ -571,8 +573,9 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         com.example.dosezy.notifications.AlarmActivity.stopActiveAlarm()
 
         // 3. Synchronize active slot notifications, cancel armed alarms, and update widgets
+        // Guard: Forward MISSED status so syncSlotNotificationAndAlarms reflects post-update state (#BUG-STALE-SLOT-SYNC)
         if (context != null) {
-            syncSlotNotificationAndAlarms(entryId, entry, context)
+            syncSlotNotificationAndAlarms(entryId, entry?.copy(status = MedicationStatus.MISSED), context)
         }
     }
 

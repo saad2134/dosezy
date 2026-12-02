@@ -89,9 +89,13 @@ class DosezyRemoteViewsFactory(
                 val next7Days = today.plusDays(7).atStartOfDay(zoneUtc).toInstant().toEpochMilli() - 1
 
                 val todayEntries = db.scheduleDao().getScheduleForDateRangeDirect(user.userId, startOfDay, endOfDay)
-                // Guard: Filter out ad-hoc PRN doses so today's scheduled pending list and upcoming fallback are not suppressed by ad-hoc doses
-                val scheduledToday = todayEntries.filter { !it.entryId.startsWith("PRN_") }
                 val userMeds = db.medicineDao().getMedicinesByUserDirect(user.userId)
+                val activeMedIds = userMeds.filter { !it.isArchived }.map { it.medicineId }.toSet()
+                // Guard: Exclude PRN doses and PENDING entries of archived medicines from RemoteViews list (#BUG-WIDGET-ARCHIVED)
+                val scheduledToday = todayEntries.filter {
+                    !it.entryId.startsWith("PRN_") &&
+                        (it.status != MedicationStatus.PENDING || it.medicineId in activeMedIds)
+                }
                 val sortMode = MedicineOrderPreferences.getSortMode(context, user.userId)
                 val customOrder = MedicineOrderPreferences.getCustomOrder(context, user.userId)
                 val sortedMeds = MedicineOrderPreferences.sortMedicines(userMeds, sortMode, customOrder)
@@ -114,9 +118,12 @@ class DosezyRemoteViewsFactory(
                     displayEntries = emptyList()
                 } else {
                     val upcomingEntries = db.scheduleDao().getScheduleForDateRangeDirect(user.userId, startOfDay, next7Days)
-                    // Guard: Sort intra-slot upcoming doses according to user's custom medicine sequence and sorting mode
+                    // Guard: Sort intra-slot upcoming doses according to user's custom medicine sequence and sorting mode, excluding archived meds
                     displayEntries = upcomingEntries.filter {
-                        !it.entryId.startsWith("PRN_") && it.status == MedicationStatus.PENDING && (it.scheduledDateTime.isAfter(LocalDateTime.now()) || it.scheduledDateTime.toLocalDate() == today)
+                        !it.entryId.startsWith("PRN_") &&
+                            it.medicineId in activeMedIds &&
+                            it.status == MedicationStatus.PENDING &&
+                            (it.scheduledDateTime.isAfter(LocalDateTime.now()) || it.scheduledDateTime.toLocalDate() == today)
                     }.sortedWith(
                         compareBy(
                             { it.scheduledDateTime },

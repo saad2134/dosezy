@@ -40,7 +40,8 @@ object ScheduleRecurrenceEngine {
                 1440L / times
             }
             FrequencyPattern.EVERY_X_HOURS -> {
-                val hours = (medicine.frequency.intervalHours ?: 4).coerceIn(1, 23)
+                // Guard: Support full 1..24h intervals matching form validation and calculateRefillQuantity (#BUG-EVERY-24H)
+                val hours = (medicine.frequency.intervalHours ?: 4).coerceIn(1, 24)
                 hours * 60L
             }
             FrequencyPattern.EVERY_X_DAYS -> {
@@ -142,7 +143,8 @@ object ScheduleRecurrenceEngine {
 
         // Guard: Generate EVERY_X_HOURS along a continuous timeline across midnight boundaries rather than day-by-day truncation to prevent missing nocturnal doses and schedule drift
         if (medicine.frequency.pattern == FrequencyPattern.EVERY_X_HOURS) {
-            val interval = (medicine.frequency.intervalHours ?: 4).coerceIn(1, 23)
+            // Guard: Support 24h interval without clamping to 23h which drifts dose times 1h earlier daily (#BUG-EVERY-24H)
+            val interval = (medicine.frequency.intervalHours ?: 4).coerceIn(1, 24)
             val startTime = (medicine.scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0)).withSecond(0).withNano(0)
             // Guard: Anchor to stable epoch if startDate is null to allow timeline to step across midnight boundaries and preserve nocturnal doses
             val baseDate = medicine.startDate ?: LocalDate.of(2020, 1, 1)

@@ -315,20 +315,30 @@ object IntakeSafeguardManager {
                 if (primary.scheduledDateTime.isAfter(now)) {
                     return
                 }
-                val activeMedDetails = pendingEntries.mapNotNull { e ->
+                // Guard: Exclude archived medicines so earlier-today entries remain inert on safeguard cancellation (#BUG-ARCHIVED-COHORT)
+                val activeEntries = pendingEntries.filter { e ->
+                    val m = db.medicineDao().getMedicineByIdDirect(e.medicineId)
+                    m != null && !m.isArchived
+                }
+                if (activeEntries.isEmpty()) {
+                    return
+                }
+                val activeMedDetails = activeEntries.mapNotNull { e ->
                     val m = db.medicineDao().getMedicineByIdDirect(e.medicineId) ?: return@mapNotNull null
                     val dose = m.getDosageDisplay(e.scheduledDateTime.toLocalTime(), e.dosage)
                     Pair(m.medicationName, dose)
                 }
-                val activeMedicineNames = ArrayList(activeMedDetails.map { it.first }.distinct())
-                val effectiveName = if (activeMedicineNames.isNotEmpty()) {
-                    activeMedicineNames.joinToString(", ")
+                // Guard: Keep 1:1 non-distinct name alignment with activeEntryIds so cancelSnooze/cancelNagging never loses names on duplicate meds
+                val activeMedicineNames = ArrayList(activeMedDetails.map { it.first })
+                val distinctNames = activeMedicineNames.distinct()
+                val effectiveName = if (distinctNames.isNotEmpty()) {
+                    distinctNames.joinToString(", ")
                 } else {
                     current.medicineName
                 }
-                val activeEntryIds = ArrayList(pendingEntries.map { it.entryId })
+                val activeEntryIds = ArrayList(activeEntries.map { it.entryId })
                 val defaultReminderType = user?.reminderType ?: com.example.dosezy.data.model.ReminderType.ALARM
-                val isAlarmMode = pendingEntries.any { e ->
+                val isAlarmMode = activeEntries.any { e ->
                     val m = db.medicineDao().getMedicineByIdDirect(e.medicineId)
                     val effectiveType = m?.reminderType ?: defaultReminderType
                     effectiveType == com.example.dosezy.data.model.ReminderType.ALARM
@@ -483,24 +493,39 @@ object IntakeSafeguardManager {
             try {
                 val db = DosezyDatabase.getInstance(context)
                 val allTargetIds = if (!entryIds.isNullOrEmpty()) entryIds else listOf(entryId)
-                val validPendingEntries = allTargetIds.mapNotNull { db.scheduleDao().getScheduleEntryById(it) }
+                // Guard: Distinguish DB lookup failure from deleted/taken/skipped entries so expired safeguard never re-alerts resolved or deleted doses (#BUG-SAFEGUARD-PHANTOM)
+                var dbLookupFailed = false
+                val fetchedEntries = try {
+                    allTargetIds.mapNotNull { db.scheduleDao().getScheduleEntryById(it) }
+                } catch (_: Exception) {
+                    dbLookupFailed = true
+                    emptyList()
+                }
+                val validPendingEntries = fetchedEntries
                     .filter { it.status == com.example.dosezy.data.model.MedicationStatus.PENDING || it.status == com.example.dosezy.data.model.MedicationStatus.MISSED }
 
                 // Guard: Partition unconfirmed entries by profile so each patient receives isolated re-alert with their own settings (#BUG-SAFEGUARD-MULTIUSER)
                 if (validPendingEntries.isNotEmpty()) {
                     val entriesByUser = validPendingEntries.groupBy { it.userId }
                     entriesByUser.forEach { (entryUserId, userEntries) ->
-                        val activePrimary = userEntries.first()
-                        val activeEntryIds = ArrayList(userEntries.map { it.entryId })
-                        val activeNames = ArrayList(userEntries.mapNotNull { e ->
+                        val activeEntries = userEntries.filter { e ->
+                            val m = db.medicineDao().getMedicineByIdDirect(e.medicineId)
+                            m != null && !m.isArchived
+                        }
+                        if (activeEntries.isEmpty()) return@forEach
+                        val activePrimary = activeEntries.first()
+                        val activeEntryIds = ArrayList(activeEntries.map { it.entryId })
+                        // Guard: Keep 1:1 per-entry name list aligned with activeEntryIds while deduplicating summary string
+                        val activeNames = ArrayList(activeEntries.mapNotNull { e ->
                             db.medicineDao().getMedicineByIdDirect(e.medicineId)?.medicationName
                         }.ifEmpty { if (!medicineNames.isNullOrEmpty()) medicineNames else listOf(medicineName) })
-                        val effectiveName = if (activeNames.isNotEmpty()) activeNames.joinToString(", ") else medicineName
+                        val distinctNames = activeNames.distinct()
+                        val effectiveName = if (distinctNames.isNotEmpty()) distinctNames.joinToString(", ") else medicineName
                         Log.d(TAG, "Safeguard timer expired for unconfirmed entries: $activeEntryIds (user: $entryUserId); re-alerting user")
                         val user = db.userDao().getUserByIdDirect(entryUserId)
                         val defaultReminderType = user?.reminderType ?: com.example.dosezy.data.model.ReminderType.ALARM
                         // Guard: Respect per-medicine reminderType overrides across cohort so critical medications trigger full alarms on safeguard expiry (#111)
-                        val isAlarmMode = userEntries.any { e ->
+                        val isAlarmMode = activeEntries.any { e ->
                             val m = db.medicineDao().getMedicineByIdDirect(e.medicineId)
                             val effectiveType = m?.reminderType ?: defaultReminderType
                             effectiveType == com.example.dosezy.data.model.ReminderType.ALARM
@@ -516,18 +541,20 @@ object IntakeSafeguardManager {
                             isAlarmModeOverride = isAlarmMode
                         )
                     }
-                } else if (!userId.isNullOrBlank()) {
-                    // Guard: Fallback re-alert when database entries are unavailable but target user profile is explicitly known (#BUG-SAFEGUARD-USER-ID)
+                } else if (dbLookupFailed && !userId.isNullOrBlank()) {
+                    // Guard: Fall back only when DB lookup failed AND user profile still exists
                     val user = db.userDao().getUserByIdDirect(userId)
-                    MedicineAlarmReceiver.triggerReAlert(
-                        context = context,
-                        entryId = entryId,
-                        medicineName = medicineName,
-                        entryIds = if (!entryIds.isNullOrEmpty()) ArrayList(entryIds) else arrayListOf(entryId),
-                        medicineNames = if (!medicineNames.isNullOrEmpty()) ArrayList(medicineNames) else arrayListOf(medicineName),
-                        scheduledTime = scheduledTime,
-                        user = user
-                    )
+                    if (user != null) {
+                        MedicineAlarmReceiver.triggerReAlert(
+                            context = context,
+                            entryId = entryId,
+                            medicineName = medicineName,
+                            entryIds = if (!entryIds.isNullOrEmpty()) ArrayList(entryIds) else arrayListOf(entryId),
+                            medicineNames = if (!medicineNames.isNullOrEmpty()) ArrayList(medicineNames) else arrayListOf(medicineName),
+                            scheduledTime = scheduledTime,
+                            user = user
+                        )
+                    }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error handling expired intake safeguard", e)

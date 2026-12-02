@@ -502,7 +502,7 @@ fun PharmacyOrderScreen(
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
                             Text(
-                                text = if (isCustomSelected && supplyDays !in presetDays) {
+                                text = if (isCustomSelected && isCustomDaysValid && supplyDays !in presetDays) {
                                     stringResource(R.string.pharmacy_order_days_format_short, supplyDays)
                                 } else {
                                     stringResource(R.string.pharmacy_order_days_custom)
@@ -546,6 +546,9 @@ fun PharmacyOrderScreen(
                             placeholder = { Text(stringResource(R.string.pharmacy_order_custom_days_placeholder)) },
                             singleLine = true,
                             isError = isCustomDays && !isCustomDaysValid,
+                            supportingText = if (isCustomDays && !isCustomDaysValid) {
+                                { Text("1 - 365") }
+                            } else null,
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = ImeAction.Done
@@ -749,12 +752,14 @@ fun PharmacyOrderScreen(
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                overflow = TextOverflow.Ellipsis,
+                                                // Guard: Allow dosage suffix space so long medicine names ellipsize instead of clipping dosage off-screen
+                                                modifier = Modifier.weight(1f, fill = false)
                                             )
                                             if (includeDosageInOrder && med.dosage > 0) {
                                                 val dStr = if (med.dosage % 1.0 == 0.0) "${med.dosage.toInt()}" else "${med.dosage}"
                                                 Text(
-                                                    text = " ($dStr ${med.dosageUnit.getLocalizedName()})",
+                                                    text = " ($dStr ${med.dosageUnit.getLocalizedName(isPlural = med.dosage != 1.0)})",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     maxLines = 1,

@@ -31,7 +31,16 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == Intent.ACTION_CONFIGURATION_CHANGED) {
-            updateAppWidgets(context)
+            // Guard: Hold goAsync() and execute immediately on API 24-25 so configuration changes do not get aborted mid-debounce (#BUG-WIDGET-CONFIG)
+            val pendingResult = try { goAsync() } catch (_: Exception) { null }
+            val appContext = context.applicationContext
+            widgetScope.launch {
+                try {
+                    performUpdateAllWidgets(appContext)
+                } finally {
+                    try { pendingResult?.finish() } catch (_: Exception) {}
+                }
+            }
         }
     }
 
@@ -240,8 +249,12 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
                         views.setTextViewText(R.id.widget_status_message, localizedContext.getString(R.string.widget_no_profile))
                     } else {
                         val todayEntries = db.scheduleDao().getScheduleForDateRangeDirect(user.userId, startOfDay, endOfDay)
-                        // Guard: Exclude ad-hoc PRN doses from widget scheduled progress counts to prevent inflating totalToday or falsely reporting all scheduled doses taken
-                        val scheduledToday = todayEntries.filter { !it.entryId.startsWith("PRN_") }
+                        val activeMedIds = db.medicineDao().getActiveMedicinesByUserDirect(user.userId).map { it.medicineId }.toSet()
+                        // Guard: Exclude ad-hoc PRN doses and PENDING entries of archived medicines from widget progress counts (#BUG-WIDGET-ARCHIVED)
+                        val scheduledToday = todayEntries.filter {
+                            !it.entryId.startsWith("PRN_") &&
+                                (it.status != MedicationStatus.PENDING || it.medicineId in activeMedIds)
+                        }
                         val totalToday = scheduledToday.size
                         val takenToday = scheduledToday.count { it.status == MedicationStatus.TAKEN_ON_TIME || it.status == MedicationStatus.TAKEN_LATE }
                         val skippedToday = scheduledToday.count { it.status == MedicationStatus.SKIPPED }

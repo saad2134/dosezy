@@ -115,7 +115,11 @@ class NotificationActionReceiver : BroadcastReceiver() {
             val existingSet = targetIds.toSet()
             for (sibling in slotEntries) {
                 if (sibling.entryId !in existingSet) {
-                    targetIds.add(sibling.entryId)
+                    // Guard: Skip earlier-today pending entries for archived medicines so notification actions never take/deduct archived meds
+                    val med = database.medicineDao().getMedicineByIdDirect(sibling.medicineId)
+                    if (med != null && !med.isArchived) {
+                        targetIds.add(sibling.entryId)
+                    }
                 }
             }
         }

@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
     private val pendingRouteState = androidx.compose.runtime.mutableStateOf<String?>(null)
     private val pendingTargetEntryIdState = androidx.compose.runtime.mutableStateOf<String?>(null)
     private val pendingTargetTimeState = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private val pendingTargetUserIdState = androidx.compose.runtime.mutableStateOf<String?>(null)
 
     private fun consumeLaunchIntentExtras(targetIntent: android.content.Intent, isNewIntent: Boolean) {
         // Guard: Stop ringing alarm sound and vibration if launched from notification tap or while alarm is playing (#BUG-ALARM-TAP-STOP)
@@ -100,7 +101,10 @@ class MainActivity : ComponentActivity() {
         val targetUserId = targetIntent.getStringExtra("switch_to_user_id")
         val switchedProfile = !targetUserId.isNullOrBlank()
         if (switchedProfile) {
+            pendingTargetUserIdState.value = targetUserId
             userViewModel.setCurrentUserById(targetUserId!!)
+        } else {
+            pendingTargetUserIdState.value = null
         }
         val targetEntryId = targetIntent.getStringExtra("target_entry_id")
         val targetTime = targetIntent.getStringExtra("target_time")
@@ -246,7 +250,9 @@ class MainActivity : ComponentActivity() {
                             pendingTargetEntryIdState = pendingTargetEntryIdState,
                             onTargetEntryIdConsumed = { pendingTargetEntryIdState.value = null },
                             pendingTargetTimeState = pendingTargetTimeState,
-                            onTargetTimeConsumed = { pendingTargetTimeState.value = null }
+                            onTargetTimeConsumed = { pendingTargetTimeState.value = null },
+                            pendingTargetUserIdState = pendingTargetUserIdState,
+                            onTargetUserIdConsumed = { pendingTargetUserIdState.value = null }
                         )
                     }
                 }
@@ -263,7 +269,9 @@ fun DosezyApp(
     pendingTargetEntryIdState: androidx.compose.runtime.State<String?> = androidx.compose.runtime.mutableStateOf(null),
     onTargetEntryIdConsumed: () -> Unit = {},
     pendingTargetTimeState: androidx.compose.runtime.State<String?> = androidx.compose.runtime.mutableStateOf(null),
-    onTargetTimeConsumed: () -> Unit = {}
+    onTargetTimeConsumed: () -> Unit = {},
+    pendingTargetUserIdState: androidx.compose.runtime.State<String?> = androidx.compose.runtime.mutableStateOf(null),
+    onTargetUserIdConsumed: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
@@ -281,37 +289,64 @@ fun DosezyApp(
     // Guard: Persist initialization flag across Activity recreation (dark mode, font scale) so NavHost back stack is never overwritten with a duplicate home route
     var isInitialized by rememberSaveable { mutableStateOf(false) }
 
-    fun navigateToInitialDestination() {
-        if (navController.currentDestination?.route != "loading") return
-        if (currentUser == null) {
-            navController.navigate("newuser/1") {
-                popUpTo("loading") { inclusive = true }
-            }
-        } else {
-            val startRoute = when (pendingRouteState.value) {
-                "schedule" -> "schedule"
-                "medicines" -> "medicines"
-                else -> "home"
-            }
-            if (pendingRouteState.value != null) {
+    // Check user data on app start without fixed-timeout false-positive routing to onboarding (#BUG-COLD-START-TIMEOUT)
+    LaunchedEffect(users, currentUser, isViewModelLoading) {
+        if (!isInitialized && !isViewModelLoading) {
+            isInitialized = true
+        }
+    }
+
+    if (!isInitialized) {
+        androidx.compose.material3.Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            com.example.dosezy.ui.components.HomeSkeletonView(
+                modifier = Modifier.statusBarsPadding()
+            )
+        }
+        return
+    }
+
+    // Guard: Latch initial route once Room load completes so currentUser == null never transiently mounts HomeScreen (#BUG-NAV-START-DEST)
+    val initialStartDestination = rememberSaveable {
+        if (currentUser == null) "newuser/1" else "home"
+    }
+
+    // Guard: Consume cold-start deep link onto "home" root stack, and update graph startDestination to "home" once onboarding finishes
+    LaunchedEffect(isInitialized) {
+        if (currentUser != null) {
+            val target = pendingRouteState.value
+            if (target in listOf("schedule", "medicines")) {
                 onRouteConsumed()
-            }
-            navController.navigate(startRoute) {
-                popUpTo("loading") { inclusive = true }
+                navController.navigate(target!!) {
+                    popUpTo("home") { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            } else if (target == "home") {
+                onRouteConsumed()
             }
         }
     }
 
-    // Check user data on app start
-    LaunchedEffect(users, currentUser, isViewModelLoading) {
-        if (!isInitialized && !isViewModelLoading) {
-            isInitialized = true
-            navigateToInitialDestination()
+    LaunchedEffect(currentDestination?.route) {
+        if (currentDestination?.route == "home" && navController.graph.startDestinationRoute != "home") {
+            navController.graph.setStartDestination("home")
+        }
+    }
+
+    // Guard: Recover to home if user data finishes arriving while accidentally on onboarding step 1
+    LaunchedEffect(currentUser?.userId, currentDestination?.route) {
+        if (currentUser != null && currentDestination?.route == "newuser/1") {
+            navController.navigate("home") {
+                popUpTo("newuser/1") { inclusive = true }
+            }
         }
     }
 
     // Guard: Navigate to target screen dynamically when notification is tapped while MainActivity is in foreground (#137)
-    LaunchedEffect(pendingRouteState.value) {
+    LaunchedEffect(pendingRouteState.value, isInitialized, currentUser?.userId) {
         val target = pendingRouteState.value
         if (target != null && isInitialized && currentUser != null) {
             onRouteConsumed()
@@ -324,18 +359,7 @@ fun DosezyApp(
         }
     }
 
-    // Timeout fallback - if loading takes too long and no user, go to onboarding
-    LaunchedEffect(Unit) {
-        if (!isInitialized) {
-            kotlinx.coroutines.delay(2000)
-            if (!isInitialized) {
-                isInitialized = true
-                navigateToInitialDestination()
-            }
-        }
-    }
-
-    // Show navigation bar only for main screens, not for loading or onboarding
+    // Show navigation bar only for main screens after initialization completes
     val showBottomBar = currentDestination?.route in listOf("home", "schedule", "medicines", "menu")
 
     androidx.compose.material3.Scaffold(
@@ -352,7 +376,7 @@ fun DosezyApp(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = "loading",
+            startDestination = initialStartDestination,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(bottom = innerPadding.calculateBottomPadding())
@@ -365,20 +389,17 @@ fun DosezyApp(
             popExitTransition = { fadeOut(animationSpec = tween(140, easing = LinearEasing)) }
         ) {
             // Main Screens
-            composable("loading") {
-                com.example.dosezy.ui.components.HomeSkeletonView(
-                    modifier = Modifier.statusBarsPadding()
-                )
-            }
             composable("home") {
                 HomeScreen(
                     navController = navController,
-                    shouldRefresh = true,
+                    shouldRefresh = false,
                     targetEntryId = pendingTargetEntryIdState.value,
                     targetTime = pendingTargetTimeState.value,
+                    targetUserId = pendingTargetUserIdState.value,
                     onTargetScrolled = {
                         onTargetEntryIdConsumed()
                         onTargetTimeConsumed()
+                        onTargetUserIdConsumed()
                     }
                 )
             }

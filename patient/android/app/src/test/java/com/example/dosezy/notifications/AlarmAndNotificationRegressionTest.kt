@@ -1036,20 +1036,25 @@ class AlarmAndNotificationRegressionTest {
     fun activities_doNotLockOrientationProgrammatically_forLargeScreens() {
         // Guard: Verify activities do not lock orientation programmatically so large-screen devices can rotate freely (#120)
         val mainController = org.robolectric.Robolectric.buildActivity(com.example.dosezy.MainActivity::class.java).setup()
-        val mainActivity = mainController.get()
-        assertEquals(
-            "MainActivity must not programmatically lock orientation",
-            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
-            mainActivity.requestedOrientation
-        )
-
         val splashController = org.robolectric.Robolectric.buildActivity(com.example.dosezy.SplashActivity::class.java).setup()
-        val splashActivity = splashController.get()
-        assertEquals(
-            "SplashActivity must not programmatically lock orientation",
-            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
-            splashActivity.requestedOrientation
-        )
+        try {
+            val mainActivity = mainController.get()
+            assertEquals(
+                "MainActivity must not programmatically lock orientation",
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+                mainActivity.requestedOrientation
+            )
+
+            val splashActivity = splashController.get()
+            assertEquals(
+                "SplashActivity must not programmatically lock orientation",
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+                splashActivity.requestedOrientation
+            )
+        } finally {
+            mainController.destroy()
+            splashController.destroy()
+        }
     }
 
     @Test
@@ -1676,6 +1681,138 @@ class AlarmAndNotificationRegressionTest {
             assertEquals("IN", detected.code)
         } finally {
             java.util.Locale.setDefault(originalDefault)
+        }
+    }
+
+    @Test
+    fun bootReceiver_acceptsMyPackageReplaced_andRestorePersistedSnoozeAlarms() = runBlocking {
+        assertTrue(
+            "SystemBootAlarmReceiver must handle ACTION_MY_PACKAGE_REPLACED",
+            SystemBootAlarmReceiver.ALLOWED_SYSTEM_ACTIONS.contains(Intent.ACTION_MY_PACKAGE_REPLACED)
+        )
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        try {
+            val user = User(
+                userId = "user_restore_snooze",
+                fullName = "Snooze User",
+                age = 40,
+                gender = Gender.MALE,
+                contactNumber = "+111"
+            )
+            val med = com.example.dosezy.data.model.Medicine(
+                medicineId = "med_restore_snooze",
+                userId = user.userId,
+                medicationName = "RestoreMed",
+                dosage = 1.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+                scheduledTimes = listOf(java.time.LocalTime.of(8, 0))
+            )
+            val pastSched = LocalDateTime.now().minusMinutes(20).withSecond(0).withNano(0)
+            val pendingEntry = ScheduleEntry(
+                entryId = "entry_restore_snooze_1",
+                userId = user.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = pastSched,
+                status = MedicationStatus.PENDING
+            )
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(med)
+            db.scheduleDao().insertScheduleEntry(pendingEntry)
+
+            val prefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+            prefs.edit().clear()
+                .putString("snooze_group_ids_${pendingEntry.entryId}", pendingEntry.entryId)
+                .putString("snooze_group_names_${pendingEntry.entryId}", med.medicationName)
+                .putLong("snooze_group_trigger_${pendingEntry.entryId}", System.currentTimeMillis() + 600_000L)
+                .putString("snooze_group_user_${pendingEntry.entryId}", user.userId)
+                .putString("snooze_member_${pendingEntry.entryId}", pendingEntry.entryId)
+                .commit()
+
+            MedicineAlarmReceiver.restorePersistedSnoozeAndNaggingAlarms(context, db)
+
+            val restoredPi = android.app.PendingIntent.getBroadcast(
+                context,
+                pendingEntry.entryId.hashCode() + 1000,
+                Intent(context, MedicineAlarmReceiver::class.java),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            assertNotNull("Persisted future snooze alarm must be re-armed on boot/package replace", restoredPi)
+        } finally {
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
+
+    @Test
+    fun installSourceUtils_playFlavorUsesGooglePlayWithoutExternalApkLinks() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val details = com.example.dosezy.utils.InstallSourceUtils.detectInstallSource(context)
+        if (!com.example.dosezy.BuildConfig.SHOW_DONATIONS) {
+            assertEquals("Google Play Store", details.sourceName)
+            assertFalse("Play flavor must never point to GitHub Releases APK", details.webFallbackUrl.contains("github.com"))
+        } else {
+            assertTrue(details.webFallbackUrl.isNotBlank())
+        }
+    }
+
+    @Test
+    fun alarmViewModel_loadCohort_excludesArchivedSiblings() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        try {
+            val user = User(
+                userId = "user_arch_vm",
+                fullName = "Archive Cohort",
+                age = 55,
+                gender = Gender.FEMALE,
+                contactNumber = "+111"
+            )
+            val slot = LocalDateTime.now().withSecond(0).withNano(0)
+            val activeMed = com.example.dosezy.data.model.Medicine(
+                medicineId = "med_act_vm",
+                userId = user.userId,
+                medicationName = "ActiveVM",
+                dosage = 1.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+                scheduledTimes = listOf(slot.toLocalTime())
+            )
+            val archivedMed = activeMed.copy(
+                medicineId = "med_arch_vm",
+                medicationName = "ArchivedVM",
+                isArchived = true
+            )
+            val activeEntry = ScheduleEntry("e_act_vm", user.userId, activeMed.medicineId, slot, status = MedicationStatus.PENDING)
+            val archivedEntry = ScheduleEntry("e_arch_vm", user.userId, archivedMed.medicineId, slot, status = MedicationStatus.PENDING)
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(activeMed)
+            db.medicineDao().insertMedicine(archivedMed)
+            db.scheduleDao().insertScheduleEntries(listOf(activeEntry, archivedEntry))
+
+            val schedRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+            val vm = com.example.dosezy.ui.viewmodels.AlarmViewModel(db, schedRepo, context, kotlinx.coroutines.Dispatchers.Unconfined)
+            vm.loadCohort(listOf(activeEntry.entryId))
+
+            val deadline = System.currentTimeMillis() + 2000
+            while (!vm.uiState.value.isLoaded && System.currentTimeMillis() < deadline) {
+                Thread.sleep(20)
+            }
+            assertEquals(1, vm.uiState.value.medicinesList.size)
+            assertEquals(activeMed.medicineId, vm.uiState.value.medicinesList.first().second.medicineId)
+        } finally {
+            DosezyDatabase.setInstance(null)
+            db.close()
         }
     }
 }

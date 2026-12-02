@@ -521,6 +521,7 @@ fun BackupRestoreScreen(
                                             onClick = {
                                                 viewModel.createFullBackup()
                                             },
+                                            enabled = !isLoading,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(48.dp),
@@ -601,6 +602,7 @@ fun BackupRestoreScreen(
                                                     )
                                                 } catch (_: Exception) {}
                                             },
+                                            enabled = !isLoading,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(48.dp),
@@ -769,14 +771,14 @@ fun BackupRestoreScreen(
                         modifier = Modifier
                             .size(64.dp)
                             .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xFFDBEAFE)),
+                            .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Download,
                             contentDescription = stringResource(R.string.cd_success),
                             modifier = Modifier.size(32.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
 
