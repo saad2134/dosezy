@@ -130,12 +130,8 @@ object LocaleHelper {
             } catch (_: Throwable) {}
 
             val targetLocale = getLocale(language, context)
-            if (language != Language.SYSTEM) {
-                Locale.setDefault(targetLocale)
-            } else {
-                val sysDefault = getSystemDefaultLocale(context)
-                Locale.setDefault(sysDefault)
-            }
+            // Guard: Synchronize Locale.setDefault with targetLocale (including English fallback for unsupported OS locales under Language.SYSTEM)
+            Locale.setDefault(targetLocale)
 
             val resources = context.resources
             val config = Configuration(resources.configuration)

@@ -2104,5 +2104,50 @@ class DatabaseRestoreTransactionAndMigrationTest {
         tempDir.deleteRecursively()
         Unit
     }
+
+    @Test
+    fun selectiveRestore_multiProfileTxFailure_cleansStagedMediaAndRollsBackAllProfiles() = runBlocking {
+        val tempDir = File(context.cacheDir, "test_multi_tx_fail_${System.currentTimeMillis()}")
+        val p1Folder = File(tempDir, "profiles/p1").apply { mkdirs() }
+        val p2Folder = File(tempDir, "profiles/p2").apply { mkdirs() }
+
+        val user1 = User(userId = "p1", fullName = "Profile One", age = 30, gender = Gender.FEMALE, contactNumber = "111", isCurrentUser = true)
+        val user2 = User(userId = "p2", fullName = "Profile Two", age = 40, gender = Gender.MALE, contactNumber = "222", isCurrentUser = false)
+        val med1 = Medicine("m1", "p1", "MedOne", 1.0, DosageUnit.TABLET, 1, Frequency(FrequencyPattern.DAILY), listOf(LocalTime.of(8, 0)))
+        val med2 = Medicine("m2", "p2", "MedTwo", 1.0, DosageUnit.TABLET, 1, Frequency(FrequencyPattern.DAILY), listOf(LocalTime.of(9, 0)))
+        val sch2 = ScheduleEntry("s2", "p2", "m2", LocalDateTime.now().plusHours(1), MedicationStatus.PENDING)
+
+        File(p1Folder, "profile.json").writeText(testGson.toJson(user1))
+        File(p1Folder, "medicines.json").writeText(testGson.toJson(listOf(med1)))
+        File(p1Folder, "avatar.jpg").writeText("fake-avatar-bytes")
+        File(p2Folder, "profile.json").writeText(testGson.toJson(user2))
+        File(p2Folder, "medicines.json").writeText(testGson.toJson(listOf(med2)))
+        File(p2Folder, "schedules.json").writeText(testGson.toJson(listOf(sch2)))
+
+        // Force failure on profile 2's schedule insertion inside the shared outer transaction
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER fail_sch_insert BEFORE INSERT ON schedule_entries BEGIN SELECT RAISE(ABORT, 'Simulated DB fail on p2'); END;"
+        )
+
+        val d1 = ProfileImportDecision(
+            summary = ImportableProfileSummary("p1", "Profile One", 30, "FEMALE", 1, 0, null, false, null, p1Folder),
+            isSelected = true,
+            conflictStrategy = ConflictStrategy.CREATE_NEW
+        )
+        val d2 = ProfileImportDecision(
+            summary = ImportableProfileSummary("p2", "Profile Two", 40, "MALE", 1, 1, null, false, null, p2Folder),
+            isSelected = true,
+            conflictStrategy = ConflictStrategy.CREATE_NEW
+        )
+
+        val result = backupManager.executeSelectiveRestore(tempDir, listOf(d1, d2))
+        assertFalse("Batch restore must fail when profile 2 aborts transaction", result.success)
+        assertTrue("Outer Room transaction must roll back profile 1 as well", db.userDao().getAllUsersDirect().isEmpty())
+        val profilesDir = File(context.filesDir, "profiles")
+        val remainingAvatars = profilesDir.walkTopDown().filter { it.isFile && it.name.startsWith("avatar") }.toList()
+        assertTrue("Staged CREATE_NEW avatar must be deleted when transaction rolls back", remainingAvatars.isEmpty())
+        tempDir.deleteRecursively()
+        Unit
+    }
 }
 

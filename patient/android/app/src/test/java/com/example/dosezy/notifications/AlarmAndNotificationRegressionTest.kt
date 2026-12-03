@@ -1993,6 +1993,243 @@ class AlarmAndNotificationRegressionTest {
         assertEquals("TAKEN_ACTION", taken2.action)
         assertEquals(id2, taken2.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID))
     }
+
+    @Test
+    @Config(sdk = [24])
+    fun cancelAlarm_api24_rearmsSurvivingSiblingSlotAlarm() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        val user = com.example.dosezy.data.model.User(
+            userId = "u_api24_sib",
+            fullName = "API 24 User",
+            age = 40,
+            gender = com.example.dosezy.data.model.Gender.FEMALE,
+            contactNumber = "123",
+            isCurrentUser = true
+        )
+        val slotDt = java.time.LocalDateTime.now().plusHours(2).withSecond(0).withNano(0)
+        val med1 = com.example.dosezy.data.model.Medicine(
+            medicineId = "med_api24_1",
+            userId = user.userId,
+            medicationName = "MedOne",
+            dosage = 1.0,
+            dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+            scheduledTimes = listOf(slotDt.toLocalTime())
+        )
+        val med2 = med1.copy(medicineId = "med_api24_2", medicationName = "MedTwo")
+        val e1 = com.example.dosezy.data.model.ScheduleEntry("e_api24_1", user.userId, med1.medicineId, slotDt, com.example.dosezy.data.model.MedicationStatus.PENDING)
+        val e2 = com.example.dosezy.data.model.ScheduleEntry("e_api24_2", user.userId, med2.medicineId, slotDt, com.example.dosezy.data.model.MedicationStatus.PENDING)
+        val scheduler = AlarmScheduler(context)
+        try {
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(med1)
+            db.medicineDao().insertMedicine(med2)
+            db.scheduleDao().insertScheduleEntries(listOf(e1, e2))
+
+            scheduler.scheduleGroupedMedicineAlarm(slotDt, listOf(e1, e2), listOf("MedOne", "MedTwo"))
+            scheduler.cancelAlarm(e1, rearmSiblings = true)
+
+            val slotKey = "${user.userId}_$slotDt"
+            val slotPi = android.app.PendingIntent.getBroadcast(
+                context,
+                slotKey.hashCode(),
+                Intent(context, MedicineAlarmReceiver::class.java),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            assertNotNull("Surviving sibling slot alarm must remain armed on API 24", slotPi)
+            val remainingIds = org.robolectric.Shadows.shadowOf(slotPi).savedIntent.getStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS)
+            assertEquals(listOf("e_api24_2"), remainingIds)
+        } finally {
+            scheduler.cancelSlotAlarm(user.userId, slotDt)
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
+
+    @Test
+    fun scheduleRepository_cancelAlarmsForMedicine_preservesSurvivingSiblingSlotAlarm() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        val user = com.example.dosezy.data.model.User(
+            userId = "u_repo_sib",
+            fullName = "Repo Sib User",
+            age = 33,
+            gender = com.example.dosezy.data.model.Gender.MALE,
+            contactNumber = "456",
+            isCurrentUser = true
+        )
+        val slotDt = java.time.LocalDateTime.now().plusHours(3).withSecond(0).withNano(0)
+        val med1 = com.example.dosezy.data.model.Medicine(
+            medicineId = "med_repo_sib_1",
+            userId = user.userId,
+            medicationName = "SiblingA",
+            dosage = 1.0,
+            dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+            scheduledTimes = listOf(slotDt.toLocalTime())
+        )
+        val med2 = med1.copy(medicineId = "med_repo_sib_2", medicationName = "SiblingB")
+        val e1 = com.example.dosezy.data.model.ScheduleEntry("e_repo_sib_1", user.userId, med1.medicineId, slotDt, com.example.dosezy.data.model.MedicationStatus.PENDING)
+        val e2 = com.example.dosezy.data.model.ScheduleEntry("e_repo_sib_2", user.userId, med2.medicineId, slotDt, com.example.dosezy.data.model.MedicationStatus.PENDING)
+        val scheduler = AlarmScheduler(context)
+        try {
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(med1)
+            db.medicineDao().insertMedicine(med2)
+            db.scheduleDao().insertScheduleEntries(listOf(e1, e2))
+
+            scheduler.scheduleGroupedMedicineAlarm(slotDt, listOf(e1, e2), listOf("SiblingA", "SiblingB"))
+            com.example.dosezy.data.repository.ScheduleRepository(db).cancelAlarmsForMedicine(med1.medicineId, context)
+
+            val slotKey = "${user.userId}_$slotDt"
+            val slotPi = android.app.PendingIntent.getBroadcast(
+                context,
+                slotKey.hashCode(),
+                Intent(context, MedicineAlarmReceiver::class.java),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            assertNotNull("cancelAlarmsForMedicine must not wipe surviving sibling slot alarm", slotPi)
+            val remainingIds = org.robolectric.Shadows.shadowOf(slotPi).savedIntent.getStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS)
+            assertEquals(listOf("e_repo_sib_2"), remainingIds)
+        } finally {
+            scheduler.cancelSlotAlarm(user.userId, slotDt)
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
+
+    @Test
+    fun swipeDismissNotification_doesNotSilenceUnrelatedActiveAlarm_andNonAlarmOmitsDeleteIntent() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        nm.cancelAll()
+
+        MedicineAlarmReceiver.updateCohortNotification(
+            context = context,
+            entryId = "e_non_alarm",
+            entryIds = arrayListOf("e_non_alarm"),
+            medicineName = "Vitamin",
+            medicineNames = arrayListOf("Vitamin"),
+            scheduledTime = "09:00 AM",
+            userId = "u_swipe_guard",
+            isAlarmMode = false
+        )
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        val nonAlarmNotif = org.robolectric.Shadows.shadowOf(nm).getNotification("e_non_alarm".hashCode())
+        assertNotNull(nonAlarmNotif)
+        assertNull("Non-alarm reminder must not attach alarm deleteIntent", nonAlarmNotif!!.deleteIntent)
+
+        // Spin up AlarmActivity with cohort ["e_active_b"] and active MediaPlayer
+        val activity = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java).get()
+        val activeIdsField = AlarmActivity::class.java.getDeclaredField("activeEntryIdsState").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (activeIdsField.get(activity) as androidx.compose.runtime.MutableState<List<String>>).value = listOf("e_active_b")
+        val instanceField = AlarmActivity::class.java.getDeclaredField("activeInstance").apply { isAccessible = true }
+        instanceField.set(null, java.lang.ref.WeakReference(activity))
+
+        val mpField = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer").apply { isAccessible = true }
+        val mockPlayer = mockk<android.media.MediaPlayer>(relaxed = true)
+        every { mockPlayer.isPlaying } returns true
+        mpField.set(AlarmAudioPlayer, mockPlayer)
+
+        try {
+            val unrelatedDismiss = Intent(context, NotificationActionReceiver::class.java).apply {
+                action = MedicineAlarmReceiver.ACTION_DISMISS_ALARM
+                putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, "e_older_a")
+                putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS, arrayListOf("e_older_a"))
+            }
+            NotificationActionReceiver().onReceive(context, unrelatedDismiss)
+            assertTrue("Swiping unrelated older notification must not stop active AlarmActivity audio", AlarmAudioPlayer.isPlaying())
+            assertFalse("Unrelated swipe must not finish active AlarmActivity", activity.isFinishing)
+        } finally {
+            AlarmAudioPlayer.stop()
+            instanceField.set(null, null)
+            activity.finish()
+        }
+    }
+
+    @Test
+    fun cancelSnoozeAndNagging_expiredGroup_scrubsPrefsWithoutCreatingPendingIntent() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("dosezy_alarm_coordination", Context.MODE_PRIVATE)
+        val pastTrigger = System.currentTimeMillis() - 60_000L
+
+        prefs.edit()
+            .putString("snooze_member_s1", "s1")
+            .putString("snooze_member_s2", "s1")
+            .putString("snooze_group_ids_s1", "s1,s2")
+            .putString("snooze_group_names_s1", "Med1|||Med2")
+            .putLong("snooze_group_trigger_s1", pastTrigger)
+            .putString("nagging_member_n1", "n1")
+            .putString("nagging_member_n2", "n1")
+            .putString("nagging_group_ids_n1", "n1,n2")
+            .putString("nagging_group_names_n1", "Med1|||Med2")
+            .putLong("nagging_group_trigger_n1", pastTrigger)
+            .commit()
+
+        val scheduler = AlarmScheduler(context)
+        scheduler.cancelSnooze("s2")
+        scheduler.cancelNagging("n2")
+
+        assertNull(
+            "Expired snooze group update must not allocate a dangling PendingIntent",
+            android.app.PendingIntent.getBroadcast(
+                context,
+                "s1".hashCode() + 1000,
+                Intent(context, MedicineAlarmReceiver::class.java),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+        )
+        assertNull(
+            "Expired nagging group update must not allocate a dangling PendingIntent",
+            android.app.PendingIntent.getBroadcast(
+                context,
+                "n1".hashCode() + 2000,
+                Intent(context, MedicineAlarmReceiver::class.java),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+        )
+        assertFalse(prefs.contains("snooze_group_ids_s1"))
+        assertFalse(prefs.contains("nagging_group_ids_n1"))
+    }
+
+    @Test
+    fun imageUtils_missingStreamThrowsWithoutCreatingDestFile_andAppliesExifTransposeAndTransverse() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val missingFile = File(context.cacheDir, "does_not_exist_${System.nanoTime()}.jpg")
+        val destFile = File(context.cacheDir, "rejected_dest.jpg")
+        if (destFile.exists()) destFile.delete()
+
+        var threw = false
+        try {
+            ImageUtils.saveDownsampledImage(context, android.net.Uri.fromFile(missingFile), destFile)
+        } catch (_: Exception) {
+            threw = true
+        }
+
+        assertTrue("Missing/unopenable image stream must throw cleanly", threw)
+        assertFalse("Destination .jpg must not be created for missing stream", destFile.exists())
+
+        // Verify EXIF TRANSPOSE and TRANSVERSE branches transform the bitmap rather than falling through to else
+        val src = android.graphics.Bitmap.createBitmap(80, 40, android.graphics.Bitmap.Config.ARGB_8888)
+        val transposed = ImageUtils.applyExifOrientation(src, android.media.ExifInterface.ORIENTATION_TRANSPOSE)
+        assertTrue("ORIENTATION_TRANSPOSE must produce a transformed bitmap instead of returning input", transposed !== src)
+        transposed.recycle()
+
+        val src2 = android.graphics.Bitmap.createBitmap(80, 40, android.graphics.Bitmap.Config.ARGB_8888)
+        val transverse = ImageUtils.applyExifOrientation(src2, android.media.ExifInterface.ORIENTATION_TRANSVERSE)
+        assertTrue("ORIENTATION_TRANSVERSE must produce a transformed bitmap instead of returning input", transverse !== src2)
+        transverse.recycle()
+    }
 }
 
 

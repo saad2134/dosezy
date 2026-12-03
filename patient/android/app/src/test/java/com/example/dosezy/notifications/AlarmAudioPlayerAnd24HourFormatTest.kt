@@ -494,5 +494,24 @@ class AlarmAudioPlayerAnd24HourFormatTest {
             AlarmAudioPlayer.stop()
         }
     }
+
+    @Test
+    fun alarmAudioPlayer_staleGenerationStopIfMatches_doesNotStopNewerSession() {
+        val mpField = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer").apply { isAccessible = true }
+        val genField = AlarmAudioPlayer::class.java.getDeclaredField("playbackGeneration").apply { isAccessible = true }
+        val staleGen = genField.getLong(AlarmAudioPlayer)
+        val newerPlayer = mockk<MediaPlayer>(relaxed = true)
+        every { newerPlayer.isPlaying } returns true
+        mpField.set(AlarmAudioPlayer, newerPlayer)
+        genField.setLong(AlarmAudioPlayer, staleGen + 1L)
+
+        try {
+            AlarmAudioPlayer.stopIfGenerationMatches(staleGen)
+            assertTrue("Stale generation stop callback must not stop a newer playback session", AlarmAudioPlayer.isPlaying())
+            io.mockk.verify(exactly = 0) { newerPlayer.release() }
+        } finally {
+            AlarmAudioPlayer.stop()
+        }
+    }
 }
 

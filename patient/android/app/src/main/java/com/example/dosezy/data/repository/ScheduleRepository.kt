@@ -136,11 +136,10 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         }
         val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
         entriesToCancel.forEach { entry ->
-            // Guard: Pass entry directly to cancelAlarm to bypass sequential blocking DB lookups
+            // Guard: Pass entry directly to cancelAlarm; avoid calling cancelSlotAlarm unconditionally afterward or re-armed sibling alarms will be immediately wiped
             alarmScheduler.cancelAlarm(entry)
             alarmScheduler.cancelSnooze(entry.entryId)
             alarmScheduler.cancelNagging(entry.entryId)
-            alarmScheduler.cancelSlotAlarm(entry.userId, entry.scheduledDateTime)
             // Guard: Cancel any active intake safeguard alarms for this entry to prevent orphaned re-alerts
             alarmScheduler.cancelIntakeSafeguardAlarm(entry.entryId)
             // Guard: Dismiss active reminder notifications from shade when cancelling medicine alarms
@@ -419,22 +418,30 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                 if (medicine != null && medicine.frequency.isRollingInterval) {
                     val intervalMinutes = com.example.dosezy.domain.ScheduleRecurrenceEngine.getRollingIntervalMinutes(medicine)
                     if (intervalMinutes != null && intervalMinutes > 0) {
-                        val nextDoseTime = takenAt.plusMinutes(intervalMinutes).withSecond(0).withNano(0)
-                        // Guard: Use minOf(takenAt, prev.scheduledDateTime) so late intakes also clear stranded PENDING doses in the gap window
-                        val cutoffMillis = minOf(takenAt, prev.scheduledDateTime)
-                            .atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-
-                        database.scheduleDao().deleteFuturePendingScheduleEntries(medicine.medicineId, cutoffMillis)
-
-                        val reanchoredEntries = com.example.dosezy.domain.ScheduleRecurrenceEngine.generateRollingScheduleEntries(
-                            medicine = medicine,
-                            anchorDateTime = nextDoseTime,
-                            daysCount = 30
-                        )
-                        if (reanchoredEntries.isNotEmpty()) {
-                            database.scheduleDao().insertScheduleEntries(reanchoredEntries)
+                        // Guard: Do not overwrite the future chain if a newer taken dose already anchored a later rolling schedule
+                        val hasNewerTakenDose = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId).any { other ->
+                            other.entryId != entryId &&
+                                (other.status == MedicationStatus.TAKEN_ON_TIME || other.status == MedicationStatus.TAKEN_LATE) &&
+                                (other.takenAt ?: other.scheduledDateTime).isAfter(takenAt)
                         }
-                        needsRollingReschedule = true
+                        if (!hasNewerTakenDose) {
+                            val nextDoseTime = takenAt.plusMinutes(intervalMinutes).withSecond(0).withNano(0)
+                            // Guard: Use minOf(takenAt, prev.scheduledDateTime) so late intakes also clear stranded PENDING doses in the gap window
+                            val cutoffMillis = minOf(takenAt, prev.scheduledDateTime)
+                                .atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+
+                            database.scheduleDao().deleteFuturePendingScheduleEntries(medicine.medicineId, cutoffMillis)
+
+                            val reanchoredEntries = com.example.dosezy.domain.ScheduleRecurrenceEngine.generateRollingScheduleEntries(
+                                medicine = medicine,
+                                anchorDateTime = nextDoseTime,
+                                daysCount = 30
+                            )
+                            if (reanchoredEntries.isNotEmpty()) {
+                                database.scheduleDao().insertScheduleEntries(reanchoredEntries)
+                            }
+                            needsRollingReschedule = true
+                        }
                     }
                 }
             }
@@ -834,16 +841,26 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     isRollingMed = true
                     val intervalMinutes = com.example.dosezy.domain.ScheduleRecurrenceEngine.getRollingIntervalMinutes(medicine)
                     if (intervalMinutes != null && intervalMinutes > 0) {
-                        val baseTime = prev.scheduledDateTime
-                        val entryMillis = baseTime.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-                        database.scheduleDao().deleteFuturePendingScheduleEntries(medicine.medicineId, entryMillis + 1000L)
-                        val restoredEntries = com.example.dosezy.domain.ScheduleRecurrenceEngine.generateRollingScheduleEntries(
-                            medicine = medicine,
-                            anchorDateTime = baseTime.plusMinutes(intervalMinutes),
-                            daysCount = 30
-                        )
-                        if (restoredEntries.isNotEmpty()) {
-                            database.scheduleDao().insertScheduleEntries(restoredEntries)
+                        // Guard: Preserve newer taken dose anchors when undoing an older dose out of chronological order
+                        val latestRemainingTaken = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
+                            .filter {
+                                it.entryId != entryId &&
+                                    (it.status == MedicationStatus.TAKEN_ON_TIME || it.status == MedicationStatus.TAKEN_LATE)
+                            }
+                            .maxByOrNull { it.takenAt ?: it.scheduledDateTime }
+                        val latestTakenTime = latestRemainingTaken?.let { it.takenAt ?: it.scheduledDateTime }
+                        if (latestTakenTime == null || !latestTakenTime.isAfter(prev.scheduledDateTime)) {
+                            val baseTime = prev.scheduledDateTime
+                            val entryMillis = baseTime.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                            database.scheduleDao().deleteFuturePendingScheduleEntries(medicine.medicineId, entryMillis + 1000L)
+                            val restoredEntries = com.example.dosezy.domain.ScheduleRecurrenceEngine.generateRollingScheduleEntries(
+                                medicine = medicine,
+                                anchorDateTime = baseTime.plusMinutes(intervalMinutes),
+                                daysCount = 30
+                            )
+                            if (restoredEntries.isNotEmpty()) {
+                                database.scheduleDao().insertScheduleEntries(restoredEntries)
+                            }
                         }
                     }
                 }
@@ -1130,10 +1147,10 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                 // 1. Try parsing intended LocalDateTime directly from entryId
                 var intendedDateTime = parseDateTimeFromEntryId(entry.entryId)
 
-                // 2. Fallback: match against parent Medicine.scheduledTimes
+                // 2. Fallback: match against parent Medicine.scheduledTimes (skip rolling interval meds whose dynamic doses validly occur outside initial scheduledTimes)
                 if (intendedDateTime == null) {
                     val med = medMap[entry.medicineId]
-                    if (med != null && med.scheduledTimes.isNotEmpty()) {
+                    if (med != null && !med.frequency.isRollingInterval && med.scheduledTimes.isNotEmpty()) {
                         intendedDateTime = findClosestScheduledTime(entry.scheduledDateTime, med.scheduledTimes)
                     }
                 }

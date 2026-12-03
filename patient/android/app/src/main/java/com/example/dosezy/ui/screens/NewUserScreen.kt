@@ -231,14 +231,23 @@ fun NewUserScreen(
                 ImportSourceDialog(
                     onDismiss = { showImportSourceDialog = false },
                     onSelectLocalFile = {
-                        importLauncher.launch(
-                            arrayOf(
-                                "application/zip",
-                                "application/x-zip-compressed",
-                                "application/octet-stream",
-                                "*/*"
+                        // Guard: Handle devices/work-profiles lacking an ACTION_OPEN_DOCUMENT handler without crashing
+                        try {
+                            importLauncher.launch(
+                                arrayOf(
+                                    "application/zip",
+                                    "application/x-zip-compressed",
+                                    "application/octet-stream",
+                                    "*/*"
+                                )
                             )
-                        )
+                        } catch (_: Exception) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.err_cannot_open_link),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                 )
             }

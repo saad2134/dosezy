@@ -133,17 +133,7 @@ class MedicineRepository @Inject constructor(
                     // Guard: Wrap medicine metadata update and schedule regeneration atomically in withTransaction (#BUG-ATOMIC-MED-UPDATE)
                     database.withTransaction {
                         database.medicineDao().updateMedicine(medicine)
-                        val startOfToday = LocalDate.now().atStartOfDay()
-                        val startOfTodayEpochMillis = startOfToday.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-
-                        // Delete untaken schedule entries from start of today onwards for this medicine
-                        database.scheduleDao().deleteUntakenScheduleEntriesFrom(medicine.medicineId, startOfTodayEpochMillis)
-
-                        // Generate new schedule entries starting from today for 30 days
-                        val newEntries = medicine.generateScheduleEntries(LocalDate.now(), 30)
-
-                        // Insert the new entries (already taken entries are preserved by OnConflictStrategy.IGNORE)
-                        database.scheduleDao().insertScheduleEntries(newEntries)
+                        regenerateTodaySchedulePreservingHistory(medicine)
                     }
                 }
 
@@ -161,11 +151,7 @@ class MedicineRepository @Inject constructor(
             // Guard: Atomically update medicine metadata, delete untaken entries, and insert new entries (#BUG-ATOMIC-MED-UPDATE)
             database.withTransaction {
                 database.medicineDao().updateMedicine(medicine)
-                val startOfToday = LocalDate.now().atStartOfDay()
-                val startOfTodayEpochMillis = startOfToday.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-                database.scheduleDao().deleteUntakenScheduleEntriesFrom(medicine.medicineId, startOfTodayEpochMillis)
-                val scheduleEntries = medicine.generateScheduleEntries(LocalDate.now(), 30)
-                database.scheduleDao().insertScheduleEntries(scheduleEntries)
+                regenerateTodaySchedulePreservingHistory(medicine)
             }
             scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
         }
@@ -174,6 +160,50 @@ class MedicineRepository @Inject constructor(
         try {
             com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(this.context)
         } catch (_: Exception) {}
+    }
+
+    /**
+     * Regenerates today's-onward schedule entries inside an active transaction while preserving
+     * earlier-today MISSED records and overdue (< now - 15m) PENDING slots that remain active.
+     */
+    @RequiresApi(Build.VERSION_CODES.O)
+    private suspend fun regenerateTodaySchedulePreservingHistory(medicine: Medicine) {
+        val now = LocalDateTime.now()
+        val today = now.toLocalDate()
+        // Guard: Keep earlier-today MISSED history and overdue (< cutoff) PENDING slots because generateScheduleEntries skips < now - 15m
+        val cutoff = now.minusMinutes(15)
+        val cutoffEpochMillis = cutoff.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        val existingEntries = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
+
+        database.scheduleDao().deleteUntakenScheduleEntriesFrom(medicine.medicineId, cutoffEpochMillis)
+
+        val shouldTakeToday = !medicine.isArchived &&
+            medicine.frequency.pattern != com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED &&
+            com.example.dosezy.domain.ScheduleRecurrenceEngine.shouldTakeOnDate(medicine, today)
+        val activeCleanTimes = medicine.scheduledTimes.map { it.withSecond(0).withNano(0) }.toSet()
+
+        existingEntries
+            .filter {
+                it.status == com.example.dosezy.data.model.MedicationStatus.PENDING &&
+                    it.scheduledDateTime.toLocalDate() == today &&
+                    it.scheduledDateTime.isBefore(cutoff)
+            }
+            .forEach { entry ->
+                val slotTime = entry.scheduledDateTime.toLocalTime().withSecond(0).withNano(0)
+                val slotStillActive = shouldTakeToday &&
+                    (medicine.frequency.isRollingInterval || medicine.scheduledTimes.isEmpty() || slotTime in activeCleanTimes)
+                if (!slotStillActive) {
+                    database.scheduleDao().deleteScheduleEntry(entry.entryId)
+                } else {
+                    val expectedDosage = medicine.getDosageForTime(slotTime)
+                    if (entry.dosage != expectedDosage) {
+                        database.scheduleDao().updateScheduleEntry(entry.copy(dosage = expectedDosage))
+                    }
+                }
+            }
+
+        val newEntries = medicine.generateScheduleEntries(today, 30)
+        database.scheduleDao().insertScheduleEntries(newEntries)
     }
 
     /**

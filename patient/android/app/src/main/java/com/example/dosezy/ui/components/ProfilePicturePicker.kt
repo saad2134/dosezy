@@ -43,7 +43,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +74,7 @@ fun ProfilePicturePicker(
     onDraftImageCreated: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var showImageSourceDialog by remember { mutableStateOf(false) }
     // Guard: Persist camera capture URIs/paths across Activity recreation or low-memory process death (#BUG-CAMERA-STATE-LOSS)
     var tempUriStr by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
@@ -86,19 +91,21 @@ fun ProfilePicturePicker(
         contract = ActivityResultContracts.GetContent(),
         onResult = { uri ->
             if (uri != null) {
-                try {
-                    // Guard: Save image draft and clean up prior uncommitted draft in same session (parent updates pic path immediately)
-                    val savedPath = saveImageToInternalStorage(context, uri)
-                    uncommittedDraftPath?.let { draft ->
-                        deleteOldImage(context, draft)
+                coroutineScope.launch {
+                    try {
+                        // Guard: Decode and downsample gallery images on Dispatchers.IO instead of blocking the Main thread
+                        val savedPath = withContext(Dispatchers.IO) { saveImageToInternalStorage(context, uri) }
+                        uncommittedDraftPath?.let { draft ->
+                            deleteOldImage(context, draft)
+                        }
+                        uncommittedDraftPath = savedPath
+                        onDraftImageCreated?.invoke(savedPath)
+                        onProfilePictureSelected(savedPath)
+                    } catch (e: Exception) {
+                        Log.e("ProfilePicturePicker", "Gallery error: ${e.message}", e)
+                        errorMessage = context.getString(R.string.image_picker_error_load_gallery)
+                        showError = true
                     }
-                    uncommittedDraftPath = savedPath
-                    onDraftImageCreated?.invoke(savedPath)
-                    onProfilePictureSelected(savedPath)
-                } catch (e: Exception) {
-                    Log.e("ProfilePicturePicker", "Gallery error: ${e.message}", e)
-                    errorMessage = context.getString(R.string.image_picker_error_load_gallery)
-                    showError = true
                 }
             }
         }
@@ -112,30 +119,38 @@ fun ProfilePicturePicker(
             val resolvedFile = tempFile ?: tempFilePath?.let { File(it) }
             if (success) {
                 resolvedUri?.let { uri ->
-                    try {
-                        // Guard: Save image draft and clean up prior uncommitted draft in same session (parent updates pic path immediately)
-                        val savedPath = saveImageToInternalStorage(context, uri)
-                        uncommittedDraftPath?.let { draft ->
-                            deleteOldImage(context, draft)
+                    coroutineScope.launch {
+                        try {
+                            // Guard: Decode and downsample camera captures on Dispatchers.IO instead of blocking the Main thread
+                            val savedPath = withContext(Dispatchers.IO) { saveImageToInternalStorage(context, uri) }
+                            uncommittedDraftPath?.let { draft ->
+                                deleteOldImage(context, draft)
+                            }
+                            uncommittedDraftPath = savedPath
+                            onDraftImageCreated?.invoke(savedPath)
+                            onProfilePictureSelected(savedPath)
+                        } catch (e: Exception) {
+                            Log.e("ProfilePicturePicker", "Camera save error: ${e.message}", e)
+                            errorMessage = context.getString(R.string.image_picker_error_save_captured)
+                            showError = true
+                        } finally {
+                            // Guard: Clean up temporary camera capture file after IO decode completes
+                            try {
+                                resolvedFile?.let { if (it.exists()) it.delete() }
+                            } catch (_: Exception) {}
                         }
-                        uncommittedDraftPath = savedPath
-                        onDraftImageCreated?.invoke(savedPath)
-                        onProfilePictureSelected(savedPath)
-                    } catch (e: Exception) {
-                        Log.e("ProfilePicturePicker", "Camera save error: ${e.message}", e)
-                        errorMessage = context.getString(R.string.image_picker_error_save_captured)
-                        showError = true
                     }
+                } ?: run {
+                    try {
+                        resolvedFile?.let { if (it.exists()) it.delete() }
+                    } catch (_: Exception) {}
                 }
             } else {
-                Log.e("ProfilePicturePicker", "Camera capture failed")
-                errorMessage = context.getString(R.string.image_picker_error_camera_failed)
-                showError = true
+                // Guard: Clean up temporary file without showing a spurious failure AlertDialog when user cancels camera capture
+                try {
+                    resolvedFile?.let { if (it.exists()) it.delete() }
+                } catch (_: Exception) {}
             }
-            // Guard: Clean up temporary camera capture file from cache on both success and cancellation to prevent storage leaks
-            try {
-                resolvedFile?.let { if (it.exists()) it.delete() }
-            } catch (_: Exception) {}
             tempUri = null
             tempFile = null
             tempUriStr = null
@@ -457,6 +472,7 @@ fun MedicinePhotoVisualPicker(
     onDraftImageCreated: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var showImageSourceDialog by remember { mutableStateOf(false) }
     var showPillVisualDialog by remember { mutableStateOf(false) }
     // Guard: Persist camera capture URIs/paths across Activity recreation or low-memory process death (#BUG-CAMERA-STATE-LOSS)
@@ -473,19 +489,21 @@ fun MedicinePhotoVisualPicker(
         contract = ActivityResultContracts.GetContent(),
         onResult = { uri ->
             if (uri != null) {
-                try {
-                    // Guard: Save image draft and clean up prior uncommitted draft in same session (parent updates imagePath immediately)
-                    val savedPath = saveImageToInternalStorage(context, uri)
-                    uncommittedDraftPath?.let { draft ->
-                        deleteOldImage(context, draft)
+                coroutineScope.launch {
+                    try {
+                        // Guard: Decode and downsample medication gallery images on Dispatchers.IO
+                        val savedPath = withContext(Dispatchers.IO) { saveImageToInternalStorage(context, uri) }
+                        uncommittedDraftPath?.let { draft ->
+                            deleteOldImage(context, draft)
+                        }
+                        uncommittedDraftPath = savedPath
+                        onDraftImageCreated?.invoke(savedPath)
+                        onImageSelected(savedPath)
+                    } catch (e: Exception) {
+                        Log.e("ProfilePicturePicker", "Gallery error: ${e.message}", e)
+                        errorMessage = context.getString(R.string.image_picker_error_load_gallery)
+                        showError = true
                     }
-                    uncommittedDraftPath = savedPath
-                    onDraftImageCreated?.invoke(savedPath)
-                    onImageSelected(savedPath)
-                } catch (e: Exception) {
-                    Log.e("ProfilePicturePicker", "Gallery error: ${e.message}", e)
-                    errorMessage = context.getString(R.string.image_picker_error_load_gallery)
-                    showError = true
                 }
             }
         }
@@ -498,26 +516,36 @@ fun MedicinePhotoVisualPicker(
             val resolvedFile = tempFile ?: tempFilePath?.let { File(it) }
             if (success) {
                 resolvedUri?.let { uri ->
-                    try {
-                        // Guard: Save image draft and clean up prior uncommitted draft in same session (parent updates imagePath immediately)
-                        val savedPath = saveImageToInternalStorage(context, uri)
-                        uncommittedDraftPath?.let { draft ->
-                            deleteOldImage(context, draft)
+                    coroutineScope.launch {
+                        try {
+                            // Guard: Decode and downsample medication camera captures on Dispatchers.IO
+                            val savedPath = withContext(Dispatchers.IO) { saveImageToInternalStorage(context, uri) }
+                            uncommittedDraftPath?.let { draft ->
+                                deleteOldImage(context, draft)
+                            }
+                            uncommittedDraftPath = savedPath
+                            onDraftImageCreated?.invoke(savedPath)
+                            onImageSelected(savedPath)
+                        } catch (e: Exception) {
+                            Log.e("ProfilePicturePicker", "Camera save error: ${e.message}", e)
+                            errorMessage = context.getString(R.string.image_picker_error_save_captured)
+                            showError = true
+                        } finally {
+                            try {
+                                resolvedFile?.let { if (it.exists()) it.delete() }
+                            } catch (_: Exception) {}
                         }
-                        uncommittedDraftPath = savedPath
-                        onDraftImageCreated?.invoke(savedPath)
-                        onImageSelected(savedPath)
-                    } catch (e: Exception) {
-                        Log.e("ProfilePicturePicker", "Camera save error: ${e.message}", e)
-                        errorMessage = context.getString(R.string.image_picker_error_save_captured)
-                        showError = true
                     }
+                } ?: run {
+                    try {
+                        resolvedFile?.let { if (it.exists()) it.delete() }
+                    } catch (_: Exception) {}
                 }
+            } else {
+                try {
+                    resolvedFile?.let { if (it.exists()) it.delete() }
+                } catch (_: Exception) {}
             }
-            // Guard: Clean up temporary camera capture file from cache on both success and cancellation to prevent storage leaks
-            try {
-                resolvedFile?.let { if (it.exists()) it.delete() }
-            } catch (_: Exception) {}
             tempUri = null
             tempFile = null
             tempUriStr = null

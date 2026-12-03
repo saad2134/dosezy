@@ -102,7 +102,12 @@ class MainActivity : ComponentActivity() {
         val switchedProfile = !targetUserId.isNullOrBlank()
         if (switchedProfile) {
             pendingTargetUserIdState.value = targetUserId
-            userViewModel.setCurrentUserById(targetUserId!!)
+            // Guard: Clear stale deep-link target state if notification/widget references a deleted user profile
+            userViewModel.setCurrentUserById(targetUserId!!) {
+                pendingTargetUserIdState.value = null
+                pendingTargetEntryIdState.value = null
+                pendingTargetTimeState.value = null
+            }
         } else {
             pendingTargetUserIdState.value = null
         }
@@ -229,6 +234,12 @@ class MainActivity : ComponentActivity() {
 
             val currentLang = currentUser?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
             val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(currentLang, context)
+            // Guard: Synchronize Locale.getDefault() on cold start and profile switch for API 24-32 ComponentActivity compatibility
+            LaunchedEffect(currentLocale) {
+                if (java.util.Locale.getDefault() != currentLocale) {
+                    java.util.Locale.setDefault(currentLocale)
+                }
+            }
             val isRtl = currentLocale.language == "ar"
             val layoutDirection = if (isRtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr
 

@@ -247,8 +247,11 @@ class MedicineRepositoryAlarmLifecycleTest {
         val repository = MedicineRepository(database, scheduleRepository, context)
         repository.updateMedicine(updatedMedicine, ScheduleEffectiveDate.TODAY)
 
-        val startOfTodayMillis = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        assertTrue("Cutoff timestamp for TODAY must delete untaken entries from start of today", cutoffSlot.captured == startOfTodayMillis)
+        val nowFloorMillis = java.time.LocalDateTime.now().minusMinutes(16).atZone(ZoneOffset.UTC).toInstant().toEpochMilli()
+        assertTrue(
+            "Cutoff timestamp for TODAY must preserve earlier MISSED/overdue doses via ~15m cutoff rather than deleting from 00:00",
+            cutoffSlot.captured >= nowFloorMillis
+        )
     }
 
     @Test
@@ -391,6 +394,43 @@ class MedicineRepositoryAlarmLifecycleTest {
             scheduleDao.deleteUntakenScheduleEntriesFrom(medId, any())
             scheduleDao.insertScheduleEntries(any())
         }
+    }
+
+    @Test
+    fun updateMedicine_effectiveToday_preservesEarlierMissedAndOverduePendingSlotsViaCutoff() = runBlocking {
+        val medicineDao = mockk<MedicineDao>(relaxed = true)
+        val scheduleDao = mockk<ScheduleDao>(relaxed = true)
+        val database = createMockDatabase(medicineDao, scheduleDao)
+        val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
+        val context = mockk<Context>(relaxed = true)
+
+        val medId = "med_cutoff_check"
+        val now = java.time.LocalDateTime.now().withSecond(0).withNano(0)
+        val todayStart = java.time.LocalDate.now().atStartOfDay()
+        val oldMed = Medicine(
+            medicineId = medId,
+            userId = "u_cut",
+            medicationName = "Ibuprofen",
+            dosage = 200.0,
+            dosageUnit = com.example.dosezy.data.model.DosageUnit.MG,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            startDate = java.time.LocalDate.now()
+        )
+        coEvery { medicineDao.getMedicineByIdDirect(medId) } returns oldMed
+        val deletedCutoffSlot = slot<Long>()
+        coEvery { scheduleDao.deleteUntakenScheduleEntriesFrom(medId, capture(deletedCutoffSlot)) } returns Unit
+
+        val repository = MedicineRepository(database, scheduleRepository, context)
+        repository.updateMedicine(oldMed.copy(dosage = 400.0), ScheduleEffectiveDate.TODAY)
+
+        val expectedCutoffFloorMillis = now.minusMinutes(16).atZone(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val midnightMillis = todayStart.atZone(ZoneOffset.UTC).toInstant().toEpochMilli()
+        assertTrue(
+            "deleteUntakenScheduleEntriesFrom must use ~15m cutoff rather than midnight ($midnightMillis)",
+            deletedCutoffSlot.captured >= expectedCutoffFloorMillis
+        )
     }
 }
 

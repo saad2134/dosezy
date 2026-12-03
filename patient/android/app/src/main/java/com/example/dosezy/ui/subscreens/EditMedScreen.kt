@@ -420,7 +420,8 @@ fun EditMedScreen(
                                         return@Button
                                     }
 
-                                    val baseDose = if (hasDifferentDosages && scheduledTimesList.size > 1) {
+                                    // Guard: Ignore hidden stale perTimeDosages when frequency is AS_NEEDED so PRN uses Step 1 dosage
+                                    val baseDose = if (selectedFrequency != FrequencyPattern.AS_NEEDED && hasDifferentDosages && scheduledTimesList.size > 1) {
                                         val firstKey = scheduledTimesList.firstOrNull()?.let { String.format(java.util.Locale.US, "%02d:%02d", it.hour, it.minute) }
                                         val firstVal = (firstKey?.let { perTimeDosages[it] }) ?: (if (dosage.isNotBlank()) dosage else null)
                                         firstVal?.normalizeArabicDigits()?.toDoubleOrNull() ?: (dosage.normalizeArabicDigits().toDoubleOrNull() ?: 0.0)
@@ -535,15 +536,25 @@ fun EditMedScreen(
                                     } else {
                                         isSubmitting = true
                                         isSaved = true
-                                        medicineViewModel.addMedicine(updatedMedicine) {
-                                            navController.previousBackStackEntry?.savedStateHandle?.set(
-                                                "snackbar_message",
-                                                context.getString(R.string.medication_added_success)
-                                            )
-                                            if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
-                                                navController.popBackStack()
+                                        medicineViewModel.addMedicine(
+                                            updatedMedicine,
+                                            onError = {
+                                                isSubmitting = false
+                                                isSaved = false
+                                                coroutineScope.launch {
+                                                    snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                                                }
+                                            },
+                                            onComplete = {
+                                                navController.previousBackStackEntry?.savedStateHandle?.set(
+                                                    "snackbar_message",
+                                                    context.getString(R.string.medication_added_success)
+                                                )
+                                                if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
+                                                    navController.popBackStack()
+                                                }
                                             }
-                                        }
+                                        )
                                     }
                                 },
                                 enabled = !isSubmitting && (medicineToEdit != null || !currentUser?.userId.isNullOrBlank()),

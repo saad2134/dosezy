@@ -748,4 +748,29 @@ class ScheduleGenerationTest {
             entries.all { it.scheduledDateTime.toLocalTime() == anchorTime }
         )
     }
+
+    @Test
+    fun generateRollingScheduleEntries_30DayFiniteCourse_includesFinalDayEveningDoses() {
+        val anchor = java.time.LocalDateTime.of(2027, 1, 1, 8, 0, 0)
+        val endDate = anchor.toLocalDate().plusDays(30) // Jan 31
+        val m = med(
+            freq = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 8, isRollingInterval = true),
+            times = listOf(LocalTime.of(8, 0)),
+            start = anchor.toLocalDate(),
+            end = endDate
+        )
+
+        val entries = com.example.dosezy.domain.ScheduleRecurrenceEngine.generateRollingScheduleEntries(
+            medicine = m,
+            anchorDateTime = anchor,
+            daysCount = 30
+        )
+
+        val finalDayTimes = entries.filter { it.scheduledDateTime.toLocalDate() == endDate }.map { it.scheduledDateTime.toLocalTime() }
+        assertEquals(
+            "Final day on day 30 must include 00:00, 08:00, and 16:00 slots up to endDate",
+            listOf(LocalTime.of(0, 0), LocalTime.of(8, 0), LocalTime.of(16, 0)),
+            finalDayTimes
+        )
+    }
 }

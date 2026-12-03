@@ -188,7 +188,8 @@ object IntakeSafeguardManager {
 
     fun extendCountdown(context: Context, additionalSeconds: Int = 60): IntakeCountdownState? {
         val current = _activeCountdown.value ?: restoreState(context) ?: return null
-        val newTarget = current.targetTimestamp + (additionalSeconds * 1000L)
+        // Guard: Anchor extension from max(current target, now) so Doze-delayed expired countdowns still extend forward into the future
+        val newTarget = maxOf(current.targetTimestamp, System.currentTimeMillis()) + (additionalSeconds * 1000L)
         val newDuration = current.totalDurationSeconds + additionalSeconds
         val updated = current.copy(
             targetTimestamp = newTarget,

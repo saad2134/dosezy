@@ -266,7 +266,7 @@ fun AlarmSoundSelectionDialog(
             audioPickerLauncher.launch("audio/*")
         } catch (e: Exception) {
             android.util.Log.e("AlarmSoundDialog", "No audio picker found", e)
-            android.widget.Toast.makeText(context, R.string.alarm_sound_select_file, android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(context, R.string.err_cannot_open_link, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 

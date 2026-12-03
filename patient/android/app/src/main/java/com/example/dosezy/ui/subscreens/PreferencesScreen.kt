@@ -86,6 +86,8 @@ import com.example.dosezy.ui.subscreens.preferences.doseTrackingPreferencesSecti
 import com.example.dosezy.ui.subscreens.preferences.generalPreferencesSection
 import com.example.dosezy.ui.subscreens.preferences.notificationAlarmPreferencesSection
 import com.example.dosezy.ui.viewmodels.UserViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.example.dosezy.utils.LocaleHelper
 import com.example.dosezy.utils.sharedUserViewModel
 
@@ -97,9 +99,11 @@ fun PreferencesScreen(navController: NavController) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
 
-    // Navigation and search states (#154)
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedSection by remember { mutableStateOf<PreferenceSection?>(null) }
+    // Guard: Use rememberSaveable so language or dark-mode Activity recreation keeps the active section and search query (#154)
+    var searchQuery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var selectedSection by androidx.compose.runtime.saveable.rememberSaveable(
+        stateSaver = com.example.dosezy.utils.FormStateSavers.nullableEnumSaver<PreferenceSection>()
+    ) { mutableStateOf<PreferenceSection?>(null) }
 
     // Intercept back navigation when zoomed into a section or searching
     BackHandler(enabled = selectedSection != null || searchQuery.isNotEmpty()) {
@@ -659,11 +663,17 @@ fun PreferencesScreen(navController: NavController) {
                 customSoundTitle = currentUser?.customAlarmSoundTitle,
                 customSoundPath = currentUser?.customAlarmSoundPath,
                 onSoundSelected = { newSound, customPath, customTitle ->
-                    userViewModel.updateCurrentUser { user ->
-                        // Guard: Only delete custom alarm audio file when a new custom audio file replaces the old one; do not delete on preset preview or selection to prevent permanent audio loss
-                        if (newSound == AlarmSound.CUSTOM && customPath != null && customPath != user.customAlarmSoundPath) {
-                            com.example.dosezy.utils.SoundUtils.deleteCustomAudio(context, user.customAlarmSoundPath)
+                    val oldCustomPath = currentUser?.customAlarmSoundPath
+                    userViewModel.updateCurrentUser(
+                        onComplete = {
+                            // Guard: Delete superseded custom audio on IO only after Room update commits
+                            if (newSound == AlarmSound.CUSTOM && customPath != null && customPath != oldCustomPath) {
+                                kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                                    com.example.dosezy.utils.SoundUtils.deleteCustomAudio(context, oldCustomPath)
+                                }
+                            }
                         }
+                    ) { user ->
                         user.copy(
                             alarmSound = newSound,
                             customAlarmSoundPath = if (newSound == AlarmSound.CUSTOM) (customPath ?: user.customAlarmSoundPath) else user.customAlarmSoundPath,

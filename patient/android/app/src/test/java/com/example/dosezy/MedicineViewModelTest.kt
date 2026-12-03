@@ -11,6 +11,7 @@ import com.example.dosezy.data.repository.MedicineOrderPreferences
 import com.example.dosezy.data.repository.MedicineRepository
 import com.example.dosezy.data.repository.UserRepository
 import com.example.dosezy.ui.viewmodels.MedicineViewModel
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -26,6 +27,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.LocalTime
@@ -130,6 +132,25 @@ class MedicineViewModelTest {
 
         coVerify { medicineRepository.insertMedicine(newMed) }
         assertFalse(viewModel.isLoading.value)
+    }
+
+    @Test
+    fun addMedicine_whenRepositoryThrows_invokesOnErrorAndResetsLoading() = runTest {
+        val viewModel = createViewModel()
+        val newMed = activeMedicine.copy(medicineId = "med_err", medicationName = "FailingMed")
+        coEvery { medicineRepository.insertMedicine(newMed) } throws SecurityException("Exact alarm denied")
+
+        var capturedError: Throwable? = null
+        var completeCalled = false
+        viewModel.addMedicine(
+            medicine = newMed,
+            onError = { capturedError = it },
+            onComplete = { completeCalled = true }
+        )
+
+        assertFalse("complete callback must not fire when insert fails", completeCalled)
+        assertTrue("onError must receive thrown SecurityException", capturedError is SecurityException)
+        assertFalse("isLoading must reset in finally after failure", viewModel.isLoading.value)
     }
 
     @Test

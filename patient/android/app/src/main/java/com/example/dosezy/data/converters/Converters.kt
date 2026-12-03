@@ -111,11 +111,11 @@ class Converters {
         }
     }
 
-    // Guard: Guard against blank strings, JSONException, and DateTimeParseException to prevent Room crashes on malformed scheduled times
+    // Guard: Return emptyList() for null/blank input because Medicine.scheduledTimes is non-nullable in Room schemas; prevents DAO NPE crashes
     @RequiresApi(Build.VERSION_CODES.O)
     @TypeConverter
-    fun toLocalTimeList(value: String?): List<LocalTime>? {
-        if (value.isNullOrBlank()) return null
+    fun toLocalTimeList(value: String?): List<LocalTime> {
+        if (value.isNullOrBlank()) return emptyList()
         return try {
             val jsonArray = JSONArray(value)
             val list = mutableListOf<LocalTime>()

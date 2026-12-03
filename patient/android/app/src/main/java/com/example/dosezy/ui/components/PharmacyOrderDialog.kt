@@ -918,7 +918,6 @@ fun PharmacyOrderDialog(
                         onClick = {
                             if (orderText.isNotBlank() && isCustomDaysValid) {
                                 dataExporter.copyToClipboard(orderText)
-                                android.widget.Toast.makeText(context, R.string.pharmacy_order_copied, android.widget.Toast.LENGTH_SHORT).show()
                             }
                         },
                         enabled = orderText.isNotBlank() && isCustomDaysValid,

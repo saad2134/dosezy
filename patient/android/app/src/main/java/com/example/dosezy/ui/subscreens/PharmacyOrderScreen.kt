@@ -958,7 +958,6 @@ fun PharmacyOrderScreen(
                         onClick = {
                             if (orderText.isNotBlank() && isCustomDaysValid) {
                                 dataExporter.copyToClipboard(orderText)
-                                Toast.makeText(context, R.string.pharmacy_order_copied, Toast.LENGTH_SHORT).show()
                             }
                         },
                         enabled = orderText.isNotBlank() && isCustomDaysValid,

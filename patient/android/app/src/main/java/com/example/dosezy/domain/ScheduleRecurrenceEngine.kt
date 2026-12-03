@@ -71,7 +71,8 @@ object ScheduleRecurrenceEngine {
         if (medicine.isArchived || medicine.frequency.pattern == FrequencyPattern.AS_NEEDED) return emptyList()
 
         val entries = mutableListOf<ScheduleEntry>()
-        val endDateTime = anchorDateTime.plusDays(daysCount.toLong())
+        // Guard: Extend horizon to end-of-day (LocalTime.MAX) so finite courses ending on dayCount include evening doses
+        val endDateTime = anchorDateTime.toLocalDate().plusDays(daysCount.toLong()).atTime(LocalTime.MAX)
         val effectiveEnd = if (medicine.endDate != null) {
             val medEnd = medicine.endDate.atTime(LocalTime.MAX)
             if (medEnd.isBefore(endDateTime)) medEnd else endDateTime

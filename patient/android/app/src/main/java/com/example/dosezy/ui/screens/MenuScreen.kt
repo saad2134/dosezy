@@ -59,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.example.dosezy.ui.components.mirrorInRtl
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -741,7 +742,7 @@ fun MenuItem(
                         imageVector = Icons.Default.ChevronRight,
                         contentDescription = "Navigate",
                         tint = Color(0xFF9CA3AF),
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(24.dp).mirrorInRtl()
                     )
                 }
             }

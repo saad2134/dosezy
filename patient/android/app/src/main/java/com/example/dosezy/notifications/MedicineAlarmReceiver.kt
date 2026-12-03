@@ -842,6 +842,9 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
         val dismissIntent = Intent(context, NotificationActionReceiver::class.java).apply {
             action = ACTION_DISMISS_ALARM
             putExtra(EXTRA_ENTRY_ID, entryId)
+            if (entryIds != null) {
+                putStringArrayListExtra(EXTRA_ENTRY_IDS, entryIds)
+            }
         }
         // Guard: Use suffixed string hashes instead of linear +1..+4 offsets so 1-minute-apart schedules (where hashCode differs by 1) never overwrite each other's action PendingIntents
         val dismissPendingIntent = PendingIntent.getBroadcast(
@@ -1014,7 +1017,12 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             .setPriority(targetPriority)
             .setCategory(targetCategory)
             .setAutoCancel(true)
-            .setDeleteIntent(dismissPendingIntent)
+            .apply {
+                // Guard: Attach deleteIntent only for alarm-mode notifications so swiping notification-mode reminders does not kill an active AlarmActivity
+                if (isAlarmMode) {
+                    setDeleteIntent(dismissPendingIntent)
+                }
+            }
             .setOnlyAlertOnce(isUpdateOnly)
             .setSilent(isAlarmMode || isUpdateOnly)
             .apply {

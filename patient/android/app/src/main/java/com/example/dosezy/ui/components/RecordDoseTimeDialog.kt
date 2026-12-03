@@ -92,9 +92,12 @@ fun RecordDoseTimeDialog(
         showGridTimePicker = true
     }
 
-    val formattedNow = TimeFormatUtils.formatTime(now, timeFormat)
-    val formattedScheduled = TimeFormatUtils.formatTime(scheduledTime, timeFormat)
-    val formattedCustom = TimeFormatUtils.formatLocalTime(customTime, timeFormat)
+    val activeLocale = androidx.core.os.ConfigurationCompat.getLocales(
+        androidx.compose.ui.platform.LocalConfiguration.current
+    )[0] ?: java.util.Locale.getDefault()
+    val formattedNow = TimeFormatUtils.formatTime(now, timeFormat, activeLocale)
+    val formattedScheduled = TimeFormatUtils.formatTime(scheduledTime, timeFormat, activeLocale)
+    val formattedCustom = TimeFormatUtils.formatLocalTime(customTime, timeFormat, activeLocale)
 
     AlertDialog(
         onDismissRequest = onDismiss,

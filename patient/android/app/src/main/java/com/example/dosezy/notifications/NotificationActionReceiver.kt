@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.PowerManager
 import android.util.Log
 import androidx.annotation.RequiresApi
 import com.example.dosezy.data.DosezyDatabase
@@ -29,29 +30,29 @@ class NotificationActionReceiver : BroadcastReceiver() {
         database = DosezyDatabase.getInstance(context)
         val action = intent?.action
 
-        // Guard: Silence looping alarm audio, vibration, and WakeLock when user swipes away an active alarm notification
+        // Guard: Silence looping alarm audio, vibration, and WakeLock only when no AlarmActivity is active or swiped notification matches active alarm cohort
         if (action == MedicineAlarmReceiver.ACTION_DISMISS_ALARM) {
-            AlarmAudioPlayer.stop()
-            AlarmActivity.stopActiveAlarm()
+            val dismissedId = intent.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID)
+            val dismissedIds = (intent.getStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS)
+                ?: dismissedId?.let { arrayListOf(it) }
+                ?: arrayListOf()).filter { it.isNotEmpty() }.distinct()
+            if (!AlarmActivity.hasActiveAlarm() || dismissedIds.isEmpty() || AlarmActivity.stopActiveAlarmIfMatches(dismissedIds)) {
+                AlarmAudioPlayer.stop()
+                if (dismissedIds.isEmpty()) {
+                    AlarmActivity.stopActiveAlarm()
+                }
+            }
             return
         }
 
         // Guard: Handle ADHD intake countdown safeguard notification interactions (#104)
         when (action) {
             IntakeSafeguardManager.ACTION_INTAKE_CONFIRM -> {
-                // Guard: goAsync() returns null in unit tests and can throw if receiver lifecycle expired; guard against NPE
-                val pendingResult = try { goAsync() } catch (_: Exception) { null }
-                CoroutineScope(Dispatchers.IO).launch {
+                runAsyncWithWakeLock(context, "Dosezy:NotifActionConfirmWakeLock") {
+                    IntakeSafeguardManager.confirmIntake(context, database)
                     try {
-                        IntakeSafeguardManager.confirmIntake(context, database)
-                        try {
-                            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgetsImmediate(context)
-                        } catch (_: Exception) {}
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Error handling intake confirmation", e)
-                    } finally {
-                        pendingResult?.finish()
-                    }
+                        com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgetsImmediate(context)
+                    } catch (_: Exception) {}
                 }
                 return
             }
@@ -60,9 +61,11 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 return
             }
             IntakeSafeguardManager.ACTION_INTAKE_CANCEL -> {
-                // Guard: Hold goAsync() to prevent process termination before reminder notification is restored (#BUG-SAFEGUARD-CANCEL-RESTORE)
+                // Guard: Hold PARTIAL_WAKE_LOCK across goAsync() until reminder notification is restored (#BUG-SAFEGUARD-CANCEL-RESTORE)
                 val pendingResult = try { goAsync() } catch (_: Exception) { null }
+                val wakeLock = acquireTimedWakeLock(context, "Dosezy:NotifActionCancelWakeLock")
                 IntakeSafeguardManager.cancelCountdown(context, restoreReminderIfPending = true) {
+                    releaseWakeLock(wakeLock)
                     pendingResult?.finish()
                 }
                 return
@@ -74,16 +77,47 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val allIds = (entryIds ?: if (entryId != null) listOf(entryId) else emptyList()).filter { it.isNotEmpty() }.distinct()
 
         if (allIds.isNotEmpty()) {
-            // Guard: goAsync() returns null in unit tests and can throw if receiver lifecycle expired; guard against NPE
-            val pendingResult = try { goAsync() } catch (_: Exception) { null }
-            CoroutineScope(Dispatchers.IO).launch {
-                try {
-                    handleAction(context, action, allIds, entryId ?: allIds.first(), intent)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error handling notification action", e)
-                } finally {
-                    pendingResult?.finish()
-                }
+            runAsyncWithWakeLock(context, "Dosezy:NotifActionWakeLock") {
+                handleAction(context, action, allIds, entryId ?: allIds.first(), intent)
+            }
+        }
+    }
+
+    private fun acquireTimedWakeLock(context: Context, tag: String, timeoutMs: Long = 15_000L): PowerManager.WakeLock? {
+        return try {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, tag)?.apply {
+                acquire(timeoutMs)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun releaseWakeLock(wakeLock: PowerManager.WakeLock?) {
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock.release()
+            }
+        } catch (_: Exception) {}
+    }
+
+    private inline fun runAsyncWithWakeLock(
+        context: Context,
+        tag: String,
+        crossinline block: suspend () -> Unit
+    ) {
+        // Guard: Hold PARTIAL_WAKE_LOCK around goAsync() Room/alarm IO so lock-screen notification taps finish before CPU Doze suspension
+        val pendingResult = try { goAsync() } catch (_: Exception) { null }
+        val wakeLock = acquireTimedWakeLock(context, tag)
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                block()
+            } catch (e: Exception) {
+                Log.e(TAG, "Error handling notification action", e)
+            } finally {
+                releaseWakeLock(wakeLock)
+                pendingResult?.finish()
             }
         }
     }

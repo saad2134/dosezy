@@ -1120,5 +1120,49 @@ class UserViewModelProfileAlarmTest {
             vm.currentUser.value?.timelineModeEnabled ?: true
         )
     }
+
+    @Test
+    fun updateCurrentUser_errorAfterProfileSwitch_doesNotRevertSwitchedProfile() = runTest(testDispatcher) {
+        val spyRepo = io.mockk.spyk(userRepository)
+        spyRepo.insertUser(testUser.copy(isCurrentUser = true))
+        spyRepo.insertUser(secondUser.copy(isCurrentUser = false))
+        val vm = UserViewModel(spyRepo, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        awaitCondition { vm.currentUser.value?.userId == testUser.userId }
+
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        io.mockk.coEvery { spyRepo.updateUser(match { it.userId == testUser.userId }) } coAnswers {
+            gate.await()
+            throw RuntimeException("Simulated DB write failure")
+        }
+
+        vm.updateCurrentUser { it.copy(timelineModeEnabled = true) }
+        vm.setCurrentUser(secondUser)
+        gate.complete(Unit)
+        awaitCondition { vm.currentUser.value?.userId == secondUser.userId }
+        advanceUntilIdle()
+
+        assertEquals(
+            "Error during User A update must not leave Profile B reverted to Profile A",
+            secondUser.userId,
+            vm.currentUser.value?.userId
+        )
+    }
+
+    @Test
+    fun setCurrentUserById_missingUser_invokesOnUserNotFoundCallback() = runTest(testDispatcher) {
+        userRepository.insertUser(testUser.copy(isCurrentUser = true))
+        val vm = UserViewModel(userRepository, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        awaitCondition { vm.currentUser.value?.userId == testUser.userId }
+
+        var notFoundInvoked = false
+        vm.setCurrentUserById("deleted_user_999") {
+            notFoundInvoked = true
+        }
+        awaitCondition { notFoundInvoked }
+        advanceUntilIdle()
+
+        assertTrue("Missing target userId must invoke onUserNotFound callback", notFoundInvoked)
+        assertEquals(testUser.userId, vm.currentUser.value?.userId)
+    }
 }
 

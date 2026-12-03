@@ -224,4 +224,45 @@ class RecurrenceAutoExtendAndEpochDecodeTest {
             insertedSlot.captured.all { !it.scheduledDateTime.isBefore(oldestCutoff) }
         )
     }
+
+    @Test
+    fun autoExtendSchedules_rollingMedOnEndDateWithRemainingSameDaySlot_extendsFinalDayDoses() = kotlinx.coroutines.test.runTest {
+        val mockDatabase = mockk<DosezyDatabase>(relaxed = true)
+        val mockMedicineDao = mockk<com.example.dosezy.data.dao.MedicineDao>(relaxed = true)
+        val mockScheduleDao = mockk<com.example.dosezy.data.dao.ScheduleDao>(relaxed = true)
+        io.mockk.every { mockDatabase.medicineDao() } returns mockMedicineDao
+        io.mockk.every { mockDatabase.scheduleDao() } returns mockScheduleDao
+
+        val futureEndDate = LocalDate.now().plusDays(10)
+        val morningEntry = ScheduleEntry(
+            entryId = "e_end_morning",
+            userId = "u_roll_end",
+            medicineId = "med_roll_end",
+            scheduledDateTime = futureEndDate.atTime(8, 0),
+            status = MedicationStatus.PENDING
+        )
+        val med = Medicine(
+            medicineId = "med_roll_end",
+            userId = "u_roll_end",
+            medicationName = "RollingEndCourse",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 8, isRollingInterval = true),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            startDate = LocalDate.now(),
+            endDate = futureEndDate
+        )
+
+        coEvery { mockMedicineDao.getActiveMedicinesByUserDirect("u_roll_end") } returns listOf(med)
+        coEvery { mockScheduleDao.getScheduleEntriesByMedicine(med.medicineId) } returns listOf(morningEntry)
+        val insertedSlot = io.mockk.slot<List<ScheduleEntry>>()
+        coEvery { mockScheduleDao.insertScheduleEntries(capture(insertedSlot)) } returns Unit
+
+        val useCase = com.example.dosezy.domain.usecases.GenerateSchedulesUseCase(mockDatabase)
+        useCase.autoExtendSchedules("u_roll_end")
+
+        assertTrue("Auto-extend must generate remaining same-day slots (16:00) on endDate", insertedSlot.isCaptured)
+        assertEquals(listOf(futureEndDate.atTime(16, 0)), insertedSlot.captured.map { it.scheduledDateTime })
+    }
 }

@@ -65,6 +65,22 @@ class AlarmActivity : ComponentActivity() {
             }
         }
 
+        fun hasActiveAlarm(): Boolean {
+            val activity = activeInstance?.get() ?: return false
+            return !activity.isFinishing && !activity.isDestroyed
+        }
+
+        fun stopActiveAlarmIfMatches(dismissedEntryIds: Collection<String>): Boolean {
+            val activity = activeInstance?.get() ?: return false
+            if (dismissedEntryIds.isEmpty()) return false
+            val activeIds = activity.activeEntryIdsState.value
+            if (activeIds.isEmpty() || activeIds.any { it in dismissedEntryIds }) {
+                stopActiveAlarm()
+                return true
+            }
+            return false
+        }
+
         fun stopActiveAlarm() {
             try {
                 AlarmAudioPlayer.stop()

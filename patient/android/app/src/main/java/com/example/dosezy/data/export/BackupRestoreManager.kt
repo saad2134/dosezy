@@ -342,396 +342,91 @@ class BackupRestoreManager(
         tempDir: File,
         decisions: List<ProfileImportDecision>
     ): BackupResult = withContext(Dispatchers.IO) {
+        val allStagedNewFiles = mutableListOf<File>()
         try {
             var totalProfiles = 0
             var totalMedicines = 0
             var totalSchedules = 0
             var firstRestoredUserId: String? = null
+            val postCommitAlarmCancelOps = mutableListOf<() -> Unit>()
+            val postCommitFileCleanupOps = mutableListOf<() -> Unit>()
+            val postCommitRescheduleUserIds = linkedSetOf<String>()
+            val postCommitPrefsOps = mutableListOf<() -> Unit>()
 
-            for (decision in decisions) {
-                if (!decision.isSelected || decision.conflictStrategy == ConflictStrategy.SKIP) {
-                    continue
-                }
+            // Guard: Wrap all selected profiles' DB writes inside one atomic Room transaction; defer alarms, prefs, and old-asset deletion until commit (#BUG-MULTI-PROFILE-RESTORE-ATOMICITY)
+            database.withTransaction {
+                for (decision in decisions) {
+                    if (!decision.isSelected || decision.conflictStrategy == ConflictStrategy.SKIP) {
+                        continue
+                    }
 
-                val pDir = decision.summary.profileFolder
-                val profileJsonFile = File(pDir, "profile.json")
-                if (!profileJsonFile.exists()) continue
+                    val pDir = decision.summary.profileFolder
+                    val profileJsonFile = File(pDir, "profile.json")
+                    if (!profileJsonFile.exists()) continue
 
-                // Guard: Defensively parse profile JSON to prevent corrupted profile folder from crashing selective restore batch
-                val originalUser = try {
-                    parseUserFromJson(profileJsonFile.readText(Charsets.UTF_8))
-                } catch (_: Exception) {
-                    continue
-                }
-                val medicines = if (File(pDir, "medicines.json").exists()) {
-                    parseMedicinesFromJson(File(pDir, "medicines.json").readText(Charsets.UTF_8))
-                } else emptyList()
-                val schedules = if (File(pDir, "schedules.json").exists()) {
-                    parseSchedulesFromJson(File(pDir, "schedules.json").readText(Charsets.UTF_8))
-                } else emptyList()
+                    // Guard: Defensively parse profile JSON to prevent corrupted profile folder from crashing selective restore batch
+                    val originalUser = try {
+                        parseUserFromJson(profileJsonFile.readText(Charsets.UTF_8))
+                    } catch (_: Exception) {
+                        continue
+                    }
+                    val medicines = if (File(pDir, "medicines.json").exists()) {
+                        parseMedicinesFromJson(File(pDir, "medicines.json").readText(Charsets.UTF_8))
+                    } else emptyList()
+                    val schedules = if (File(pDir, "schedules.json").exists()) {
+                        parseSchedulesFromJson(File(pDir, "schedules.json").readText(Charsets.UTF_8))
+                    } else emptyList()
 
-                when (decision.conflictStrategy) {
-                    ConflictStrategy.CREATE_NEW -> {
-                        val newUserId = UUID.randomUUID().toString()
-                        val newName = if (decision.summary.isConflict) "${originalUser.fullName} (Imported)" else originalUser.fullName
+                    when (decision.conflictStrategy) {
+                        ConflictStrategy.CREATE_NEW -> {
+                            val newUserId = UUID.randomUUID().toString()
+                            val newName = if (decision.summary.isConflict) "${originalUser.fullName} (Imported)" else originalUser.fullName
 
-                        val avatarFile = File(pDir, "avatar.jpg")
-                        val finalPicPath = if (avatarFile.exists()) {
-                            val userAssetsDir = File(context.filesDir, "profiles/$newUserId")
-                            userAssetsDir.mkdirs()
-                            val targetAvatar = File(userAssetsDir, "avatar.jpg")
-                            avatarFile.copyTo(targetAvatar, overwrite = true)
-                            targetAvatar.absolutePath
-                        } else null
-
-                        val soundAssetFile = pDir.listFiles { f -> f.isFile && f.name.startsWith("custom_alarm.") }?.firstOrNull()
-                        // Guard: Unpack custom alarm sound into internal storage and update path, or fallback to SYSTEM_DEFAULT if asset is missing
-                        val finalSoundPath = if (soundAssetFile != null && soundAssetFile.exists()) {
-                            val soundDir = File(context.filesDir, "custom_sounds")
-                            soundDir.mkdirs()
-                            val ext = soundAssetFile.extension.ifEmpty { "mp3" }
-                            val targetSound = File(soundDir, "custom_alarm_${System.currentTimeMillis()}_${newUserId.take(8)}.$ext")
-                            soundAssetFile.copyTo(targetSound, overwrite = true)
-                            targetSound.absolutePath
-                        } else null
-
-                        val resolvedAlarmSound = if (finalSoundPath != null) {
-                            originalUser.alarmSound
-                        } else if (originalUser.alarmSound == AlarmSound.CUSTOM) {
-                            AlarmSound.SYSTEM_DEFAULT
-                        } else {
-                            originalUser.alarmSound
-                        }
-
-                        val existingUsers = database.userDao().getAllUsersDirect()
-                        // Guard: Promote first restored user if no existing local profile is currently active to prevent leaving app with 0 active users
-                        val shouldBeCurrent = existingUsers.none { it.isCurrentUser } && totalProfiles == 0
-                        val newUser = originalUser.copy(
-                            userId = newUserId,
-                            fullName = newName,
-                            profilePicPath = finalPicPath,
-                            customAlarmSoundPath = finalSoundPath,
-                            alarmSound = resolvedAlarmSound,
-                            isCurrentUser = shouldBeCurrent
-                        )
-
-                        val medIdMap = mutableMapOf<String, String>()
-                        val newMedicines = mutableListOf<Medicine>()
-                        for (med in medicines) {
-                            val newMedId = UUID.randomUUID().toString()
-                            medIdMap[med.medicineId] = newMedId
-
-                            val medAssetFile = File(pDir, "assets/${med.medicineId}.jpg")
-                            val finalImageUri = if (medAssetFile.exists()) {
-                                val medAssetsDir = File(context.filesDir, "medicines/$newMedId")
-                                medAssetsDir.mkdirs()
-                                val targetMedAsset = File(medAssetsDir, "image.jpg")
-                                medAssetFile.copyTo(targetMedAsset, overwrite = true)
-                                targetMedAsset.absolutePath
+                            val avatarFile = File(pDir, "avatar.jpg")
+                            val finalPicPath = if (avatarFile.exists()) {
+                                val userAssetsDir = File(context.filesDir, "profiles/$newUserId")
+                                userAssetsDir.mkdirs()
+                                val targetAvatar = File(userAssetsDir, "avatar.jpg")
+                                avatarFile.copyTo(targetAvatar, overwrite = true)
+                                allStagedNewFiles.add(targetAvatar)
+                                targetAvatar.absolutePath
                             } else null
 
-                            val newMed = med.copy(
-                                medicineId = newMedId,
+                            val soundAssetFile = pDir.listFiles { f -> f.isFile && f.name.startsWith("custom_alarm.") }?.firstOrNull()
+                            // Guard: Unpack custom alarm sound into internal storage and update path, or fallback to SYSTEM_DEFAULT if asset is missing
+                            val finalSoundPath = if (soundAssetFile != null && soundAssetFile.exists()) {
+                                val soundDir = File(context.filesDir, "custom_sounds")
+                                soundDir.mkdirs()
+                                val ext = soundAssetFile.extension.ifEmpty { "mp3" }
+                                val targetSound = File(soundDir, "custom_alarm_${System.currentTimeMillis()}_${newUserId.take(8)}.$ext")
+                                soundAssetFile.copyTo(targetSound, overwrite = true)
+                                allStagedNewFiles.add(targetSound)
+                                targetSound.absolutePath
+                            } else null
+
+                            val resolvedAlarmSound = if (finalSoundPath != null) {
+                                originalUser.alarmSound
+                            } else if (originalUser.alarmSound == AlarmSound.CUSTOM) {
+                                AlarmSound.SYSTEM_DEFAULT
+                            } else {
+                                originalUser.alarmSound
+                            }
+
+                            val existingUsers = database.userDao().getAllUsersDirect()
+                            // Guard: Promote first restored user if no existing local profile is currently active to prevent leaving app with 0 active users
+                            val shouldBeCurrent = existingUsers.none { it.isCurrentUser } && totalProfiles == 0
+                            val newUser = originalUser.copy(
                                 userId = newUserId,
-                                imageUri = finalImageUri
+                                fullName = newName,
+                                profilePicPath = finalPicPath,
+                                customAlarmSoundPath = finalSoundPath,
+                                alarmSound = resolvedAlarmSound,
+                                isCurrentUser = shouldBeCurrent
                             )
-                            newMedicines.add(newMed)
-                        }
 
-                        val newSchedules = schedules.mapNotNull { sch ->
-                            val newMedId = medIdMap[sch.medicineId] ?: return@mapNotNull null
-                            sch.copy(
-                                entryId = createRestoredEntryId(newMedId, sch.entryId, sch.scheduledDateTime),
-                                userId = newUserId,
-                                medicineId = newMedId
-                            )
-                        }
-
-                        // Guard: Execute database inserts within an atomic Room transaction to ensure partial restore state cannot be persisted if an error occurs
-                        database.withTransaction {
-                            database.userDao().insertUser(newUser)
-                            for (med in newMedicines) {
-                                database.medicineDao().insertMedicine(med)
-                            }
-                            if (newSchedules.isNotEmpty()) {
-                                database.scheduleDao().insertScheduleEntries(newSchedules)
-                            }
-                        }
-
-                        if (firstRestoredUserId == null) firstRestoredUserId = newUserId
-                        totalProfiles++
-                        totalMedicines += newMedicines.size
-                        totalSchedules += newSchedules.size
-
-                        scheduleRepository.reconcileLegacyScheduleEntries(newUserId, context)
-                        scheduleRepository.rescheduleAllAlarms(newUserId, context)
-
-                        val emFile = File(pDir, "emergency_contacts.json")
-                        if (emFile.exists()) {
-                            val emJson = emFile.readText(Charsets.UTF_8)
-                            if (emJson.isNotBlank()) {
-                                val emPrefs = context.getSharedPreferences("emergency_contacts", Context.MODE_PRIVATE)
-                                emPrefs.edit().putString("contacts_json_$newUserId", emJson).apply()
-                            }
-                        }
-
-                        // Guard: Restore per-profile emergency country selection for newly created profile
-                        val countryFile = File(pDir, "emergency_country.txt")
-                        if (countryFile.exists()) {
-                            val cCode = countryFile.readText(Charsets.UTF_8).trim()
-                            if (cCode.isNotBlank()) {
-                                val emergencyPrefs = context.getSharedPreferences("emergency_prefs", Context.MODE_PRIVATE)
-                                emergencyPrefs.edit().putString("selected_country_code_$newUserId", cCode).apply()
-                            }
-                        }
-
-                        // Guard: Restore medicine sorting mode and remap custom order IDs for newly created profile (#BUG-RESTORE-CUSTOM-ORDER)
-                        val orderFile = File(pDir, "medicine_order.json")
-                        if (orderFile.exists()) {
-                            val orderJson = orderFile.readText(Charsets.UTF_8).trim()
-                            if (orderJson.isNotBlank()) {
-                                MedicineOrderPreferences.restoreUserOrderConfig(context, newUserId, orderJson, medIdMap)
-                            }
-                        }
-                    }
-
-                    ConflictStrategy.OVERWRITE -> {
-                        val targetUserId = decision.summary.existingLocalUserId ?: originalUser.userId
-
-                        // Capture prior schedules and medicines before Room transaction so alarm cancellation only runs AFTER transaction commit (preserving existing alarms on rollback)
-                        val existingSchedulesBefore = scheduleRepository.getSchedulesByUserSync(targetUserId)
-                        val existingLocalMeds = database.medicineDao().getMedicinesByUserDirect(targetUserId)
-
-                        val localUsers = database.userDao().getAllUsersDirect()
-                        val existingLocalUser = localUsers.firstOrNull { it.userId == targetUserId }
-                        // Guard: Preserve existing local user's active status, or promote only if no local profile is currently active and this is the first restored profile, preventing duplicate active users
-                        val shouldBeCurrent = existingLocalUser?.isCurrentUser ?: (localUsers.none { it.isCurrentUser } && totalProfiles == 0)
-
-                        val avatarFile = File(pDir, "avatar.jpg")
-                        val stagedNewFiles = mutableListOf<File>()
-                        val oldAvatarBackupPath = existingLocalUser?.profilePicPath?.removePrefix("file://")?.takeIf { File(it).exists() }
-                        // Guard: Stage incoming avatar to a unique path before Room transaction so rollback does not lose existing disk media
-                        val finalPicPath = if (avatarFile.exists()) {
-                            val userAssetsDir = File(context.filesDir, "profiles/$targetUserId")
-                            userAssetsDir.mkdirs()
-                            val targetAvatar = File(userAssetsDir, "avatar_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}.jpg")
-                            avatarFile.copyTo(targetAvatar, overwrite = true)
-                            stagedNewFiles.add(targetAvatar)
-                            targetAvatar.absolutePath
-                        } else oldAvatarBackupPath
-
-                        val soundAssetFile = pDir.listFiles { f -> f.isFile && f.name.startsWith("custom_alarm.") }?.firstOrNull()
-                        // Guard: Stage backup custom alarm sound without deleting old file until after Room transaction commits
-                        val finalSoundPath = if (soundAssetFile != null && soundAssetFile.exists()) {
-                            val soundDir = File(context.filesDir, "custom_sounds")
-                            soundDir.mkdirs()
-                            val ext = soundAssetFile.extension.ifEmpty { "mp3" }
-                            val targetSound = File(soundDir, "custom_alarm_${System.currentTimeMillis()}_${targetUserId.take(8)}.$ext")
-                            soundAssetFile.copyTo(targetSound, overwrite = true)
-                            stagedNewFiles.add(targetSound)
-                            targetSound.absolutePath
-                        } else existingLocalUser?.customAlarmSoundPath?.takeIf { File(it.removePrefix("file://")).exists() }
-
-                        val resolvedAlarmSound = if (finalSoundPath != null) {
-                            originalUser.alarmSound
-                        } else if (originalUser.alarmSound == AlarmSound.CUSTOM) {
-                            AlarmSound.SYSTEM_DEFAULT
-                        } else {
-                            originalUser.alarmSound
-                        }
-
-                        val restoredUser = originalUser.copy(
-                            userId = targetUserId,
-                            profilePicPath = finalPicPath,
-                            customAlarmSoundPath = finalSoundPath,
-                            alarmSound = resolvedAlarmSound,
-                            isCurrentUser = shouldBeCurrent
-                        )
-
-                        val medIdMap = mutableMapOf<String, String>()
-                        val restoredMedicines = mutableListOf<Medicine>()
-                        for (med in medicines) {
-                            // Guard: Generate new unique medicineId in OVERWRITE to prevent ID collisions with other profiles on the target device
-                            val newMedId = UUID.randomUUID().toString()
-                            medIdMap[med.medicineId] = newMedId
-
-                            val medAssetFile = File(pDir, "assets/${med.medicineId}.jpg")
-                            // Guard: Fall back to existing local medicine image if valid, or null to avoid storing dead file paths from previous devices
-                            val finalImageUri = if (medAssetFile.exists()) {
-                                val medAssetsDir = File(context.filesDir, "medicines/$newMedId")
-                                medAssetsDir.mkdirs()
-                                val targetMedAsset = File(medAssetsDir, "image.jpg")
-                                medAssetFile.copyTo(targetMedAsset, overwrite = true)
-                                stagedNewFiles.add(targetMedAsset)
-                                targetMedAsset.absolutePath
-                            } else existingLocalMeds.firstOrNull { it.medicationName.trim().equals(med.medicationName.trim(), ignoreCase = true) }?.imageUri?.takeIf { File(it.removePrefix("file://")).exists() }
-
-                            val restoredMed = med.copy(medicineId = newMedId, userId = targetUserId, imageUri = finalImageUri)
-                            restoredMedicines.add(restoredMed)
-                        }
-
-                        // Guard: Map schedule entries to remapped medicine IDs, generate deterministic entryIds, and filter out orphaned schedules referencing missing medicines to prevent ForeignKey constraint failures
-                        val restoredSchedules = schedules.mapNotNull { sch ->
-                            val mappedMedId = medIdMap[sch.medicineId] ?: return@mapNotNull null
-                            sch.copy(
-                                entryId = createRestoredEntryId(mappedMedId, sch.entryId, sch.scheduledDateTime),
-                                userId = targetUserId,
-                                medicineId = mappedMedId
-                            )
-                        }
-
-                        // Guard: Execute clear and restore within an atomic Room transaction; clean staged files on rollback and delete old files only after commit
-                        try {
-                            database.withTransaction {
-                                // Guard: Only clear targetUserId data; never delete originalUser.userId to prevent wiping unrelated local profiles sharing that ID on name conflicts (#BUG-RESTORE-ID-COLLISION)
-                                database.scheduleDao().deleteScheduleByUser(targetUserId)
-                                database.medicineDao().deleteMedicinesByUser(targetUserId)
-
-                                database.userDao().insertUser(restoredUser)
-                                for (med in restoredMedicines) {
-                                    database.medicineDao().insertMedicine(med)
-                                }
-                                if (restoredSchedules.isNotEmpty()) {
-                                    database.scheduleDao().insertScheduleEntries(restoredSchedules)
-                                }
-                            }
-                        } catch (txEx: Exception) {
-                            stagedNewFiles.forEach { runCatching { it.delete() } }
-                            throw txEx
-                        }
-
-                        // Guard: Cancel overwritten profile's previous alarms and notifications ONLY after Room transaction commits so rollback never strands a profile with 0 alarms
-                        try {
-                            val alarmScheduler = com.example.dosezy.notifications.AlarmScheduler(context)
-                            val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
-                            existingSchedulesBefore.forEach { entry ->
-                                // Guard: Pass rearmSiblings = false to cancelAlarm to eliminate blocking DB lookups when wiping schedules for restore (#BUG-CANCEL-REARM-BYPASS)
-                                alarmScheduler.cancelAlarm(entry, rearmSiblings = false)
-                                alarmScheduler.cancelSnooze(entry.entryId)
-                                alarmScheduler.cancelNagging(entry.entryId)
-                                alarmScheduler.cancelSlotAlarm(entry.userId, entry.scheduledDateTime)
-                                alarmScheduler.cancelIntakeSafeguardAlarm(entry.entryId)
-                                notifManager?.cancel(entry.entryId.hashCode())
-                            }
-                            existingLocalMeds.forEach { med ->
-                                notifManager?.cancel((med.medicineId + "_refill").hashCode())
-                                // Guard: Cancel PRN next-dose eligible alarms and notifications when OVERWRITE wipes local medications
-                                alarmScheduler.cancelPrnEligibleNotification(med.medicineId)
-                                notifManager?.cancel((med.medicineId + "_prn_eligible").hashCode())
-                            }
-                            val activeCountdown = com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
-                            if (activeCountdown != null && existingSchedulesBefore.any { it.entryId == activeCountdown.entryId || activeCountdown.entryIds.contains(it.entryId) }) {
-                                com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
-                            }
-                        } catch (_: Exception) {}
-
-                        // Guard: Delete superseded local avatar, custom alarm audio, and medicine images only after transaction succeeds
-                        val filesDir = context.filesDir
-                        try {
-                            if (oldAvatarBackupPath != null && oldAvatarBackupPath != finalPicPath?.removePrefix("file://")) {
-                                val oldAvatarFile = File(oldAvatarBackupPath)
-                                if (oldAvatarFile.exists() && oldAvatarFile.canonicalPath.startsWith(filesDir.canonicalPath + File.separator)) {
-                                    oldAvatarFile.delete()
-                                }
-                            }
-                            if (existingLocalUser?.customAlarmSoundPath != null && existingLocalUser.customAlarmSoundPath != finalSoundPath) {
-                                SoundUtils.deleteCustomAudio(context, existingLocalUser.customAlarmSoundPath)
-                            }
-                            val retainedPaths = restoredMedicines.mapNotNull { it.imageUri?.removePrefix("file://") }.toSet()
-                            existingLocalMeds.forEach { oldMed ->
-                                oldMed.imageUri?.let { uriStr ->
-                                    val cleanPath = uriStr.removePrefix("file://")
-                                    if (!retainedPaths.contains(cleanPath)) {
-                                        val file = File(cleanPath)
-                                        if (file.exists() && (file.parentFile?.canonicalPath == filesDir.canonicalPath || file.canonicalPath.startsWith(filesDir.canonicalPath + File.separator))) {
-                                            file.delete()
-                                            file.parentFile?.delete()
-                                        }
-                                    }
-                                }
-                            }
-                        } catch (_: Exception) {}
-
-                        if (firstRestoredUserId == null) firstRestoredUserId = targetUserId
-                        totalProfiles++
-                        totalMedicines += restoredMedicines.size
-                        totalSchedules += restoredSchedules.size
-
-                        scheduleRepository.reconcileLegacyScheduleEntries(targetUserId, context)
-                        scheduleRepository.rescheduleAllAlarms(targetUserId, context)
-
-                        val emFile = File(pDir, "emergency_contacts.json")
-                        val emPrefs = context.getSharedPreferences("emergency_contacts", Context.MODE_PRIVATE)
-                        if (emFile.exists()) {
-                            val emJson = emFile.readText(Charsets.UTF_8)
-                            if (emJson.isNotBlank()) {
-                                emPrefs.edit().putString("contacts_json_$targetUserId", emJson).apply()
-                            } else {
-                                // Guard: Scrub stale emergency contacts when overwriting a profile with an empty emergency contacts file
-                                emPrefs.edit().remove("contacts_json_$targetUserId").apply()
-                            }
-                        } else {
-                            // Guard: Scrub stale emergency contacts when overwriting a profile with a backup archive lacking emergency contacts
-                            emPrefs.edit().remove("contacts_json_$targetUserId").apply()
-                        }
-
-                        // Guard: Restore emergency country selection or scrub stale country code when overwriting profile
-                        val countryFile = File(pDir, "emergency_country.txt")
-                        val emergencyPrefs = context.getSharedPreferences("emergency_prefs", Context.MODE_PRIVATE)
-                        if (countryFile.exists()) {
-                            val cCode = countryFile.readText(Charsets.UTF_8).trim()
-                            if (cCode.isNotBlank()) {
-                                emergencyPrefs.edit().putString("selected_country_code_$targetUserId", cCode).apply()
-                            } else {
-                                emergencyPrefs.edit().remove("selected_country_code_$targetUserId").apply()
-                            }
-                        } else {
-                            emergencyPrefs.edit().remove("selected_country_code_$targetUserId").apply()
-                        }
-
-                        // Guard: Restore medicine sorting mode and remap custom order IDs, or clear stale preferences when overwriting profile (#BUG-RESTORE-CUSTOM-ORDER)
-                        val orderFile = File(pDir, "medicine_order.json")
-                        if (orderFile.exists()) {
-                            val orderJson = orderFile.readText(Charsets.UTF_8).trim()
-                            if (orderJson.isNotBlank()) {
-                                MedicineOrderPreferences.restoreUserOrderConfig(context, targetUserId, orderJson, medIdMap)
-                            } else {
-                                MedicineOrderPreferences.clearPreferencesForUser(context, targetUserId)
-                            }
-                        } else {
-                            MedicineOrderPreferences.clearPreferencesForUser(context, targetUserId)
-                        }
-
-                        // Guard: Scrub stale preferences only when no unrelated local profile owns originalUser.userId (#BUG-RESTORE-ID-COLLISION)
-                        if (decision.summary.existingLocalUserId != null &&
-                            decision.summary.existingLocalUserId != originalUser.userId &&
-                            localUsers.none { it.userId == originalUser.userId }
-                        ) {
-                            emPrefs.edit().remove("contacts_json_${originalUser.userId}").apply()
-                            emergencyPrefs.edit().remove("selected_country_code_${originalUser.userId}").apply()
-                            MedicineOrderPreferences.clearPreferencesForUser(context, originalUser.userId)
-                        }
-                    }
-
-                    ConflictStrategy.MERGE -> {
-                        val targetUserId = decision.summary.existingLocalUserId ?: originalUser.userId
-                        val existingMeds = database.medicineDao().getMedicinesByUserDirect(targetUserId)
-                        if (firstRestoredUserId == null) firstRestoredUserId = targetUserId
-
-                        val medIdMap = mutableMapOf<String, String>()
-                        val newMedsToInsert = mutableListOf<Medicine>()
-                        for (med in medicines) {
-                            val trimmedIncomingName = med.medicationName.trim()
-                            // Guard: Prefer active local matches when restoring active meds so discontinued archived meds never hide newly restored schedules
-                            val match = if (!med.isArchived) {
-                                existingMeds.firstOrNull { !it.isArchived && it.medicationName.trim().equals(trimmedIncomingName, ignoreCase = true) }
-                            } else {
-                                existingMeds.firstOrNull { it.isArchived && it.medicationName.trim().equals(trimmedIncomingName, ignoreCase = true) }
-                                    ?: existingMeds.firstOrNull { it.medicationName.trim().equals(trimmedIncomingName, ignoreCase = true) }
-                            }
-                            if (match != null) {
-                                medIdMap[med.medicineId] = match.medicineId
-                            } else {
+                            val medIdMap = mutableMapOf<String, String>()
+                            val newMedicines = mutableListOf<Medicine>()
+                            for (med in medicines) {
                                 val newMedId = UUID.randomUUID().toString()
                                 medIdMap[med.medicineId] = newMedId
 
@@ -741,52 +436,358 @@ class BackupRestoreManager(
                                     medAssetsDir.mkdirs()
                                     val targetMedAsset = File(medAssetsDir, "image.jpg")
                                     medAssetFile.copyTo(targetMedAsset, overwrite = true)
-                                    // Guard: Save canonical absolutePath without file:// scheme to ensure consistent image loading across Coil and file pickers
+                                    allStagedNewFiles.add(targetMedAsset)
                                     targetMedAsset.absolutePath
                                 } else null
 
                                 val newMed = med.copy(
                                     medicineId = newMedId,
-                                    userId = targetUserId,
+                                    userId = newUserId,
                                     imageUri = finalImageUri
                                 )
-                                newMedsToInsert.add(newMed)
+                                newMedicines.add(newMed)
                             }
-                        }
 
-                        val existingSchedules = database.scheduleDao().getAllScheduleEntries(targetUserId)
-                        val mergedSchedules = mutableListOf<ScheduleEntry>()
-
-                        for (sch in schedules) {
-                            val mappedMedId = medIdMap[sch.medicineId] ?: continue
-                            // Guard: Apply minute-precision dedup only to scheduled doses; PRN entries use exact timestamp so same-minute ad-hoc logs are preserved
-                            val duplicate = if (sch.entryId.startsWith("PRN_")) {
-                                existingSchedules.any {
-                                    it.entryId.startsWith("PRN_") &&
-                                    it.medicineId == mappedMedId &&
-                                    it.scheduledDateTime == sch.scheduledDateTime &&
-                                    it.takenAt == sch.takenAt
-                                }
-                            } else {
-                                existingSchedules.any {
-                                    !it.entryId.startsWith("PRN_") &&
-                                    it.medicineId == mappedMedId &&
-                                    it.scheduledDateTime.withSecond(0).withNano(0) == sch.scheduledDateTime.withSecond(0).withNano(0)
-                                }
-                            }
-                            if (!duplicate) {
-                                mergedSchedules.add(
-                                    sch.copy(
-                                        entryId = createRestoredEntryId(mappedMedId, sch.entryId, sch.scheduledDateTime),
-                                        userId = targetUserId,
-                                        medicineId = mappedMedId
-                                    )
+                            val newSchedules = schedules.mapNotNull { sch ->
+                                val newMedId = medIdMap[sch.medicineId] ?: return@mapNotNull null
+                                sch.copy(
+                                    entryId = createRestoredEntryId(newMedId, sch.entryId, sch.scheduledDateTime),
+                                    userId = newUserId,
+                                    medicineId = newMedId
                                 )
                             }
+
+                            database.userDao().insertUser(newUser)
+                            for (med in newMedicines) {
+                                database.medicineDao().insertMedicine(med)
+                            }
+                            if (newSchedules.isNotEmpty()) {
+                                database.scheduleDao().insertScheduleEntries(newSchedules)
+                            }
+
+                            if (firstRestoredUserId == null) firstRestoredUserId = newUserId
+                            totalProfiles++
+                            totalMedicines += newMedicines.size
+                            totalSchedules += newSchedules.size
+                            postCommitRescheduleUserIds.add(newUserId)
+
+                            postCommitPrefsOps.add {
+                                val emFile = File(pDir, "emergency_contacts.json")
+                                if (emFile.exists()) {
+                                    val emJson = emFile.readText(Charsets.UTF_8)
+                                    if (emJson.isNotBlank()) {
+                                        val emPrefs = context.getSharedPreferences("emergency_contacts", Context.MODE_PRIVATE)
+                                        emPrefs.edit().putString("contacts_json_$newUserId", emJson).apply()
+                                    }
+                                }
+
+                                // Guard: Restore per-profile emergency country selection for newly created profile
+                                val countryFile = File(pDir, "emergency_country.txt")
+                                if (countryFile.exists()) {
+                                    val cCode = countryFile.readText(Charsets.UTF_8).trim()
+                                    if (cCode.isNotBlank()) {
+                                        val emergencyPrefs = context.getSharedPreferences("emergency_prefs", Context.MODE_PRIVATE)
+                                        emergencyPrefs.edit().putString("selected_country_code_$newUserId", cCode).apply()
+                                    }
+                                }
+
+                                // Guard: Restore medicine sorting mode and remap custom order IDs for newly created profile (#BUG-RESTORE-CUSTOM-ORDER)
+                                val orderFile = File(pDir, "medicine_order.json")
+                                if (orderFile.exists()) {
+                                    val orderJson = orderFile.readText(Charsets.UTF_8).trim()
+                                    if (orderJson.isNotBlank()) {
+                                        MedicineOrderPreferences.restoreUserOrderConfig(context, newUserId, orderJson, medIdMap)
+                                    }
+                                }
+                            }
                         }
 
-                        // Guard: Execute MERGE inserts within an atomic Room transaction to ensure database consistency on failure
-                        database.withTransaction {
+                        ConflictStrategy.OVERWRITE -> {
+                            val targetUserId = decision.summary.existingLocalUserId ?: originalUser.userId
+
+                            // Capture prior schedules and medicines before mutation so alarm cancellation only runs AFTER transaction commit (preserving existing alarms on rollback)
+                            val existingSchedulesBefore = scheduleRepository.getSchedulesByUserSync(targetUserId)
+                            val existingLocalMeds = database.medicineDao().getMedicinesByUserDirect(targetUserId)
+
+                            val localUsers = database.userDao().getAllUsersDirect()
+                            val existingLocalUser = localUsers.firstOrNull { it.userId == targetUserId }
+                            // Guard: Preserve existing local user's active status, or promote only if no local profile is currently active and this is the first restored profile, preventing duplicate active users
+                            val shouldBeCurrent = existingLocalUser?.isCurrentUser ?: (localUsers.none { it.isCurrentUser } && totalProfiles == 0)
+
+                            val avatarFile = File(pDir, "avatar.jpg")
+                            val oldAvatarBackupPath = existingLocalUser?.profilePicPath?.removePrefix("file://")?.takeIf { File(it).exists() }
+                            // Guard: Stage incoming avatar to a unique path before Room transaction so rollback does not lose existing disk media
+                            val finalPicPath = if (avatarFile.exists()) {
+                                val userAssetsDir = File(context.filesDir, "profiles/$targetUserId")
+                                userAssetsDir.mkdirs()
+                                val targetAvatar = File(userAssetsDir, "avatar_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}.jpg")
+                                avatarFile.copyTo(targetAvatar, overwrite = true)
+                                allStagedNewFiles.add(targetAvatar)
+                                targetAvatar.absolutePath
+                            } else oldAvatarBackupPath
+
+                            val soundAssetFile = pDir.listFiles { f -> f.isFile && f.name.startsWith("custom_alarm.") }?.firstOrNull()
+                            // Guard: Stage backup custom alarm sound without deleting old file until after Room transaction commits
+                            val finalSoundPath = if (soundAssetFile != null && soundAssetFile.exists()) {
+                                val soundDir = File(context.filesDir, "custom_sounds")
+                                soundDir.mkdirs()
+                                val ext = soundAssetFile.extension.ifEmpty { "mp3" }
+                                val targetSound = File(soundDir, "custom_alarm_${System.currentTimeMillis()}_${targetUserId.take(8)}.$ext")
+                                soundAssetFile.copyTo(targetSound, overwrite = true)
+                                allStagedNewFiles.add(targetSound)
+                                targetSound.absolutePath
+                            } else existingLocalUser?.customAlarmSoundPath?.takeIf { File(it.removePrefix("file://")).exists() }
+
+                            val resolvedAlarmSound = if (finalSoundPath != null) {
+                                originalUser.alarmSound
+                            } else if (originalUser.alarmSound == AlarmSound.CUSTOM) {
+                                AlarmSound.SYSTEM_DEFAULT
+                            } else {
+                                originalUser.alarmSound
+                            }
+
+                            val restoredUser = originalUser.copy(
+                                userId = targetUserId,
+                                profilePicPath = finalPicPath,
+                                customAlarmSoundPath = finalSoundPath,
+                                alarmSound = resolvedAlarmSound,
+                                isCurrentUser = shouldBeCurrent
+                            )
+
+                            val medIdMap = mutableMapOf<String, String>()
+                            val restoredMedicines = mutableListOf<Medicine>()
+                            for (med in medicines) {
+                                // Guard: Generate new unique medicineId in OVERWRITE to prevent ID collisions with other profiles on the target device
+                                val newMedId = UUID.randomUUID().toString()
+                                medIdMap[med.medicineId] = newMedId
+
+                                val medAssetFile = File(pDir, "assets/${med.medicineId}.jpg")
+                                // Guard: Fall back to existing local medicine image if valid, or null to avoid storing dead file paths from previous devices
+                                val finalImageUri = if (medAssetFile.exists()) {
+                                    val medAssetsDir = File(context.filesDir, "medicines/$newMedId")
+                                    medAssetsDir.mkdirs()
+                                    val targetMedAsset = File(medAssetsDir, "image.jpg")
+                                    medAssetFile.copyTo(targetMedAsset, overwrite = true)
+                                    allStagedNewFiles.add(targetMedAsset)
+                                    targetMedAsset.absolutePath
+                                } else existingLocalMeds.firstOrNull { it.medicationName.trim().equals(med.medicationName.trim(), ignoreCase = true) }?.imageUri?.takeIf { File(it.removePrefix("file://")).exists() }
+
+                                val restoredMed = med.copy(medicineId = newMedId, userId = targetUserId, imageUri = finalImageUri)
+                                restoredMedicines.add(restoredMed)
+                            }
+
+                            // Guard: Map schedule entries to remapped medicine IDs, generate deterministic entryIds, and filter out orphaned schedules referencing missing medicines to prevent ForeignKey constraint failures
+                            val restoredSchedules = schedules.mapNotNull { sch ->
+                                val mappedMedId = medIdMap[sch.medicineId] ?: return@mapNotNull null
+                                sch.copy(
+                                    entryId = createRestoredEntryId(mappedMedId, sch.entryId, sch.scheduledDateTime),
+                                    userId = targetUserId,
+                                    medicineId = mappedMedId
+                                )
+                            }
+
+                            // Guard: Only clear targetUserId data; never delete originalUser.userId to prevent wiping unrelated local profiles sharing that ID on name conflicts (#BUG-RESTORE-ID-COLLISION)
+                            database.scheduleDao().deleteScheduleByUser(targetUserId)
+                            database.medicineDao().deleteMedicinesByUser(targetUserId)
+
+                            database.userDao().insertUser(restoredUser)
+                            for (med in restoredMedicines) {
+                                database.medicineDao().insertMedicine(med)
+                            }
+                            if (restoredSchedules.isNotEmpty()) {
+                                database.scheduleDao().insertScheduleEntries(restoredSchedules)
+                            }
+
+                            if (firstRestoredUserId == null) firstRestoredUserId = targetUserId
+                            totalProfiles++
+                            totalMedicines += restoredMedicines.size
+                            totalSchedules += restoredSchedules.size
+                            postCommitRescheduleUserIds.add(targetUserId)
+
+                            // Guard: Cancel overwritten profile's previous alarms and notifications ONLY after Room transaction commits so rollback never strands a profile with 0 alarms
+                            postCommitAlarmCancelOps.add {
+                                try {
+                                    val alarmScheduler = com.example.dosezy.notifications.AlarmScheduler(context)
+                                    val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+                                    existingSchedulesBefore.forEach { entry ->
+                                        // Guard: Pass rearmSiblings = false to cancelAlarm to eliminate blocking DB lookups when wiping schedules for restore (#BUG-CANCEL-REARM-BYPASS)
+                                        alarmScheduler.cancelAlarm(entry, rearmSiblings = false)
+                                        alarmScheduler.cancelSnooze(entry.entryId)
+                                        alarmScheduler.cancelNagging(entry.entryId)
+                                        alarmScheduler.cancelSlotAlarm(entry.userId, entry.scheduledDateTime)
+                                        alarmScheduler.cancelIntakeSafeguardAlarm(entry.entryId)
+                                        notifManager?.cancel(entry.entryId.hashCode())
+                                    }
+                                    existingLocalMeds.forEach { med ->
+                                        notifManager?.cancel((med.medicineId + "_refill").hashCode())
+                                        // Guard: Cancel PRN next-dose eligible alarms and notifications when OVERWRITE wipes local medications
+                                        alarmScheduler.cancelPrnEligibleNotification(med.medicineId)
+                                        notifManager?.cancel((med.medicineId + "_prn_eligible").hashCode())
+                                    }
+                                    val activeCountdown = com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
+                                    if (activeCountdown != null && existingSchedulesBefore.any { it.entryId == activeCountdown.entryId || activeCountdown.entryIds.contains(it.entryId) }) {
+                                        com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+                                    }
+                                } catch (_: Exception) {}
+                            }
+
+                            // Guard: Delete superseded local avatar, custom alarm audio, and medicine images only after transaction succeeds
+                            postCommitFileCleanupOps.add {
+                                val filesDir = context.filesDir
+                                try {
+                                    if (oldAvatarBackupPath != null && oldAvatarBackupPath != finalPicPath?.removePrefix("file://")) {
+                                        val oldAvatarFile = File(oldAvatarBackupPath)
+                                        if (oldAvatarFile.exists() && oldAvatarFile.canonicalPath.startsWith(filesDir.canonicalPath + File.separator)) {
+                                            oldAvatarFile.delete()
+                                        }
+                                    }
+                                    if (existingLocalUser?.customAlarmSoundPath != null && existingLocalUser.customAlarmSoundPath != finalSoundPath) {
+                                        SoundUtils.deleteCustomAudio(context, existingLocalUser.customAlarmSoundPath)
+                                    }
+                                    val retainedPaths = restoredMedicines.mapNotNull { it.imageUri?.removePrefix("file://") }.toSet()
+                                    existingLocalMeds.forEach { oldMed ->
+                                        oldMed.imageUri?.let { uriStr ->
+                                            val cleanPath = uriStr.removePrefix("file://")
+                                            if (!retainedPaths.contains(cleanPath)) {
+                                                val file = File(cleanPath)
+                                                if (file.exists() && (file.parentFile?.canonicalPath == filesDir.canonicalPath || file.canonicalPath.startsWith(filesDir.canonicalPath + File.separator))) {
+                                                    file.delete()
+                                                    file.parentFile?.delete()
+                                                }
+                                            }
+                                        }
+                                    }
+                                } catch (_: Exception) {}
+                            }
+
+                            postCommitPrefsOps.add {
+                                val emFile = File(pDir, "emergency_contacts.json")
+                                val emPrefs = context.getSharedPreferences("emergency_contacts", Context.MODE_PRIVATE)
+                                if (emFile.exists()) {
+                                    val emJson = emFile.readText(Charsets.UTF_8)
+                                    if (emJson.isNotBlank()) {
+                                        emPrefs.edit().putString("contacts_json_$targetUserId", emJson).apply()
+                                    } else {
+                                        // Guard: Scrub stale emergency contacts when overwriting a profile with an empty emergency contacts file
+                                        emPrefs.edit().remove("contacts_json_$targetUserId").apply()
+                                    }
+                                } else {
+                                    // Guard: Scrub stale emergency contacts when overwriting a profile with a backup archive lacking emergency contacts
+                                    emPrefs.edit().remove("contacts_json_$targetUserId").apply()
+                                }
+
+                                // Guard: Restore emergency country selection or scrub stale country code when overwriting profile
+                                val countryFile = File(pDir, "emergency_country.txt")
+                                val emergencyPrefs = context.getSharedPreferences("emergency_prefs", Context.MODE_PRIVATE)
+                                if (countryFile.exists()) {
+                                    val cCode = countryFile.readText(Charsets.UTF_8).trim()
+                                    if (cCode.isNotBlank()) {
+                                        emergencyPrefs.edit().putString("selected_country_code_$targetUserId", cCode).apply()
+                                    } else {
+                                        emergencyPrefs.edit().remove("selected_country_code_$targetUserId").apply()
+                                    }
+                                } else {
+                                    emergencyPrefs.edit().remove("selected_country_code_$targetUserId").apply()
+                                }
+
+                                // Guard: Restore medicine sorting mode and remap custom order IDs, or clear stale preferences when overwriting profile (#BUG-RESTORE-CUSTOM-ORDER)
+                                val orderFile = File(pDir, "medicine_order.json")
+                                if (orderFile.exists()) {
+                                    val orderJson = orderFile.readText(Charsets.UTF_8).trim()
+                                    if (orderJson.isNotBlank()) {
+                                        MedicineOrderPreferences.restoreUserOrderConfig(context, targetUserId, orderJson, medIdMap)
+                                    } else {
+                                        MedicineOrderPreferences.clearPreferencesForUser(context, targetUserId)
+                                    }
+                                } else {
+                                    MedicineOrderPreferences.clearPreferencesForUser(context, targetUserId)
+                                }
+
+                                // Guard: Scrub stale preferences only when no unrelated local profile owns originalUser.userId (#BUG-RESTORE-ID-COLLISION)
+                                if (decision.summary.existingLocalUserId != null &&
+                                    decision.summary.existingLocalUserId != originalUser.userId &&
+                                    localUsers.none { it.userId == originalUser.userId }
+                                ) {
+                                    emPrefs.edit().remove("contacts_json_${originalUser.userId}").apply()
+                                    emergencyPrefs.edit().remove("selected_country_code_${originalUser.userId}").apply()
+                                    MedicineOrderPreferences.clearPreferencesForUser(context, originalUser.userId)
+                                }
+                            }
+                        }
+
+                        ConflictStrategy.MERGE -> {
+                            val targetUserId = decision.summary.existingLocalUserId ?: originalUser.userId
+                            val existingMeds = database.medicineDao().getMedicinesByUserDirect(targetUserId)
+                            if (firstRestoredUserId == null) firstRestoredUserId = targetUserId
+
+                            val medIdMap = mutableMapOf<String, String>()
+                            val newMedsToInsert = mutableListOf<Medicine>()
+                            for (med in medicines) {
+                                val trimmedIncomingName = med.medicationName.trim()
+                                // Guard: Prefer active local matches when restoring active meds so discontinued archived meds never hide newly restored schedules
+                                val match = if (!med.isArchived) {
+                                    existingMeds.firstOrNull { !it.isArchived && it.medicationName.trim().equals(trimmedIncomingName, ignoreCase = true) }
+                                } else {
+                                    existingMeds.firstOrNull { it.isArchived && it.medicationName.trim().equals(trimmedIncomingName, ignoreCase = true) }
+                                        ?: existingMeds.firstOrNull { it.medicationName.trim().equals(trimmedIncomingName, ignoreCase = true) }
+                                }
+                                if (match != null) {
+                                    medIdMap[med.medicineId] = match.medicineId
+                                } else {
+                                    val newMedId = UUID.randomUUID().toString()
+                                    medIdMap[med.medicineId] = newMedId
+
+                                    val medAssetFile = File(pDir, "assets/${med.medicineId}.jpg")
+                                    val finalImageUri = if (medAssetFile.exists()) {
+                                        val medAssetsDir = File(context.filesDir, "medicines/$newMedId")
+                                        medAssetsDir.mkdirs()
+                                        val targetMedAsset = File(medAssetsDir, "image.jpg")
+                                        medAssetFile.copyTo(targetMedAsset, overwrite = true)
+                                        allStagedNewFiles.add(targetMedAsset)
+                                        // Guard: Save canonical absolutePath without file:// scheme to ensure consistent image loading across Coil and file pickers
+                                        targetMedAsset.absolutePath
+                                    } else null
+
+                                    val newMed = med.copy(
+                                        medicineId = newMedId,
+                                        userId = targetUserId,
+                                        imageUri = finalImageUri
+                                    )
+                                    newMedsToInsert.add(newMed)
+                                }
+                            }
+
+                            val existingSchedules = database.scheduleDao().getAllScheduleEntries(targetUserId)
+                            val mergedSchedules = mutableListOf<ScheduleEntry>()
+
+                            for (sch in schedules) {
+                                val mappedMedId = medIdMap[sch.medicineId] ?: continue
+                                // Guard: Apply minute-precision dedup only to scheduled doses; PRN entries use exact timestamp so same-minute ad-hoc logs are preserved
+                                val duplicate = if (sch.entryId.startsWith("PRN_")) {
+                                    existingSchedules.any {
+                                        it.entryId.startsWith("PRN_") &&
+                                        it.medicineId == mappedMedId &&
+                                        it.scheduledDateTime == sch.scheduledDateTime &&
+                                        it.takenAt == sch.takenAt
+                                    }
+                                } else {
+                                    existingSchedules.any {
+                                        !it.entryId.startsWith("PRN_") &&
+                                        it.medicineId == mappedMedId &&
+                                        it.scheduledDateTime.withSecond(0).withNano(0) == sch.scheduledDateTime.withSecond(0).withNano(0)
+                                    }
+                                }
+                                if (!duplicate) {
+                                    mergedSchedules.add(
+                                        sch.copy(
+                                            entryId = createRestoredEntryId(mappedMedId, sch.entryId, sch.scheduledDateTime),
+                                            userId = targetUserId,
+                                            medicineId = mappedMedId
+                                        )
+                                    )
+                                }
+                            }
+
                             // Guard: Ensure parent User entity exists before inserting child medicines and schedules to prevent SQLiteConstraintException FOREIGN KEY failures when merging into missing or deleted local profiles
                             if (database.userDao().getUserByIdDirect(targetUserId) == null) {
                                 val localUsers = database.userDao().getAllUsersDirect()
@@ -796,6 +797,7 @@ class BackupRestoreManager(
                                     userAssetsDir.mkdirs()
                                     val targetAvatar = File(userAssetsDir, "avatar.jpg")
                                     avatarFile.copyTo(targetAvatar, overwrite = true)
+                                    allStagedNewFiles.add(targetAvatar)
                                     targetAvatar.absolutePath
                                 } else null
 
@@ -806,6 +808,7 @@ class BackupRestoreManager(
                                     val ext = soundAssetFile.extension.ifEmpty { "mp3" }
                                     val targetSound = File(soundDir, "custom_alarm_${System.currentTimeMillis()}_${targetUserId.take(8)}.$ext")
                                     soundAssetFile.copyTo(targetSound, overwrite = true)
+                                    allStagedNewFiles.add(targetSound)
                                     targetSound.absolutePath
                                 } else null
 
@@ -834,51 +837,59 @@ class BackupRestoreManager(
                             if (mergedSchedules.isNotEmpty()) {
                                 database.scheduleDao().insertScheduleEntries(mergedSchedules)
                             }
-                        }
 
-                        totalMedicines += newMedsToInsert.size
-                        totalSchedules += mergedSchedules.size
+                            totalMedicines += newMedsToInsert.size
+                            totalSchedules += mergedSchedules.size
+                            totalProfiles++
+                            postCommitRescheduleUserIds.add(targetUserId)
 
-                        scheduleRepository.reconcileLegacyScheduleEntries(targetUserId, context)
-                        scheduleRepository.rescheduleAllAlarms(targetUserId, context)
+                            postCommitPrefsOps.add {
+                                val emFile = File(pDir, "emergency_contacts.json")
+                                if (emFile.exists()) {
+                                    val emJson = emFile.readText(Charsets.UTF_8)
+                                    if (emJson.isNotBlank()) {
+                                        val emPrefs = context.getSharedPreferences("emergency_contacts", Context.MODE_PRIVATE)
+                                        if (!emPrefs.contains("contacts_json_$targetUserId")) {
+                                            emPrefs.edit().putString("contacts_json_$targetUserId", emJson).apply()
+                                        }
+                                    }
+                                }
 
-                        val emFile = File(pDir, "emergency_contacts.json")
-                        if (emFile.exists()) {
-                            val emJson = emFile.readText(Charsets.UTF_8)
-                            if (emJson.isNotBlank()) {
-                                val emPrefs = context.getSharedPreferences("emergency_contacts", Context.MODE_PRIVATE)
-                                if (!emPrefs.contains("contacts_json_$targetUserId")) {
-                                    emPrefs.edit().putString("contacts_json_$targetUserId", emJson).apply()
+                                // Guard: Restore per-profile emergency country selection for merged profile if not already set
+                                val countryFile = File(pDir, "emergency_country.txt")
+                                if (countryFile.exists()) {
+                                    val cCode = countryFile.readText(Charsets.UTF_8).trim()
+                                    if (cCode.isNotBlank()) {
+                                        val emergencyPrefs = context.getSharedPreferences("emergency_prefs", Context.MODE_PRIVATE)
+                                        if (!emergencyPrefs.contains("selected_country_code_$targetUserId")) {
+                                            emergencyPrefs.edit().putString("selected_country_code_$targetUserId", cCode).apply()
+                                        }
+                                    }
+                                }
+
+                                // Guard: Merge medicine sorting mode and custom order into target profile if provided in backup archive (#BUG-RESTORE-CUSTOM-ORDER)
+                                val orderFile = File(pDir, "medicine_order.json")
+                                if (orderFile.exists()) {
+                                    val orderJson = orderFile.readText(Charsets.UTF_8).trim()
+                                    if (orderJson.isNotBlank()) {
+                                        MedicineOrderPreferences.mergeUserOrderConfig(context, targetUserId, orderJson, medIdMap)
+                                    }
                                 }
                             }
                         }
 
-                        // Guard: Restore per-profile emergency country selection for merged profile if not already set
-                        val countryFile = File(pDir, "emergency_country.txt")
-                        if (countryFile.exists()) {
-                            val cCode = countryFile.readText(Charsets.UTF_8).trim()
-                            if (cCode.isNotBlank()) {
-                                val emergencyPrefs = context.getSharedPreferences("emergency_prefs", Context.MODE_PRIVATE)
-                                if (!emergencyPrefs.contains("selected_country_code_$targetUserId")) {
-                                    emergencyPrefs.edit().putString("selected_country_code_$targetUserId", cCode).apply()
-                                }
-                            }
-                        }
-
-                        // Guard: Merge medicine sorting mode and custom order into target profile if provided in backup archive (#BUG-RESTORE-CUSTOM-ORDER)
-                        val orderFile = File(pDir, "medicine_order.json")
-                        if (orderFile.exists()) {
-                            val orderJson = orderFile.readText(Charsets.UTF_8).trim()
-                            if (orderJson.isNotBlank()) {
-                                MedicineOrderPreferences.mergeUserOrderConfig(context, targetUserId, orderJson, medIdMap)
-                            }
-                        }
-                        totalProfiles++
+                        ConflictStrategy.SKIP -> {}
                     }
-
-                    ConflictStrategy.SKIP -> {}
                 }
             }
+
+            postCommitAlarmCancelOps.forEach { it() }
+            postCommitFileCleanupOps.forEach { it() }
+            for (targetUserId in postCommitRescheduleUserIds) {
+                scheduleRepository.reconcileLegacyScheduleEntries(targetUserId, context)
+                scheduleRepository.rescheduleAllAlarms(targetUserId, context)
+            }
+            postCommitPrefsOps.forEach { it() }
 
             tempDir.deleteRecursively()
 
@@ -899,8 +910,11 @@ class BackupRestoreManager(
                 primaryRestoredUserId = firstRestoredUserId
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
+            allStagedNewFiles.forEach { runCatching { it.delete() } }
             throw e
         } catch (e: Exception) {
+            // Guard: Delete all staged internal media across all profiles/strategies when batch transaction rolls back
+            allStagedNewFiles.forEach { runCatching { it.delete() } }
             e.printStackTrace()
             tempDir.deleteRecursively()
             return@withContext BackupResult(false, message = "Import failed: ${e.localizedMessage}")

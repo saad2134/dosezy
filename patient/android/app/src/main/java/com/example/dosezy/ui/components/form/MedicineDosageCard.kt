@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.DosageUnit
-import com.example.dosezy.ui.components.displayName
+import com.example.dosezy.data.model.getLocalizedName
 
 /**
  * Step 1: Dosage & Strength Card (#145, F13)
@@ -130,7 +130,7 @@ fun MedicineDosageCard(
                 ) {
                     OutlinedTextField(
                         shape = RoundedCornerShape(16.dp),
-                        value = selectedDosageUnit.displayName,
+                        value = selectedDosageUnit.getLocalizedName(),
                         onValueChange = {},
                         readOnly = true,
                         label = { Text(stringResource(R.string.form_dosage_unit)) },
@@ -154,7 +154,7 @@ fun MedicineDosageCard(
                     ) {
                         DosageUnit.values().forEach { unit ->
                             DropdownMenuItem(
-                                text = { Text(unit.displayName) },
+                                text = { Text(unit.getLocalizedName()) },
                                 onClick = {
                                     onDosageUnitChange(unit)
                                     dosageUnitExpanded = false

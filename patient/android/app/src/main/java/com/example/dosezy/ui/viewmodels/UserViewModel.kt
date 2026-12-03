@@ -136,31 +136,55 @@ class UserViewModel @Inject constructor(
     }
 
     fun setCurrentUser(user: User) {
+        switchToProfile(targetUserId = user.userId, fallbackUser = user, onUserNotFound = null)
+    }
+
+    @JvmOverloads
+    fun setCurrentUserById(userId: String, onUserNotFound: (() -> Unit)? = null) {
+        switchToProfile(targetUserId = userId, fallbackUser = null, onUserNotFound = onUserNotFound)
+    }
+
+    private fun switchToProfile(
+        targetUserId: String,
+        fallbackUser: User?,
+        onUserNotFound: (() -> Unit)?
+    ) {
         viewModelScope.launch {
             var switchedUser: User? = null
+            var userMissing = false
+            // Guard: Lookup, switch SQLite active flag, and update _currentUser under one profileMutationMutex lock to eliminate out-of-order profile switch races
             profileMutationMutex.withLock {
                 _isLoading.value = true
                 try {
-                    val updatedUser = withContext(Dispatchers.IO) {
-                        // Guard: Atomically update isCurrentUser flag in a single SQLite statement to prevent Room intermediate emissions with 0 active users triggering auto-promotion
-                        userRepository.setCurrentUser(user.userId)
-                        user.copy(isCurrentUser = true).also { next ->
-                            try {
-                                // Guard: Persist lock screen privacy toggle synchronously to app_prefs on profile switch (#BUG-LOCKSCREEN-PROFILE-SWITCH)
-                                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                                    .edit()
-                                    .putBoolean("lockscreen_details_enabled", next.lockscreenDetailsEnabled)
-                                    .commit()
-                            } catch (_: Exception) {}
-                        }
+                    val freshUser = withContext(Dispatchers.IO) {
+                        userRepository.getUserByIdSync(targetUserId) ?: fallbackUser
                     }
-                    _currentUser.value = updatedUser
-                    switchedUser = updatedUser
+                    if (freshUser == null) {
+                        userMissing = true
+                    } else {
+                        val updatedUser = withContext(Dispatchers.IO) {
+                            userRepository.setCurrentUser(freshUser.userId)
+                            freshUser.copy(isCurrentUser = true).also { next ->
+                                try {
+                                    // Guard: Persist lock screen privacy toggle synchronously to app_prefs on profile switch (#BUG-LOCKSCREEN-PROFILE-SWITCH)
+                                    context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                                        .edit()
+                                        .putBoolean("lockscreen_details_enabled", next.lockscreenDetailsEnabled)
+                                        .commit()
+                                } catch (_: Exception) {}
+                            }
+                        }
+                        _currentUser.value = updatedUser
+                        switchedUser = updatedUser
+                    }
                 } catch (e: Exception) {
                     android.util.Log.e("UserViewModel", "Error setting current user", e)
                 } finally {
                     _isLoading.value = false
                 }
+            }
+            if (userMissing) {
+                onUserNotFound?.invoke()
             }
             switchedUser?.let { updatedUser ->
                 // Guard: Core library desugaring supports API 24+; schedule alarms across all supported OS versions
@@ -172,15 +196,6 @@ class UserViewModel @Inject constructor(
                 try {
                     com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
                 } catch (_: Exception) {}
-            }
-        }
-    }
-
-    fun setCurrentUserById(userId: String) {
-        viewModelScope.launch {
-            val user = userRepository.getUserByIdSync(userId)
-            if (user != null) {
-                setCurrentUser(user)
             }
         }
     }
@@ -328,8 +343,10 @@ class UserViewModel @Inject constructor(
                     com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
                 } catch (_: Exception) {}
             } catch (e: Exception) {
-                // Guard: Revert optimistic state if persisted profile update fails
-                _currentUser.value = snapshot
+                // Guard: Revert optimistic state only if active profile did not switch concurrently to another user
+                if (_currentUser.value?.userId == snapshot.userId) {
+                    _currentUser.value = snapshot
+                }
                 android.util.Log.e("UserViewModel", "Error updating current user profile", e)
             }
         }

@@ -583,5 +583,25 @@ class ScheduleViewModelTest {
             scheduleRepository.logAsNeededDose(any(), any(), any(), any())
         }
     }
+
+    @Test
+    fun logAsNeededDose_rapidDoubleCall_executesRepositoryOnlyOnce() = runTest {
+        val viewModel = createViewModel()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coEvery { scheduleRepository.logAsNeededDose(any(), any(), any(), any()) } coAnswers {
+            gate.await()
+            mockk(relaxed = true)
+        }
+
+        // First call enters in-flight lock; second immediate double-tap must be deduplicated
+        viewModel.logAsNeededDose(testMedicine)
+        viewModel.logAsNeededDose(testMedicine)
+        gate.complete(Unit)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            scheduleRepository.logAsNeededDose(testMedicine, "user_123", any(), context)
+        }
+    }
 }
 

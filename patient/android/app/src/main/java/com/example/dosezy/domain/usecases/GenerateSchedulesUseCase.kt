@@ -43,8 +43,12 @@ class GenerateSchedulesUseCase @Inject constructor(
                     val scheduleEntries = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
                     val latestEntry = scheduleEntries.maxByOrNull { it.scheduledDateTime }
 
-                    // Guard: Skip if schedule already reached the medication finite endDate to prevent repeated recurrence scans
-                    if (medicine.endDate != null && latestEntry != null && !latestEntry.scheduledDateTime.toLocalDate().isBefore(medicine.endDate)) {
+                    // Guard: Skip if schedule reached finite endDate, unless rolling regimen still has remaining doses on endDate
+                    val hasMoreRollingOnEndDate = medicine.frequency.isRollingInterval && latestEntry != null && medicine.endDate != null &&
+                        (ScheduleRecurrenceEngine.getRollingIntervalMinutes(medicine)?.let { mins ->
+                            mins > 0 && !latestEntry.scheduledDateTime.plusMinutes(mins).toLocalDate().isAfter(medicine.endDate)
+                        } == true)
+                    if (medicine.endDate != null && latestEntry != null && !latestEntry.scheduledDateTime.toLocalDate().isBefore(medicine.endDate) && !hasMoreRollingOnEndDate) {
                         return@forEach
                     }
 

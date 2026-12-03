@@ -444,6 +444,9 @@ class ScheduleViewModel @Inject constructor(
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun logAsNeededDose(medicine: com.example.dosezy.data.model.Medicine) {
+        // Guard: Deduplicate rapid double-taps on PRN confirmation using medicine-scoped in-flight lock
+        val prnKey = "PRN_${medicine.medicineId}"
+        if (!inFlightEntryIds.add(prnKey)) return
         viewModelScope.launch {
             try {
                 // Guard: Invalidate cached calendar user ID so month-wide calendar indicators re-query and reflect logged PRN doses
@@ -456,6 +459,8 @@ class ScheduleViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error logging as-needed dose", e)
+            } finally {
+                inFlightEntryIds.remove(prnKey)
             }
         }
     }

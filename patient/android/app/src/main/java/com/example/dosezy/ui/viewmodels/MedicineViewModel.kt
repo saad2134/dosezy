@@ -208,8 +208,10 @@ class MedicineViewModel @Inject constructor(
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
+    @JvmOverloads
     fun addMedicine(
         medicine: Medicine,
+        onError: ((Throwable) -> Unit)? = null,
         onComplete: (() -> Unit)? = null
     ) {
         viewModelScope.launch {
@@ -217,6 +219,10 @@ class MedicineViewModel @Inject constructor(
             try {
                 medicineRepository.insertMedicine(medicine)
                 onComplete?.invoke()
+            } catch (e: Exception) {
+                // Guard: Catch alarm scheduling or SQLite write exceptions so new medication submission fails gracefully instead of crashing
+                android.util.Log.e("MedicineViewModel", "Failed to add medicine", e)
+                onError?.invoke(e)
             } finally {
                 _isLoading.value = false
             }

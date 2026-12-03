@@ -128,7 +128,6 @@ class AlarmScheduler(private val context: Context) {
     }
 
     @SuppressLint("ScheduleExactAlarm")
-    @RequiresApi(Build.VERSION_CODES.O)
     fun scheduleMedicineAlarm(entry: ScheduleEntry, medicineName: String, timeFormat: TimeFormat? = null) {
         scheduleGroupedMedicineAlarm(
             scheduledDateTime = entry.scheduledDateTime,
@@ -139,7 +138,6 @@ class AlarmScheduler(private val context: Context) {
     }
 
     @SuppressLint("ScheduleExactAlarm")
-    @RequiresApi(Build.VERSION_CODES.O)
     fun scheduleGroupedMedicineAlarm(
         scheduledDateTime: LocalDateTime,
         entries: List<ScheduleEntry>,
@@ -404,7 +402,8 @@ class AlarmScheduler(private val context: Context) {
                             Triple(activeEntries, activeNames, user)
                         }
                     }
-                    if (siblingInfo != null && siblingInfo.first.isNotEmpty() && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    // Guard: Core library desugaring supports java.time on API 24+; never gate sibling re-arming on API 26+
+                    if (siblingInfo != null && siblingInfo.first.isNotEmpty()) {
                         scheduleGroupedMedicineAlarm(
                             scheduledDateTime = cleanDt,
                             entries = siblingInfo.first,
@@ -527,7 +526,7 @@ class AlarmScheduler(private val context: Context) {
                             kotlinx.coroutines.withTimeoutOrNull(500L) { db.scheduleDao().getScheduleEntryById(primaryId) }
                         }
                         val uId = entry?.userId ?: resolveUserId(primaryId)
-                        uId?.let { uid -> kotlinx.coroutines.runBlocking { db.userDao().getUserByIdDirect(uid) } }
+                        uId?.let { uid -> kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(300L) { db.userDao().getUserByIdDirect(uid) } } }
                     } catch (_: Exception) { null }
                     val userTimeFormat = targetUser?.timeFormat
                     val targetUserId = targetUser?.userId ?: resolveUserId(primaryId)
@@ -556,37 +555,47 @@ class AlarmScheduler(private val context: Context) {
                             scheduleGroupedSnooze(currentIds, remMins, currentNames, triggerTime, timeFormat = userTimeFormat, userId = savedUserId)
                         }
                     } else {
-                        val savedUserId = prefs.getString("snooze_group_user_$primaryId", null) ?: targetUserId
-                        editor.putString("snooze_group_ids_$primaryId", currentIds.joinToString(","))
-                            .putString("snooze_group_names_$primaryId", currentNames.joinToString("|||"))
-                        editor.apply()
+                        if (triggerTime > System.currentTimeMillis()) {
+                            val savedUserId = prefs.getString("snooze_group_user_$primaryId", null) ?: targetUserId
+                            editor.putString("snooze_group_ids_$primaryId", currentIds.joinToString(","))
+                                .putString("snooze_group_names_$primaryId", currentNames.joinToString("|||"))
+                            editor.apply()
 
-                        val medNameSummary = if (currentNames.isNotEmpty()) currentNames.distinct().joinToString(", ") else "Medicine"
-                        // Guard: Format snooze time respecting 24h vs 12h user preference and active locale instead of hardcoded 12h pattern
-                        val is24 = userTimeFormat == TimeFormat.HOUR_24 ||
-                                (userTimeFormat == null && android.text.format.DateFormat.is24HourFormat(context))
-                        val pattern = if (is24) "HH:mm" else "h:mm a"
-                        // Guard: Format snooze time with target profile language rather than global app language to prevent locale flipping on partial snooze cancellation (#BUG-SNOOZE-CANCEL-LOCALE)
-                        val targetLang = targetUser?.language ?: resolveUserLanguage(savedUserId)
-                        val locale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang, context)
-                        val snoozeTimeFormatted = java.text.SimpleDateFormat(pattern, locale).format(java.util.Date(triggerTime))
-                        val updateIntent = Intent(context, MedicineAlarmReceiver::class.java).apply {
-                            putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, primaryId)
-                            putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS, ArrayList(currentIds))
-                            putExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAME, medNameSummary)
-                            putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAMES, ArrayList(currentNames))
-                            putExtra(MedicineAlarmReceiver.EXTRA_SCHEDULED_TIME, snoozeTimeFormatted)
-                            // Guard: Propagate user ID in partial snooze cancellation so receiver fallback preserves profile attribution
-                            if (!savedUserId.isNullOrBlank()) {
-                                putExtra(MedicineAlarmReceiver.EXTRA_USER_ID, savedUserId)
+                            val medNameSummary = if (currentNames.isNotEmpty()) currentNames.distinct().joinToString(", ") else "Medicine"
+                            // Guard: Format snooze time respecting 24h vs 12h user preference and active locale instead of hardcoded 12h pattern
+                            val is24 = userTimeFormat == TimeFormat.HOUR_24 ||
+                                    (userTimeFormat == null && android.text.format.DateFormat.is24HourFormat(context))
+                            val pattern = if (is24) "HH:mm" else "h:mm a"
+                            // Guard: Format snooze time with target profile language rather than global app language to prevent locale flipping on partial snooze cancellation (#BUG-SNOOZE-CANCEL-LOCALE)
+                            val targetLang = targetUser?.language ?: resolveUserLanguage(savedUserId)
+                            val locale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang, context)
+                            val snoozeTimeFormatted = java.text.SimpleDateFormat(pattern, locale).format(java.util.Date(triggerTime))
+                            val updateIntent = Intent(context, MedicineAlarmReceiver::class.java).apply {
+                                putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, primaryId)
+                                putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS, ArrayList(currentIds))
+                                putExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAME, medNameSummary)
+                                putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAMES, ArrayList(currentNames))
+                                putExtra(MedicineAlarmReceiver.EXTRA_SCHEDULED_TIME, snoozeTimeFormatted)
+                                // Guard: Propagate user ID in partial snooze cancellation so receiver fallback preserves profile attribution
+                                if (!savedUserId.isNullOrBlank()) {
+                                    putExtra(MedicineAlarmReceiver.EXTRA_USER_ID, savedUserId)
+                                }
                             }
+                            PendingIntent.getBroadcast(
+                                context,
+                                primaryId.hashCode() + 1000,
+                                updateIntent,
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                            )
+                        } else {
+                            // Guard: Scrub expired snooze group metadata without creating a dangling PendingIntent token
+                            editor.remove("snooze_group_ids_$primaryId")
+                                .remove("snooze_group_names_$primaryId")
+                                .remove("snooze_group_trigger_$primaryId")
+                                .remove("snooze_group_user_$primaryId")
+                            currentIds.forEach { editor.remove("snooze_member_$it") }
+                            editor.apply()
                         }
-                        PendingIntent.getBroadcast(
-                            context,
-                            primaryId.hashCode() + 1000,
-                            updateIntent,
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                        )
                     }
                 }
             }
@@ -819,32 +828,44 @@ class AlarmScheduler(private val context: Context) {
                             )
                         }
                     } else {
-                        editor.putString("nagging_group_ids_$primaryId", currentIds.joinToString(","))
-                            .putString("nagging_group_names_$primaryId", currentNames.joinToString("|||"))
-                        editor.apply()
+                        if (triggerTime > System.currentTimeMillis()) {
+                            editor.putString("nagging_group_ids_$primaryId", currentIds.joinToString(","))
+                                .putString("nagging_group_names_$primaryId", currentNames.joinToString("|||"))
+                            editor.apply()
 
-                        val summaryName = if (currentNames.isNotEmpty()) currentNames.distinct().joinToString(", ") else "Medicine"
-                        val savedUserId = prefs.getString("nagging_group_user_$primaryId", null)
-                        val updateIntent = Intent(context, MedicineAlarmReceiver::class.java).apply {
-                            putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, primaryId)
-                            putExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAME, summaryName)
-                            putExtra(MedicineAlarmReceiver.EXTRA_NAGGING_COUNT, count)
-                            putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS, ArrayList(currentIds))
-                            putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAMES, ArrayList(currentNames))
-                            if (schedTime.isNotBlank()) {
-                                putExtra(MedicineAlarmReceiver.EXTRA_SCHEDULED_TIME, schedTime)
+                            val summaryName = if (currentNames.isNotEmpty()) currentNames.distinct().joinToString(", ") else "Medicine"
+                            val savedUserId = prefs.getString("nagging_group_user_$primaryId", null)
+                            val updateIntent = Intent(context, MedicineAlarmReceiver::class.java).apply {
+                                putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, primaryId)
+                                putExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAME, summaryName)
+                                putExtra(MedicineAlarmReceiver.EXTRA_NAGGING_COUNT, count)
+                                putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS, ArrayList(currentIds))
+                                putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAMES, ArrayList(currentNames))
+                                if (schedTime.isNotBlank()) {
+                                    putExtra(MedicineAlarmReceiver.EXTRA_SCHEDULED_TIME, schedTime)
+                                }
+                                // Guard: Attach user ID to nagging coordinator update intent to preserve profile attribution (#BUG-NAGGING-USER-ID)
+                                if (!savedUserId.isNullOrBlank()) {
+                                    putExtra(MedicineAlarmReceiver.EXTRA_USER_ID, savedUserId)
+                                }
                             }
-                            // Guard: Attach user ID to nagging coordinator update intent to preserve profile attribution (#BUG-NAGGING-USER-ID)
-                            if (!savedUserId.isNullOrBlank()) {
-                                putExtra(MedicineAlarmReceiver.EXTRA_USER_ID, savedUserId)
-                            }
+                            PendingIntent.getBroadcast(
+                                context,
+                                primaryId.hashCode() + 2000,
+                                updateIntent,
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                            )
+                        } else {
+                            // Guard: Scrub expired nagging group metadata without allocating a dangling PendingIntent token
+                            editor.remove("nagging_group_ids_$primaryId")
+                                .remove("nagging_group_names_$primaryId")
+                                .remove("nagging_group_trigger_$primaryId")
+                                .remove("nagging_group_count_$primaryId")
+                                .remove("nagging_group_sched_$primaryId")
+                                .remove("nagging_group_user_$primaryId")
+                            currentIds.forEach { editor.remove("nagging_member_$it") }
+                            editor.apply()
                         }
-                        PendingIntent.getBroadcast(
-                            context,
-                            primaryId.hashCode() + 2000,
-                            updateIntent,
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                        )
                     }
                 }
             }

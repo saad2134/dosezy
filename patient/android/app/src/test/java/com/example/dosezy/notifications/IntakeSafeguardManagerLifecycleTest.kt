@@ -2227,6 +2227,37 @@ class IntakeSafeguardManagerLifecycleTest {
         assertEquals(id2, org.robolectric.Shadows.shadowOf(pi2Confirm).savedIntent.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID))
         IntakeSafeguardManager.cancelCountdown(context)
     }
+
+    @Test
+    fun extendCountdown_whenTargetAlreadyExpiredInPast_schedulesFutureTrigger() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        IntakeSafeguardManager.cancelCountdown(context)
+
+        val now = System.currentTimeMillis()
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "e_expired_ext",
+            entryIds = arrayListOf("e_expired_ext"),
+            medicineName = "Ritalin",
+            medicineNames = arrayListOf("Ritalin"),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 120,
+            userId = "u_ext"
+        )
+        // Simulate Doze-delayed expiry where targetTimestamp is already 2 minutes in the past
+        val stateFlowField = IntakeSafeguardManager::class.java.getDeclaredField("_activeCountdown").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val stateFlow = stateFlowField.get(IntakeSafeguardManager) as kotlinx.coroutines.flow.MutableStateFlow<IntakeSafeguardManager.IntakeCountdownState?>
+        stateFlow.value = stateFlow.value!!.copy(targetTimestamp = now - 120_000L)
+
+        val extended = IntakeSafeguardManager.extendCountdown(context, additionalSeconds = 60)
+        assertNotNull(extended)
+        assertTrue(
+            "Extending an already-expired safeguard countdown must schedule at least additionalSeconds into the future",
+            extended!!.targetTimestamp >= System.currentTimeMillis() + 50_000L
+        )
+        IntakeSafeguardManager.cancelCountdown(context)
+    }
 }
 
 

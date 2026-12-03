@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -29,6 +30,9 @@ object AlarmAudioPlayer {
     private var audioFocusRequest: android.media.AudioFocusRequest? = null
     private var activeSound: AlarmSound? = null
     private var activeCustomPath: String? = null
+    // Guard: Monotonic playback generation prevents stale Main-thread autoSilenceJob or OnCompletionListener callbacks from stopping a newly started session
+    @Volatile
+    private var playbackGeneration: Long = 0L
     private val scope = CoroutineScope(Dispatchers.Main)
 
     @Synchronized
@@ -53,6 +57,7 @@ object AlarmAudioPlayer {
         )
         if (isPlaying() && !isDifferentSource) {
             Log.d(TAG, "Alarm sound is already playing, refreshing auto-silence timeout if needed")
+            val sessionGeneration = ++playbackGeneration
             if (autoSilenceSeconds > 0) {
                 // Guard: Re-acquire WakeLock and upgrade single-play players to looping without OnCompletionListener so timed overlapping alarms are not cut short
                 try {
@@ -82,9 +87,11 @@ object AlarmAudioPlayer {
                 autoSilenceJob?.cancel()
                 autoSilenceJob = scope.launch {
                     delay(autoSilenceSeconds * 1000L)
-                    Log.d(TAG, "Auto-silencing alarm after $autoSilenceSeconds seconds")
-                    // Guard: Stop audio/vibration only; keep AlarmActivity open so the user can still confirm Take, Snooze, or Skip
-                    stop()
+                    if (isActive) {
+                        Log.d(TAG, "Auto-silencing alarm after $autoSilenceSeconds seconds")
+                        // Guard: Stop audio/vibration only if this timeout still matches the active playback session
+                        stopIfGenerationMatches(sessionGeneration)
+                    }
                 }
             } else if (autoSilenceSeconds == 0) {
                 // Guard: Upgrade player to continuous looping, detach single-play listener, and extend WakeLock to 10 minutes
@@ -121,7 +128,7 @@ object AlarmAudioPlayer {
                     mediaPlayer?.let { player ->
                         if (player.isLooping) {
                             player.isLooping = false
-                            player.setOnCompletionListener { stop() }
+                            player.setOnCompletionListener { stopIfGenerationMatches(sessionGeneration) }
                         }
                     }
                 } catch (_: Exception) {}
@@ -138,13 +145,15 @@ object AlarmAudioPlayer {
                 autoSilenceJob?.cancel()
                 autoSilenceJob = scope.launch {
                     var elapsed = 0L
-                    while (isPlaying() && elapsed < 30_000L) {
+                    while (isActive && isPlaying() && elapsed < 30_000L) {
                         delay(500L)
                         elapsed += 500L
                     }
-                    Log.d(TAG, "Single-play alarm completed or timed out after $elapsed ms")
-                    // Guard: Stop audio/vibration only; leave AlarmActivity open silently for user action
-                    stop()
+                    if (isActive) {
+                        Log.d(TAG, "Single-play alarm completed or timed out after $elapsed ms")
+                        // Guard: Stop audio/vibration only if this watchdog still owns the active playback generation
+                        stopIfGenerationMatches(sessionGeneration)
+                    }
                 }
             }
             return
@@ -152,6 +161,7 @@ object AlarmAudioPlayer {
 
         stop()
 
+        val sessionGeneration = ++playbackGeneration
         activeSound = sound
         activeCustomPath = normalizedCustomPath
 
@@ -220,7 +230,7 @@ object AlarmAudioPlayer {
                     if (!shouldLoop) {
                         setOnCompletionListener {
                             Log.d(TAG, "Single-play custom audio finished")
-                            stop()
+                            stopIfGenerationMatches(sessionGeneration)
                         }
                     }
                     prepare()
@@ -253,7 +263,7 @@ object AlarmAudioPlayer {
                         if (!shouldLoop) {
                             setOnCompletionListener {
                                 Log.d(TAG, "Single-play raw audio finished")
-                                stop()
+                                stopIfGenerationMatches(sessionGeneration)
                             }
                         }
                         prepare()
@@ -291,7 +301,7 @@ object AlarmAudioPlayer {
                         if (!shouldLoop) {
                             setOnCompletionListener {
                                 Log.d(TAG, "Single-play fallback ringtone finished")
-                                stop()
+                                stopIfGenerationMatches(sessionGeneration)
                             }
                         }
                         prepare()
@@ -326,21 +336,25 @@ object AlarmAudioPlayer {
             autoSilenceJob?.cancel()
             autoSilenceJob = scope.launch {
                 var elapsed = 0L
-                while (isPlaying() && elapsed < 30_000L) {
+                while (isActive && isPlaying() && elapsed < 30_000L) {
                     delay(500L)
                     elapsed += 500L
                 }
-                Log.d(TAG, "Single-play alarm completed or timed out after $elapsed ms")
-                // Guard: Stop audio/vibration only; leave AlarmActivity open silently for user action
-                stop()
+                if (isActive) {
+                    Log.d(TAG, "Single-play alarm completed or timed out after $elapsed ms")
+                    // Guard: Stop audio/vibration only if generation still matches active session
+                    stopIfGenerationMatches(sessionGeneration)
+                }
             }
         } else if (autoSilenceSeconds > 0) {
             autoSilenceJob?.cancel()
             autoSilenceJob = scope.launch {
                 delay(autoSilenceSeconds * 1000L)
-                Log.d(TAG, "Auto-silencing alarm after $autoSilenceSeconds seconds")
-                // Guard: Stop audio/vibration only; leave AlarmActivity open silently for user action
-                stop()
+                if (isActive) {
+                    Log.d(TAG, "Auto-silencing alarm after $autoSilenceSeconds seconds")
+                    // Guard: Stop audio/vibration only if generation still matches active session
+                    stopIfGenerationMatches(sessionGeneration)
+                }
             }
         }
     }
@@ -376,7 +390,15 @@ object AlarmAudioPlayer {
     }
 
     @Synchronized
+    internal fun stopIfGenerationMatches(expectedGeneration: Long) {
+        if (playbackGeneration == expectedGeneration) {
+            stop()
+        }
+    }
+
+    @Synchronized
     fun stop() {
+        playbackGeneration++
         autoSilenceJob?.cancel()
         autoSilenceJob = null
         activeSound = null

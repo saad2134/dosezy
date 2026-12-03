@@ -351,7 +351,8 @@ fun AddMedScreen(
                                 val targetUserId = currentUser?.userId?.takeIf { it.isNotBlank() } ?: return@Button
                                 isSubmitting = true
 
-                                val baseDose = if (hasDifferentDosages && scheduledTimesList.size > 1) {
+                                // Guard: Ignore hidden stale perTimeDosages when frequency is AS_NEEDED so PRN uses Step 1 dosage
+                                val baseDose = if (selectedFrequency != FrequencyPattern.AS_NEEDED && hasDifferentDosages && scheduledTimesList.size > 1) {
                                     val firstKey = scheduledTimesList.firstOrNull()?.let { String.format(java.util.Locale.US, "%02d:%02d", it.hour, it.minute) }
                                     (firstKey?.let { perTimeDosages[it] })?.normalizeArabicDigits()?.toDoubleOrNull() ?: (dosage.normalizeArabicDigits().toDoubleOrNull() ?: 0.0)
                                 } else {
@@ -412,12 +413,22 @@ fun AddMedScreen(
                                 )
                                 isSaved = true
                                 // Guard: Await persistence completion and check RESUMED lifecycle before popping to prevent duplicate submits or cancelled writes (#BUG-ADDMED-SCOPE)
-                                medicineViewModel.addMedicine(newMedicine) {
-                                    navController.previousBackStackEntry?.savedStateHandle?.set("snackbar_message", context.getString(R.string.medication_added_success))
-                                    if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
-                                        navController.popBackStack()
+                                medicineViewModel.addMedicine(
+                                    newMedicine,
+                                    onError = {
+                                        isSubmitting = false
+                                        isSaved = false
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                                        }
+                                    },
+                                    onComplete = {
+                                        navController.previousBackStackEntry?.savedStateHandle?.set("snackbar_message", context.getString(R.string.medication_added_success))
+                                        if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
+                                            navController.popBackStack()
+                                        }
                                     }
-                                }
+                                )
                             },
                             enabled = !isSubmitting && !currentUser?.userId.isNullOrBlank(),
                             modifier = Modifier

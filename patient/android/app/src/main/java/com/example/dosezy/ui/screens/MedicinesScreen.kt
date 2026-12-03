@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.dosezy.ui.components.MedicationNoteChip
+import com.example.dosezy.ui.components.mirrorInRtl
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
@@ -291,10 +292,12 @@ fun MedicinesContent(
     onMoveDown: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var isArchivedExpanded by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    var isSortMenuExpanded by remember { mutableStateOf(false) }
-    var showReorderDialog by remember { mutableStateOf(false) }
+    // Guard: Key search, filter, sort menu, and reorder modal state on active userId so profile switches never leak another user's query
+    val activeUserIdKey = currentUser?.userId
+    var isArchivedExpanded by remember(activeUserIdKey) { mutableStateOf(false) }
+    var searchQuery by remember(activeUserIdKey) { mutableStateOf("") }
+    var isSortMenuExpanded by remember(activeUserIdKey) { mutableStateOf(false) }
+    var showReorderDialog by remember(activeUserIdKey) { mutableStateOf(false) }
 
     val filteredMedicines = remember(medicines, searchQuery) {
         if (searchQuery.isBlank()) medicines
@@ -918,7 +921,10 @@ fun MedicineItem(
                     // Finite course end date indicator
                     if (medicine.endDate != null) {
                         val isFinished = java.time.LocalDate.now().isAfter(medicine.endDate)
-                        val formattedEndDate = com.example.dosezy.utils.TimeFormatUtils.formatStandardDate(medicine.endDate)
+                        val activeLocale = androidx.core.os.ConfigurationCompat.getLocales(
+                            androidx.compose.ui.platform.LocalConfiguration.current
+                        )[0] ?: java.util.Locale.getDefault()
+                        val formattedEndDate = com.example.dosezy.utils.TimeFormatUtils.formatStandardDate(medicine.endDate, activeLocale)
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = if (isFinished) "🏁 ${stringResource(R.string.course_completed_badge)}" else "📅 ${stringResource(R.string.course_end_date_label, formattedEndDate)}",
@@ -1001,7 +1007,7 @@ fun MedicineItem(
                     imageVector = Icons.Default.ChevronRight,
                     contentDescription = stringResource(R.string.action_edit_medicine_cd),
                     tint = Color(0xFF1193D4),
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(22.dp).mirrorInRtl()
                 )
             }
         }

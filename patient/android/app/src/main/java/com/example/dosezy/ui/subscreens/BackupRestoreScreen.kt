@@ -602,7 +602,14 @@ fun BackupRestoreScreen(
                                                             "*/*"
                                                         )
                                                     )
-                                                } catch (_: Exception) {}
+                                                } catch (_: Exception) {
+                                                    // Guard: Surface Toast feedback when no document picker exists rather than silently ignoring click
+                                                    android.widget.Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.err_cannot_open_link),
+                                                        android.widget.Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
                                             },
                                             enabled = !isLoading,
                                             modifier = Modifier

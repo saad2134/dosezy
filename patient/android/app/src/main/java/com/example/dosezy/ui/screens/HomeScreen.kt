@@ -57,6 +57,7 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.dosezy.R
+import com.example.dosezy.data.model.getLocalizedDosageDisplay
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.Medicine
@@ -667,16 +668,18 @@ fun HomeScreen(
                     text = stringResource(
                         R.string.prn_confirm_log_msg,
                         med.medicationName,
-                        med.getDosageDisplay()
+                        med.getLocalizedDosageDisplay()
                     )
                 )
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        val medName = med.medicationName
-                        scheduleViewModel.logAsNeededDose(med)
+                        // Guard: Clear medToLogConfirm upfront so same-frame double-taps cannot log duplicate PRN doses
+                        val activeMed = medToLogConfirm ?: return@Button
                         medToLogConfirm = null
+                        val medName = activeMed.medicationName
+                        scheduleViewModel.logAsNeededDose(activeMed)
                         coroutineScope.launch {
                             snackbarHostState.showSnackbar(
                                 message = context.getString(R.string.prn_logged_success, medName),

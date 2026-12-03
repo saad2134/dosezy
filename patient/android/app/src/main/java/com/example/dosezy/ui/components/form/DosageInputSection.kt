@@ -56,7 +56,7 @@ import com.example.dosezy.R
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.TimeFormat
-import com.example.dosezy.ui.components.displayName
+import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.utils.TimeFormatUtils
 import java.time.LocalTime
 import java.util.Locale
@@ -139,7 +139,7 @@ fun DosageInputSection(
             ) {
                 OutlinedTextField(
                     shape = RoundedCornerShape(16.dp),
-                    value = selectedDosageUnit.displayName,
+                    value = selectedDosageUnit.getLocalizedName(),
                     onValueChange = {},
                     readOnly = true,
                     label = { Text(stringResource(R.string.form_dosage_unit)) },
@@ -163,7 +163,7 @@ fun DosageInputSection(
                 ) {
                     DosageUnit.values().forEach { unit ->
                         DropdownMenuItem(
-                            text = { Text(unit.displayName) },
+                            text = { Text(unit.getLocalizedName()) },
                             onClick = {
                                 onDosageUnitChange(unit)
                                 dosageUnitExpanded = false
@@ -232,7 +232,7 @@ fun DosageInputSection(
                         },
                         suffix = {
                             Text(
-                                text = selectedDosageUnit.displayName,
+                                text = selectedDosageUnit.getLocalizedName(isPlural = (currentVal.normalizeArabicDigits().toDoubleOrNull() ?: 1.0) > 1.0),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -288,7 +288,7 @@ fun DosageInputSection(
                 ) {
                     OutlinedTextField(
                         shape = RoundedCornerShape(16.dp),
-                        value = selectedDosageUnit.displayName,
+                        value = selectedDosageUnit.getLocalizedName(),
                         onValueChange = {},
                         readOnly = true,
                         label = { Text(stringResource(R.string.form_dosage_unit)) },
@@ -312,7 +312,7 @@ fun DosageInputSection(
                     ) {
                         DosageUnit.values().forEach { unit ->
                             DropdownMenuItem(
-                                text = { Text(unit.displayName) },
+                                text = { Text(unit.getLocalizedName()) },
                                 onClick = {
                                     onDosageUnitChange(unit)
                                     dosageUnitExpanded = false

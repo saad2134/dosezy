@@ -179,14 +179,15 @@ class ConvertersTest {
     @Test
     fun localTimeList_nullRoundTrips() {
         assertNull(converters.fromLocalTimeList(null))
-        assertNull(converters.toLocalTimeList(null))
+        // Guard: Return emptyList() for null column values because Medicine.scheduledTimes is non-nullable
+        assertEquals(emptyList<LocalTime>(), converters.toLocalTimeList(null))
     }
 
     @Test
-    fun localTimeList_invalidOrBlankString_returnsNullOrSafeFallback() {
-        // Guard: Verify blank strings return null
-        assertNull(converters.toLocalTimeList(""))
-        assertNull(converters.toLocalTimeList("   "))
+    fun localTimeList_invalidOrBlankString_returnsEmptyListSafeFallback() {
+        // Guard: Return emptyList() on blank strings so Room deserialization of non-nullable Medicine.scheduledTimes never throws NPE
+        assertEquals(emptyList<LocalTime>(), converters.toLocalTimeList(""))
+        assertEquals(emptyList<LocalTime>(), converters.toLocalTimeList("   "))
 
         // Guard: Verify non-array JSON and malformed text safely return emptyList rather than throwing JSONException
         assertEquals(emptyList<LocalTime>(), converters.toLocalTimeList("not_a_json_array"))
