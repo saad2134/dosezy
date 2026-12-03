@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.dosezy.utils.AppSignature
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -117,7 +118,8 @@ fun AboutScreen(navController: NavController) {
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 2.dp
+                shadowElevation = 2.dp,
+                border = dosezyStrongBorder()
             ) {
                 Column(
                     modifier = Modifier
@@ -248,7 +250,8 @@ fun AboutScreen(navController: NavController) {
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 2.dp
+                shadowElevation = 2.dp,
+                border = dosezyStrongBorder()
             ) {
                 Column(
                     modifier = Modifier
@@ -315,7 +318,8 @@ fun AboutScreen(navController: NavController) {
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 2.dp
+                shadowElevation = 2.dp,
+                border = dosezyStrongBorder()
             ) {
                 Column(
                     modifier = Modifier
@@ -526,7 +530,8 @@ fun AboutLinkCard(
             .clickable { onClick() },
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier
@@ -595,7 +600,8 @@ fun AboutLinkCard(
             .clickable { onClick() },
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier
@@ -671,7 +677,8 @@ fun AboutFeatureItem(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 1.dp
+        shadowElevation = 1.dp,
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier
@@ -736,7 +743,8 @@ fun SocialMediaCard(
         modifier = modifier.clickable { onClick() },
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 1.5.dp
+        shadowElevation = 1.5.dp,
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier

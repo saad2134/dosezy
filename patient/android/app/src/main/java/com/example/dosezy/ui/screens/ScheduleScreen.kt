@@ -53,6 +53,7 @@ import com.example.dosezy.ui.components.SkipReasonDialog
 import com.example.dosezy.ui.components.TopBar
 import com.example.dosezy.ui.components.UndoConfirmationDialog
 import com.example.dosezy.ui.theme.DosezyTheme
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.ui.viewmodels.ScheduleViewModel
 import com.example.dosezy.ui.viewmodels.UserViewModel
 import java.time.LocalDate
@@ -206,7 +207,8 @@ fun ScheduleScreen(navController: NavController) {
                             shape = RoundedCornerShape(16.dp),
                             color = MaterialTheme.colorScheme.surface,
                             tonalElevation = 0.dp,
-                            shadowElevation = 2.dp
+                            shadowElevation = 2.dp,
+                            border = dosezyStrongBorder()
                         ) {
                             val rawScheduleEntries by scheduleViewModel.scheduleEntries.collectAsState()
 
@@ -277,8 +279,9 @@ fun ScheduleScreen(navController: NavController) {
                                     .padding(horizontal = 12.dp, vertical = 4.dp),
                                 shape = RoundedCornerShape(14.dp),
                                 color = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 1.dp,
-                                shadowElevation = 1.dp
+                                tonalElevation = 0.dp,
+                                shadowElevation = 3.dp,
+                                border = dosezyStrongBorder()
                             ) {
                                 ScheduleListItem(
                                     scheduleWithMedicine = swm,

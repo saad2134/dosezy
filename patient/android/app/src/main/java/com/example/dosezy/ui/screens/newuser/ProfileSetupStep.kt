@@ -53,6 +53,7 @@ import com.example.dosezy.R
 import com.example.dosezy.data.model.Gender
 import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.getLocalizedName
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
 import com.example.dosezy.data.model.normalizeArabicDigits
 import com.example.dosezy.ui.components.ProfilePicturePicker
 import kotlinx.coroutines.launch
@@ -226,7 +227,7 @@ fun ProfileSetupPage(
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = if (isNameError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = if (isNameError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isNameError),
                     errorBorderColor = MaterialTheme.colorScheme.error
                 ),
                 isError = isNameError,
@@ -263,7 +264,7 @@ fun ProfileSetupPage(
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = if (isAgeError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = if (isAgeError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isAgeError),
                         errorBorderColor = MaterialTheme.colorScheme.error
                     ),
                     isError = isAgeError,
@@ -306,7 +307,7 @@ fun ProfileSetupPage(
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                 ),
                 singleLine = true
             )
@@ -325,7 +326,7 @@ fun ProfileSetupPage(
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                 )
             )
         }
@@ -343,7 +344,7 @@ fun ProfileSetupPage(
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                 )
             )
         }
@@ -431,7 +432,7 @@ fun GenderDropdown(
             shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isError),
                 errorBorderColor = MaterialTheme.colorScheme.error
             ),
             isError = isError,

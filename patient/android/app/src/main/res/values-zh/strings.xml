@@ -411,7 +411,7 @@
     <string name="backup_header_sub">安全保护您的药物、服药计划和依从性记录。</string>
     <string name="backup_storage_note">备份文件为.zip压缩包格式，可安全迁移与保存。</string>
     <string name="backup_offline_badge" formatted="false">100% 本地与私密</string>
-    <string name="backup_cloud_title">Dosezy 云端服务器</string>
+    <string name="backup_cloud_title">Dosezy 云端</string>
     <string name="backup_cloud_sub">托管式看护者与多端同步平台</string>
     <string name="backup_cloud_desc">可选的托管云平台，支持家庭实时共享、看护者远程监控以及多设备自动同步，同时确保绝对的数据隐私。</string>
     <string name="backup_export_title">导出完整备份 (.zip)</string>
@@ -421,9 +421,9 @@
     <string name="backup_import_desc">从先前导出的Dosezy备份文件（.zip）中恢复数据。</string>
     <string name="backup_import_btn">选择备份文件</string>
     <string name="backup_privacy_title">隐私与数据结构</string>
-    <string name="backup_privacy_point1">• 🔒 本地存储：数据库仅保存在您的设备本地。</string>
-    <string name="backup_privacy_point2">• 📦 导出包内容：包含SQLite数据库、药品照片和偏好设置。</string>
-    <string name="backup_privacy_point3">• 🛡️ 安全恢复：在覆盖数据前会自动校验文件完整性。</string>
+    <string name="backup_privacy_point1">本地存储：数据库仅保存在您的设备本地。</string>
+    <string name="backup_privacy_point2">导出包内容：包含SQLite数据库、药品照片和偏好设置。</string>
+    <string name="backup_privacy_point3">安全恢复：在覆盖数据前会自动校验文件完整性。</string>
     <string name="backup_restore_confirm_title">确定恢复数据？</string>
     <string name="backup_restore_confirm_msg">此操作将用备份数据替换当前数据库，且无法撤销。
 
@@ -462,7 +462,7 @@
     <string name="backup_section_manual">手动</string>
     <string name="backup_tab_automatic">自动</string>
     <string name="backup_tab_manual">手动</string>
-    <string name="backup_self_hosted_title">自建后端服务器</string>
+    <string name="backup_self_hosted_title">自建照护端</string>
     <string name="backup_self_hosted_sub" formatted="false">100% 开源与私有化</string>
     <string name="backup_self_hosted_desc">直接连接至您自行搭建的Dosezy服务实例，享有完全的数据自主权、家庭看护仪表盘及私有基础设施控制。</string>
     <string name="backup_status_inspecting">正在检查备份压缩包...</string>
@@ -913,8 +913,8 @@
     <string name="pref_slide_actions_desc">滑动而非点击以确认服药或推迟提醒。</string>
     <string name="pref_timeline_mode_title">时间轴视图</string>
     <string name="pref_timeline_mode_desc">以展开的垂直时间轴显示当天的服药计划。</string>
-    <string name="pref_calendar_thicker_highlight_title">日程日全框高亮</string>
-    <string name="pref_calendar_thicker_highlight_desc">在日历上用完整彩色边框标出每个有计划的日期。</string>
+    <string name="pref_calendar_thicker_highlight_title">清晰边框</string>
+    <string name="pref_calendar_thicker_highlight_desc">在卡片、输入框、按钮和日历日期周围显示清晰统一的边框，以便于查看。</string>
     <string name="alarm_slide_to_take">滑动以服药</string>
     <string name="alarm_slide_to_take_all">滑动以全部服用 (%1$d)</string>
     <string name="alarm_slide_to_snooze">滑动以稍后提醒 (%1$d分钟)</string>
@@ -1082,4 +1082,6 @@
     <string name="cd_medicine_image">药物图片</string>
     <string name="cd_success">成功</string>
     <string name="cd_error">错误</string>
+    <string name="backup_no_connected_instances">尚无已连接的实例</string>
+    <string name="backup_connect_instance_btn">连接实例</string>
 </resources>

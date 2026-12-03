@@ -5,7 +5,11 @@
 
 package com.example.dosezy.ui.screens
 
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.luminance
+import com.example.dosezy.ui.theme.LocalStrongBorders
+import com.example.dosezy.ui.theme.dosezySearchBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 import android.net.Uri
 import androidx.compose.foundation.Image
@@ -276,6 +280,27 @@ fun MedicinesScreen(
 
 }
 
+// Guard: Show medicines search and sort controls only when total roster (active + discontinued) exceeds 4 (5+), never at <= 4 unless a search query is active
+internal fun shouldShowMedicinesSearch(
+    activeCount: Int,
+    archivedCount: Int,
+    searchQuery: String
+): Boolean = (activeCount + archivedCount) > 4 || searchQuery.isNotBlank()
+
+internal fun shouldShowMedicinesFilter(
+    activeCount: Int,
+    archivedCount: Int
+): Boolean = (activeCount + archivedCount) > 4
+
+internal fun filterMedicinesByQuery(
+    medicines: List<Medicine>,
+    searchQuery: String
+): List<Medicine> {
+    val trimmed = searchQuery.trim()
+    if (trimmed.isBlank()) return medicines
+    return medicines.filter { it.medicationName.contains(trimmed, ignoreCase = true) }
+}
+
 @Composable
 fun MedicinesContent(
     medicines: List<Medicine>,
@@ -295,13 +320,36 @@ fun MedicinesContent(
     // Guard: Key search, filter, sort menu, and reorder modal state on active userId so profile switches never leak another user's query
     val activeUserIdKey = currentUser?.userId
     var isArchivedExpanded by remember(activeUserIdKey) { mutableStateOf(false) }
+    var preSearchArchivedExpanded by remember(activeUserIdKey) { mutableStateOf(false) }
+    var wasSearchActive by remember(activeUserIdKey) { mutableStateOf(false) }
+    var autoExpandedForActiveSearch by remember(activeUserIdKey) { mutableStateOf(false) }
     var searchQuery by remember(activeUserIdKey) { mutableStateOf("") }
     var isSortMenuExpanded by remember(activeUserIdKey) { mutableStateOf(false) }
     var showReorderDialog by remember(activeUserIdKey) { mutableStateOf(false) }
 
     val filteredMedicines = remember(medicines, searchQuery) {
-        if (searchQuery.isBlank()) medicines
-        else medicines.filter { it.medicationName.contains(searchQuery.trim(), ignoreCase = true) }
+        filterMedicinesByQuery(medicines, searchQuery)
+    }
+    val filteredArchivedMedicines = remember(archivedMedicines, searchQuery) {
+        filterMedicinesByQuery(archivedMedicines, searchQuery)
+    }
+
+    // Guard: Auto-expand collapsible Discontinued sub-group when search matches archived items without fighting manual toggles
+    LaunchedEffect(searchQuery, filteredArchivedMedicines.size) {
+        val searchActive = searchQuery.isNotBlank()
+        if (searchActive && !wasSearchActive) {
+            preSearchArchivedExpanded = isArchivedExpanded
+            wasSearchActive = true
+            autoExpandedForActiveSearch = false
+        }
+        if (searchActive && filteredArchivedMedicines.isNotEmpty() && !autoExpandedForActiveSearch) {
+            isArchivedExpanded = true
+            autoExpandedForActiveSearch = true
+        } else if (!searchActive && wasSearchActive) {
+            isArchivedExpanded = preSearchArchivedExpanded
+            wasSearchActive = false
+            autoExpandedForActiveSearch = false
+        }
     }
 
     val focusManager = LocalFocusManager.current
@@ -309,7 +357,8 @@ fun MedicinesContent(
     if (medicines.isEmpty() && archivedMedicines.isEmpty()) {
         EmptyMedicinesState(onAddMedicineClick = onAddMedicineClick)
     } else {
-        val hasSearchBar = medicines.size >= 2 || searchQuery.isNotBlank()
+        val hasSearchBar = shouldShowMedicinesSearch(medicines.size, archivedMedicines.size, searchQuery)
+        val hasFilterButton = shouldShowMedicinesFilter(medicines.size, archivedMedicines.size)
         LazyColumn(
             modifier = modifier
                 .imePadding()
@@ -331,10 +380,16 @@ fun MedicinesContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        val strongBorders = LocalStrongBorders.current
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .shadow(
+                                    elevation = if (strongBorders) 0.dp else 2.dp,
+                                    shape = RoundedCornerShape(12.dp)
+                                ),
                             placeholder = {
                                 Text(
                                     text = stringResource(R.string.search_medicines_hint),
@@ -365,21 +420,22 @@ fun MedicinesContent(
                             shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                unfocusedBorderColor = dosezySearchBorderColor(),
                                 focusedContainerColor = MaterialTheme.colorScheme.surface,
                                 unfocusedContainerColor = MaterialTheme.colorScheme.surface
                             )
                         )
 
-                        if (medicines.size >= 2) {
+                        if (hasFilterButton) {
                             Box {
                                 Surface(
                                     modifier = Modifier.size(56.dp),
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (sortMode != MedicineSortMode.DEFAULT) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        1.dp,
-                                        if (sortMode != MedicineSortMode.DEFAULT) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = if (strongBorders) 0.dp else 2.dp,
+                                    border = dosezyStrongBorder(
+                                        color = if (sortMode != MedicineSortMode.DEFAULT) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
                                     ),
                                     onClick = { isSortMenuExpanded = true }
                                 ) {
@@ -448,20 +504,22 @@ fun MedicinesContent(
                                             )
                                         }
                                     )
-                                    Divider()
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.sort_preset_custom)) },
-                                        onClick = {
-                                            isSortMenuExpanded = false
-                                            showReorderDialog = true
-                                        },
-                                        leadingIcon = {
-                                            RadioButton(
-                                                selected = sortMode == MedicineSortMode.CUSTOM,
-                                                onClick = null
-                                            )
-                                        }
-                                    )
+                                    if (medicines.size >= 2) {
+                                        Divider()
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.sort_preset_custom)) },
+                                            onClick = {
+                                                isSortMenuExpanded = false
+                                                showReorderDialog = true
+                                            },
+                                            leadingIcon = {
+                                                RadioButton(
+                                                    selected = sortMode == MedicineSortMode.CUSTOM,
+                                                    onClick = null
+                                                )
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -469,7 +527,7 @@ fun MedicinesContent(
                 }
             }
 
-            if (filteredMedicines.isEmpty() && searchQuery.isNotBlank()) {
+            if (filteredMedicines.isEmpty() && filteredArchivedMedicines.isEmpty() && searchQuery.isNotBlank()) {
                 item {
                     Column(
                         modifier = Modifier
@@ -555,23 +613,23 @@ fun MedicinesContent(
                             color = Color.White
                         )
                     }
-                    if (archivedMedicines.isEmpty()) {
+                    if (filteredArchivedMedicines.isEmpty()) {
                         Spacer(modifier = Modifier.height(24.dp))
                     }
                 }
             }
 
             // Discontinued / Archived Medications Section
-            if (archivedMedicines.isNotEmpty()) {
+            if (filteredArchivedMedicines.isNotEmpty()) {
                 item {
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(if (filteredMedicines.isNotEmpty()) 20.dp else 8.dp))
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { isArchivedExpanded = !isArchivedExpanded },
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                        border = dosezyStrongBorder()
                     ) {
                         Row(
                             modifier = Modifier
@@ -591,7 +649,7 @@ fun MedicinesContent(
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Text(
-                                    text = "${stringResource(com.example.dosezy.R.string.discontinued_medications_section)} (${archivedMedicines.size})",
+                                    text = "${stringResource(com.example.dosezy.R.string.discontinued_medications_section)} (${filteredArchivedMedicines.size})",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -610,7 +668,7 @@ fun MedicinesContent(
                     item {
                         Spacer(modifier = Modifier.height(6.dp))
                     }
-                    items(archivedMedicines, key = { "archived_${it.medicineId}" }) { medicine ->
+                    items(filteredArchivedMedicines, key = { "archived_${it.medicineId}" }) { medicine ->
                         ArchivedMedicineItem(
                             medicine = medicine,
                             onReactivate = { onReactivateClick(medicine) },
@@ -675,7 +733,7 @@ fun ReorderMedicinesDialog(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                            border = dosezyStrongBorder()
                         ) {
                             Row(
                                 modifier = Modifier
@@ -760,7 +818,7 @@ fun ArchivedMedicineItem(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier
@@ -826,12 +884,13 @@ fun ArchivedMedicineItem(
             Spacer(modifier = Modifier.width(4.dp))
 
             // Permanent Delete Button with Squircle Frame
+            val deleteBtnBorder = dosezyStrongBorder(color = Color(0xFFDC2626), width = 1.dp)
             Box(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(0xFFDC2626).copy(alpha = 0.12f))
-                    .border(1.dp, Color(0xFFDC2626).copy(alpha = 0.28f), RoundedCornerShape(10.dp))
+                    .then(if (deleteBtnBorder != null) Modifier.border(deleteBtnBorder, RoundedCornerShape(10.dp)) else Modifier)
                     .clickable(onClick = onDeletePermanently),
                 contentAlignment = Alignment.Center
             ) {
@@ -863,7 +922,8 @@ fun MedicineItem(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 3.dp
+        shadowElevation = 3.dp,
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier
@@ -955,9 +1015,11 @@ fun MedicineItem(
                             } else {
                                 if (isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)
                             }
+                            val stockBorderColor = if (isLow) Color(0xFFEF4444) else Color(0xFF10B981)
                             Surface(
                                 color = containerBg,
-                                shape = RoundedCornerShape(8.dp)
+                                shape = RoundedCornerShape(8.dp),
+                                border = dosezyStrongBorder(color = stockBorderColor, width = 1.dp)
                             ) {
                                 val stockFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(stock)
                                 Text(
@@ -1022,11 +1084,19 @@ fun MedicineImage(
     modifier: Modifier = Modifier,
     iconSize: androidx.compose.ui.unit.Dp = 36.dp
 ) {
+    val frameBorder = dosezyStrongBorder(width = 1.dp)
     Box(
         modifier = modifier
             .background(
                 MaterialTheme.colorScheme.surfaceVariant,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp) // Squircle shape
+            )
+            .then(
+                if (frameBorder != null) {
+                    Modifier.border(frameBorder, androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                } else {
+                    Modifier
+                }
             ),
         contentAlignment = Alignment.Center
     ) {

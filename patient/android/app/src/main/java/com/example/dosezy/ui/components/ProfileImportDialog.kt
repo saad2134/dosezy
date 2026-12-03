@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.example.dosezy.data.export.ConflictStrategy
@@ -68,7 +69,6 @@ fun ProfileImportDialog(
     val subCardBg = if (isDark) Color(0xFF15181E) else Color(0xFFF8FAFC)
     val textPrimary = MaterialTheme.colorScheme.onSurface
     val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
-    val borderStroke = if (isDark) Color(0xFF2D3748) else Color(0xFFE5E7EB)
 
     val selections = remember {
         mutableStateMapOf<String, Boolean>().apply {
@@ -127,7 +127,7 @@ fun ProfileImportDialog(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
                             colors = CardDefaults.cardColors(containerColor = subCardBg),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, borderStroke)
+                            border = dosezyStrongBorder()
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                                 Row(
@@ -276,6 +276,11 @@ fun ProfileImportDialog(
                             .weight(0.35f)
                             .height(48.dp),
                         shape = RoundedCornerShape(12.dp),
+                        border = dosezyStrongBorder(),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
                         contentPadding = PaddingValues(horizontal = 4.dp)
                     ) {
                         Text(

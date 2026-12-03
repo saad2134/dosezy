@@ -15,7 +15,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.BorderStyle
 import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material.icons.filled.ViewTimeline
 import androidx.compose.material3.Icon
@@ -33,6 +33,7 @@ import com.example.dosezy.R
 import com.example.dosezy.data.model.Theme
 import com.example.dosezy.data.model.User
 import com.example.dosezy.ui.components.PreferenceItem
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 fun LazyListScope.appearancePreferencesSection(
     currentUser: User?,
@@ -97,6 +98,7 @@ fun LazyListScope.appearancePreferencesSection(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 2.dp,
+                        border = dosezyStrongBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -147,6 +149,7 @@ fun LazyListScope.appearancePreferencesSection(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 2.dp,
+                        border = dosezyStrongBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -164,7 +167,7 @@ fun LazyListScope.appearancePreferencesSection(
                                 horizontalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.CalendarMonth,
+                                    imageVector = Icons.Default.BorderStyle,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(36.dp)
@@ -197,6 +200,7 @@ fun LazyListScope.appearancePreferencesSection(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 2.dp,
+                        border = dosezyStrongBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -247,6 +251,7 @@ fun LazyListScope.appearancePreferencesSection(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 2.dp,
+                        border = dosezyStrongBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)

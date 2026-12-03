@@ -34,6 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import com.example.dosezy.R
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.normalizeArabicDigits
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,7 +103,7 @@ fun QuickRefillDialog(
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF1193D4),
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                     )
                 )
             }

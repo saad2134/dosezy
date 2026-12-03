@@ -49,6 +49,7 @@ import com.example.dosezy.ui.subscreens.AddMedScreen
 import com.example.dosezy.ui.subscreens.EditMedScreen
 import com.example.dosezy.ui.subscreens.AnalyticsScreen
 import com.example.dosezy.ui.subscreens.BackupRestoreScreen
+import com.example.dosezy.ui.subscreens.CloudSetupScreen
 import com.example.dosezy.ui.subscreens.EmergencyScreen
 import com.example.dosezy.ui.subscreens.FaqScreen
 import com.example.dosezy.ui.subscreens.HelpSupportScreen
@@ -265,7 +266,10 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.ui.platform.LocalContext provides localizedContext,
                 androidx.compose.ui.platform.LocalConfiguration provides localizedConfig
             ) {
-                DosezyTheme(darkTheme = isDark) {
+                DosezyTheme(
+                    darkTheme = isDark,
+                    strongBorders = currentUser?.thickerCalendarDayHighlight == true
+                ) {
                     androidx.compose.material3.Surface(
                         modifier = androidx.compose.ui.Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
@@ -496,6 +500,9 @@ fun DosezyApp(
 
             composable("backup_restore") {
                 BackupRestoreScreen(navController)
+            }
+            composable("cloud_setup") {
+                CloudSetupScreen(navController)
             }
 
             // Dedicated Pharmacy Refill Order Subscreen (#155)

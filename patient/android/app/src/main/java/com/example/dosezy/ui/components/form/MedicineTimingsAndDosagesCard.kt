@@ -33,6 +33,7 @@ import com.example.dosezy.R
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import java.time.LocalTime
 
 /**
@@ -91,7 +92,7 @@ fun MedicineTimingsAndDosagesCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+        border = dosezyStrongBorder()
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             // Header

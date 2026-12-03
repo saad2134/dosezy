@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.getLocalizedName
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
 import com.example.dosezy.data.model.normalizeArabicDigits
 
 // Guard: Preserve explicit custom PRN interval entry state across empty Backspace edits so clearing a digit never collapses the input field
@@ -139,7 +140,7 @@ fun FrequencyConfigSection(
                     .menuAnchor(),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color(0xFF1193D4),
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                 ),
                 trailingIcon = {
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = frequencyExpanded)
@@ -273,7 +274,7 @@ fun FrequencyConfigSection(
                     modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF1193D4),
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                     )
                 )
 
@@ -396,7 +397,7 @@ fun FrequencyConfigSection(
                         .defaultMinSize(minHeight = 56.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF1193D4),
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                     )
                 )
                 OutlinedTextField(
@@ -410,7 +411,7 @@ fun FrequencyConfigSection(
                         .defaultMinSize(minHeight = 56.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF1193D4),
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                     )
                 )
             }
@@ -427,7 +428,7 @@ fun FrequencyConfigSection(
                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color(0xFF1193D4),
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                 )
             )
         }
@@ -443,7 +444,7 @@ fun FrequencyConfigSection(
                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color(0xFF1193D4),
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                 )
             )
         }
@@ -470,7 +471,10 @@ fun FrequencyConfigSection(
                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color(0xFF1193D4),
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(
+                        isError = isFrequencyError && (intervalWeeksText.normalizeArabicDigits().toIntOrNull() ?: 0) < 1
+                    ),
+                    errorBorderColor = MaterialTheme.colorScheme.error
                 )
             )
 

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,15 +34,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Loop
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.animation.Crossfade
 import androidx.compose.material3.Button
@@ -53,11 +57,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.Dialog
+import com.example.dosezy.ui.theme.LocalStrongBorders
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -116,6 +121,7 @@ fun BackupRestoreScreen(
     val showBackupSuccessDialog = uiState.showBackupSuccessDialog
 
     var selectedTabIndex by rememberSaveable { mutableStateOf(0) }
+    var showPrivacyDialog by remember { mutableStateOf(false) }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -126,11 +132,9 @@ fun BackupRestoreScreen(
     }
 
     // Color definitions linked dynamically to current MaterialTheme
-    val subCardBg = if (isDark) Color(0xFF15181E) else Color(0xFFF8FAFC)
     val bannerBg = if (isDark) Color(0xFF1193D4).copy(alpha = 0.18f) else Color(0xFF1193D4).copy(alpha = 0.10f)
     val textPrimary = MaterialTheme.colorScheme.onSurface
     val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
-    val borderStroke = if (isDark) Color(0xFF2D3748) else Color(0xFFE5E7EB)
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -154,12 +158,14 @@ fun BackupRestoreScreen(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                // Header Intro Banner Card
-                Card(
+                // Header Intro Banner Card (tapping opens Privacy & Version Compatibility dialog)
+                Surface(
+                    onClick = { showPrivacyDialog = true },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = bannerBg),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1193D4).copy(alpha = 0.2f))
+                    color = bannerBg,
+                    tonalElevation = 0.dp,
+                    border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary)
                 ) {
                     Row(
                         modifier = Modifier.padding(20.dp),
@@ -180,7 +186,7 @@ fun BackupRestoreScreen(
                             )
                         }
                         Spacer(modifier = Modifier.width(16.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.backup_header_title),
                                 style = MaterialTheme.typography.titleMedium,
@@ -195,79 +201,96 @@ fun BackupRestoreScreen(
                                 lineHeight = 18.sp
                             )
                         }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = stringResource(R.string.backup_privacy_title),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
 
                 // ==========================================
-                // TAB GROUP: AUTOMATIC & MANUAL
+                // TAB GROUP: AUTOMATIC & MANUAL (Squircle primary buttons)
                 // ==========================================
-                TabRow(
-                    selectedTabIndex = selectedTabIndex,
-                    containerColor = subCardBg,
-                    contentColor = textPrimary,
-                    indicator = { tabPositions ->
-                        if (selectedTabIndex < tabPositions.size) {
-                            TabRowDefaults.Indicator(
-                                Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
-                                color = if (selectedTabIndex == 0) Color(0xFF1193D4) else Color(0xFF10B981),
-                                height = 3.dp
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val isAutoSelected = selectedTabIndex == 0
+                    Surface(
+                        onClick = { selectedTabIndex = 0 },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isAutoSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp,
+                        shadowElevation = if (isAutoSelected || LocalStrongBorders.current) 0.dp else 2.dp,
+                        border = if (isAutoSelected) null else dosezyStrongBorder()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Cloud,
+                                contentDescription = null,
+                                tint = if (isAutoSelected) MaterialTheme.colorScheme.onPrimary else textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.backup_tab_automatic),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = if (isAutoSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isAutoSelected) MaterialTheme.colorScheme.onPrimary else textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                    },
-                    divider = {},
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .border(1.dp, borderStroke, RoundedCornerShape(16.dp))
-                ) {
-                    Tab(
-                        selected = selectedTabIndex == 0,
-                        onClick = { selectedTabIndex = 0 },
-                        modifier = Modifier.height(52.dp),
-                        text = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Cloud,
-                                    contentDescription = null,
-                                    tint = if (selectedTabIndex == 0) Color(0xFF1193D4) else textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.backup_tab_automatic),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = if (selectedTabIndex == 0) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selectedTabIndex == 0) textPrimary else textSecondary
-                                )
-                            }
-                        }
-                    )
-                    Tab(
-                        selected = selectedTabIndex == 1,
+                    }
+
+                    val isManualSelected = selectedTabIndex == 1
+                    Surface(
                         onClick = { selectedTabIndex = 1 },
-                        modifier = Modifier.height(52.dp),
-                        text = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Upload,
-                                    contentDescription = null,
-                                    tint = if (selectedTabIndex == 1) Color(0xFF10B981) else textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.backup_tab_manual),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = if (selectedTabIndex == 1) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selectedTabIndex == 1) textPrimary else textSecondary
-                                )
-                            }
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isManualSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp,
+                        shadowElevation = if (isManualSelected || LocalStrongBorders.current) 0.dp else 2.dp,
+                        border = if (isManualSelected) null else dosezyStrongBorder()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Upload,
+                                contentDescription = null,
+                                tint = if (isManualSelected) MaterialTheme.colorScheme.onPrimary else textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.backup_tab_manual),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = if (isManualSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isManualSelected) MaterialTheme.colorScheme.onPrimary else textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                    )
+                    }
                 }
 
                 Crossfade(
@@ -278,165 +301,70 @@ fun BackupRestoreScreen(
                         verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
                         if (tabIndex == 0) {
-                            // Card 1: Cloud Server Backup
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surface,
                                 tonalElevation = 0.dp,
-                                shadowElevation = 4.dp
+                                shadowElevation = 4.dp,
+                                border = dosezyStrongBorder()
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(20.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(20.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(44.dp)
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(Color(0xFF8B5CF6).copy(alpha = 0.15f)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Cloud,
-                                                    contentDescription = null,
-                                                    tint = Color(0xFF8B5CF6),
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(14.dp))
-                                            Column {
-                                                Text(
-                                                    text = stringResource(R.string.backup_cloud_title),
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = textPrimary
-                                                )
-                                                Text(
-                                                    text = stringResource(R.string.backup_cloud_sub),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = textSecondary
-                                                )
-                                            }
-                                        }
-
-                                        Spacer(modifier = Modifier.width(8.dp))
-
-                                        // Coming Soon Pill Badge
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(20.dp))
-                                                .background(Color(0xFF8B5CF6).copy(alpha = 0.15f))
-                                                .border(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-                                                .padding(horizontal = 10.dp, vertical = 5.dp)
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.backup_coming_soon),
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = if (isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED),
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
+                                        Icon(
+                                            imageVector = Icons.Default.Cloud,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(24.dp)
+                                        )
                                     }
-
-                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Spacer(modifier = Modifier.height(14.dp))
                                     Text(
-                                        text = stringResource(R.string.backup_cloud_desc),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = textSecondary,
-                                        lineHeight = 20.sp
+                                        text = stringResource(R.string.backup_no_connected_instances),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = textPrimary,
+                                        textAlign = TextAlign.Center
                                     )
-                                }
-                            }
-
-                            // Card 2: Self-Hosted Server Backup
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 0.dp,
-                                shadowElevation = 4.dp
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(20.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Spacer(modifier = Modifier.height(18.dp))
+                                    Button(
+                                        onClick = { navController.navigate("cloud_setup") },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(50.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        ),
+                                        border = dosezyStrongBorder(color = MaterialTheme.colorScheme.onSurface)
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(44.dp)
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(Color(0xFF06B6D4).copy(alpha = 0.15f)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Dns,
-                                                    contentDescription = null,
-                                                    tint = Color(0xFF06B6D4),
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(14.dp))
-                                            Column {
-                                                Text(
-                                                    text = stringResource(R.string.backup_self_hosted_title),
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = textPrimary
-                                                )
-                                                Text(
-                                                    text = stringResource(R.string.backup_self_hosted_sub),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = textSecondary
-                                                )
-                                            }
-                                        }
-
+                                        Icon(
+                                            imageVector = Icons.Default.Add,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                         Spacer(modifier = Modifier.width(8.dp))
-
-                                        // Coming Soon Pill Badge
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(20.dp))
-                                                .background(Color(0xFF06B6D4).copy(alpha = 0.15f))
-                                                .border(1.dp, Color(0xFF06B6D4).copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-                                                .padding(horizontal = 10.dp, vertical = 5.dp)
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.backup_coming_soon),
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = if (isDark) Color(0xFF67E8F9) else Color(0xFF0891B2),
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
+                                        Text(
+                                            text = stringResource(R.string.backup_connect_instance_btn),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
-
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Text(
-                                        text = stringResource(R.string.backup_self_hosted_desc),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = textSecondary,
-                                        lineHeight = 20.sp
-                                    )
                                 }
                             }
                         } else {
@@ -474,7 +402,8 @@ fun BackupRestoreScreen(
                                     shape = RoundedCornerShape(12.dp),
                                     color = MaterialTheme.colorScheme.surface,
                                     tonalElevation = 0.dp,
-                                    shadowElevation = 4.dp
+                                    shadowElevation = 4.dp,
+                                    border = dosezyStrongBorder()
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(20.dp)
@@ -546,7 +475,8 @@ fun BackupRestoreScreen(
                                     shape = RoundedCornerShape(12.dp),
                                     color = MaterialTheme.colorScheme.surface,
                                     tonalElevation = 0.dp,
-                                    shadowElevation = 4.dp
+                                    shadowElevation = 4.dp,
+                                    border = dosezyStrongBorder()
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(20.dp)
@@ -660,43 +590,67 @@ fun BackupRestoreScreen(
                     }
                 }
 
-                // ==========================================
-                // PRIVACY & VERSION COMPATIBILITY CARD
-                // ==========================================
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = subCardBg),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, borderStroke)
-                ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Security,
-                                contentDescription = null,
-                                tint = Color(0xFF1193D4),
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = stringResource(R.string.backup_privacy_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = textPrimary
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = "${stringResource(R.string.backup_privacy_point1)}\n${stringResource(R.string.backup_privacy_point2)}\n${stringResource(R.string.backup_privacy_point3)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = textSecondary,
-                            lineHeight = 20.sp
-                        )
-                    }
-                }
-
                 Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 Spacer(modifier = Modifier.height(32.dp))
+
+            if (showPrivacyDialog) {
+                Dialog(onDismissRequest = { showPrivacyDialog = false }) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 8.dp,
+                        border = dosezyStrongBorder()
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Security,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = stringResource(R.string.backup_privacy_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = textPrimary
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(14.dp))
+                            val privacyPoints = listOf(
+                                Icons.Default.Lock to stringResource(R.string.backup_privacy_point1),
+                                Icons.Default.Sync to stringResource(R.string.backup_privacy_point2),
+                                Icons.Default.People to stringResource(R.string.backup_privacy_point3)
+                            )
+                            privacyPoints.forEachIndexed { idx, (pointIcon, pointText) ->
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.padding(bottom = if (idx < privacyPoints.lastIndex) 12.dp else 0.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = pointIcon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .size(16.dp)
+                                    )
+                                    Text(
+                                        text = pointText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = textSecondary,
+                                        lineHeight = 20.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             if (inspectionResult != null) {
                 ProfileImportDialog(
@@ -820,7 +774,7 @@ fun BackupRestoreScreen(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        border = dosezyStrongBorder(),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         SelectionContainer {
@@ -904,7 +858,9 @@ fun BackupRestoreScreen(
                             .fillMaxWidth()
                             .height(56.dp),
                         shape = RoundedCornerShape(16.dp),
+                        border = dosezyStrongBorder(),
                         colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     ) {

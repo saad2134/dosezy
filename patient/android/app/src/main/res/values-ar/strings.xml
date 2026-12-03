@@ -395,7 +395,7 @@
     <string name="backup_header_sub">قم بتأمين بيانات أدويتك وسجل الالتزام.</string>
     <string name="backup_storage_note">ملفات النسخ الاحتياطي تكون بصيغة .zip مشفرة/مضغوطة وقابلة للنقل بأمان.</string>
     <string name="backup_offline_badge" formatted="false">محلي بنسبة 100% وخاص</string>
-    <string name="backup_cloud_title">خادم Dosezy السحابي</string>
+    <string name="backup_cloud_title">Dosezy السحابي</string>
     <string name="backup_cloud_sub">منصة المزامنة ورعاية المرضى المُدارة</string>
     <string name="backup_cloud_desc">منصة سحابية اختيارية لمشاركة البيانات مع العائلة، والمراقبة عن بُعد من قبل مقدمي الرعاية، والمزامنة التلقائية عبر أجهزة متعددة مع الحفاظ التام على الخصوصية.</string>
     <string name="backup_export_title">تصدير نسخة احتياطية كاملة (.zip)</string>
@@ -405,9 +405,9 @@
     <string name="backup_import_desc">استعادة البيانات من ملف نسخة احتياطية تم تصديره مسبقاً (.zip).</string>
     <string name="backup_import_btn">تحديد واستعادة النسخة الاحتياطية</string>
     <string name="backup_privacy_title">الخصوصية وهيكل البيانات</string>
-    <string name="backup_privacy_point1">• 🔒 التخزين المحلي: قاعدة بياناتك مخزنة على جهازك فقط.</string>
-    <string name="backup_privacy_point2">• 📦 حزمة التصدير: تحتوي على قاعدة بيانات SQLite وصور الأدوية والإعدادات.</string>
-    <string name="backup_privacy_point3">• 🛡️ استعادة آمنة: عملية الاستيراد الذكية تتحقق من سلامة الملفات قبل استبدال البيانات.</string>
+    <string name="backup_privacy_point1">التخزين المحلي: قاعدة بياناتك مخزنة على جهازك فقط.</string>
+    <string name="backup_privacy_point2">حزمة التصدير: تحتوي على قاعدة بيانات SQLite وصور الأدوية والإعدادات.</string>
+    <string name="backup_privacy_point3">استعادة آمنة: عملية الاستيراد الذكية تتحقق من سلامة الملفات قبل استبدال البيانات.</string>
     <string name="backup_restore_confirm_title">استعادة البيانات؟</string>
     <string name="backup_restore_confirm_msg">سيؤدي هذا إلى استبدال قاعدة البيانات الحالية ببيانات النسخة الاحتياطية. لا يمكن التراجع عن هذا الإجراء.
 
@@ -446,7 +446,7 @@
     <string name="backup_section_manual">يدوي</string>
     <string name="backup_tab_automatic">تلقائي</string>
     <string name="backup_tab_manual">يدوي</string>
-    <string name="backup_self_hosted_title">خادم خلفي مستضاف ذاتياً</string>
+    <string name="backup_self_hosted_title">مقدم رعاية مستضاف ذاتياً</string>
     <string name="backup_self_hosted_sub" formatted="false">مفتوح المصدر وخاص بنسبة 100%</string>
     <string name="backup_self_hosted_desc">اتصل مباشرة بخادم Dosezy الخاص بك للتمتع بالسيادة الكاملة على بياناتك، ولوحة تحكم الرعاية الأسرية، والتحكم الكامل في البنية التحتية.</string>
     <string name="backup_status_inspecting">جاري فحص حزمة النسخ الاحتياطي...</string>
@@ -897,8 +897,8 @@
     <string name="pref_slide_actions_desc">السحب بدلاً من النقر لتناول الجرعات أو تأجيلها.</string>
     <string name="pref_timeline_mode_title">عرض المخطط الزمني</string>
     <string name="pref_timeline_mode_desc">عرض جدول اليوم في مخطط زمني عمودي واسع.</string>
-    <string name="pref_calendar_thicker_highlight_title">إطار كامل للأيام المجدولة</string>
-    <string name="pref_calendar_thicker_highlight_desc">تمييز كل يوم مجدول في التقويم بإطار ملون كامل.</string>
+    <string name="pref_calendar_thicker_highlight_title">حدود واضحة</string>
+    <string name="pref_calendar_thicker_highlight_desc">إظهار حدود واضحة ومتناسقة حول البطاقات والحقول والأزرار وأيام التقويم لسهولة الرؤية.</string>
     <string name="alarm_slide_to_take">اسحب للتناول</string>
     <string name="alarm_slide_to_take_all">اسحب لتناول الكل (%1$d)</string>
     <string name="alarm_slide_to_snooze">اسحب للتأجيل (%1$d دقيقة)</string>
@@ -1066,4 +1066,6 @@
     <string name="cd_medicine_image">صورة الدواء</string>
     <string name="cd_success">نجاح</string>
     <string name="cd_error">خطأ</string>
+    <string name="backup_no_connected_instances">لا توجد خوادم متصلة بعد</string>
+    <string name="backup_connect_instance_btn">ربط خادم</string>
 </resources>

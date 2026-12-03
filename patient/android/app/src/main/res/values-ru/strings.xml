@@ -395,7 +395,7 @@
     <string name="backup_header_sub">Защитите свои лекарства, расписание и историю приёма.</string>
     <string name="backup_storage_note">Файлы резервных копий сохраняются в формате .zip и легко переносятся.</string>
     <string name="backup_offline_badge" formatted="false">100% локально и конфиденциально</string>
-    <string name="backup_cloud_title">Облачный сервер Dosezy</string>
+    <string name="backup_cloud_title">Dosezy Cloud</string>
     <string name="backup_cloud_sub">Управляемая платформа синхронизации и ухода</string>
     <string name="backup_cloud_desc">Опциональная облачная платформа для семейного доступа, удаленного контроля ухаживающими и автосинхронизации с полной конфиденциальностью.</string>
     <string name="backup_export_title">Экспорт полной резервной копии (.zip)</string>
@@ -405,9 +405,9 @@
     <string name="backup_import_desc">Восстановите данные из ранее созданного файла резервной копии (.zip).</string>
     <string name="backup_import_btn">Выбрать файл резервной копии</string>
     <string name="backup_privacy_title">Конфиденциальность и структура данных</string>
-    <string name="backup_privacy_point1">• 🔒 Локальное хранение: база данных хранится исключительно на вашем устройстве.</string>
-    <string name="backup_privacy_point2">• 📦 Содержимое: база данных SQLite, фотографии лекарств и настройки.</string>
-    <string name="backup_privacy_point3">• 🛡️ Безопасное восстановление: проверка целостности перед заменой данных.</string>
+    <string name="backup_privacy_point1">Локальное хранение: база данных хранится исключительно на вашем устройстве.</string>
+    <string name="backup_privacy_point2">Содержимое: база данных SQLite, фотографии лекарств и настройки.</string>
+    <string name="backup_privacy_point3">Безопасное восстановление: проверка целостности перед заменой данных.</string>
     <string name="backup_restore_confirm_title">Восстановить данные?</string>
     <string name="backup_restore_confirm_msg">Это заменит текущую базу данных данными из резервной копии. Действие необратимо.
 
@@ -446,7 +446,7 @@
     <string name="backup_section_manual">ВРУЧНУЮ</string>
     <string name="backup_tab_automatic">Автоматически</string>
     <string name="backup_tab_manual">Вручную</string>
-    <string name="backup_self_hosted_title">Собственный сервер бэкенда</string>
+    <string name="backup_self_hosted_title">Собственный сервер опекуна</string>
     <string name="backup_self_hosted_sub" formatted="false">100% открытый исходный код и приватность</string>
     <string name="backup_self_hosted_desc">Подключайтесь напрямую к собственному серверу Dosezy для полного суверенитета данных, панели ухода и независимого контроля.</string>
     <string name="backup_status_inspecting">Проверка архива резервной копии...</string>
@@ -897,8 +897,8 @@
     <string name="pref_slide_actions_desc">Проводите пальцем вместо нажатия для приема или повтора.</string>
     <string name="pref_timeline_mode_title">Хронологический вид</string>
     <string name="pref_timeline_mode_desc">Отображать расписание на сегодня в виде вертикальной шкалы времени.</string>
-    <string name="pref_calendar_thicker_highlight_title">Выделение дней рамкой</string>
-    <string name="pref_calendar_thicker_highlight_desc">Выделять каждый запланированный день в календаре цветной рамкой.</string>
+    <string name="pref_calendar_thicker_highlight_title">Четкие границы</string>
+    <string name="pref_calendar_thicker_highlight_desc">Отображать четкие единые границы вокруг карточек, полей, кнопок и дней календаря для лучшей видимости.</string>
     <string name="alarm_slide_to_take">Проведите для приема</string>
     <string name="alarm_slide_to_take_all">Проведите для приема всех (%1$d)</string>
     <string name="alarm_slide_to_snooze">Проведите для откладывания (%1$d мин)</string>
@@ -1066,4 +1066,6 @@
     <string name="cd_medicine_image">Изображение препарата</string>
     <string name="cd_success">Успешно</string>
     <string name="cd_error">Ошибка</string>
+    <string name="backup_no_connected_instances">Пока нет подключённых серверов</string>
+    <string name="backup_connect_instance_btn">Подключить сервер</string>
 </resources>

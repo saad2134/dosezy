@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import kotlinx.coroutines.launch
 
 // Guard: Convert physical horizontal drag delta to progress delta accounting for both slideToLeft and RTL layout mirroring (#BUG-SLIDE-RTL)
@@ -105,15 +106,21 @@ fun SlideToConfirmButton(
     // Guard: Remember latest onConfirmed lambda reference so pointerInput gesture handlers never execute stale callbacks across recompositions (#113, #BUG-SLIDE-STALE-CALLBACK)
     val currentOnConfirmed by rememberUpdatedState(onConfirmed)
 
+    // Guard: Invert slider colors to solid track + white thumb so track stays borderless by default and contrasts clearly in both light and dark modes
+    val trackBorder = dosezyStrongBorder(color = MaterialTheme.colorScheme.onSurface)
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(68.dp)
             .clip(RoundedCornerShape(22.dp))
-            .background(trackColor.copy(alpha = 0.22f))
-            .border(
-                BorderStroke(1.5.dp, trackColor.copy(alpha = 0.6f)),
-                RoundedCornerShape(22.dp)
+            .background(trackColor)
+            .then(
+                if (trackBorder != null) {
+                    Modifier.border(trackBorder, RoundedCornerShape(22.dp))
+                } else {
+                    Modifier
+                }
             )
             .onSizeChanged {
                 trackWidthPx = it.width.toFloat()
@@ -129,7 +136,7 @@ fun SlideToConfirmButton(
                     .fillMaxHeight()
                     .fillMaxWidth(fraction = progress)
                     .align(Alignment.CenterEnd)
-                    .background(trackColor.copy(alpha = 0.35f))
+                    .background(Color.White.copy(alpha = 0.22f))
             )
         } else {
             Box(
@@ -137,7 +144,7 @@ fun SlideToConfirmButton(
                     .fillMaxHeight()
                     .fillMaxWidth(fraction = progress)
                     .align(Alignment.CenterStart)
-                    .background(trackColor.copy(alpha = 0.35f))
+                    .background(Color.White.copy(alpha = 0.22f))
             )
         }
 
@@ -201,12 +208,20 @@ fun SlideToConfirmButton(
 
         val knobXOffsetDp = with(density) { knobX.toDp() }
 
+        val knobBorder = dosezyStrongBorder(color = thumbColor, width = 1.dp)
         Box(
             modifier = Modifier
                 .offset(x = knobXOffsetDp)
                 .size(thumbSizeDp)
                 .clip(RoundedCornerShape(17.dp))
-                .background(thumbColor)
+                .background(Color.White)
+                .then(
+                    if (knobBorder != null) {
+                        Modifier.border(knobBorder, RoundedCornerShape(17.dp))
+                    } else {
+                        Modifier
+                    }
+                )
                 .pointerInput(slideToLeft, isRtl, maxTravelPx, isConfirmed) {
                     if (isConfirmed) return@pointerInput
                     detectHorizontalDragGestures(
@@ -247,7 +262,7 @@ fun SlideToConfirmButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.White,
+                tint = thumbColor,
                 modifier = Modifier.size(30.dp)
             )
         }

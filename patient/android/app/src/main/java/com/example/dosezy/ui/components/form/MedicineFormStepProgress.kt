@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 /**
  * Animated 3-Step Wizard Progress Header for Add and Edit Medicine (#145, F13).
@@ -103,7 +104,7 @@ fun MedicineFormStepProgress(
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 14.sp
                 ),
-                color = Color(0xFF1193D4)
+                color = MaterialTheme.colorScheme.primary
             )
         }
 
@@ -116,7 +117,7 @@ fun MedicineFormStepProgress(
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(RoundedCornerShape(3.dp)),
-            color = Color(0xFF1193D4),
+            color = MaterialTheme.colorScheme.primary,
             trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
         )
 
@@ -144,21 +145,18 @@ fun MedicineFormStepProgress(
                 }
 
                 val backgroundColor = when {
-                    isActive -> Color(0xFF1193D4).copy(alpha = 0.16f)
-                    isCompleted -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
+                    isActive -> MaterialTheme.colorScheme.primary
+                    isCompleted -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
                 }
 
-                val borderColor = when {
-                    isActive -> Color(0xFF1193D4)
-                    isCompleted -> Color(0xFF1193D4).copy(alpha = 0.4f)
-                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
-                }
+                // Guard: Active step tab uses solid primary container and remains borderless so selection stands out cleanly
+                val borderStroke = if (isActive) null else dosezyStrongBorder()
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = backgroundColor,
-                    border = BorderStroke(1.dp, borderColor),
+                    border = borderStroke,
                     modifier = Modifier
                         .weight(1f)
                         .height(38.dp)
@@ -181,8 +179,8 @@ fun MedicineFormStepProgress(
                                 .clip(RoundedCornerShape(6.dp))
                                 .background(
                                     when {
-                                        isActive -> Color(0xFF1193D4)
-                                        isCompleted -> Color(0xFF1193D4).copy(alpha = 0.25f)
+                                        isActive -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f)
+                                        isCompleted -> MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                                         else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
                                     }
                                 ),
@@ -192,7 +190,7 @@ fun MedicineFormStepProgress(
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = null,
-                                    tint = Color(0xFF1193D4),
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(13.dp)
                                 )
                             } else {
@@ -202,7 +200,7 @@ fun MedicineFormStepProgress(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp
                                     ),
-                                    color = if (isActive) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -216,9 +214,9 @@ fun MedicineFormStepProgress(
                                 fontSize = 12.sp
                             ),
                             color = when {
-                                isActive -> Color(0xFF1193D4)
+                                isActive -> MaterialTheme.colorScheme.onPrimary
                                 isCompleted -> MaterialTheme.colorScheme.onSurface
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
                             },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

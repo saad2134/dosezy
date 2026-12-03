@@ -83,6 +83,7 @@ import com.example.dosezy.data.export.DataExporter
 import com.example.dosezy.data.model.Gender
 import com.example.dosezy.data.model.User
 import com.example.dosezy.ui.components.TopBar
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.ui.viewmodels.UserViewModel
 import com.example.dosezy.utils.InstallSourceUtils
 import kotlinx.coroutines.launch
@@ -204,18 +205,17 @@ fun MenuScreen(navController: NavController) {
                 )
             }
 
-            // 1. Cloud Setup (Disabled, Optional, Soon)
+            // 1. Cloud Setup
             item {
                 MenuItem(
                     icon = Icons.Default.Cloud,
                     title = androidx.compose.ui.res.stringResource(R.string.menu_cloud_setup),
                     color = MaterialTheme.colorScheme.onSurface,
-                    enabled = false,
                     badges = listOf(
                         stringResource(R.string.optional),
                         stringResource(R.string.coming_soon)
                     ),
-                    onClick = {}
+                    onClick = { navController.navigate("cloud_setup") }
                 )
             }
 
@@ -521,7 +521,8 @@ fun ProfileCard(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Column(
             modifier = Modifier.padding(16.dp)
@@ -622,7 +623,8 @@ fun ProfileActionButton(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.background,
-        shadowElevation = 1.dp
+        shadowElevation = 1.dp,
+        border = dosezyStrongBorder(width = 1.dp)
     ) {
         Row(
             modifier = Modifier
@@ -668,7 +670,8 @@ fun MenuItem(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = if (enabled) 1f else 0.7f),
         tonalElevation = 0.dp,
-        shadowElevation = if (enabled) 2.dp else 0.dp
+        shadowElevation = if (enabled) 2.dp else 0.dp,
+        border = if (enabled) dosezyStrongBorder() else dosezyStrongBorder(alpha = 0.3f)
     ) {
         Row(
             modifier = Modifier
@@ -809,7 +812,7 @@ fun ExportDataDialog(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        border = dosezyStrongBorder(),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -871,8 +874,10 @@ fun ExportDataDialog(
                         .fillMaxWidth()
                         .height(56.dp),
                     shape = RoundedCornerShape(16.dp),
+                    border = dosezyStrongBorder(),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = Color(0xFF6B7280)
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 ) {
                     Icon(

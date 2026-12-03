@@ -428,10 +428,10 @@
     <string name="backup_section_manual">MANUAL</string>
     <string name="backup_tab_automatic">Automatic</string>
     <string name="backup_tab_manual">Manual</string>
-    <string name="backup_cloud_title">Dosezy Cloud Server</string>
+    <string name="backup_cloud_title">Dosezy Cloud</string>
     <string name="backup_cloud_sub">Managed Caregiver &amp; Sync Platform</string>
     <string name="backup_cloud_desc">Optional managed cloud platform for real-time family sharing, caregiver remote monitoring, and automated multi-device synchronization without compromising data privacy.</string>
-    <string name="backup_self_hosted_title">Self-Hosted Backend Server</string>
+    <string name="backup_self_hosted_title">Self-Hosted Caregiver</string>
     <string name="backup_self_hosted_sub" formatted="false">100% Open Source &amp; Private</string>
     <string name="backup_self_hosted_desc">Connect directly to your own self-hosted Dosezy server instance for complete data sovereignty, family caregiver dashboard, and private infrastructure control.</string>
     <string name="backup_export_title">Export Full Backup (.zip)</string>
@@ -443,9 +443,9 @@
     <string name="backup_import_desc">Select a Dosezy backup .zip file to restore profiles, custom photos, schedules, and active alarms seamlessly across versions.</string>
     <string name="backup_import_btn">Select &amp; Import Backup</string>
     <string name="backup_privacy_title">Privacy &amp; Version Compatibility</string>
-    <string name="backup_privacy_point1">• 🔒 Privacy First: All exported backup archives remain strictly local on your device. Zero external data tracking or hidden analytics telemetries.</string>
-    <string name="backup_privacy_point2">• 🔄 Version Compatibility: Intelligent JSON parsing guarantees seamless backup export and import across past, present, and future Dosezy app versions.</string>
-    <string name="backup_privacy_point3">• 👥 Multi-Profile Support: Preserves and restores all patient profiles, custom avatar photos, and medication definitions intact.</string>
+    <string name="backup_privacy_point1">Privacy First: All exported backup archives remain strictly local on your device. Zero external data tracking or hidden analytics telemetries.</string>
+    <string name="backup_privacy_point2">Version Compatibility: Intelligent JSON parsing guarantees seamless backup export and import across past, present, and future Dosezy app versions.</string>
+    <string name="backup_privacy_point3">Multi-Profile Support: Preserves and restores all patient profiles, custom avatar photos, and medication definitions intact.</string>
     <string name="backup_privacy_point4">• ⚡ Auto Alarm Sync: AlarmManager schedules are immediately re-activated post-import so no dose reminder is missed.</string>
     <string name="backup_status_packaging">Packaging backup archive…</string>
     <string name="backup_status_inspecting">Inspecting backup package…</string>
@@ -930,8 +930,8 @@ Do you want to continue?</string>
     <string name="pref_slide_actions_desc">Slide instead of tapping to take or snooze alarms.</string>
     <string name="pref_timeline_mode_title">Timeline View</string>
     <string name="pref_timeline_mode_desc">Display today\'s schedule in an expanded vertical timeline.</string>
-    <string name="pref_calendar_thicker_highlight_title">Full Frame Day Highlights</string>
-    <string name="pref_calendar_thicker_highlight_desc">Outline each scheduled day on the calendar with a full colored frame.</string>
+    <string name="pref_calendar_thicker_highlight_title">Strong Borders</string>
+    <string name="pref_calendar_thicker_highlight_desc">Show crisp uniform borders around cards, fields, buttons, and calendar days for easier visibility.</string>
     <string name="alarm_slide_to_take">Slide to Take</string>
     <string name="alarm_slide_to_take_all">Slide to Take All (%1$d)</string>
     <string name="alarm_slide_to_snooze">Slide to Snooze (%1$d min)</string>
@@ -1095,4 +1095,6 @@ Do you want to continue?</string>
     <string name="cd_medicine_image">Medicine image</string>
     <string name="cd_success">Success</string>
     <string name="cd_error">Error</string>
+    <string name="backup_no_connected_instances">No connected instances yet</string>
+    <string name="backup_connect_instance_btn">Connect an Instance</string>
 </resources>

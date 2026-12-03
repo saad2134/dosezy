@@ -395,7 +395,7 @@
     <string name="backup_header_sub">Sécurisez vos médicaments, vos horaires et votre historique de prise.</string>
     <string name="backup_storage_note">Les fichiers de sauvegarde sont au format .zip compressé et sont facilement transférables.</string>
     <string name="backup_offline_badge" formatted="false">100% Hors-ligne et Privé</string>
-    <string name="backup_cloud_title">Serveur Cloud Dosezy</string>
+    <string name="backup_cloud_title">Dosezy Cloud</string>
     <string name="backup_cloud_sub">Plateforme gérée pour aidants et synchronisation</string>
     <string name="backup_cloud_desc">Plateforme cloud optionnelle pour le partage familial en temps réel, le suivi à distance par les aidants et la synchronisation multi-appareils dans le respect de la vie privée.</string>
     <string name="backup_export_title">Exporter une sauvegarde complète (.zip)</string>
@@ -405,9 +405,9 @@
     <string name="backup_import_desc">Restaurez vos données à partir d\'un fichier de sauvegarde (.zip) Dosezy précédemment exporté.</string>
     <string name="backup_import_btn">Sélectionner un fichier</string>
     <string name="backup_privacy_title">Confidentialité et Structure</string>
-    <string name="backup_privacy_point1">• 🔒 Stockage local : Votre base de données reste exclusivement sur votre appareil.</string>
-    <string name="backup_privacy_point2">• 📦 Contenu du pack : Base de données SQLite, photos de médicaments et préférences.</string>
-    <string name="backup_privacy_point3">• 🛡️ Restauration sécurisée : Vérification de l\'intégrité avant tout remplacement.</string>
+    <string name="backup_privacy_point1">Stockage local : Votre base de données reste exclusivement sur votre appareil.</string>
+    <string name="backup_privacy_point2">Contenu du pack : Base de données SQLite, photos de médicaments et préférences.</string>
+    <string name="backup_privacy_point3">Restauration sécurisée : Vérification de l\'intégrité avant tout remplacement.</string>
     <string name="backup_restore_confirm_title">Restaurer les données ?</string>
     <string name="backup_restore_confirm_msg">Cette action remplacera la base de données actuelle par celle de la sauvegarde. Cette opération est irréversible.
 
@@ -446,7 +446,7 @@ Voulez-vous continuer ?</string>
     <string name="backup_section_manual">MANUEL</string>
     <string name="backup_tab_automatic">Automatique</string>
     <string name="backup_tab_manual">Manuel</string>
-    <string name="backup_self_hosted_title">Serveur backend auto-hébergé</string>
+    <string name="backup_self_hosted_title">Aidant auto-hébergé</string>
     <string name="backup_self_hosted_sub" formatted="false">100% Open Source &amp; Privé</string>
     <string name="backup_self_hosted_desc">Connectez-vous directement à votre propre instance Dosezy pour une souveraineté totale des données, un tableau de bord familial et le contrôle de l\'infrastructure.</string>
     <string name="backup_status_inspecting">Vérification de l\'archive de sauvegarde...</string>
@@ -897,8 +897,8 @@ Voulez-vous continuer ?</string>
     <string name="pref_slide_actions_desc">Glisser au lieu d\'appuyer pour prendre ou répéter.</string>
     <string name="pref_timeline_mode_title">Vue Chronologique</string>
     <string name="pref_timeline_mode_desc">Affiche le planning du jour dans une chronologie verticale claire.</string>
-    <string name="pref_calendar_thicker_highlight_title">Cadre Complet des Jours</string>
-    <string name="pref_calendar_thicker_highlight_desc">Entoure chaque jour planifié dans le calendrier d\'un cadre coloré complet.</string>
+    <string name="pref_calendar_thicker_highlight_title">Bordures contrastées</string>
+    <string name="pref_calendar_thicker_highlight_desc">Affiche des bordures nettes et uniformes autour des cartes, champs, boutons et jours du calendrier pour une meilleure lisibilité.</string>
     <string name="alarm_slide_to_take">Glisser pour prendre</string>
     <string name="alarm_slide_to_take_all">Glisser pour tout prendre (%1$d)</string>
     <string name="alarm_slide_to_snooze">Glisser pour reporter (%1$d min)</string>
@@ -1066,4 +1066,6 @@ Voulez-vous continuer ?</string>
     <string name="cd_medicine_image">Image du médicament</string>
     <string name="cd_success">Succès</string>
     <string name="cd_error">Erreur</string>
+    <string name="backup_no_connected_instances">Aucune instance connectée pour l\'instant</string>
+    <string name="backup_connect_instance_btn">Connecter une instance</string>
 </resources>

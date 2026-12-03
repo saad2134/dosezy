@@ -68,6 +68,8 @@ import androidx.navigation.NavController
 import com.example.dosezy.ui.components.TopBar
 import com.example.dosezy.ui.viewmodels.UserViewModel
 import com.example.dosezy.data.model.normalizeArabicDigits
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 data class CountryEmergency(
     val code: String,
@@ -277,7 +279,7 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                 .padding(bottom = 16.dp),
             shape = RoundedCornerShape(14.dp),
             color = Color(0xFFEF4444).copy(alpha = 0.08f),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.25f))
+            border = dosezyStrongBorder(color = Color(0xFFEF4444))
         ) {
             Row(
                 modifier = Modifier.padding(14.dp),
@@ -312,7 +314,7 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                     .padding(bottom = 16.dp),
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.35f))
+                border = dosezyStrongBorder(color = Color(0xFFEF4444))
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(
@@ -437,7 +439,7 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(),
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                     focusedTextColor = MaterialTheme.colorScheme.onSurface,
@@ -564,7 +566,8 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 0.dp,
-                shadowElevation = 1.dp
+                shadowElevation = 1.dp,
+                border = dosezyStrongBorder()
             ) {
                 Text(
                     text = stringResource(R.string.personal_contacts_empty),
@@ -584,7 +587,8 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp,
-                    shadowElevation = 2.dp
+                    shadowElevation = 2.dp,
+                    border = dosezyStrongBorder()
                 ) {
                     Row(
                         modifier = Modifier
@@ -612,12 +616,13 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        val removeContactBorder = dosezyStrongBorder(color = Color(0xFFEF4444), width = 1.dp)
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(Color(0xFFEF4444).copy(alpha = 0.12f))
-                                .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.28f), RoundedCornerShape(10.dp))
+                                .then(if (removeContactBorder != null) Modifier.border(removeContactBorder, RoundedCornerShape(10.dp)) else Modifier)
                                 .clickable { contactIndexToDelete = index },
                             contentAlignment = Alignment.Center
                         ) {
@@ -661,7 +666,12 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                         label = { Text(stringResource(R.string.personal_contacts_name_label)) },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         shape = RoundedCornerShape(12.dp),
-                        singleLine = true
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = if (isNameTouched && contactName.isBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isNameTouched && contactName.isBlank()),
+                            errorBorderColor = MaterialTheme.colorScheme.error
+                        )
                     )
                     val hasDialableChar = contactPhone.normalizeArabicDigits().any { it in '0'..'9' || it in "*#+" }
                     OutlinedTextField(
@@ -677,6 +687,11 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                         singleLine = true,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone
+                        ),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = if (isPhoneTouched && !hasDialableChar) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isPhoneTouched && !hasDialableChar),
+                            errorBorderColor = MaterialTheme.colorScheme.error
                         )
                     )
                 }
@@ -769,7 +784,8 @@ fun EmergencyCard(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier
@@ -834,7 +850,8 @@ fun EmergencyServiceCard(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier

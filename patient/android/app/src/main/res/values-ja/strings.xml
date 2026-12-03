@@ -395,7 +395,7 @@
     <string name="backup_header_sub">お薬のスケジュールと服薬履歴を安全に保護します。</string>
     <string name="backup_storage_note">バックアップファイルは.zip形式で圧縮され、安全に移動できます。</string>
     <string name="backup_offline_badge" formatted="false">100% オフライン＆プライベート</string>
-    <string name="backup_cloud_title">Dosezy クラウドサーバー</string>
+    <string name="backup_cloud_title">Dosezy クラウド</string>
     <string name="backup_cloud_sub">マネージド介護・同期プラットフォーム</string>
     <string name="backup_cloud_desc">プライバシーを保護しながら、家族間リアルタイム共有、介護者によるリモート見守り、複数端末での自動同期を提供するクラウドプラットフォームです。</string>
     <string name="backup_export_title">完全なバックアップを出力 (.zip)</string>
@@ -405,9 +405,9 @@
     <string name="backup_import_desc">以前に書き出したバックアップファイル（.zip）からデータを復元します。</string>
     <string name="backup_import_btn">バックアップファイルを選択</string>
     <string name="backup_privacy_title">プライバシーとデータ構成</string>
-    <string name="backup_privacy_point1">• 🔒 ローカル保存: データはお使いの端末内にのみ安全に保存されます。</string>
-    <string name="backup_privacy_point2">• 📦 バックアップ内容: SQLiteデータベース、写真、設定を含みます。</string>
-    <string name="backup_privacy_point3">• 🛡️ 安全な復元: データを上書きする前にファイルの完全性を自動検証します。</string>
+    <string name="backup_privacy_point1">ローカル保存: データはお使いの端末内にのみ安全に保存されます。</string>
+    <string name="backup_privacy_point2">バックアップ内容: SQLiteデータベース、写真、設定を含みます。</string>
+    <string name="backup_privacy_point3">安全な復元: データを上書きする前にファイルの完全性を自動検証します。</string>
     <string name="backup_restore_confirm_title">データを復元しますか？</string>
     <string name="backup_restore_confirm_msg">現在のデータがバックアップのデータで上書きされます。この操作は取り消せません。
 
@@ -446,7 +446,7 @@
     <string name="backup_section_manual">手動</string>
     <string name="backup_tab_automatic">自動</string>
     <string name="backup_tab_manual">手動</string>
-    <string name="backup_self_hosted_title">セルフホスト バックエンドサーバー</string>
+    <string name="backup_self_hosted_title">セルフホスト ケアギバー</string>
     <string name="backup_self_hosted_sub" formatted="false">100% オープンソース＆プライベート</string>
     <string name="backup_self_hosted_desc">完全なデータ主権、家族向け介護ダッシュボード、プライベートインフラ制御のために、独自のDosezyサーバーに直接接続します。</string>
     <string name="backup_status_inspecting">バックアップパッケージを検査中...</string>
@@ -897,8 +897,8 @@
     <string name="pref_slide_actions_desc">タップの代わりにスライドして服用またはスヌーズします。</string>
     <string name="pref_timeline_mode_title">タイムライン表示</string>
     <string name="pref_timeline_mode_desc">今日のスケジュールを見やすい縦型タイムライン形式で表示します。</string>
-    <string name="pref_calendar_thicker_highlight_title">カレンダーの日枠表示</string>
-    <string name="pref_calendar_thicker_highlight_desc">カレンダー上の予定がある各日を色枠で囲んで強調表示します。</string>
+    <string name="pref_calendar_thicker_highlight_title">くっきり枠線</string>
+    <string name="pref_calendar_thicker_highlight_desc">見やすくするために、カード・入力欄・ボタン・カレンダーの日付にくっきりした均一な枠線を表示します。</string>
     <string name="alarm_slide_to_take">スライドして服用</string>
     <string name="alarm_slide_to_take_all">スライドしてすべて服用 (%1$d)</string>
     <string name="alarm_slide_to_snooze">スライドしてスヌーズ (%1$d分)</string>
@@ -1066,4 +1066,6 @@
     <string name="cd_medicine_image">薬の画像</string>
     <string name="cd_success">成功</string>
     <string name="cd_error">エラー</string>
+    <string name="backup_no_connected_instances">接続されたインスタンスはまだありません</string>
+    <string name="backup_connect_instance_btn">インスタンスを接続</string>
 </resources>

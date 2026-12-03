@@ -27,6 +27,7 @@ class MedicineViewModel @Inject constructor(
     private val _medicines = MutableStateFlow<List<Medicine>>(emptyList())
     val medicines: StateFlow<List<Medicine>> = _medicines.asStateFlow()
 
+    private val _rawArchivedMedicines = MutableStateFlow<List<Medicine>>(emptyList())
     private val _archivedMedicines = MutableStateFlow<List<Medicine>>(emptyList())
     val archivedMedicines: StateFlow<List<Medicine>> = _archivedMedicines.asStateFlow()
 
@@ -69,6 +70,7 @@ class MedicineViewModel @Inject constructor(
                         archivedMedicinesJob?.cancel()
                         _medicines.value = emptyList()
                         _rawMedicines.value = emptyList()
+                        _rawArchivedMedicines.value = emptyList()
                         _archivedMedicines.value = emptyList()
                         _sortMode.value = MedicineSortMode.DEFAULT
                         _customOrder.value = emptyList()
@@ -98,6 +100,7 @@ class MedicineViewModel @Inject constructor(
         // Guard: Flush prior profile lists immediately before launching new user's Room queries to avoid cross-profile data flash
         _medicines.value = emptyList()
         _rawMedicines.value = emptyList()
+        _rawArchivedMedicines.value = emptyList()
         _archivedMedicines.value = emptyList()
         _isLoading.value = true
 
@@ -123,7 +126,8 @@ class MedicineViewModel @Inject constructor(
         archivedMedicinesJob = viewModelScope.launch {
             try {
                 medicineRepository.getArchivedMedicinesByUser(userId).collect { archived ->
-                    _archivedMedicines.value = archived
+                    _rawArchivedMedicines.value = archived
+                    applySorting()
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -144,6 +148,11 @@ class MedicineViewModel @Inject constructor(
     private fun applySorting() {
         _medicines.value = MedicineOrderPreferences.sortMedicines(
             medicines = _rawMedicines.value,
+            mode = _sortMode.value,
+            customOrder = _customOrder.value
+        )
+        _archivedMedicines.value = MedicineOrderPreferences.sortMedicines(
+            medicines = _rawArchivedMedicines.value,
             mode = _sortMode.value,
             customOrder = _customOrder.value
         )

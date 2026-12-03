@@ -12,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,13 +68,16 @@ import com.example.dosezy.data.model.ScheduleEntry
 import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.getLocalizedName
-import com.example.dosezy.ui.components.PillShapeVisual
+import com.example.dosezy.ui.components.MedicationNoteChip
 import com.example.dosezy.ui.components.SkipReasonDialog
+import com.example.dosezy.ui.screens.MedicineImage
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.utils.LocaleHelper
 import com.example.dosezy.utils.TimeFormatUtils
 import java.io.File
 import java.time.LocalTime
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AlarmScreenContent(
     initialMedicineName: String,
@@ -148,8 +153,8 @@ fun AlarmScreenContent(
                 // Profile Card with "Reminder for:"
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF1193D4).copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, Color(0xFF1193D4).copy(alpha = 0.25f)),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary),
                     modifier = Modifier
                         .fillMaxWidth(0.92f)
                         .padding(bottom = 12.dp)
@@ -250,7 +255,7 @@ fun AlarmScreenContent(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.errorContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                        border = dosezyStrongBorder(color = MaterialTheme.colorScheme.error),
                         modifier = Modifier.padding(bottom = 8.dp)
                     ) {
                         Text(
@@ -323,12 +328,13 @@ fun AlarmScreenContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (isDetailsMasked) {
-                    val cardBgColor = if (isDarkTheme) Color(0xFF1A1D24) else MaterialTheme.colorScheme.surfaceVariant
-                    val cardBorder = if (isDarkTheme) BorderStroke(1.dp, Color(0xFF2D323E)) else null
+                    val cardBgColor = if (isDarkTheme) Color(0xFF1A1D24) else MaterialTheme.colorScheme.surface
+                    val cardBorder = dosezyStrongBorder()
 
                     Card(
                         shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(containerColor = cardBgColor),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                         border = cardBorder,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -392,8 +398,10 @@ fun AlarmScreenContent(
                     }
                 } else if (medicinesList.isEmpty() && isLoaded) {
                     Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        border = dosezyStrongBorder(),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -417,13 +425,13 @@ fun AlarmScreenContent(
                         }
                     }
                 } else {
-                    val cardBgColor = if (isDarkTheme) Color(0xFF1A1D24) else MaterialTheme.colorScheme.surfaceVariant
-                    val cardBorder = if (isDarkTheme) BorderStroke(1.dp, Color(0xFF2D323E)) else null
+                    val cardBorder = dosezyStrongBorder()
 
                     medicinesList.forEach { (entry, med) ->
                         Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = cardBgColor),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                             border = cardBorder,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -431,91 +439,76 @@ fun AlarmScreenContent(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                    .padding(16.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    // Medicine Image in Squircle Frame
-                                    Box(
-                                        modifier = Modifier
-                                            .size(52.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(Color(0xFF1193D4).copy(alpha = 0.15f)),
-                                        contentAlignment = Alignment.Center
+                                // Medicine icon frame normalized with Schedule / Medicines UI
+                                MedicineImage(
+                                    imageUri = med.imageUri,
+                                    pillShape = med.pillShape,
+                                    pillColor = med.pillColor,
+                                    modifier = Modifier.size(56.dp)
+                                )
+                                Spacer(modifier = Modifier.width(16.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    // Guard: Place medication note badge to the right of the name with FlowRow wrapping so long names/notes never clip
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        val medImagePath = med.imageUri?.removePrefix("file://")
-                                        if (medImagePath != null && File(medImagePath).exists()) {
-                                            AsyncImage(
-                                                model = ImageRequest.Builder(LocalContext.current)
-                                                    .data(File(medImagePath))
-                                                    .crossfade(true)
-                                                    .build(),
-                                                contentDescription = "Medicine Image",
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .clip(RoundedCornerShape(14.dp)),
-                                                contentScale = ContentScale.Crop
-                                            )
-                                        } else {
-                                            PillShapeVisual(
-                                                shape = med.pillShape,
-                                                colorHex = med.pillColor,
-                                                modifier = Modifier.size(32.dp)
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.width(14.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = med.medicationName,
                                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.align(Alignment.CenterVertically)
                                         )
-                                        Text(
-                                            text = med.getDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        med.currentStock?.let { stock ->
-                                            val stockFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(stock)
-                                            val doseAmount = med.getStockDeductionAmount(entry.scheduledDateTime.toLocalTime(), entry.dosage)
-                                            val threshold = med.refillThreshold
-                                            // Guard: Display warning color on alarm screen when stock is at/below refill threshold, lower than required dose, or depleted (#144)
-                                            val isLowStock = (threshold != null && stock <= threshold) || stock < doseAmount || stock <= 0.0
-                                            val stockColor = if (isLowStock) {
-                                                if (isDarkTheme) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
-                                            } else {
-                                                if (isDarkTheme) Color(0xFFA7F3D0) else Color(0xFF2E7D32)
-                                            }
-                                            Text(
-                                                text = stringResource(R.string.alarm_stock_remaining, stockFmt),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = stockColor,
-                                                fontWeight = FontWeight.SemiBold
+                                        if (!med.notes.isNullOrBlank()) {
+                                            MedicationNoteChip(
+                                                note = med.notes,
+                                                maxLines = 3,
+                                                modifier = Modifier.align(Alignment.CenterVertically)
                                             )
                                         }
-                                        if (!med.notes.isNullOrBlank()) {
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            val noteBg = if (isDarkTheme) Color(0xFF381A05) else Color(0xFFFEF3C7)
-                                            val noteTextColor = if (isDarkTheme) Color(0xFFFDBA74) else Color(0xFF92400E)
-                                            val noteBorderColor = if (isDarkTheme) Color(0xFFF59E0B).copy(alpha = 0.35f) else Color(0xFFF59E0B).copy(alpha = 0.5f)
-                                            Surface(
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = noteBg,
-                                                border = BorderStroke(1.dp, noteBorderColor)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Text(
-                                                        text = "📝 ${med.notes}",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = noteTextColor,
-                                                        fontWeight = FontWeight.Medium
-                                                    )
-                                                }
-                                            }
+                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = med.getDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    med.currentStock?.let { stock ->
+                                        val stockFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(stock)
+                                        val doseAmount = med.getStockDeductionAmount(entry.scheduledDateTime.toLocalTime(), entry.dosage)
+                                        val threshold = med.refillThreshold
+                                        // Guard: Match Medicines/Home stock badge colors and warning thresholds (#144)
+                                        val isLowStock = (threshold != null && stock <= threshold) || stock < doseAmount || stock <= 0.0
+                                        val containerBg = if (isLowStock) {
+                                            if (isDarkTheme) Color(0xFF3F1313) else Color(0xFFFEE2E2)
+                                        } else {
+                                            if (isDarkTheme) Color(0xFF0F2D14) else Color(0xFFD1FAE5)
+                                        }
+                                        val contentColor = if (isLowStock) {
+                                            if (isDarkTheme) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
+                                        } else {
+                                            if (isDarkTheme) Color(0xFFA7F3D0) else Color(0xFF065F46)
+                                        }
+                                        val badgeBorderColor = if (isLowStock) Color(0xFFEF4444) else Color(0xFF10B981)
+                                        Surface(
+                                            color = containerBg,
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = dosezyStrongBorder(color = badgeBorderColor, width = 1.dp),
+                                            modifier = Modifier.padding(top = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = if (isLowStock) {
+                                                    stringResource(R.string.med_stock_refill_warning_badge, stockFmt)
+                                                } else {
+                                                    stringResource(R.string.med_stock_badge, stockFmt)
+                                                },
+                                                color = contentColor,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
                                         }
                                     }
                                 }
@@ -557,6 +550,7 @@ fun AlarmScreenContent(
                             .fillMaxWidth()
                             .height(56.dp),
                         shape = RoundedCornerShape(18.dp),
+                        border = dosezyStrongBorder(color = MaterialTheme.colorScheme.onSurface),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFF10B981),
                             contentColor = Color.White
@@ -606,7 +600,7 @@ fun AlarmScreenContent(
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (isSelected) Color(0xFFF59E0B) else if (isDarkTheme) Color(0xFF262A34) else MaterialTheme.colorScheme.surfaceVariant,
                                     contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                    border = if (isSelected) null else BorderStroke(1.dp, if (isDarkTheme) Color(0xFF3B404E) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                                    border = if (isSelected) null else dosezyStrongBorder(),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(38.dp)
@@ -647,6 +641,7 @@ fun AlarmScreenContent(
                             .fillMaxWidth()
                             .height(56.dp),
                         shape = RoundedCornerShape(18.dp),
+                        border = dosezyStrongBorder(color = MaterialTheme.colorScheme.onSurface),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFF59E0B),
                             contentColor = Color.White
@@ -679,9 +674,10 @@ fun AlarmScreenContent(
                             .height(56.dp),
                         shape = RoundedCornerShape(18.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                             contentColor = if (isDarkTheme) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
                         ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                        border = dosezyStrongBorder()
                     ) {
                         Icon(imageVector = Icons.Default.FastForward, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))

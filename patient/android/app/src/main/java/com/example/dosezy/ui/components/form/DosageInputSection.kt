@@ -36,6 +36,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import com.example.dosezy.ui.components.AppSwitch
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.example.dosezy.data.model.normalizeArabicDigits
@@ -149,7 +151,7 @@ fun DosageInputSection(
                         .menuAnchor(),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF1193D4),
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                     ),
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = dosageUnitExpanded)
@@ -192,7 +194,7 @@ fun DosageInputSection(
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                        border = dosezyStrongBorder(width = 1.dp),
                         modifier = Modifier
                             .width(105.dp)
                             .height(56.dp)
@@ -247,7 +249,7 @@ fun DosageInputSection(
                         isError = slotError,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = if (slotError) MaterialTheme.colorScheme.error else Color(0xFF1193D4),
-                            unfocusedBorderColor = if (slotError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                            unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = slotError),
                             errorBorderColor = MaterialTheme.colorScheme.error
                         )
                     )
@@ -275,7 +277,7 @@ fun DosageInputSection(
                     } else null,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = if (isDosageError) MaterialTheme.colorScheme.error else Color(0xFF1193D4),
-                        unfocusedBorderColor = if (isDosageError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isDosageError),
                         errorBorderColor = MaterialTheme.colorScheme.error
                     ),
                     singleLine = true
@@ -298,7 +300,7 @@ fun DosageInputSection(
                             .menuAnchor(),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Color(0xFF1193D4),
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                            unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                         ),
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = dosageUnitExpanded)
@@ -338,10 +340,7 @@ fun DosageInputSection(
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = if (isSelected) Color(0xFF1193D4).copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSelected) Color(0xFF1193D4) else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                            ),
+                            border = if (isSelected) BorderStroke(1.dp, Color(0xFF1193D4)) else dosezyStrongBorder(width = 1.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(36.dp)

@@ -48,6 +48,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.getLocalizedName
 
@@ -77,7 +79,7 @@ fun MedicineDosageCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+        border = dosezyStrongBorder()
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -118,7 +120,7 @@ fun MedicineDosageCard(
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = if (isDosageError) MaterialTheme.colorScheme.error else Color(0xFF1193D4),
-                        unfocusedBorderColor = if (isDosageError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isDosageError),
                         errorBorderColor = MaterialTheme.colorScheme.error
                     )
                 )
@@ -140,7 +142,7 @@ fun MedicineDosageCard(
                             .menuAnchor(),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Color(0xFF1193D4),
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                            unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                         ),
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = dosageUnitExpanded)
@@ -180,10 +182,7 @@ fun MedicineDosageCard(
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = if (isSelected) Color(0xFF1193D4).copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSelected) Color(0xFF1193D4) else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                            ),
+                            border = if (isSelected) BorderStroke(1.dp, Color(0xFF1193D4)) else dosezyStrongBorder(width = 1.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)

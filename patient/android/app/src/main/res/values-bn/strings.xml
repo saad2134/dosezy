@@ -395,7 +395,7 @@
     <string name="backup_header_sub">আপনার ওষুধের সময়সূচী ও ইতিহাস সুরক্ষিত রাখুন।</string>
     <string name="backup_storage_note">ব্যাকআপ ফাইলগুলো .zip ফরম্যাটে সংরক্ষিত হয় এবং নিরাপদে স্থানান্তরযোগ্য।</string>
     <string name="backup_offline_badge" formatted="false">১০০% অফলাইন এবং ব্যক্তিগত</string>
-    <string name="backup_cloud_title">ডোজইজি ক্লাউড সার্ভার</string>
+    <string name="backup_cloud_title">ডোজইজি ক্লাউড</string>
     <string name="backup_cloud_sub">পরিচালিত কেয়ারগিভার ও সিঙ্ক প্ল্যাটফর্ম</string>
     <string name="backup_cloud_desc">পরিবারের সাথে রিয়েল-টাইম শেয়ারিং, কেয়ারগিভার রিমোট মনিটরিং এবং স্বয়ংক্রিয় মাল্টি-ডিভাইস সিঙ্ক করার জন্য ঐচ্ছিক ক্লাউড প্ল্যাটফর্ম।</string>
     <string name="backup_export_title">সম্পূর্ণ ব্যাকআপ তৈরি করুন (.zip)</string>
@@ -405,9 +405,9 @@
     <string name="backup_import_desc">পূর্বে ব্যাকআপ নেওয়া (.zip) ফাইল থেকে ডেটা পুনরুদ্ধার করুন।</string>
     <string name="backup_import_btn">ব্যাকআপ ফাইল নির্বাচন করুন</string>
     <string name="backup_privacy_title">গোপনীয়তা ও কাঠামো</string>
-    <string name="backup_privacy_point1">• 🔒 লোকাল স্টোরেজ: আপনার ডেটা শুধুমাত্র আপনার ডিভাইসেই থাকে।</string>
-    <string name="backup_privacy_point2">• 📦 ব্যাকআপ প্যাকেজ: এতে SQLite ডেটাবেস, ওষুধের ছবি এবং পছন্দসমূহ অন্তর্ভুক্ত রয়েছে।</string>
-    <string name="backup_privacy_point3">• 🛡️ নিরাপদ পুনরুদ্ধার: ডেটা প্রতিস্থাপন করার আগে ফাইল যাচাই করা হয়।</string>
+    <string name="backup_privacy_point1">লোকাল স্টোরেজ: আপনার ডেটা শুধুমাত্র আপনার ডিভাইসেই থাকে।</string>
+    <string name="backup_privacy_point2">ব্যাকআপ প্যাকেজ: এতে SQLite ডেটাবেস, ওষুধের ছবি এবং পছন্দসমূহ অন্তর্ভুক্ত রয়েছে।</string>
+    <string name="backup_privacy_point3">নিরাপদ পুনরুদ্ধার: ডেটা প্রতিস্থাপন করার আগে ফাইল যাচাই করা হয়।</string>
     <string name="backup_restore_confirm_title">ডেটা পুনরুদ্ধার করবেন?</string>
     <string name="backup_restore_confirm_msg">এটি বর্তমান ডেটা মুছে ফেলে ব্যাকআপের ডেটা দিয়ে প্রতিস্থাপন করবে। এটি বাতিল করা যাবে না।
 
@@ -446,7 +446,7 @@
     <string name="backup_section_manual">ম্যানুয়াল</string>
     <string name="backup_tab_automatic">স্বয়ংক্রিয়</string>
     <string name="backup_tab_manual">ম্যানুয়াল</string>
-    <string name="backup_self_hosted_title">স্ব-হোস্ট করা ব্যাকএন্ড সার্ভার</string>
+    <string name="backup_self_hosted_title">স্ব-হোস্টেড কেয়ারগিভার</string>
     <string name="backup_self_hosted_sub" formatted="false">১০০% ওপেন সোর্স এবং ব্যক্তিগত</string>
     <string name="backup_self_hosted_desc">সম্পূর্ণ ডেটা সার্বভৌমত্ব, পারিবারিক কেয়ারগিভার ড্যাশবোর্ড এবং ব্যক্তিগত নিয়ন্ত্রণের জন্য আপনার নিজস্ব ডোজইজি সার্ভারের সাথে সরাসরি সংযোগ করুন।</string>
     <string name="backup_status_inspecting">ব্যাকআপ প্যাকেজ পরীক্ষা করা হচ্ছে...</string>
@@ -896,8 +896,8 @@
     <string name="pref_slide_actions_desc">অ্যালার্মে ট্যাপের বদলে স্লাইড করে ওষুধ গ্রহণ বা স্নুজ করুন।</string>
     <string name="pref_timeline_mode_title">টাইমলাইন ভিউ</string>
     <string name="pref_timeline_mode_desc">আজকের সময়সূচি একটি বিস্তারিত উল্লম্ব টাইমলাইনে প্রদর্শন করুন।</string>
-    <string name="pref_calendar_thicker_highlight_title">পূর্ণ ফ্রেম বিশিষ্ট দিন</string>
-    <string name="pref_calendar_thicker_highlight_desc">ক্যালেন্ডারে প্রতিটি নির্ধারিত দিন সম্পূর্ণ রঙিন ফ্রেমে চিহ্নিত করুন।</string>
+    <string name="pref_calendar_thicker_highlight_title">স্পষ্ট বর্ডার</string>
+    <string name="pref_calendar_thicker_highlight_desc">সহজে দেখার জন্য কার্ড, ফিল্ড, বোতাম এবং ক্যালেন্ডারের দিনের চারপাশে স্পষ্ট একরূপ বর্ডার দেখান।</string>
     <string name="alarm_slide_to_take">গ্রহণ করতে স্লাইড করুন</string>
     <string name="alarm_slide_to_take_all">সবগুলো গ্রহণ করতে স্লাইড করুন (%1$d)</string>
     <string name="alarm_slide_to_snooze">স্নুজ করতে স্লাইড করুন (%1$d মি)</string>
@@ -1065,4 +1065,6 @@
     <string name="cd_medicine_image">ওষুধের ছবি</string>
     <string name="cd_success">সফল</string>
     <string name="cd_error">ত্রুটি</string>
+    <string name="backup_no_connected_instances">এখনো কোনো সংযুক্ত ইনস্ট্যান্স নেই</string>
+    <string name="backup_connect_instance_btn">একটি ইনস্ট্যান্স সংযুক্ত করুন</string>
 </resources>

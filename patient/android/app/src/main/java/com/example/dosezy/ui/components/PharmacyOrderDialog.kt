@@ -42,7 +42,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -513,6 +516,11 @@ fun PharmacyOrderDialog(
                                 imeAction = ImeAction.Done
                             ),
                             shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = if (isCustomDays && !isCustomDaysValid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isCustomDays && !isCustomDaysValid),
+                                errorBorderColor = MaterialTheme.colorScheme.error
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 56.dp),
@@ -648,7 +656,7 @@ fun PharmacyOrderDialog(
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        border = dosezyStrongBorder(),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -889,7 +897,7 @@ fun PharmacyOrderDialog(
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    border = dosezyStrongBorder(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Box(

@@ -32,6 +32,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
 import com.example.dosezy.data.model.PillShape
+import com.example.dosezy.ui.theme.LocalStrongBorders
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -282,7 +284,11 @@ fun ProfilePicturePicker(
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+                border = dosezyStrongBorder(
+                    width = 2.dp,
+                    alpha = 0.65f,
+                    defaultBorder = BorderStroke(2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                ),
                 modifier = Modifier.size(128.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -608,7 +614,11 @@ fun MedicinePhotoVisualPicker(
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                border = dosezyStrongBorder(
+                    width = 2.dp,
+                    alpha = 0.65f,
+                    defaultBorder = BorderStroke(2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                ),
                 modifier = Modifier
                     .size(128.dp)
                     .clickable {
@@ -683,7 +693,7 @@ fun MedicinePhotoVisualPicker(
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+            border = dosezyStrongBorder(width = 1.dp),
             modifier = Modifier.clip(RoundedCornerShape(12.dp))
         ) {
             Row(

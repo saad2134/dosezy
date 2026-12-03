@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.utils.DosageFormatUtils
 
 /**
@@ -40,12 +41,11 @@ fun MedicationNoteChip(
     // Guard: High-contrast amber palette satisfying WCAG 2.2 AA contrast standards (#F10)
     val containerBg = if (isDark) Color(0xFF381A05) else Color(0xFFFEF3C7)
     val contentColor = if (isDark) Color(0xFFFDBA74) else Color(0xFF92400E)
-    val borderColor = if (isDark) Color(0xFFF59E0B).copy(alpha = 0.35f) else Color(0xFFF59E0B).copy(alpha = 0.5f)
 
     Surface(
         color = containerBg,
         shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, borderColor),
+        border = dosezyStrongBorder(color = Color(0xFFF59E0B), width = 1.dp),
         modifier = modifier
     ) {
         Text(

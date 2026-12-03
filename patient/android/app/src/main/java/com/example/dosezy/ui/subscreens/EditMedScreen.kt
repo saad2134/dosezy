@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -76,6 +77,7 @@ import com.example.dosezy.ui.components.MedicineTimingsAndDosagesCard
 import com.example.dosezy.ui.components.TopBar
 import com.example.dosezy.ui.components.popBackStackSafe
 import com.example.dosezy.ui.components.validateMedicineForm
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.ui.viewmodels.MedicineViewModel
 import com.example.dosezy.ui.viewmodels.UserViewModel
 import kotlinx.coroutines.launch
@@ -322,9 +324,9 @@ fun EditMedScreen(
                         .fillMaxWidth()
                         // Guard: Use union of navigationBars and ime so the bar sits flush on keyboard without stacking navBar height
                         .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+                    shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 8.dp,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                    shadowElevation = 8.dp
                 ) {
                     Row(
                         modifier = Modifier
@@ -335,19 +337,21 @@ fun EditMedScreen(
                     ) {
                         // Guard: Dedicated Delete button in bottom navigation bar like (Del) (Back) (Next) (#145 follow-up)
                         if (medicineToEdit != null) {
-                            IconButton(
+                            Surface(
                                 onClick = { showDeleteDialog = true },
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .clip(RoundedCornerShape(16.dp)) // Squircle per Rule 12
-                                    .background(Color(0xFFFEE2E2)),
+                                modifier = Modifier.size(52.dp),
+                                shape = RoundedCornerShape(16.dp), // Squircle per Rule 12
+                                color = Color(0xFFDC2626).copy(alpha = 0.12f),
+                                border = dosezyStrongBorder(color = Color(0xFFDC2626))
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = stringResource(R.string.form_delete_medicine),
-                                    tint = Color(0xFFDC2626),
-                                    modifier = Modifier.size(24.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = stringResource(R.string.form_delete_medicine),
+                                        tint = Color(0xFFDC2626),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -361,7 +365,11 @@ fun EditMedScreen(
                                     .weight(1f)
                                     .height(52.dp),
                                 shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                                border = dosezyStrongBorder(),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                )
                             ) {
                                 Text(
                                     stringResource(R.string.btn_back),
@@ -882,7 +890,7 @@ fun EditMedScreen(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                        border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
@@ -917,7 +925,7 @@ fun EditMedScreen(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = Color(0xFFDC2626).copy(alpha = 0.08f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDC2626).copy(alpha = 0.3f)),
+                        border = dosezyStrongBorder(color = Color(0xFFDC2626)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {

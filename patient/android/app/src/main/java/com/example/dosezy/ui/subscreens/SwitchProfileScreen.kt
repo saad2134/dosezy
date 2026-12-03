@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -203,11 +204,12 @@ private fun ProfileListItem(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
         color = if (isCurrentUser) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = if (isCurrentUser) 2.dp else 0.dp
+        shadowElevation = if (isCurrentUser) 2.dp else 0.dp,
+        border = if (isCurrentUser) dosezyStrongBorder(color = MaterialTheme.colorScheme.primary) else dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier

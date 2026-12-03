@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.AlarmSound
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.data.model.User
 import com.example.dosezy.ui.components.PreferenceItem
 
@@ -146,6 +147,7 @@ fun LazyListScope.notificationAlarmPreferencesSection(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 2.dp,
+                        border = dosezyStrongBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -196,6 +198,7 @@ fun LazyListScope.notificationAlarmPreferencesSection(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 2.dp,
+                        border = dosezyStrongBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -273,6 +276,7 @@ fun LazyListScope.notificationAlarmPreferencesSection(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 2.dp,
+                        border = dosezyStrongBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -323,6 +327,7 @@ fun LazyListScope.notificationAlarmPreferencesSection(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 2.dp,
+                        border = dosezyStrongBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)

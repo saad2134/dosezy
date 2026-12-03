@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,12 +61,14 @@ import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.getLocalizedDosageDisplay
 import com.example.dosezy.ui.screens.MedicineImage
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.utils.DosageFormatUtils
 import com.example.dosezy.utils.TimeCalculationUtils
 import com.example.dosezy.utils.TimeFormatUtils
 import java.time.LocalDateTime
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun ScheduleActionDialog(
@@ -133,12 +137,27 @@ fun ScheduleActionDialog(
                 )
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = medicine?.medicationName ?: stringResource(R.string.form_med_name),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    // Guard: Place medicine note to the left of the medication name with FlowRow wrapping (#UI-CONSISTENCY)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (!medicine?.notes.isNullOrBlank()) {
+                            MedicationNoteChip(
+                                note = medicine?.notes,
+                                maxLines = 3,
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
+                        }
+                        Text(
+                            text = medicine?.medicationName ?: stringResource(R.string.form_med_name),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "$formattedDate • $formattedTime",
                         style = MaterialTheme.typography.bodySmall,
@@ -251,6 +270,7 @@ fun ScheduleActionDialog(
                             Button(
                                 onClick = onTakeDose,
                                 shape = RoundedCornerShape(12.dp),
+                                border = dosezyStrongBorder(color = MaterialTheme.colorScheme.onSurface),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -268,16 +288,6 @@ fun ScheduleActionDialog(
                                 Text(
                                     text = stringResource(R.string.schedule_action_take_dose),
                                     fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            // Guard: Doctor's note squircle frame below the Take button (#157)
-                            if (!medicine?.notes.isNullOrBlank()) {
-                                MedicationNoteChip(
-                                    note = medicine?.notes,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    maxLines = 2,
-                                    textAlign = TextAlign.Center
                                 )
                             }
 

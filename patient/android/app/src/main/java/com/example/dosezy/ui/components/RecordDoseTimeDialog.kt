@@ -43,6 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
@@ -171,14 +173,11 @@ fun RecordDoseTimeDialog(
                     } else {
                         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
                     },
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        if (selectedMode == DoseTimeSelectionMode.CUSTOM_TIME) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        }
-                    ),
+                    border = if (selectedMode == DoseTimeSelectionMode.CUSTOM_TIME) {
+                        androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                    } else {
+                        dosezyStrongBorder(width = 1.dp)
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { selectedMode = DoseTimeSelectionMode.CUSTOM_TIME }
@@ -243,7 +242,11 @@ fun RecordDoseTimeDialog(
                         shape = RoundedCornerShape(12.dp),
                         minLines = 2,
                         maxLines = 3,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
+                        )
                     )
                 }
             }
@@ -311,14 +314,11 @@ private fun DoseTimeOptionCard(
         } else {
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
         },
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (isSelected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            }
-        ),
+        border = if (isSelected) {
+            androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            dosezyStrongBorder(width = 1.dp)
+        },
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }

@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -64,7 +65,6 @@ fun ImportSourceDialog(
     val subCardBg = if (isDark) Color(0xFF15181E) else Color(0xFFF8FAFC)
     val textPrimary = MaterialTheme.colorScheme.onSurface
     val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
-    val borderStroke = if (isDark) Color(0xFF2D3748) else Color(0xFFE5E7EB)
 
     var selectedTabIndex by remember { mutableStateOf(1) } // Default to Local File tab
 
@@ -160,7 +160,7 @@ fun ImportSourceDialog(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = subCardBg),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, borderStroke)
+                        border = dosezyStrongBorder()
                     ) {
                         Column(
                             modifier = Modifier.padding(18.dp),
@@ -195,21 +195,20 @@ fun ImportSourceDialog(
                                     modifier = Modifier.semantics { heading() }
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(Color(0xFF8B5CF6).copy(alpha = 0.15f))
-                                        .border(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                    border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp)
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.backup_coming_soon),
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = if (isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED),
+                                        text = stringResource(R.string.coming_soon),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        fontSize = 11.sp,
                                         maxLines = 1,
-                                        softWrap = false,
-                                        lineHeight = 10.sp
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -229,7 +228,7 @@ fun ImportSourceDialog(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = subCardBg),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, borderStroke)
+                        border = dosezyStrongBorder()
                     ) {
                         Column(
                             modifier = Modifier.padding(18.dp)
@@ -302,7 +301,12 @@ fun ImportSourceDialog(
                 OutlinedButton(
                     onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    border = dosezyStrongBorder(),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 ) {
                     Text(stringResource(R.string.close))
                 }

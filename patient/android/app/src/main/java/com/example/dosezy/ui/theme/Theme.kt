@@ -1,22 +1,76 @@
 package com.example.dosezy.ui.theme
 
 import android.app.Activity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+
+// Guard: Accessibility flag driving uniform high-contrast outlines across cards, buttons, search bars, and fields
+val LocalStrongBorders = compositionLocalOf { false }
+
+/**
+ * Returns a uniform accessible [BorderStroke] when Strong Borders is enabled,
+ * or [defaultBorder] (null by default) when disabled.
+ */
+@Composable
+fun dosezyStrongBorder(
+    color: Color = MaterialTheme.colorScheme.outline,
+    width: Dp = 1.5.dp,
+    alpha: Float = 0.6f,
+    defaultBorder: BorderStroke? = null
+): BorderStroke? {
+    return if (LocalStrongBorders.current) {
+        BorderStroke(width, color.copy(alpha = alpha))
+    } else {
+        defaultBorder
+    }
+}
+
+/**
+ * Returns unfocused border color for form and dropdown fields:
+ * subtle 0.2f outline matching the medicine icon frame by default, or high-contrast 0.65f when Strong Borders is ON.
+ */
+@Composable
+fun dosezyFieldUnfocusedBorderColor(isError: Boolean = false): Color {
+    if (isError) return MaterialTheme.colorScheme.error
+    return if (LocalStrongBorders.current) {
+        MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+    } else {
+        MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+    }
+}
+
+/**
+ * Returns unfocused border color for search bars:
+ * borderless (Transparent) by default, or uniform 0.6f outline when Strong Borders is ON.
+ */
+@Composable
+fun dosezySearchBorderColor(): Color {
+    return if (LocalStrongBorders.current) {
+        MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+    } else {
+        Color.Transparent
+    }
+}
 
 @Composable
 fun DosezyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    strongBorders: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
@@ -53,7 +107,10 @@ fun DosezyTheme(
         }
     }
 
-    CompositionLocalProvider(LocalDensity provides customDensity) {
+    CompositionLocalProvider(
+        LocalDensity provides customDensity,
+        LocalStrongBorders provides strongBorders
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

@@ -53,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -141,7 +142,7 @@ fun AnalyticsScreen(
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                    border = dosezyStrongBorder(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -306,7 +307,8 @@ fun UnifiedAdherenceCard(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Column(
             modifier = Modifier
@@ -385,7 +387,8 @@ fun UnifiedAdherenceCard(
                                         .clip(RoundedCornerShape(14.dp))
                                         .clickable { onSelectRange(rData.range) },
                                     shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                                    border = dosezyStrongBorder(width = 1.dp)
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(10.dp),
@@ -499,7 +502,8 @@ fun UnifiedAdherenceCard(
             // Subtitle: Using Dosezy since...
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp)
             ) {
                 Text(
                     text = sinceText,
@@ -528,7 +532,8 @@ fun StatCard(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -591,7 +596,8 @@ fun WeeklyTrendCard(past7Days: List<DayStat>) {
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -699,7 +705,7 @@ fun InsightCard(adherenceRate: Int, totalEntries: Int, decidedCount: Int = total
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         color = insightColor.copy(alpha = 0.1f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, insightColor.copy(alpha = 0.25f))
+        border = dosezyStrongBorder(color = insightColor)
     ) {
         Row(
             modifier = Modifier.padding(16.dp),

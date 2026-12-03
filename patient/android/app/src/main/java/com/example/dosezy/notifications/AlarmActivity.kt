@@ -403,7 +403,10 @@ class AlarmActivity : ComponentActivity() {
                 LocalContext provides localizedContext,
                 LocalConfiguration provides localizedConfig
             ) {
-                DosezyTheme(darkTheme = isDark) {
+                DosezyTheme(
+                    darkTheme = isDark,
+                    strongBorders = user?.thickerCalendarDayHighlight == true
+                ) {
                     AlarmScreenContent(
                         initialMedicineName = currentMedName,
                         initialScheduledTime = currentSchedTime,

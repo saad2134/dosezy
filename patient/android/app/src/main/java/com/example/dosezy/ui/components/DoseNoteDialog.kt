@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -131,7 +132,7 @@ fun DoseNoteDialog(
                     maxLines = 5,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                     )
                 )
 

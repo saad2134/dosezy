@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.PillShape
 import com.example.dosezy.ui.components.MedicinePhotoVisualPicker
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 /**
  * Card 1: Medicine Visual & Identification Card
@@ -56,7 +58,7 @@ fun MedicineIdentificationCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+        border = dosezyStrongBorder()
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -114,7 +116,7 @@ fun MedicineIdentificationCard(
                 } else null,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = if (isNameError) MaterialTheme.colorScheme.error else Color(0xFF1193D4),
-                    unfocusedBorderColor = if (isNameError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isNameError),
                     errorBorderColor = MaterialTheme.colorScheme.error,
                     focusedLabelColor = Color(0xFF1193D4),
                     unfocusedLabelColor = Color(0xFF6B7280),

@@ -47,7 +47,10 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -285,7 +288,7 @@ fun PharmacyOrderScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp), // Squircle per Rule 12
                     colors = CardDefaults.cardColors(containerColor = bannerBg),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1193D4).copy(alpha = 0.2f))
+                    border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary)
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
@@ -556,6 +559,11 @@ fun PharmacyOrderScreen(
                                 imeAction = ImeAction.Done
                             ),
                             shape = RoundedCornerShape(12.dp), // Squircle per Rule 12
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = if (isCustomDays && !isCustomDaysValid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isCustomDays && !isCustomDaysValid),
+                                errorBorderColor = MaterialTheme.colorScheme.error
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 56.dp),
@@ -690,7 +698,7 @@ fun PharmacyOrderScreen(
                     Surface(
                         shape = RoundedCornerShape(14.dp), // Squircle per Rule 12
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        border = dosezyStrongBorder(),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -930,7 +938,7 @@ fun PharmacyOrderScreen(
                 Surface(
                     shape = RoundedCornerShape(14.dp), // Squircle per Rule 12
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    border = dosezyStrongBorder(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Box(modifier = Modifier.padding(14.dp)) {

@@ -70,6 +70,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import com.example.dosezy.ui.theme.LocalStrongBorders
+import com.example.dosezy.ui.theme.dosezySearchBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -168,7 +172,11 @@ fun FaqScreen(navController: NavController) {
                     onValueChange = { searchQuery = it },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 8.dp),
+                        .padding(bottom = 8.dp)
+                        .shadow(
+                            elevation = if (LocalStrongBorders.current) 0.dp else 2.dp,
+                            shape = RoundedCornerShape(12.dp)
+                        ),
                     placeholder = {
                         Text(
                             text = stringResource(R.string.faq_search_hint),
@@ -200,7 +208,7 @@ fun FaqScreen(navController: NavController) {
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                        unfocusedBorderColor = dosezySearchBorderColor(),
                         focusedContainerColor = MaterialTheme.colorScheme.surface,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface
                     )
@@ -221,7 +229,8 @@ fun FaqScreen(navController: NavController) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                            border = if (!isSelected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)) else null,
+                            shadowElevation = if (isSelected || LocalStrongBorders.current) 0.dp else 1.dp,
+                            border = if (!isSelected) dosezyStrongBorder(width = 1.dp) else null,
                             modifier = Modifier.clickable {
                                 selectedCategory = category
                             }
@@ -421,7 +430,8 @@ fun FaqAccordionCard(
             .clickable { onToggle() },
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 1.dp
+        shadowElevation = 1.dp,
+        border = dosezyStrongBorder()
     ) {
         Column(
             modifier = Modifier

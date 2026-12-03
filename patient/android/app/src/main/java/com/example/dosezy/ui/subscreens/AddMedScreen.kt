@@ -53,6 +53,7 @@ import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.PillShape
 import com.example.dosezy.data.model.ReminderType
 import com.example.dosezy.data.model.normalizeArabicDigits
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.ui.components.GridTimePickerDialog
 import com.example.dosezy.ui.components.MedicineCourseDurationCard
 import com.example.dosezy.ui.components.MedicineDosageCard
@@ -269,9 +270,9 @@ fun AddMedScreen(
                     .fillMaxWidth()
                     // Guard: Use union of navigationBars and ime so the bar sits flush on keyboard without stacking navBar height
                     .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 8.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                shadowElevation = 8.dp
             ) {
                 Row(
                     modifier = Modifier
@@ -290,7 +291,11 @@ fun AddMedScreen(
                                 .weight(1f)
                                 .height(52.dp),
                             shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                            border = dosezyStrongBorder(),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
                         ) {
                             Text(
                                 stringResource(R.string.btn_back),

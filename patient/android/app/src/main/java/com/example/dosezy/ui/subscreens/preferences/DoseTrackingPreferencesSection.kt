@@ -36,6 +36,7 @@ import com.example.dosezy.R
 import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.data.model.User
 import com.example.dosezy.ui.components.PreferenceItem
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 fun LazyListScope.doseTrackingPreferencesSection(
     currentUser: User?,
@@ -128,6 +129,7 @@ fun LazyListScope.doseTrackingPreferencesSection(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 2.dp,
+                        border = dosezyStrongBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -178,6 +180,7 @@ fun LazyListScope.doseTrackingPreferencesSection(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 2.dp,
+                        border = dosezyStrongBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -228,6 +231,7 @@ fun LazyListScope.doseTrackingPreferencesSection(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 2.dp,
+                        border = dosezyStrongBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -278,6 +282,7 @@ fun LazyListScope.doseTrackingPreferencesSection(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 2.dp,
+                        border = dosezyStrongBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -374,6 +379,7 @@ fun LazyListScope.doseTrackingPreferencesSection(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 2.dp,
+                        border = dosezyStrongBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)

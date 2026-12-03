@@ -411,7 +411,7 @@
     <string name="backup_header_sub">अपनी दवाओं की सूची, समय सारणी और खुराक के इतिहास को सुरक्षित रखें।</string>
     <string name="backup_storage_note">बैकअप फाइलें .zip प्रारूप में संपीड़ित होती हैं और सुरक्षित रूप से स्थानांतरित की जा सकती हैं।</string>
     <string name="backup_offline_badge" formatted="false">100% ऑफ़लाइन और निजी</string>
-    <string name="backup_cloud_title">डोज़ेज़ी क्लाउड सर्वर</string>
+    <string name="backup_cloud_title">डोज़ेज़ी क्लाउड</string>
     <string name="backup_cloud_sub">प्रबंधित देखभालकर्ता और सिंक प्लेटफॉर्म</string>
     <string name="backup_cloud_desc">परिवार के साथ रीयल-टाइम साझाकरण, देखभालकर्ता रिमोट मॉनिटरिंग और पूर्ण गोपनीयता के साथ स्वचालित मल्टी-डिवाइस सिंक के लिए वैकल्पिक क्लाउड प्लेटफॉर्म।</string>
     <string name="backup_export_title">पूर्ण बैकअप निर्यात करें (.zip)</string>
@@ -421,9 +421,9 @@
     <string name="backup_import_desc">पहले से निर्यात की गई (.zip) बैकअप फ़ाइल से अपना डेटा पुनर्स्थापित करें।</string>
     <string name="backup_import_btn">बैकअप फ़ाइल चुनें</string>
     <string name="backup_privacy_title">गोपनीयता और डेटा संरचना</string>
-    <string name="backup_privacy_point1">• 🔒 स्थानीय भंडारण: आपका डेटा केवल आपके डिवाइस पर सुरक्षित रहता है।</string>
-    <string name="backup_privacy_point2">• 📦 बैकअप पैकेज: इसमें SQLite डेटाबेस, दवाओं की तस्वीरें और प्राथमिकताएं शामिल हैं।</string>
-    <string name="backup_privacy_point3">• 🛡️ सुरक्षित बहाली: डेटा बदलने से पहले फ़ाइल की अखंडता की जांच की जाती है।</string>
+    <string name="backup_privacy_point1">स्थानीय भंडारण: आपका डेटा केवल आपके डिवाइस पर सुरक्षित रहता है।</string>
+    <string name="backup_privacy_point2">बैकअप पैकेज: इसमें SQLite डेटाबेस, दवाओं की तस्वीरें और प्राथमिकताएं शामिल हैं।</string>
+    <string name="backup_privacy_point3">सुरक्षित बहाली: डेटा बदलने से पहले फ़ाइल की अखंडता की जांच की जाती है।</string>
     <string name="backup_restore_confirm_title">डेटा पुनर्स्थापित करें?</string>
     <string name="backup_restore_confirm_msg">यह वर्तमान डेटा को बैकअप फ़ाइल के डेटा से बदल देगा। इसे पूर्ववत नहीं किया जा सकता।
 
@@ -462,7 +462,7 @@
     <string name="backup_section_manual">मैन्युअल</string>
     <string name="backup_tab_automatic">स्वचालित</string>
     <string name="backup_tab_manual">मैन्युअल</string>
-    <string name="backup_self_hosted_title">सेल्फ-होस्टेड बैकएंड सर्वर</string>
+    <string name="backup_self_hosted_title">सेल्फ-होस्टेड केयरगिवर</string>
     <string name="backup_self_hosted_sub" formatted="false">100% ओपन सोर्स और निजी</string>
     <string name="backup_self_hosted_desc">संपूर्ण डेटा संप्रभुता, परिवार देखभालकर्ता डैशबोर्ड और निजी नियंत्रण के लिए अपने स्वयं के डोज़ेज़ी सर्वर से सीधे जुड़ें।</string>
     <string name="backup_status_inspecting">बैकअप पैकेज की जांच की जा रही है...</string>
@@ -913,8 +913,8 @@
     <string name="pref_slide_actions_desc">दवा लेने या स्नूज़ करने के लिए टैप करने के बजाय स्लाइड करें।</string>
     <string name="pref_timeline_mode_title">टाइमलाइन दृश्य</string>
     <string name="pref_timeline_mode_desc">आज का शेड्यूल एक स्पष्ट लंबवत टाइमलाइन में देखें।</string>
-    <string name="pref_calendar_thicker_highlight_title">पूर्ण फ्रेम दिवस हाइलाइट</string>
-    <string name="pref_calendar_thicker_highlight_desc">कैलेंडर में प्रत्येक निर्धारित दिन को पूरे रंगीन फ्रेम से रेखांकित करें।</string>
+    <string name="pref_calendar_thicker_highlight_title">स्पष्ट बॉर्डर</string>
+    <string name="pref_calendar_thicker_highlight_desc">बेहतर दृश्यता के लिए कार्ड, फ़ील्ड, बटन और कैलेंडर के दिनों के चारों ओर स्पष्ट एकसमान बॉर्डर दिखाएं।</string>
     <string name="alarm_slide_to_take">लेने के लिए स्लाइड करें</string>
     <string name="alarm_slide_to_take_all">सभी लेने के लिए स्लाइड करें (%1$d)</string>
     <string name="alarm_slide_to_snooze">स्नूज़ के लिए स्लाइड करें (%1$d मि)</string>
@@ -1082,4 +1082,6 @@
     <string name="cd_medicine_image">दवा की छवि</string>
     <string name="cd_success">सफल</string>
     <string name="cd_error">त्रुटि</string>
+    <string name="backup_no_connected_instances">अभी कोई कनेक्टेड इंस्टेंस नहीं है</string>
+    <string name="backup_connect_instance_btn">इंस्टेंस कनेक्ट करें</string>
 </resources>

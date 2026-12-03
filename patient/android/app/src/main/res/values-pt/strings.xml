@@ -394,7 +394,7 @@
     <string name="backup_header_sub">Proteja seus medicamentos, horários e histórico de adesão.</string>
     <string name="backup_storage_note">Os arquivos de backup são pacotes .zip comprimidos e fáceis de transferir.</string>
     <string name="backup_offline_badge" formatted="false">100% Offline e Privado</string>
-    <string name="backup_cloud_title">Servidor em Nuvem Dosezy</string>
+    <string name="backup_cloud_title">Dosezy Cloud</string>
     <string name="backup_cloud_sub">Plataforma gerenciada para cuidadores e sincronização</string>
     <string name="backup_cloud_desc">Plataforma em nuvem opcional para compartilhamento familiar em tempo real, monitoramento remoto por cuidadores e sincronização multidispositivo segura.</string>
     <string name="backup_export_title">Exportar backup completo (.zip)</string>
@@ -404,9 +404,9 @@
     <string name="backup_import_desc">Restaure seus dados a partir de um arquivo de backup (.zip) exportado anteriormente.</string>
     <string name="backup_import_btn">Selecionar Arquivo de Backup</string>
     <string name="backup_privacy_title">Privacidade e Estrutura</string>
-    <string name="backup_privacy_point1">• 🔒 Armazenamento Local: Seus dados permanecem apenas no seu dispositivo.</string>
-    <string name="backup_privacy_point2">• 📦 Pacote de Exportação: Inclui banco de dados SQLite, fotos e preferências.</string>
-    <string name="backup_privacy_point3">• 🛡️ Restauração Segura: Validação rigorosa de integridade antes de substituir dados.</string>
+    <string name="backup_privacy_point1">Armazenamento Local: Seus dados permanecem apenas no seu dispositivo.</string>
+    <string name="backup_privacy_point2">Pacote de Exportação: Inclui banco de dados SQLite, fotos e preferências.</string>
+    <string name="backup_privacy_point3">Restauração Segura: Validação rigorosa de integridade antes de substituir dados.</string>
     <string name="backup_restore_confirm_title">Restaurar dados?</string>
     <string name="backup_restore_confirm_msg">Isso substituirá o banco de dados atual pelos dados do backup. Esta ação não pode ser desfeita.
 
@@ -445,7 +445,7 @@ Deseja continuar?</string>
     <string name="backup_section_manual">MANUAL</string>
     <string name="backup_tab_automatic">Automático</string>
     <string name="backup_tab_manual">Manual</string>
-    <string name="backup_self_hosted_title">Servidor backend auto-hospedado</string>
+    <string name="backup_self_hosted_title">Cuidador auto-hospedado</string>
     <string name="backup_self_hosted_sub" formatted="false">100% Código aberto e privado</string>
     <string name="backup_self_hosted_desc">Conecte-se diretamente à sua própria instância do servidor Dosezy para total soberania de dados, painel para cuidadores e controle de infraestrutura privada.</string>
     <string name="backup_status_inspecting">Inspecionando pacote de backup...</string>
@@ -896,8 +896,8 @@ Deseja continuar?</string>
     <string name="pref_slide_actions_desc">Deslize em vez de tocar para tomar ou adiar alarmes.</string>
     <string name="pref_timeline_mode_title">Modo linha do tempo</string>
     <string name="pref_timeline_mode_desc">Exibir a programação de hoje em uma linha do tempo vertical expandida.</string>
-    <string name="pref_calendar_thicker_highlight_title">Destaque de moldura completa nos dias</string>
-    <string name="pref_calendar_thicker_highlight_desc">Contornar cada dia agendado no calendário com uma moldura colorida completa.</string>
+    <string name="pref_calendar_thicker_highlight_title">Bordas fortes</string>
+    <string name="pref_calendar_thicker_highlight_desc">Exibe bordas nítidas e uniformes ao redor de cartões, campos, botões e dias do calendário para melhor visibilidade.</string>
     <string name="alarm_slide_to_take">Deslize para tomar</string>
     <string name="alarm_slide_to_take_all">Deslize para tomar todos (%1$d)</string>
     <string name="alarm_slide_to_snooze">Deslize para adiar (%1$d min)</string>
@@ -1065,4 +1065,6 @@ Deseja continuar?</string>
     <string name="cd_medicine_image">Imagem do medicamento</string>
     <string name="cd_success">Sucesso</string>
     <string name="cd_error">Erro</string>
+    <string name="backup_no_connected_instances">Nenhuma instância conectada ainda</string>
+    <string name="backup_connect_instance_btn">Conectar uma instância</string>
 </resources>

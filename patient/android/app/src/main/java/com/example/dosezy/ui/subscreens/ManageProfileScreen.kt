@@ -48,6 +48,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -250,7 +252,7 @@ fun ManageProfileScreen(navController: NavController) {
                             shape = RoundedCornerShape(16.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = if (fullNameError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = if (fullNameError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                                unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = fullNameError),
                                 errorBorderColor = MaterialTheme.colorScheme.error
                             ),
                             isError = fullNameError,
@@ -288,7 +290,7 @@ fun ManageProfileScreen(navController: NavController) {
                             shape = RoundedCornerShape(16.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = if (ageError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = if (ageError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                                unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = ageError),
                                 errorBorderColor = MaterialTheme.colorScheme.error
                             ),
                             isError = ageError,
@@ -347,7 +349,7 @@ fun ManageProfileScreen(navController: NavController) {
                             shape = RoundedCornerShape(16.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                                unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                             )
                         )
                     }
@@ -365,7 +367,7 @@ fun ManageProfileScreen(navController: NavController) {
                             shape = RoundedCornerShape(16.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                                unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                             )
                         )
                     }
@@ -383,7 +385,7 @@ fun ManageProfileScreen(navController: NavController) {
                             shape = RoundedCornerShape(16.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                                unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                             )
                         )
                     }
@@ -492,8 +494,8 @@ fun ManageProfileScreen(navController: NavController) {
                         androidx.compose.material3.Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
+                            border = dosezyStrongBorder()
                         ) {
                             Row(
                                 modifier = Modifier
@@ -505,13 +507,13 @@ fun ManageProfileScreen(navController: NavController) {
                                 Icon(
                                     imageVector = Icons.Default.Info,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
                                     text = stringResource(R.string.profile_cannot_delete_only),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                                 )
                             }
                         }
@@ -619,7 +621,7 @@ fun GenderDropdown(
             shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isError),
                 errorBorderColor = MaterialTheme.colorScheme.error
             ),
             isError = isError

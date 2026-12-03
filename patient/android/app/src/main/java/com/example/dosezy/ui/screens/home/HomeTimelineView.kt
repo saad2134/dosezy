@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.ScheduleWithMedicine
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.data.model.User
 import com.example.dosezy.utils.TimeCalculationUtils
 
@@ -233,7 +234,7 @@ fun HomeTimelineView(
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = nodeColor.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, nodeColor.copy(alpha = 0.35f))
+                            border = dosezyStrongBorder(color = nodeColor, width = 1.dp)
                         ) {
                             Text(
                                 text = badgeText,
@@ -257,6 +258,7 @@ fun HomeTimelineView(
                                 FilledTonalButton(
                                     onClick = { onMarkAllTaken(pendingEntries) },
                                     shape = RoundedCornerShape(10.dp),
+                                    border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary),
                                     colors = ButtonDefaults.filledTonalButtonColors(
                                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer

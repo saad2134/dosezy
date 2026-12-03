@@ -91,6 +91,22 @@ class PreferencesScreenOrganizationTest {
         assertTrue(matchesQuery("collaps", "Collapsible Time Slots"))
         assertTrue(matchesQuery("slots", "Collapsible Time Slots"))
         assertTrue(matchesQuery("timeline", "Timeline View"))
+        assertTrue(matchesQuery("border", "Strong Borders"))
         org.junit.Assert.assertFalse(matchesQuery("xyz_non_existent", "Theme"))
+    }
+
+    @Test
+    fun testStrongBordersDefaultOffInUserPreferences() {
+        val defaultUser = com.example.dosezy.data.model.User(
+            userId = "u1",
+            fullName = "Test",
+            age = 30,
+            gender = com.example.dosezy.data.model.Gender.values().first(),
+            contactNumber = ""
+        )
+        org.junit.Assert.assertFalse(
+            "Strong Borders setting must be OFF by default",
+            defaultUser.thickerCalendarDayHighlight
+        )
     }
 }

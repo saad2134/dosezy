@@ -350,4 +350,52 @@ class MedicineViewModelTest {
         assertEquals(MedicineSortMode.NAME_ASC, viewModel.sortMode.value)
         assertEquals(listOf("med_b", "med_a"), viewModel.medicines.value.map { it.medicineId })
     }
+
+    @Test
+    fun setSortMode_sortsArchivedMedicinesAsWellAsActive() = runTest {
+        val archZ = archivedMedicine.copy(medicineId = "arch_z", medicationName = "Zyrtec")
+        val archA = archivedMedicine.copy(medicineId = "arch_a", medicationName = "Advil")
+        every { medicineRepository.getArchivedMedicinesByUser("user_456") } returns flowOf(listOf(archZ, archA))
+
+        val viewModel = createViewModel()
+        viewModel.setSortMode(MedicineSortMode.NAME_ASC)
+
+        assertEquals(listOf("Advil", "Zyrtec"), viewModel.archivedMedicines.value.map { it.medicationName })
+    }
+
+    @Test
+    fun medicinesSearchAndFilterThreshold_showsStrictlyAboveFourTotalMedicinesAndSupportsDiscontinued() {
+        // 4 or fewer total medicines -> hidden when search is blank
+        assertFalse(com.example.dosezy.ui.screens.shouldShowMedicinesSearch(4, 0, ""))
+        assertFalse(com.example.dosezy.ui.screens.shouldShowMedicinesSearch(1, 3, ""))
+        assertFalse(com.example.dosezy.ui.screens.shouldShowMedicinesFilter(2, 2))
+        assertFalse(com.example.dosezy.ui.screens.shouldShowMedicinesFilter(1, 3))
+
+        // Strictly more than 4 total (e.g. 1 active + 4 discontinued, or 5 active) -> visible
+        assertTrue(com.example.dosezy.ui.screens.shouldShowMedicinesSearch(1, 4, ""))
+        assertTrue(com.example.dosezy.ui.screens.shouldShowMedicinesFilter(1, 4))
+        assertTrue(com.example.dosezy.ui.screens.shouldShowMedicinesSearch(0, 5, ""))
+        assertTrue(com.example.dosezy.ui.screens.shouldShowMedicinesFilter(0, 5))
+        assertTrue(com.example.dosezy.ui.screens.shouldShowMedicinesSearch(5, 0, ""))
+        assertTrue(com.example.dosezy.ui.screens.shouldShowMedicinesFilter(5, 0))
+
+        // Active query preserves search bar even at low counts
+        assertTrue(com.example.dosezy.ui.screens.shouldShowMedicinesSearch(1, 1, "asp"))
+    }
+
+    @Test
+    fun filterMedicinesByQuery_filtersBothActiveAndDiscontinuedListsCaseInsensitively() {
+        val meds = listOf(
+            activeMedicine.copy(medicineId = "m1", medicationName = "Aspirin"),
+            activeMedicine.copy(medicineId = "m2", medicationName = "Metformin")
+        )
+        val arch = listOf(
+            archivedMedicine.copy(medicineId = "a1", medicationName = "Atorvastatin"),
+            archivedMedicine.copy(medicineId = "a2", medicationName = "Ibuprofen")
+        )
+
+        assertEquals(listOf("m1"), com.example.dosezy.ui.screens.filterMedicinesByQuery(meds, " asp ").map { it.medicineId })
+        assertEquals(listOf("a1"), com.example.dosezy.ui.screens.filterMedicinesByQuery(arch, "STATIN").map { it.medicineId })
+        assertEquals(listOf("a1", "a2"), com.example.dosezy.ui.screens.filterMedicinesByQuery(arch, "   ").map { it.medicineId })
+    }
 }

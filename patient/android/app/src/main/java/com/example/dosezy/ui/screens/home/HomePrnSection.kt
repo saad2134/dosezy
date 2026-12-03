@@ -40,6 +40,7 @@ import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.getLocalizedDosageDisplay
 import com.example.dosezy.ui.components.MedicationNoteChip
 import com.example.dosezy.ui.screens.MedicineImage
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 fun LazyListScope.homePrnSection(
     prnMedicines: List<Medicine>,
@@ -57,7 +58,7 @@ fun LazyListScope.homePrnSection(
                 .clickable(onClick = onToggleExpand),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+            border = dosezyStrongBorder()
         ) {
             Row(
                 modifier = Modifier
@@ -104,7 +105,8 @@ fun LazyListScope.homePrnSection(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 3.dp
+                shadowElevation = 3.dp,
+                border = dosezyStrongBorder()
             ) {
                 Row(
                     modifier = Modifier
@@ -156,6 +158,7 @@ fun LazyListScope.homePrnSection(
 
                     Button(
                         onClick = { onLogPrnDoseClick(prnMed) },
+                        border = dosezyStrongBorder(color = MaterialTheme.colorScheme.onSurface),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFF1193D4),
                             contentColor = Color.White

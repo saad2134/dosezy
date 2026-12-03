@@ -45,6 +45,7 @@ fun NewUserBottomBar(
             .fillMaxWidth()
             // Guard: Union navigationBars and ime insets so keyboard opening never double-pads bottom bar height (#BUG-IME-DOUBLE-PAD)
             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp
     ) {

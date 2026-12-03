@@ -42,6 +42,7 @@ import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.getLocalizedDosageDisplay
 import com.example.dosezy.ui.components.MedicationNoteChip
 import com.example.dosezy.ui.screens.MedicineImage
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.utils.TimeCalculationUtils
 
 @Composable
@@ -118,7 +119,8 @@ fun HomeMedicationCard(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 4.dp
+        shadowElevation = 4.dp,
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier
@@ -223,9 +225,11 @@ fun HomeMedicationCard(
                     } else {
                         if (isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)
                     }
+                    val badgeBorderColor = if (isLow) Color(0xFFEF4444) else Color(0xFF10B981)
                     Surface(
                         color = containerBg,
                         shape = RoundedCornerShape(8.dp),
+                        border = dosezyStrongBorder(color = badgeBorderColor, width = 1.dp),
                         modifier = Modifier.padding(top = 2.dp)
                     ) {
                         val stockFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(stock)
@@ -274,6 +278,7 @@ fun HomeMedicationCard(
                         disabledContentColor = textColor.copy(alpha = 0.5f)
                     ),
                     shape = RoundedCornerShape(12.dp),
+                    border = dosezyStrongBorder(color = MaterialTheme.colorScheme.onSurface),
                     enabled = enabled,
                     modifier = Modifier
                         .height(44.dp)

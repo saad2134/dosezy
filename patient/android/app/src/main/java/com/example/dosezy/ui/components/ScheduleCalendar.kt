@@ -69,6 +69,7 @@ import com.example.dosezy.data.model.ScheduleWithMedicine
 import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.data.model.getLocalizedDosageDisplay
 import com.example.dosezy.ui.screens.MedicineImage
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.utils.TimeFormatUtils
 import com.example.dosezy.utils.TimeCalculationUtils
 import java.time.LocalDate
@@ -715,7 +716,8 @@ fun ScheduleListItem(
             // Status badge: distinct squircle pill with icon, colour and word
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = color.copy(alpha = 0.15f)
+                color = color.copy(alpha = 0.15f),
+                border = dosezyStrongBorder(color = color, width = 1.dp)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
