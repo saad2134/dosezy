@@ -731,7 +731,7 @@ fun EditMedScreen(
                                         onDosageChange = { dosage = it },
                                         selectedDosageUnit = selectedDosageUnit,
                                         onDosageUnitChange = { selectedDosageUnit = it },
-                                        timeFormat = currentUser?.timeFormat ?: com.example.dosezy.data.model.TimeFormat.HOUR_12,
+                                        timeFormat = com.example.dosezy.utils.TimeFormatUtils.resolve(currentUser?.timeFormat, context),
                                         defaultInitialTime = LocalTime.of(8, 0),
                                         onOpenTimePicker = { index, time ->
                                             editingTimeIndex = index
@@ -832,7 +832,7 @@ fun EditMedScreen(
     if (showTimePicker) {
         GridTimePickerDialog(
             initialTime = selectedTime,
-            timeFormat = currentUser?.timeFormat ?: com.example.dosezy.data.model.TimeFormat.HOUR_12,
+            timeFormat = com.example.dosezy.utils.TimeFormatUtils.resolve(currentUser?.timeFormat, context),
             onTimeSelected = { time ->
                 val cleanTime = time.withSecond(0).withNano(0)
                 selectedTime = cleanTime

@@ -624,7 +624,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     // Guard: Core library desugaring enables java.time on API 24+; format scheduled time with user's preferred 12h/24h mode and locale across all supported OS versions
                     val formattedScheduledTime = if (user != null) {
                         try {
-                            com.example.dosezy.utils.TimeFormatUtils.formatTime(primaryEntry.scheduledDateTime, user.timeFormat, currentLocale)
+                            com.example.dosezy.utils.TimeFormatUtils.formatTime(primaryEntry.scheduledDateTime, user.timeFormat, currentLocale, context)
                         } catch (_: Exception) {
                             scheduledTime
                         }

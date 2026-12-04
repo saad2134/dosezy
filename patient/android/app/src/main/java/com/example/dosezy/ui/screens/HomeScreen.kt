@@ -263,7 +263,7 @@ fun HomeScreen(
     val hasMedications = todayEntries.isNotEmpty()
 
     // Group entries by time and order intra-slot medicines according to user's custom or sorted medicine roster (#120)
-    val timeFormat = currentUser?.timeFormat ?: TimeFormat.HOUR_12
+    val timeFormat = TimeFormatUtils.resolve(currentUser?.timeFormat, context)
     val groupedEntries = remember(todayEntries, userMedicines, timeFormat, activeLocale) {
         val medOrderMap = userMedicines.mapIndexed { index, med -> med.medicineId to index }.toMap()
         todayEntries.groupBy { entry ->
@@ -361,8 +361,7 @@ fun HomeScreen(
         // Guard: Start intake countdown timer with re-alert safeguard for ADHD support (#104, #BUG-SAFEGUARD-BYPASS)
         val medName = target?.medicine?.medicationName ?: context.getString(R.string.form_med_name)
         // Guard: Respect explicit TimeFormat.HOUR_12 rather than falling back to OS 24h setting when user is known
-        val is24 = currentUser?.timeFormat == TimeFormat.HOUR_24 ||
-            (currentUser?.timeFormat == null && android.text.format.DateFormat.is24HourFormat(context))
+        val is24 = TimeFormatUtils.is24Hour(currentUser?.timeFormat, context)
         val timePattern = if (is24) "HH:mm" else "h:mm a"
         val scheduledTimeStr = target?.scheduleEntry?.scheduledDateTime?.format(
             java.time.format.DateTimeFormatter.ofPattern(timePattern, activeLocale)
@@ -737,7 +736,7 @@ fun HomeScreen(
         RecordDoseTimeDialog(
             entry = target.scheduleEntry,
             medicineName = target.medicine?.medicationName ?: "",
-            timeFormat = currentUser?.timeFormat ?: TimeFormat.HOUR_12,
+            timeFormat = timeFormat,
             allowDoseNotes = currentUser?.allowDoseNotes == true,
             onDismiss = { manualRecordEntry = null },
             onConfirm = { resolvedDateTime, note ->
@@ -927,7 +926,7 @@ fun HomeScreen(
         RecordDoseTimeDialog(
             entry = firstEntry,
             medicineName = compositeMedName,
-            timeFormat = currentUser?.timeFormat ?: TimeFormat.HOUR_12,
+            timeFormat = timeFormat,
             allowDoseNotes = currentUser?.allowDoseNotes == true,
             onDismiss = { markAllRecordTimeSlot = null },
             onConfirm = { resolvedDateTime, note ->

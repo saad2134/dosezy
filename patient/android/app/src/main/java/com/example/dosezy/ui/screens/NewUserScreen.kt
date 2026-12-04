@@ -230,6 +230,7 @@ fun NewUserScreen(
             if (showImportSourceDialog) {
                 ImportSourceDialog(
                     onDismiss = { showImportSourceDialog = false },
+                    onConnectInstance = { navController.navigate("cloud_setup") },
                     onSelectLocalFile = {
                         // Guard: Handle devices/work-profiles lacking an ACTION_OPEN_DOCUMENT handler without crashing
                         try {

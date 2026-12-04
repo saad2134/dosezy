@@ -942,7 +942,7 @@ class BackupRestoreManager(
         // Guard: Defensively parse user enums with .trim().uppercase(Locale.ROOT) to avoid Turkish/Azerbaijani locale corruption
         val genderVal = json.get("gender")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Gender.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: Gender.DO_NOT_SPECIFY
         val themeVal = json.get("theme")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Theme.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: Theme.SYSTEM
-        val timeFormatVal = json.get("timeFormat")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { TimeFormat.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: TimeFormat.HOUR_12
+        val timeFormatVal = json.get("timeFormat")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { TimeFormat.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: TimeFormat.SYSTEM
         val languageVal = json.get("language")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Language.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: Language.SYSTEM
         val alarmSoundVal = json.get("alarmSound")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { AlarmSound.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: AlarmSound.SYSTEM_DEFAULT
 

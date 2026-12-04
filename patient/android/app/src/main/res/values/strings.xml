@@ -251,7 +251,7 @@
     <string name="faq_a_stock">Your stock count automatically decreases each time a dose is recorded as taken. When remaining pills reach or drop below your low-stock threshold, Dosezy displays a refill reminder banner.</string>
 
     <string name="faq_q_backup">How do I backup or transfer my data to a new phone?</string>
-    <string name="faq_a_backup">Go to Menu > Backup &amp; Restore. Tap \"Create Backup\" to generate an encrypted .dosezy backup file. On your new device, tap \"Restore Backup\" to import your entire history seamlessly.</string>
+    <string name="faq_a_backup">Go to Menu > Backup &amp; Restore > Manual. Tap \"Export Full Backup\" to generate a portable .zip backup file. On your new device, tap \"Restore from Backup\" to import your entire history seamlessly.</string>
 
     <string name="faq_q_retro">Can I record a missed dose from yesterday?</string>
     <string name="faq_a_retro">Yes! On the Schedule screen, select yesterday\'s date. Dosezy allows you to record missed doses within a 48-hour clinical window, updating inventory and logging an audit note.</string>
@@ -1030,7 +1030,7 @@ Do you want to continue?</string>
     <string name="schedule_tap_to_manage">Tap to manage</string>
 
     <!-- Reminder Style: Alarm vs Notification (#111) -->
-    <string name="pref_reminder_type_title">Reminder Style</string>
+    <string name="pref_reminder_type_title">Default Reminder Style</string>
     <string name="pref_reminder_type_desc">Choose whether reminders ring as alarms or standard notifications</string>
     <string name="reminder_type_alarm">Alarm</string>
     <string name="reminder_type_alarm_desc">Full-screen alert with continuous sound. Bypasses Do Not Disturb.</string>
@@ -1066,10 +1066,10 @@ Do you want to continue?</string>
     <!-- Preferences Search and Section Hub (#154) -->
     <string name="pref_search_hint">Search preferences...</string>
     <string name="pref_empty_search">No preferences found matching \"%1$s\"</string>
-    <string name="pref_section_general_desc">Language &amp; localization</string>
+    <string name="pref_section_general_desc">Language &amp; time format</string>
     <string name="pref_section_appearance_desc">Theme, timeline &amp; navigation</string>
     <string name="pref_section_notifications_desc">Alarms, sounds, snooze &amp; nagging</string>
-    <string name="pref_section_dose_tracking_desc">Time formats, lateness &amp; safeguards</string>
+    <string name="pref_section_dose_tracking_desc">Lateness, notes &amp; safeguards</string>
     <string name="pref_settings_count">%1$d settings</string>
     <string name="pref_setting_count_single">1 setting</string>
 

@@ -28,7 +28,7 @@ class PreferencesScreenOrganizationTest {
         val general = PreferenceSection.GENERAL
         assertEquals(R.string.pref_section_general, general.titleRes)
         assertEquals(R.string.pref_section_general_desc, general.descRes)
-        assertEquals(1, general.settingsCount)
+        assertEquals(2, general.settingsCount)
         assertNotNull(general.icon)
 
         // Appearance
@@ -49,7 +49,7 @@ class PreferencesScreenOrganizationTest {
         val doseTracking = PreferenceSection.DOSE_TRACKING
         assertEquals(R.string.pref_section_dose_tracking, doseTracking.titleRes)
         assertEquals(R.string.pref_section_dose_tracking_desc, doseTracking.descRes)
-        assertEquals(10, doseTracking.settingsCount)
+        assertEquals(9, doseTracking.settingsCount)
         assertNotNull(doseTracking.icon)
 
         // Total settings count across all sections equals 26
@@ -108,5 +108,17 @@ class PreferencesScreenOrganizationTest {
             "Strong Borders setting must be OFF by default",
             defaultUser.thickerCalendarDayHighlight
         )
+    }
+
+    @Test
+    fun testTimeFormatDefaultsToSystemDefault() {
+        val defaultUser = com.example.dosezy.data.model.User(
+            userId = "u2",
+            fullName = "Test",
+            age = 30,
+            gender = com.example.dosezy.data.model.Gender.values().first(),
+            contactNumber = ""
+        )
+        assertEquals(com.example.dosezy.data.model.TimeFormat.SYSTEM, defaultUser.timeFormat)
     }
 }

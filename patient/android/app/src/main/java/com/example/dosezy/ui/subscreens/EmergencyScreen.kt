@@ -27,12 +27,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.LocalHospital
 import androidx.compose.material.icons.outlined.LocalPolice
+import androidx.compose.material3.Divider
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,6 +71,7 @@ import androidx.navigation.NavController
 import com.example.dosezy.ui.components.TopBar
 import com.example.dosezy.ui.viewmodels.UserViewModel
 import com.example.dosezy.data.model.normalizeArabicDigits
+import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 
@@ -286,7 +290,14 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("⚠️", fontSize = 16.sp)
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = Color(0xFFEF4444),
+                    modifier = Modifier
+                        .padding(top = 1.dp)
+                        .size(20.dp)
+                )
                 Column {
                     Text(
                         text = stringResource(com.example.dosezy.R.string.emergency_dispatch_warning_title),
@@ -313,105 +324,199 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                     .fillMaxWidth()
                     .padding(bottom = 16.dp),
                 shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp,
+                shadowElevation = 2.dp,
                 border = dosezyStrongBorder(color = Color(0xFFEF4444))
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         // Squircle emergency badge frame
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFFEF4444).copy(alpha = 0.15f)),
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(Color(0xFFEF4444).copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("🚨", fontSize = 18.sp)
+                            Icon(
+                                imageVector = Icons.Default.MedicalServices,
+                                contentDescription = null,
+                                tint = Color(0xFFEF4444),
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                         Text(
                             text = stringResource(com.example.dosezy.R.string.emergency_medical_profile),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
+                            fontSize = 18.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 
+                    // Patient Name, Age & Gender
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = "${user.fullName} (${user.age})",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
+                        Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 12.dp)
-                        )
-                        if (user.contactNumber.isNotBlank()) {
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = user.contactNumber,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.sp,
+                                text = user.fullName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(
+                                    com.example.dosezy.R.string.profile_age_gender_format,
+                                    user.age,
+                                    user.gender.getLocalizedName()
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Allergies
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Text(
-                            text = "${stringResource(com.example.dosezy.R.string.profile_allergies)}: ",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = Color(0xFFEF4444)
-                        )
-                        Text(
-                            text = if (!user.allergies.isNullOrBlank()) user.allergies else stringResource(com.example.dosezy.R.string.emergency_no_allergies),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (!user.allergies.isNullOrBlank()) FontWeight.SemiBold else FontWeight.Normal,
-                            fontSize = 16.sp,
-                            color = if (!user.allergies.isNullOrBlank()) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    // Patient Contact Phone (tappable + formatted with spacings)
+                    if (user.contactNumber.isNotBlank()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { openPhone(context, user.contactNumber) }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFF10B981).copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Call,
+                                    contentDescription = null,
+                                    tint = Color(0xFF10B981),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(com.example.dosezy.R.string.profile_contact_number),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = formatEmergencyPhoneForDisplay(user.contactNumber, selectedCountry.code),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Medical Conditions
+                    // Allergies
+                    val hasAllergies = !user.allergies.isNullOrBlank()
+                    val allergyAccent = if (hasAllergies) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = "${stringResource(com.example.dosezy.R.string.profile_medical_conditions)}: ",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = if (!user.medicalConditions.isNullOrBlank()) user.medicalConditions else stringResource(com.example.dosezy.R.string.emergency_no_conditions),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(allergyAccent.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = allergyAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(com.example.dosezy.R.string.profile_allergies),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (hasAllergies) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = if (hasAllergies) user.allergies!! else stringResource(com.example.dosezy.R.string.emergency_no_allergies),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (hasAllergies) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (hasAllergies) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Medical Conditions
+                    val hasConditions = !user.medicalConditions.isNullOrBlank()
+                    val condAccent = if (hasConditions) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(condAccent.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.LocalHospital,
+                                contentDescription = null,
+                                tint = condAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(com.example.dosezy.R.string.profile_medical_conditions),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (hasConditions) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = if (hasConditions) user.medicalConditions!! else stringResource(com.example.dosezy.R.string.emergency_no_conditions),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (hasConditions) FontWeight.Medium else FontWeight.Normal,
+                                color = if (hasConditions) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -611,7 +716,7 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = phone,
+                                text = formatEmergencyPhoneForDisplay(phone, selectedCountry.code),
                                 fontSize = 15.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -908,6 +1013,97 @@ internal fun createDialIntent(phoneNumber: String): android.content.Intent {
         data = android.net.Uri.fromParts("tel", cleaned, null)
         addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
     }
+}
+
+/**
+ * Formats saved contact phone numbers with readable spacings for Emergency Screen display
+ * without mutating the underlying stored number or short emergency dispatch codes.
+ */
+internal fun formatEmergencyPhoneForDisplay(
+    rawPhone: String,
+    countryIso: String = ""
+): String {
+    val normalized = rawPhone.normalizeArabicDigits().trim()
+    if (normalized.isEmpty()) return ""
+    // Keep existing user-supplied spaces tidy rather than re-splitting manual groupings
+    if (normalized.contains(' ')) return normalized.replace(Regex("\\s+"), " ")
+    // Leave DTMF / USSD codes untouched
+    if (normalized.contains('*') || normalized.contains('#')) return normalized
+
+    val hasPlus = normalized.startsWith("+")
+    val digits = normalized.filter { it in '0'..'9' }
+    if (digits.length <= 5) return normalized
+
+    val compact = if (hasPlus) "+$digits" else digits
+    val effectiveIso = when (countryIso.uppercase(java.util.Locale.ROOT)) {
+        "", "EU" -> java.util.Locale.getDefault().country
+        else -> countryIso.uppercase(java.util.Locale.ROOT)
+    }
+
+    val platformFormatted = if (effectiveIso.length == 2) {
+        runCatching {
+            @Suppress("DEPRECATION")
+            android.telephony.PhoneNumberUtils.formatNumber(compact, effectiveIso)
+        }.getOrNull()
+    } else {
+        null
+    }
+
+    if (!platformFormatted.isNullOrBlank() && platformFormatted != compact) {
+        return platformFormatted
+            .replace(Regex("[()\\-]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
+    return formatDigitsWithSpacing(digits = digits, hasPlus = hasPlus)
+}
+
+private fun formatDigitsWithSpacing(digits: String, hasPlus: Boolean): String {
+    if (hasPlus && digits.length >= 7) {
+        val ccLen = when {
+            digits.startsWith("1") || digits.startsWith("7") -> 1
+            digits.length >= 12 && (
+                digits.startsWith("880") ||
+                    digits.startsWith("971") ||
+                    digits.startsWith("966") ||
+                    digits.startsWith("351")
+                ) -> 3
+            else -> 2
+        }.coerceAtMost(digits.length - 4)
+        val countryPart = "+${digits.substring(0, ccLen)}"
+        val nationalPart = formatDomesticDigitsWithSpacing(digits.substring(ccLen))
+        return "$countryPart $nationalPart"
+    }
+    return formatDomesticDigitsWithSpacing(digits)
+}
+
+private fun formatDomesticDigitsWithSpacing(digits: String): String {
+    val len = digits.length
+    if (len <= 4) return digits
+    if (len == 10) {
+        return "${digits.substring(0, 3)} ${digits.substring(3, 6)} ${digits.substring(6, 10)}"
+    }
+    if (len == 11) {
+        return if (digits.startsWith("1")) {
+            "${digits.substring(0, 1)} ${digits.substring(1, 4)} ${digits.substring(4, 7)} ${digits.substring(7, 11)}"
+        } else {
+            "${digits.substring(0, 4)} ${digits.substring(4, 7)} ${digits.substring(7, 11)}"
+        }
+    }
+    val groups = mutableListOf<String>()
+    var idx = 0
+    while (idx < len) {
+        val remaining = len - idx
+        val chunk = when {
+            remaining <= 4 -> remaining
+            remaining == 5 -> 2
+            else -> 3
+        }
+        groups.add(digits.substring(idx, idx + chunk))
+        idx += chunk
+    }
+    return groups.joinToString(" ")
 }
 
 private fun openPhone(context: android.content.Context, phoneNumber: String) {

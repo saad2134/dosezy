@@ -152,8 +152,8 @@ class AlarmScheduler(private val context: Context) {
         val medNames = ArrayList(medicineNames)
         val cleanDateTime = scheduledDateTime.withSecond(0).withNano(0)
 
-        // Guard: Format scheduled time respecting 24h vs 12h user preference and active profile locale instead of hardcoded 12h pattern
-        val is24 = timeFormat == TimeFormat.HOUR_24 || (timeFormat == null && android.text.format.DateFormat.is24HourFormat(context))
+        // Guard: Format scheduled time respecting 24h vs 12h vs OS System user preference and active profile locale instead of hardcoded 12h pattern
+        val is24 = com.example.dosezy.utils.TimeFormatUtils.is24Hour(timeFormat, context)
         val pattern = if (is24) "HH:mm" else "h:mm a"
         val primaryUserId = entries.firstOrNull()?.userId
         // Guard: Use preloaded userLanguage when available to eliminate blocking DB queries inside BroadcastReceiver goAsync windows
@@ -246,8 +246,8 @@ class AlarmScheduler(private val context: Context) {
 
         // Guard: Support explicitTriggerTime so transferred group alarms preserve exact original target timestamp
         val triggerTime = explicitTriggerTime ?: (System.currentTimeMillis() + (minutes * 60 * 1000))
-        // Guard: Format snooze time respecting 24h vs 12h user preference and active profile locale instead of hardcoded 12h pattern
-        val is24 = timeFormat == TimeFormat.HOUR_24 || (timeFormat == null && android.text.format.DateFormat.is24HourFormat(context))
+        // Guard: Format snooze time respecting 24h vs 12h vs OS System user preference and active profile locale instead of hardcoded 12h pattern
+        val is24 = com.example.dosezy.utils.TimeFormatUtils.is24Hour(timeFormat, context)
         val pattern = if (is24) "HH:mm" else "h:mm a"
         // Guard: Resolve profile language when userId or entryId is available so snooze time formatting matches profile locale (#BUG-SNOOZE-TIME-LOCALE)
         val targetUserId = userId ?: resolveUserId(primaryId)
@@ -562,9 +562,8 @@ class AlarmScheduler(private val context: Context) {
                             editor.apply()
 
                             val medNameSummary = if (currentNames.isNotEmpty()) currentNames.distinct().joinToString(", ") else "Medicine"
-                            // Guard: Format snooze time respecting 24h vs 12h user preference and active locale instead of hardcoded 12h pattern
-                            val is24 = userTimeFormat == TimeFormat.HOUR_24 ||
-                                    (userTimeFormat == null && android.text.format.DateFormat.is24HourFormat(context))
+                            // Guard: Format snooze time respecting 24h vs 12h vs OS System user preference and active locale instead of hardcoded 12h pattern
+                            val is24 = com.example.dosezy.utils.TimeFormatUtils.is24Hour(userTimeFormat, context)
                             val pattern = if (is24) "HH:mm" else "h:mm a"
                             // Guard: Format snooze time with target profile language rather than global app language to prevent locale flipping on partial snooze cancellation (#BUG-SNOOZE-CANCEL-LOCALE)
                             val targetLang = targetUser?.language ?: resolveUserLanguage(savedUserId)

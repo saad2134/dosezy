@@ -28,7 +28,7 @@ data class User(
     val contactNumber: String,
     val isCurrentUser: Boolean = false,
     val theme: Theme = Theme.SYSTEM,
-    val timeFormat: TimeFormat = TimeFormat.HOUR_12,
+    val timeFormat: TimeFormat = TimeFormat.SYSTEM,
     val language: Language = Language.SYSTEM,
     val considerLateAfter: Int = 180, // minutes (e.g. 15, 30, 45, 60, 90, 120, 180, 240), default 180 (3 hours) (#119)
     val considerMissedAfter: Int = 360, // minutes (e.g. 30, 45, 60, 90, 120, 180, 240, 360, 480, 720), default 360 (6 hours) (#119)
@@ -109,7 +109,7 @@ enum class Theme {
 }
 
 enum class TimeFormat {
-    HOUR_12, HOUR_24
+    SYSTEM, HOUR_12, HOUR_24
 }
 
 enum class Language {

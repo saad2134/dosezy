@@ -136,18 +136,19 @@ fun MedicineReminderStyleCard(
                 modifier: Modifier = Modifier
             ) {
                 val isSelected = selectedReminderType == type
+                // Guard: Invert selected/unselected style to match Border OFF primary fill & Border ON strong stroke parity across form cards
                 val containerColor = if (isSelected) {
-                    MaterialTheme.colorScheme.primaryContainer
+                    MaterialTheme.colorScheme.primary
                 } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    MaterialTheme.colorScheme.surface
                 }
                 val contentColor = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 val borderStroke = if (isSelected) {
-                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                    null
                 } else {
                     dosezyStrongBorder(width = 1.dp)
                 }

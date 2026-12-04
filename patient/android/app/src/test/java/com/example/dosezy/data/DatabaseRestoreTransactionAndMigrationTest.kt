@@ -182,7 +182,7 @@ class DatabaseRestoreTransactionAndMigrationTest {
         assertEquals(30, user.age)
         assertEquals(Gender.DO_NOT_SPECIFY, user.gender)
         assertEquals(Theme.SYSTEM, user.theme)
-        assertEquals(TimeFormat.HOUR_12, user.timeFormat)
+        assertEquals(TimeFormat.SYSTEM, user.timeFormat)
         assertEquals(Language.SYSTEM, user.language)
         assertEquals(AlarmSound.SYSTEM_DEFAULT, user.alarmSound)
         assertEquals(true, user.slideActionsEnabled)

@@ -1205,6 +1205,23 @@ class EmergencyDialAndEditMedScreenTest {
         assertTrue("Expected Italian 'intervallo' in '$msg'", msg.contains("intervallo", ignoreCase = true))
         assertFalse("Must not contain French typo 'intervalle' in '$msg'", msg.contains("intervalle", ignoreCase = true))
     }
+
+    @Test
+    fun formatEmergencyPhoneForDisplay_addsReadableSpacingWithoutMutatingShortCodesOrExistingSpacing() {
+        val formatted10 = com.example.dosezy.ui.subscreens.formatEmergencyPhoneForDisplay("9876543210")
+        assertTrue("Expected spaced 10-digit number, got '$formatted10'", formatted10.contains(" "))
+        assertEquals("9876543210", formatted10.filter { it.isDigit() })
+
+        val formattedIntl = com.example.dosezy.ui.subscreens.formatEmergencyPhoneForDisplay("+447911123456")
+        assertTrue("Expected spaced international number, got '$formattedIntl'", formattedIntl.startsWith("+44 ") && formattedIntl.count { it == ' ' } >= 2)
+        assertEquals("447911123456", formattedIntl.filter { it.isDigit() })
+
+        val formattedArabicDigits = com.example.dosezy.ui.subscreens.formatEmergencyPhoneForDisplay("٠٣٠٠١٢٣٤٥٦٧")
+        assertEquals("0300 123 4567", formattedArabicDigits)
+
+        assertEquals("112", com.example.dosezy.ui.subscreens.formatEmergencyPhoneForDisplay("112"))
+        assertEquals("+91 98765 43210", com.example.dosezy.ui.subscreens.formatEmergencyPhoneForDisplay("+91  98765   43210"))
+    }
 }
 
 

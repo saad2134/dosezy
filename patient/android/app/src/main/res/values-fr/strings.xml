@@ -217,7 +217,7 @@
     <string name="faq_a_stock">Le stock diminue automatiquement à chaque prise enregistrée. Lorsqu\'il atteint votre seuil d\'alerte, Dosezy affiche un rappel de renouvellement.</string>
 
     <string name="faq_q_backup">Comment sauvegarder ou transférer mes données vers un nouveau téléphone ?</string>
-    <string name="faq_a_backup">Allez dans Menu > Sauvegarde &amp; Restauration. Appuyez sur \"Créer une sauvegarde\" pour exporter un fichier .dosezy chiffré.</string>
+    <string name="faq_a_backup">Allez dans Menu > Sauvegarde et Restauration > Manuel. Appuyez sur \"Exporter la sauvegarde\" pour générer un fichier .zip portable, puis sur votre nouvel appareil appuyez sur \"Restaurer la sauvegarde\".</string>
 
     <string name="faq_q_retro">Puis-je enregistrer une prise oubliée d\'hier ?</string>
     <string name="faq_a_retro">Oui ! Dans l\'écran Horaires, sélectionnez la date d\'hier. Dosezy vous permet d\'enregistrer les doses oubliées dans une fenêtre de 48 heures.</string>
@@ -996,7 +996,7 @@ Voulez-vous continuer ?</string>
     <string name="schedule_tap_to_manage">Appuyer pour gérer</string>
 
     <!-- Reminder Style: Alarm vs Notification (#111) -->
-    <string name="pref_reminder_type_title">Style de rappel</string>
+    <string name="pref_reminder_type_title">Style de rappel par défaut</string>
     <string name="pref_reminder_type_desc">Choisissez si les rappels sonnent comme une alarme ou une notification standard</string>
     <string name="reminder_type_alarm">Alarme</string>
     <string name="reminder_type_alarm_desc">Alerte plein écran avec son continu. Contourne Ne pas déranger.</string>
@@ -1032,10 +1032,10 @@ Voulez-vous continuer ?</string>
     <!-- Preferences Search and Section Hub (#154) -->
     <string name="pref_search_hint">Rechercher dans les préférences...</string>
     <string name="pref_empty_search">Aucune préférence trouvée pour \"%1$s\"</string>
-    <string name="pref_section_general_desc">Langue et localisation</string>
+    <string name="pref_section_general_desc">Langue et format d\'heure</string>
     <string name="pref_section_appearance_desc">Thème, chronologie et navigation</string>
     <string name="pref_section_notifications_desc">Alarmes, sons, répétition et rappels</string>
-    <string name="pref_section_dose_tracking_desc">Formats d\'heure, retards et sécurité</string>
+    <string name="pref_section_dose_tracking_desc">Retards, notes et garde-fous</string>
     <string name="pref_settings_count">%1$d paramètres</string>
     <string name="pref_setting_count_single">1 paramètre</string>
     <string name="form_error_interval_hours">Entrez un intervalle valide entre 1 et 24 heures</string>

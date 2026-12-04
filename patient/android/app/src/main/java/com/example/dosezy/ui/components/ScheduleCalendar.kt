@@ -655,8 +655,9 @@ fun ScheduleListItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             // TimeFormatUtils to format time according to user preference & locale
+            val context = androidx.compose.ui.platform.LocalContext.current
             Text(
-                text = TimeFormatUtils.formatTime(entry.scheduledDateTime, timeFormat, targetLocale),
+                text = TimeFormatUtils.formatTime(entry.scheduledDateTime, timeFormat, targetLocale, context),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

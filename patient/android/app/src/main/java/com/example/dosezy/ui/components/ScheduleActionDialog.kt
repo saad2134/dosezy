@@ -74,7 +74,7 @@ import java.util.Locale
 fun ScheduleActionDialog(
     scheduleWithMedicine: ScheduleWithMedicine,
     currentUser: User?,
-    timeFormat: TimeFormat = TimeFormat.HOUR_12,
+    timeFormat: TimeFormat = TimeFormat.SYSTEM,
     targetLocale: Locale = Locale.getDefault(),
     onTakeDose: () -> Unit,
     onSkipDose: () -> Unit,
@@ -114,7 +114,8 @@ fun ScheduleActionDialog(
         else -> Triple(stringResource(R.string.status_upcoming), Color(0xFF64748B), Icons.Default.Upcoming)
     }
 
-    val formattedTime = TimeFormatUtils.formatTime(entry.scheduledDateTime, timeFormat, targetLocale)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val formattedTime = TimeFormatUtils.formatTime(entry.scheduledDateTime, timeFormat, targetLocale, context)
     val formattedDate = entry.scheduledDateTime.toLocalDate().format(
         java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(targetLocale)
     )

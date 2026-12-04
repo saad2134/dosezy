@@ -231,7 +231,7 @@
     <string name="faq_a_stock">हर खुराक लेने पर गोलियों की संख्या अपने आप कम हो जाती है। न्यूनतम सीमा तक पहुंचने पर Dosezy रीफिल रिमाइंडर प्रदर्शित करता है।</string>
 
     <string name="faq_q_backup">मैं नए फोन में बैकअप कैसे लूं या डेटा ट्रांसफर कैसे करूं?</string>
-    <string name="faq_a_backup">मेनू > बैकअप और पुनर्स्थापना पर जाएं। एन्क्रिप्टेड .dosezy फ़ाइल बनाने के लिए \"बैकअप बनाएं\" पर टैप करें और नए डिवाइस पर रीस्टोर करें।</string>
+    <string name="faq_a_backup">मेनू > बैकअप और रीस्टोर > मैन्युअल पर जाएं। पोर्टेबल .zip बैकअप फ़ाइल बनाने के लिए \"बैकअप निर्यात करें\" पर टैप करें और नए डिवाइस पर \"बैकअप से पुनर्स्थापित करें\" चुनें।</string>
 
     <string name="faq_q_retro">क्या मैं कल की छूटी हुई खुराक दर्ज कर सकता हूँ?</string>
     <string name="faq_a_retro">हाँ! शेड्यूल स्क्रीन पर कल की तारीख चुनें। Dosezy आपको 48 घंटे के भीतर छूटी हुई खुराक दर्ज करने की अनुमति देता है।</string>
@@ -1012,7 +1012,7 @@
     <string name="schedule_tap_to_manage">प्रबंधित करने के लिए टैप करें</string>
 
     <!-- Reminder Style: Alarm vs Notification (#111) -->
-    <string name="pref_reminder_type_title">रिमाइंडर शैली</string>
+    <string name="pref_reminder_type_title">डिफ़ॉल्ट रिमाइंडर शैली</string>
     <string name="pref_reminder_type_desc">चुनें कि रिमाइंडर अलार्म के रूप में बजें या मानक सूचना के रूप में</string>
     <string name="reminder_type_alarm">अलार्म</string>
     <string name="reminder_type_alarm_desc">निरंतर ध्वनि के साथ पूर्ण-स्क्रीन अलर्ट। डू नॉट डिस्टर्ब को बायपास करता है।</string>
@@ -1048,10 +1048,10 @@
     <!-- Preferences Search and Section Hub (#154) -->
     <string name="pref_search_hint">प्राथमिकताएं खोजें...</string>
     <string name="pref_empty_search">\"%1$s\" से मेल खाती कोई प्राथमिकता नहीं मिली</string>
-    <string name="pref_section_general_desc">भाषा और स्थानीयकरण</string>
+    <string name="pref_section_general_desc">भाषा और समय प्रारूप</string>
     <string name="pref_section_appearance_desc">थीम, टाइमलाइन और नेविगेशन</string>
     <string name="pref_section_notifications_desc">अलार्म, ध्वनियां, स्नूज़ और अनुस्मारक</string>
-    <string name="pref_section_dose_tracking_desc">समय प्रारूप, देरी और सुरक्षा</string>
+    <string name="pref_section_dose_tracking_desc">देरी, नोट्स और सुरक्षा</string>
     <string name="pref_settings_count">%1$d सेटिंग्स</string>
     <string name="pref_setting_count_single">1 सेटिंग</string>
     <string name="form_error_interval_hours">1 से 24 घंटे के बीच एक मान्य अंतराल दर्ज करें</string>

@@ -78,7 +78,7 @@ class DosezyRemoteViewsFactory(
 
                 // Guard: Use user's selected locale and DateTimeFormatter directly to prevent timezone drift and incorrect language formatting on home widget
                 val targetLocale = LocaleHelper.getLocale(user.language, context)
-                val is24Hour = user.timeFormat == TimeFormat.HOUR_24
+                val is24Hour = com.example.dosezy.utils.TimeFormatUtils.is24Hour(user.timeFormat, context)
                 val timePattern = if (is24Hour) "HH:mm" else "h:mm a"
                 val userTimeFormatter = DateTimeFormatter.ofPattern(timePattern, targetLocale)
 

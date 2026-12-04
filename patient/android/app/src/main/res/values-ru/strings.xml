@@ -217,7 +217,7 @@
     <string name="faq_a_stock">Количество таблеток автоматически уменьшается при каждой отметке приема. При достижении порога Dosezy напомнит пополнить запас.</string>
 
     <string name="faq_q_backup">Как создать резервную копию или перенести данные на новый телефон?</string>
-    <string name="faq_a_backup">Перейдите в Меню > Резервное копирование и восстановление. Нажмите \"Создать копию\", чтобы получить зашифрованный файл .dosezy.</string>
+    <string name="faq_a_backup">Перейдите в Меню > Резервное Копирование и Восстановление > Вручную. Нажмите \"Экспортировать копию\", чтобы создать переносимый .zip-архив, а на новом устройстве выберите \"Восстановить из копии\".</string>
 
     <string name="faq_q_retro">Могу ли я отметить пропущенный прием за вчерашний день?</string>
     <string name="faq_a_retro">Да! На экране расписания выберите вчерашнюю дату. Dosezy позволяет отметить прием в течение 48 часов с пересчетом запаса.</string>
@@ -996,7 +996,7 @@
     <string name="schedule_tap_to_manage">Нажмите для управления</string>
 
     <!-- Reminder Style: Alarm vs Notification (#111) -->
-    <string name="pref_reminder_type_title">Стиль напоминания</string>
+    <string name="pref_reminder_type_title">Стиль напоминания по умолчанию</string>
     <string name="pref_reminder_type_desc">Выберите, как звучат напоминания: как будильник или обычное уведомление</string>
     <string name="reminder_type_alarm">Будильник</string>
     <string name="reminder_type_alarm_desc">Полноэкранное оповещение с непрерывным звуком. Обходит режим Не беспокоить.</string>
@@ -1032,10 +1032,10 @@
     <!-- Preferences Search and Section Hub (#154) -->
     <string name="pref_search_hint">Поиск настроек...</string>
     <string name="pref_empty_search">Настройки по запросу \"%1$s\" не найдены</string>
-    <string name="pref_section_general_desc">Язык и локализация</string>
+    <string name="pref_section_general_desc">Язык и формат времени</string>
     <string name="pref_section_appearance_desc">Тема, временная шкала и навигация</string>
     <string name="pref_section_notifications_desc">Будильники, звуки, отсрочка и напоминания</string>
-    <string name="pref_section_dose_tracking_desc">Форматы времени, задержка и защита</string>
+    <string name="pref_section_dose_tracking_desc">Опоздания, заметки и защита</string>
     <string name="pref_settings_count">%1$d настроек</string>
     <string name="pref_setting_count_single">1 настройка</string>
     <string name="form_error_interval_hours">Введите допустимый интервал от 1 до 24 часов</string>

@@ -8,15 +8,17 @@ package com.example.dosezy.ui.screens.home
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
@@ -40,7 +43,6 @@ import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.ScheduleWithMedicine
 import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.getLocalizedDosageDisplay
-import com.example.dosezy.ui.components.MedicationNoteChip
 import com.example.dosezy.ui.screens.MedicineImage
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.utils.TimeCalculationUtils
@@ -125,6 +127,7 @@ fun HomeMedicationCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(IntrinsicSize.Max)
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -250,10 +253,15 @@ fun HomeMedicationCard(
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            // Action button area
+            // Action button area: doctor's note renders inside Take button, and Skip shares 50-50 vertical height with Take when visible
+            val showSkipButton = currentUser?.allowDoseSkipping == true && !isTaken && !isSkipped
+            val formattedMedNote = com.example.dosezy.utils.DosageFormatUtils.normalizeNoteCapitalization(medicine?.notes)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .width(120.dp)
+                    .then(if (showSkipButton) Modifier.fillMaxHeight() else Modifier)
             ) {
                 Button(
                     onClick = {
@@ -280,40 +288,70 @@ fun HomeMedicationCard(
                     shape = RoundedCornerShape(12.dp),
                     border = dosezyStrongBorder(color = MaterialTheme.colorScheme.onSurface),
                     enabled = enabled,
-                    modifier = Modifier
-                        .height(44.dp)
-                        .width(120.dp)
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    modifier = if (showSkipButton) {
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .heightIn(min = 42.dp)
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                    }
                 ) {
-                    Text(
-                        text = buttonText,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = buttonText,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                        if (!formattedMedNote.isNullOrBlank()) {
+                            Text(
+                                text = formattedMedNote,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    lineHeight = 12.sp,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = textColor.copy(alpha = 0.9f),
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
+                    }
                 }
 
-                // Guard: Doctor's note squircle frame moved below the Take button (#157)
-                if (!medicine?.notes.isNullOrBlank()) {
-                    MedicationNoteChip(
-                        note = medicine?.notes,
-                        modifier = Modifier
-                            .widthIn(max = 120.dp)
-                            .padding(top = 2.dp),
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                // Guard: Allow clinically skipping missed doses as well as pending doses (#105)
-                if (currentUser?.allowDoseSkipping == true && !isTaken && !isSkipped) {
-                    TextButton(
+                // Guard: Allow clinically skipping missed doses as well as pending doses (#105); share 50-50 height with Take button
+                if (showSkipButton) {
+                    Button(
                         onClick = { onSkip(entry.entryId) },
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.height(28.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        border = dosezyStrongBorder(),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .heightIn(min = 42.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.home_action_skip),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.outline
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }

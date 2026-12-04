@@ -33,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
-import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.data.model.User
 import com.example.dosezy.ui.components.PreferenceItem
 import com.example.dosezy.ui.theme.dosezyStrongBorder
@@ -49,7 +48,6 @@ fun LazyListScope.doseTrackingPreferencesSection(
     onIntakeDurationClick: () -> Unit,
     onLateAfterClick: () -> Unit,
     onMissedAfterClick: () -> Unit,
-    onTimeFormatClick: () -> Unit,
     searchQuery: String = "",
     showHeader: Boolean = true
 ) {
@@ -92,14 +90,6 @@ fun LazyListScope.doseTrackingPreferencesSection(
         }
         val missedTitle = stringResource(R.string.pref_missed_after)
 
-        val timeFormatLabel = currentUser?.timeFormat?.let {
-            when (it) {
-                TimeFormat.HOUR_12 -> stringResource(R.string.time_format_12)
-                TimeFormat.HOUR_24 -> stringResource(R.string.time_format_24)
-            }
-        } ?: stringResource(R.string.time_format_12)
-        val timeFormatTitle = stringResource(R.string.pref_time_format)
-
         val matchesSkip = query.isEmpty() || skipTitle.contains(query, ignoreCase = true) || skipDesc.contains(query, ignoreCase = true)
         val matchesCustomTime = query.isEmpty() || customTimeTitle.contains(query, ignoreCase = true) || customTimeDesc.contains(query, ignoreCase = true)
         val matchesUndo = query.isEmpty() || undoTitle.contains(query, ignoreCase = true) || undoDesc.contains(query, ignoreCase = true)
@@ -107,9 +97,8 @@ fun LazyListScope.doseTrackingPreferencesSection(
         val matchesSafeguard = query.isEmpty() || safeguardTitle.contains(query, ignoreCase = true) || safeguardDesc.contains(query, ignoreCase = true) || durationTitle.contains(query, ignoreCase = true)
         val matchesLate = query.isEmpty() || lateTitle.contains(query, ignoreCase = true) || lateLabel.contains(query, ignoreCase = true)
         val matchesMissed = query.isEmpty() || missedTitle.contains(query, ignoreCase = true) || missedLabel.contains(query, ignoreCase = true)
-        val matchesTimeFormat = query.isEmpty() || timeFormatTitle.contains(query, ignoreCase = true) || timeFormatLabel.contains(query, ignoreCase = true)
 
-        val hasAnyMatch = matchesSkip || matchesCustomTime || matchesUndo || matchesNotes || matchesSafeguard || matchesLate || matchesMissed || matchesTimeFormat
+        val hasAnyMatch = matchesSkip || matchesCustomTime || matchesUndo || matchesNotes || matchesSafeguard || matchesLate || matchesMissed
 
         if (hasAnyMatch) {
             Column {
@@ -484,15 +473,6 @@ fun LazyListScope.doseTrackingPreferencesSection(
                         currentValue = missedLabel,
                         iconName = "missed_after",
                         onClick = onMissedAfterClick
-                    )
-                }
-
-                if (matchesTimeFormat) {
-                    PreferenceItem(
-                        title = timeFormatTitle,
-                        currentValue = timeFormatLabel,
-                        iconName = "schedule",
-                        onClick = onTimeFormatClick
                     )
                 }
             }

@@ -712,7 +712,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                             val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLanguage, context)
                             val formattedScheduledTime = if (user != null) {
                                 try {
-                                    com.example.dosezy.utils.TimeFormatUtils.formatTime(newPrimary.scheduledDateTime, user.timeFormat, currentLocale)
+                                    com.example.dosezy.utils.TimeFormatUtils.formatTime(newPrimary.scheduledDateTime, user.timeFormat, currentLocale, context)
                                 } catch (_: Exception) { null }
                             } else null
 

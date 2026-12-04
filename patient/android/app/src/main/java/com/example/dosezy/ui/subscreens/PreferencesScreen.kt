@@ -239,6 +239,7 @@ fun PreferencesScreen(navController: NavController) {
                         generalPreferencesSection(
                             currentUser = currentUser,
                             onLanguageClick = { showLanguageDialog = true },
+                            onTimeFormatClick = { showTimeFormatDialog = true },
                             searchQuery = searchQuery,
                             showHeader = true
                         )
@@ -326,7 +327,6 @@ fun PreferencesScreen(navController: NavController) {
                             onIntakeDurationClick = { showIntakeDurationDialog = true },
                             onLateAfterClick = { showLateAfterDialog = true },
                             onMissedAfterClick = { showMissedAfterDialog = true },
-                            onTimeFormatClick = { showTimeFormatDialog = true },
                             searchQuery = searchQuery,
                             showHeader = true
                         )
@@ -416,6 +416,7 @@ fun PreferencesScreen(navController: NavController) {
                                 generalPreferencesSection(
                                     currentUser = currentUser,
                                     onLanguageClick = { showLanguageDialog = true },
+                                    onTimeFormatClick = { showTimeFormatDialog = true },
                                     showHeader = false
                                 )
                                 item {
@@ -518,7 +519,6 @@ fun PreferencesScreen(navController: NavController) {
                                     onIntakeDurationClick = { showIntakeDurationDialog = true },
                                     onLateAfterClick = { showLateAfterDialog = true },
                                     onMissedAfterClick = { showMissedAfterDialog = true },
-                                    onTimeFormatClick = { showTimeFormatDialog = true },
                                     showHeader = false
                                 )
                                 item {
@@ -586,7 +586,7 @@ fun PreferencesScreen(navController: NavController) {
         // Time Format Selection Dialog
         if (showTimeFormatDialog) {
             TimeFormatSelectionDialog(
-                currentTimeFormat = currentUser?.timeFormat ?: TimeFormat.HOUR_12,
+                currentTimeFormat = currentUser?.timeFormat ?: TimeFormat.SYSTEM,
                 onTimeFormatSelected = { newTimeFormat ->
                     userViewModel.updateCurrentUser { it.copy(timeFormat = newTimeFormat) }
                     showTimeFormatDialog = false
@@ -765,6 +765,17 @@ private fun hasAnyPreferenceMatches(
         }
     } ?: "${stringResource(R.string.system_default)} ($sysLangName)"
     if (langTitle.contains(q, ignoreCase = true) || langVal.contains(q, ignoreCase = true)) return true
+    val sysTimeFormatName = if (com.example.dosezy.utils.TimeFormatUtils.is24Hour(TimeFormat.SYSTEM, context)) {
+        stringResource(R.string.time_format_24)
+    } else {
+        stringResource(R.string.time_format_12)
+    }
+    val timeFormatLabel = when (currentUser?.timeFormat ?: TimeFormat.SYSTEM) {
+        TimeFormat.SYSTEM -> "${stringResource(R.string.system_default)} ($sysTimeFormatName)"
+        TimeFormat.HOUR_12 -> stringResource(R.string.time_format_12)
+        TimeFormat.HOUR_24 -> stringResource(R.string.time_format_24)
+    }
+    if (stringResource(R.string.pref_time_format).contains(q, ignoreCase = true) || timeFormatLabel.contains(q, ignoreCase = true)) return true
 
     // Appearance
     val themeTitle = stringResource(R.string.pref_theme)
@@ -827,13 +838,6 @@ private fun hasAnyPreferenceMatches(
         if (hours == 1) stringResource(R.string.hour_format, hours) else stringResource(R.string.hours_format, hours)
     }
     if (stringResource(R.string.pref_missed_after).contains(q, ignoreCase = true) || missedLabel.contains(q, ignoreCase = true)) return true
-    val timeFormatLabel = currentUser?.timeFormat?.let {
-        when (it) {
-            TimeFormat.HOUR_12 -> stringResource(R.string.time_format_12)
-            TimeFormat.HOUR_24 -> stringResource(R.string.time_format_24)
-        }
-    } ?: stringResource(R.string.time_format_12)
-    if (stringResource(R.string.pref_time_format).contains(q, ignoreCase = true) || timeFormatLabel.contains(q, ignoreCase = true)) return true
 
     return false
 }

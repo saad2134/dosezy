@@ -218,8 +218,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     } else {
                         medicineNames.firstOrNull() ?: "Medicine"
                     }
-                    // Guard: Respect explicit TimeFormat.HOUR_12 rather than overriding with OS 24h setting (#BUG-NOTIFICATION-HOUR12)
-                    val is24 = user.timeFormat == com.example.dosezy.data.model.TimeFormat.HOUR_24
+                    // Guard: Respect TimeFormat.SYSTEM and explicit 12h/24h choices consistently via TimeFormatUtils (#BUG-NOTIFICATION-HOUR12)
+                    val is24 = com.example.dosezy.utils.TimeFormatUtils.is24Hour(user.timeFormat, context)
                     val timePattern = if (is24) "HH:mm" else "h:mm a"
                     // Guard: Derive locale from user's explicit profile language to ensure safeguard notification time matches profile locale (#BUG-NOTIF-LOCALE)
                     val targetLang = user.language

@@ -231,7 +231,7 @@
     <string name="faq_a_stock">El stock disminuye automáticamente con cada toma. Cuando los comprimidos restantes llegan al umbral configurado, Dosezy muestra una alerta para reponer.</string>
 
     <string name="faq_q_backup">¿Cómo hago una copia de seguridad o paso mis datos a otro teléfono?</string>
-    <string name="faq_a_backup">Ve a Menú > Copia de seguridad y restauración. Pulsa \"Crear copia de seguridad\" para generar un archivo .dosezy cifrado que puedes restaurar fácilmente.</string>
+    <string name="faq_a_backup">Ve a Menú > Copia de Seguridad y Restauración > Manual. Pulsa \"Exportar copia de seguridad\" para generar un archivo .zip portátil y en tu nuevo dispositivo pulsa \"Restaurar desde copia de seguridad\".</string>
 
     <string name="faq_q_retro">¿Puedo registrar una dosis olvidada de ayer?</string>
     <string name="faq_a_retro">¡Sí! En la pantalla de Horarios, selecciona el día de ayer. Dosezy te permite registrar dosis dentro de una ventana de 48 horas, actualizando el inventario.</string>
@@ -1013,7 +1013,7 @@
     <string name="schedule_tap_to_manage">Toca para administrar</string>
 
     <!-- Reminder Style: Alarm vs Notification (#111) -->
-    <string name="pref_reminder_type_title">Estilo de recordatorio</string>
+    <string name="pref_reminder_type_title">Estilo de recordatorio predeterminado</string>
     <string name="pref_reminder_type_desc">Elija si los recordatorios suenan como alarma o notificación estándar</string>
     <string name="reminder_type_alarm">Alarma</string>
     <string name="reminder_type_alarm_desc">Alerta a pantalla completa con sonido continuo. Omite No molestar.</string>
@@ -1049,10 +1049,10 @@
     <!-- Preferences Search and Section Hub (#154) -->
     <string name="pref_search_hint">Buscar preferencias...</string>
     <string name="pref_empty_search">No se encontraron preferencias para \"%1$s\"</string>
-    <string name="pref_section_general_desc">Idioma y localización</string>
+    <string name="pref_section_general_desc">Idioma y formato de hora</string>
     <string name="pref_section_appearance_desc">Tema, línea de tiempo y navegación</string>
     <string name="pref_section_notifications_desc">Alarmas, sonidos, posponer e insistencia</string>
-    <string name="pref_section_dose_tracking_desc">Formatos de hora, retrasos y protección</string>
+    <string name="pref_section_dose_tracking_desc">Retrasos, notas y salvaguardas</string>
     <string name="pref_settings_count">%1$d ajustes</string>
     <string name="pref_setting_count_single">1 ajuste</string>
     <string name="form_error_interval_hours">Introduce un intervalo válido entre 1 y 24 horas</string>

@@ -49,6 +49,7 @@ import com.example.dosezy.ui.subscreens.AddMedScreen
 import com.example.dosezy.ui.subscreens.EditMedScreen
 import com.example.dosezy.ui.subscreens.AnalyticsScreen
 import com.example.dosezy.ui.subscreens.BackupRestoreScreen
+import com.example.dosezy.ui.subscreens.CaregiverSharingScreen
 import com.example.dosezy.ui.subscreens.CloudSetupScreen
 import com.example.dosezy.ui.subscreens.EmergencyScreen
 import com.example.dosezy.ui.subscreens.FaqScreen
@@ -503,6 +504,9 @@ fun DosezyApp(
             }
             composable("cloud_setup") {
                 CloudSetupScreen(navController)
+            }
+            composable("caregiver_sharing") {
+                CaregiverSharingScreen(navController)
             }
 
             // Dedicated Pharmacy Refill Order Subscreen (#155)

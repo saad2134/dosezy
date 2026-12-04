@@ -217,7 +217,7 @@
     <string name="faq_a_stock">ينقص المخزون تلقائيا عند تسجيل تناول الجرعة. عندما يصل المتبقي إلى حد انخفاض المخزون المحدد، يظهر تنبيه لإعادة التعبئة.</string>
 
     <string name="faq_q_backup">كيف أقوم بنسخ بياناتي احتياطيا أو نقلها لهاتف جديد؟</string>
-    <string name="faq_a_backup">انتقل إلى القائمة > النسخ الاحتياطي والاستعادة. اضغط على \"إنشاء نسخة احتياطية\" لإنشاء ملف .dosezy مشفر. في هاتفك الجديد، اختر \"استعادة نسخة احتياطية\".</string>
+    <string name="faq_a_backup">انتقل إلى القائمة > النسخ الاحتياطي والاستعادة > يدوي. اضغط على \"تصدير النسخة الاحتياطية\" لإنشاء ملف .zip محمول. في هاتفك الجديد، اضغط على \"استعادة من النسخة الاحتياطية\" لاستيراد بياناتك بالكامل.</string>
 
     <string name="faq_q_retro">هل يمكنني تسجيل جرعة فائتة من يوم أمس؟</string>
     <string name="faq_a_retro">نعم! في شاشة الجدول، حدد تاريخ الأمس. يتيح لك التطبيق تسجيل الجرعات الفائتة خلال 48 ساعة سريرية مع تحديث المخزون وحفظ ملاحظة تدقيق.</string>
@@ -996,7 +996,7 @@
     <string name="schedule_tap_to_manage">اضغط للإدارة</string>
 
     <!-- Reminder Style: Alarm vs Notification (#111) -->
-    <string name="pref_reminder_type_title">نمط التذكير</string>
+    <string name="pref_reminder_type_title">نمط التذكير الافتراضي</string>
     <string name="pref_reminder_type_desc">اختر ما إذا كانت التذكيرات ترن كمنبه أو إشعار عادي</string>
     <string name="reminder_type_alarm">منبه</string>
     <string name="reminder_type_alarm_desc">تنبيه بملء الشاشة مع صوت مستمر. يتجاوز وضع عدم الإزعاج.</string>
@@ -1032,10 +1032,10 @@
     <!-- Preferences Search and Section Hub (#154) -->
     <string name="pref_search_hint">البحث في الإعدادات...</string>
     <string name="pref_empty_search">لم يتم العثور على إعدادات تطابق \"%1$s\"</string>
-    <string name="pref_section_general_desc">اللغة والترجمة</string>
+    <string name="pref_section_general_desc">اللغة وتنسيق الوقت</string>
     <string name="pref_section_appearance_desc">المظهر والخط الزمني والتنقل</string>
     <string name="pref_section_notifications_desc">المنبهات والأصوات والغفوة والإلحاح</string>
-    <string name="pref_section_dose_tracking_desc">تنسيقات الوقت والتأخير والأمان</string>
+    <string name="pref_section_dose_tracking_desc">التأخير والملاحظات والضمانات</string>
     <string name="pref_settings_count">%1$d إعدادات</string>
     <string name="pref_setting_count_single">إعداد واحد</string>
     <string name="form_error_interval_hours">أدخل فاصلاً زمنياً صالحاً بين 1 و 24 ساعة</string>

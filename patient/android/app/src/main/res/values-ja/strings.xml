@@ -217,7 +217,7 @@
     <string name="faq_a_stock">服用を記録するたびに在庫数が自動的に減算されます。設定した残量基準を下回ると、補充リマインダーが表示されます。</string>
 
     <string name="faq_q_backup">新しいスマートフォンにデータを移行するにはどうすればよいですか？</string>
-    <string name="faq_a_backup">メニュー > バックアップと復元 に移動し、「バックアップを作成」をタップして暗号化された .dosezy ファイルを書き出します。</string>
+    <string name="faq_a_backup">メニュー > バックアップと復元 > 手動 に移動し、「バックアップを出力」をタップしてポータブルな .zip ファイルを作成します。新しい端末では「バックアップから復元」をタップしてください。</string>
 
     <string name="faq_q_retro">昨日の飲み忘れた薬を記録できますか？</string>
     <string name="faq_a_retro">はい。スケジュール画面で昨日の日付を選択してください。48時間以内であれば、過去の飲み忘れを記録して在庫に反映できます。</string>
@@ -996,7 +996,7 @@
     <string name="schedule_tap_to_manage">タップして管理</string>
 
     <!-- Reminder Style: Alarm vs Notification (#111) -->
-    <string name="pref_reminder_type_title">リマインダースタイル</string>
+    <string name="pref_reminder_type_title">デフォルトのリマインダースタイル</string>
     <string name="pref_reminder_type_desc">リマインダーをアラームまたは通常の通知として鳴らすかを選択します</string>
     <string name="reminder_type_alarm">アラーム</string>
     <string name="reminder_type_alarm_desc">連続音の全画面アラート。サイレントモードを無視します。</string>
@@ -1032,10 +1032,10 @@
     <!-- Preferences Search and Section Hub (#154) -->
     <string name="pref_search_hint">設定を検索...</string>
     <string name="pref_empty_search">\"%1$s\" に一致する設定が見つかりません</string>
-    <string name="pref_section_general_desc">言語と地域設定</string>
+    <string name="pref_section_general_desc">言語と時刻形式</string>
     <string name="pref_section_appearance_desc">テーマ、タイムライン、ナビゲーション</string>
     <string name="pref_section_notifications_desc">アラーム、サウンド、スヌーズ、リマインダー</string>
-    <string name="pref_section_dose_tracking_desc">時間形式、遅延、服用保護</string>
+    <string name="pref_section_dose_tracking_desc">遅延・メモ・セーフガード</string>
     <string name="pref_settings_count">%1$d個の設定</string>
     <string name="pref_setting_count_single">1個の設定</string>
     <string name="form_error_interval_hours">1〜24時間の有効な間隔を入力してください</string>

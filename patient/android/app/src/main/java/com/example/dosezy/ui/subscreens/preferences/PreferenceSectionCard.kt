@@ -53,7 +53,7 @@ enum class PreferenceSection(
         titleRes = R.string.pref_section_general,
         descRes = R.string.pref_section_general_desc,
         icon = Icons.Default.Language,
-        settingsCount = 1
+        settingsCount = 2
     ),
     APPEARANCE(
         titleRes = R.string.pref_section_appearance,
@@ -71,7 +71,7 @@ enum class PreferenceSection(
         titleRes = R.string.pref_section_dose_tracking,
         descRes = R.string.pref_section_dose_tracking_desc,
         icon = Icons.Default.Schedule,
-        settingsCount = 10
+        settingsCount = 9
     )
 }
 

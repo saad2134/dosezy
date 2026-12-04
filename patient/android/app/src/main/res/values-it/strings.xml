@@ -217,7 +217,7 @@
     <string name="faq_a_stock">La scorta si riduce automaticamente a ogni dose assunta. Raggiunta la soglia minima, Dosezy mostra un avviso per ricordarti di riacquistarlo.</string>
 
     <string name="faq_q_backup">Come faccio il backup o trasferisco i dati su un nuovo telefono?</string>
-    <string name="faq_a_backup">Vai su Menu > Backup e Ripristino. Tocca \"Crea Backup\" per esportare un file .dosezy crittografato da ripristinare sul nuovo dispositivo.</string>
+    <string name="faq_a_backup">Vai su Menu > Backup e Ripristino > Manuale. Tocca \"Esporta backup\" per creare un file .zip portatile e sul nuovo dispositivo tocca \"Ripristina da backup\".</string>
 
     <string name="faq_q_retro">Posso registrare una dose dimenticata di ieri?</string>
     <string name="faq_a_retro">Sì! Nella schermata Orari seleziona la data di ieri. Dosezy consente di registrare dosi dimenticate entro una finestra clinica di 48 ore.</string>
@@ -996,7 +996,7 @@ Vuoi continuare?</string>
     <string name="schedule_tap_to_manage">Tocca per gestire</string>
 
     <!-- Reminder Style: Alarm vs Notification (#111) -->
-    <string name="pref_reminder_type_title">Stile promemoria</string>
+    <string name="pref_reminder_type_title">Stile promemoria predefinito</string>
     <string name="pref_reminder_type_desc">Scegli se i promemoria suonano come sveglia o notifica standard</string>
     <string name="reminder_type_alarm">Sveglia</string>
     <string name="reminder_type_alarm_desc">Avviso a schermo intero con suono continuo. Ignora Non disturbare.</string>
@@ -1032,10 +1032,10 @@ Vuoi continuare?</string>
     <!-- Preferences Search and Section Hub (#154) -->
     <string name="pref_search_hint">Cerca preferenze...</string>
     <string name="pref_empty_search">Nessuna preferenza trovata per \"%1$s\"</string>
-    <string name="pref_section_general_desc">Lingua e localizzazione</string>
+    <string name="pref_section_general_desc">Lingua e formato ora</string>
     <string name="pref_section_appearance_desc">Tema, cronologia e navigazione</string>
     <string name="pref_section_notifications_desc">Allarmi, suoni, posticipo e promemoria</string>
-    <string name="pref_section_dose_tracking_desc">Formati ora, ritardo e salvaguardie</string>
+    <string name="pref_section_dose_tracking_desc">Ritardi, note e protezioni</string>
     <string name="pref_settings_count">%1$d impostazioni</string>
     <string name="pref_setting_count_single">1 impostazione</string>
     <string name="form_error_interval_hours">Inserisci un intervallo valido tra 1 e 24 ore</string>

@@ -237,7 +237,7 @@ fun AlarmScreenContent(
                 // Guard: Format scheduled time prioritizing loaded entry time with user's preferred 12h/24h format and active locale
                 val displayTime = remember(initialScheduledTime, medicinesList, user) {
                     val firstDt = medicinesList.firstOrNull()?.first?.scheduledDateTime
-                    val tf = user?.timeFormat ?: TimeFormat.HOUR_12
+                    val tf = TimeFormatUtils.resolve(user?.timeFormat, context)
                     // Guard: Use alarm owner's profile language (and context for Android 13+ LocaleManager) rather than global app language
                     val userLang = user?.language ?: LocaleHelper.getSavedLanguage(context)
                     val activeLocale = LocaleHelper.getLocale(userLang, context)

@@ -65,7 +65,7 @@ enum class DoseTimeSelectionMode {
 fun RecordDoseTimeDialog(
     entry: ScheduleEntry,
     medicineName: String,
-    timeFormat: TimeFormat = TimeFormat.HOUR_12,
+    timeFormat: TimeFormat = TimeFormat.SYSTEM,
     allowDoseNotes: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (LocalDateTime, String?) -> Unit
@@ -94,12 +94,14 @@ fun RecordDoseTimeDialog(
         showGridTimePicker = true
     }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val resolvedTimeFormat = TimeFormatUtils.resolve(timeFormat, context)
     val activeLocale = androidx.core.os.ConfigurationCompat.getLocales(
         androidx.compose.ui.platform.LocalConfiguration.current
     )[0] ?: java.util.Locale.getDefault()
-    val formattedNow = TimeFormatUtils.formatTime(now, timeFormat, activeLocale)
-    val formattedScheduled = TimeFormatUtils.formatTime(scheduledTime, timeFormat, activeLocale)
-    val formattedCustom = TimeFormatUtils.formatLocalTime(customTime, timeFormat, activeLocale)
+    val formattedNow = TimeFormatUtils.formatTime(now, resolvedTimeFormat, activeLocale, context)
+    val formattedScheduled = TimeFormatUtils.formatTime(scheduledTime, resolvedTimeFormat, activeLocale, context)
+    val formattedCustom = TimeFormatUtils.formatLocalTime(customTime, resolvedTimeFormat, activeLocale, context)
 
     AlertDialog(
         onDismissRequest = onDismiss,

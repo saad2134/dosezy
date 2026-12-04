@@ -232,7 +232,7 @@
     <string name="faq_a_stock">每次记录服药后库存会自动扣减。当剩余药量低于设定的低库存阈值时，Dosezy 会显示补充提醒。</string>
 
     <string name="faq_q_backup">如何备份数据或转移到新手机？</string>
-    <string name="faq_a_backup">前往“菜单 > 备份与恢复”，点击“创建备份”生成加密的 .dosezy 文件。在新设备上点击“恢复备份”即可无缝导入。</string>
+    <string name="faq_a_backup">前往“菜单 > 备份与恢复 > 手动”，点击“导出完整备份”生成便携式 .zip 备份文件。在新设备上点击“从备份恢复”即可无缝导入全部记录。</string>
 
     <string name="faq_q_retro">我可以补记昨天的漏服记录吗？</string>
     <string name="faq_a_retro">可以！在“用药日程”界面选择昨天的日期。Dosezy 允许在 48 小时临床窗口内补记漏服记录，并自动同步库存。</string>
@@ -1012,7 +1012,7 @@
     <string name="schedule_tap_to_manage">点击以管理</string>
 
     <!-- Reminder Style: Alarm vs Notification (#111) -->
-    <string name="pref_reminder_type_title">提醒方式</string>
+    <string name="pref_reminder_type_title">默认提醒样式</string>
     <string name="pref_reminder_type_desc">选择提醒方式为闹钟还是标准通知</string>
     <string name="reminder_type_alarm">闹钟</string>
     <string name="reminder_type_alarm_desc">全屏提醒伴随连续铃声。绕过请勿打扰模式。</string>
@@ -1048,10 +1048,10 @@
     <!-- Preferences Search and Section Hub (#154) -->
     <string name="pref_search_hint">搜索偏好设置...</string>
     <string name="pref_empty_search">未找到与 \"%1$s\" 匹配的设置</string>
-    <string name="pref_section_general_desc">语言和本地化</string>
+    <string name="pref_section_general_desc">语言与时间格式</string>
     <string name="pref_section_appearance_desc">主题、时间线与导航</string>
     <string name="pref_section_notifications_desc">闹钟、声音、稍后提醒与防漏提醒</string>
-    <string name="pref_section_dose_tracking_desc">时间格式、超时与服药保障</string>
+    <string name="pref_section_dose_tracking_desc">延迟、备注与安全保护</string>
     <string name="pref_settings_count">%1$d项设置</string>
     <string name="pref_setting_count_single">1项设置</string>
     <string name="form_error_interval_hours">请输入 1 到 24 小时之间的有效间隔</string>

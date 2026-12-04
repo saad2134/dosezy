@@ -217,7 +217,7 @@
     <string name="faq_a_stock">প্রতিবার ডোজ নেওয়া হলে ওষুধের সংখ্যা স্বয়ংক্রিয়ভাবে কমে যায়। অবশিষ্ট ওষুধ ন্যূনতম সীমার নিচে নামলে নতুন করে কেনার রিমাইন্ডার দেখানো হয়।</string>
 
     <string name="faq_q_backup">আমি কীভাবে নতুন ফোনে ডেটা ব্যাকআপ বা স্থানান্তর করব?</string>
-    <string name="faq_a_backup">মেনু > ব্যাকআপ ও পুনরুদ্ধার-এ যান। একটি এনক্রিপ্ট করা .dosezy ফাইল তৈরি করতে \"ব্যাকআপ তৈরি করুন\" চাপুন এবং নতুন ডিভাইসে \"ব্যাকআপ পুনরুদ্ধার করুন\" নির্বাচন করুন।</string>
+    <string name="faq_a_backup">মেনু > ব্যাকআপ ও রিস্টোর > ম্যানুয়াল-এ যান। একটি পোর্টেবল .zip ব্যাকআপ ফাইল তৈরি করতে \"ব্যাকআপ রপ্তানি করুন\" চাপুন এবং নতুন ডিভাইসে \"ব্যাকআপ পুনরুদ্ধার করুন\" নির্বাচন করুন।</string>
 
     <string name="faq_q_retro">আমি কি গতকালের বাদ পড়া ডোজ রেকর্ড করতে পারি?</string>
     <string name="faq_a_retro">হ্যাঁ! সময়সূচী স্ক্রিনে গতকালের তারিখ নির্বাচন করুন। Dosezy আপনাকে ৪৮ ঘণ্টার মধ্যে মিসড ডোজ লগ করার অনুমতি দেয়, যা স্টক এবং ইতিহাস আপডেট করবে।</string>
@@ -995,7 +995,7 @@
     <string name="schedule_tap_to_manage">পরিচালনা করতে ট্যাপ করুন</string>
 
     <!-- Reminder Style: Alarm vs Notification (#111) -->
-    <string name="pref_reminder_type_title">অনুস্মারক শৈলী</string>
+    <string name="pref_reminder_type_title">ডিফল্ট রিমাইন্ডার ধরন</string>
     <string name="pref_reminder_type_desc">অনুস্মারকগুলি অ্যালার্ম নাকি সাধারণ বিজ্ঞপ্তি হিসেবে বাজবে তা নির্বাচন করুন</string>
     <string name="reminder_type_alarm">অ্যালার্ম</string>
     <string name="reminder_type_alarm_desc">একটানা শব্দসহ ফুল-স্ক্রিন সতর্কতা। বিরক্ত করবেন না মোড উপেক্ষা করে।</string>
@@ -1031,10 +1031,10 @@
     <!-- Preferences Search and Section Hub (#154) -->
     <string name="pref_search_hint">পছন্দসমূহ অনুসন্ধান করুন...</string>
     <string name="pref_empty_search">\"%1$s\" এর সাথে মিলে যাওয়া কোনো পছন্দ পাওয়া যায়নি</string>
-    <string name="pref_section_general_desc">ভাষা এবং স্থানীয়করণ</string>
+    <string name="pref_section_general_desc">ভাষা এবং সময় বিন্যাস</string>
     <string name="pref_section_appearance_desc">থিম, টাইমলাইন এবং নেভিগেশন</string>
     <string name="pref_section_notifications_desc">অ্যালার্ম, শব্দ, স্নুজ এবং পুনরাবৃত্তি</string>
-    <string name="pref_section_dose_tracking_desc">সময় বিন্যাস, বিলম্ব এবং সুরক্ষা</string>
+    <string name="pref_section_dose_tracking_desc">বিলম্ব, নোট এবং সুরক্ষা</string>
     <string name="pref_settings_count">%1$dটি সেটিংস</string>
     <string name="pref_setting_count_single">১টি সেটিংস</string>
     <string name="form_error_interval_hours">১ থেকে ২৪ ঘণ্টার মধ্যে একটি সঠিক ব্যবধান দিন</string>

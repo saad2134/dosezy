@@ -179,9 +179,10 @@ fun DosageInputSection(
             Spacer(modifier = Modifier.height(12.dp))
 
             // Per-time doses list with aligned, equal-height (56.dp) time and dose containers
+            val context = androidx.compose.ui.platform.LocalContext.current
             scheduledTimesList.forEach { time ->
                 val key = String.format(Locale.US, "%02d:%02d", time.hour, time.minute)
-                val timeStr = TimeFormatUtils.formatLocalTime(time, timeFormat)
+                val timeStr = TimeFormatUtils.formatLocalTime(time, timeFormat, context = context)
                 val currentVal = perTimeDosages[key] ?: (if (dosage.isNotBlank()) dosage else "")
 
                 Row(

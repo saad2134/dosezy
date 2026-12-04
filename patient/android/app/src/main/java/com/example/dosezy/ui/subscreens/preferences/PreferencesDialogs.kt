@@ -438,6 +438,7 @@ fun TimeFormatSelectionDialog(
     SelectionDialog(
         title = stringResource(R.string.pref_select_time_format),
         options = listOf(
+            stringResource(R.string.system_default) to TimeFormat.SYSTEM,
             stringResource(R.string.time_format_12) to TimeFormat.HOUR_12,
             stringResource(R.string.time_format_24) to TimeFormat.HOUR_24
         ),

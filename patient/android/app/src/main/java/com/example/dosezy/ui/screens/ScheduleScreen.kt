@@ -56,6 +56,7 @@ import com.example.dosezy.ui.theme.DosezyTheme
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.ui.viewmodels.ScheduleViewModel
 import com.example.dosezy.ui.viewmodels.UserViewModel
+import com.example.dosezy.utils.TimeFormatUtils
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -91,8 +92,8 @@ fun ScheduleScreen(navController: NavController) {
     var noteEditEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
     var undoConfirmTarget by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
 
-    // Get user's time format preference
-    val timeFormat = currentUser?.timeFormat ?: TimeFormat.HOUR_12
+    // Get user's resolved time format preference (honors TimeFormat.SYSTEM via OS 24h setting)
+    val timeFormat = TimeFormatUtils.resolve(currentUser?.timeFormat, context)
     val considerLateAfter = currentUser?.lateAfterMinutes ?: 180
     val considerMissedAfter = currentUser?.missedAfterMinutes ?: 360
 

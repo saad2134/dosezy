@@ -118,6 +118,7 @@ fun ScheduledTimesSection(
             modifier = Modifier.padding(bottom = 6.dp)
         )
 
+        val context = androidx.compose.ui.platform.LocalContext.current
         scheduledTimesList.chunked(2).forEachIndexed { rowIndex, pair ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -125,7 +126,7 @@ fun ScheduledTimesSection(
             ) {
                 pair.forEachIndexed { colIndex, time ->
                     val itemIndex = rowIndex * 2 + colIndex
-                    val formatted = TimeFormatUtils.formatLocalTime(time, timeFormat)
+                    val formatted = TimeFormatUtils.formatLocalTime(time, timeFormat, context = context)
                     Surface(
                         modifier = Modifier
                             .weight(1f)

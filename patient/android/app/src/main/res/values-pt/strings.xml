@@ -217,7 +217,7 @@
     <string name="faq_a_stock">O estoque diminui automaticamente a cada dose tomada. Quando atinge o limite mínimo definido, o Dosezy exibe um lembrete para repor.</string>
 
     <string name="faq_q_backup">Como faço backup ou transfiro meus dados para outro celular?</string>
-    <string name="faq_a_backup">Vá em Menu > Backup e Restauração. Toque em \"Criar Backup\" para gerar um arquivo .dosezy criptografado para restaurar no novo aparelho.</string>
+    <string name="faq_a_backup">Vá em Menu > Backup e Restauração > Manual. Toque em \"Exportar backup\" para gerar um arquivo .zip portátil e, no novo aparelho, toque em \"Restaurar do backup\".</string>
 
     <string name="faq_q_retro">Posso registrar uma dose esquecida de ontem?</string>
     <string name="faq_a_retro">Sim! Na tela de Horários, selecione a data de ontem. O Dosezy permite registrar doses dentro de uma janela de 48 horas.</string>
@@ -995,7 +995,7 @@ Deseja continuar?</string>
     <string name="schedule_tap_to_manage">Toque para gerenciar</string>
 
     <!-- Reminder Style: Alarm vs Notification (#111) -->
-    <string name="pref_reminder_type_title">Estilo de lembrete</string>
+    <string name="pref_reminder_type_title">Estilo de lembrete padrão</string>
     <string name="pref_reminder_type_desc">Escolha se os lembretes tocam como alarme ou notificação padrão</string>
     <string name="reminder_type_alarm">Alarme</string>
     <string name="reminder_type_alarm_desc">Alerta em tela cheia com som contínuo. Ignora Não perturbe.</string>
@@ -1031,10 +1031,10 @@ Deseja continuar?</string>
     <!-- Preferences Search and Section Hub (#154) -->
     <string name="pref_search_hint">Pesquisar preferências...</string>
     <string name="pref_empty_search">Nenhuma preferência encontrada para \"%1$s\"</string>
-    <string name="pref_section_general_desc">Idioma e localização</string>
+    <string name="pref_section_general_desc">Idioma e formato de hora</string>
     <string name="pref_section_appearance_desc">Tema, linha do tempo e navegação</string>
     <string name="pref_section_notifications_desc">Alarmes, sons, soneca e insistência</string>
-    <string name="pref_section_dose_tracking_desc">Formatos de hora, atrasos e salvaguardas</string>
+    <string name="pref_section_dose_tracking_desc">Atrasos, notas e salvaguardas</string>
     <string name="pref_settings_count">%1$d configurações</string>
     <string name="pref_setting_count_single">1 configuração</string>
     <string name="form_error_interval_hours">Insira um intervalo válido entre 1 e 24 horas</string>

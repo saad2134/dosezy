@@ -217,7 +217,7 @@
     <string name="faq_a_stock">Ihr Vorrat verringert sich automatisch bei jeder Einnahme. Erreicht der Bestand den Schwellenwert, zeigt Dosezy eine Nachfüll-Erinnerung an.</string>
 
     <string name="faq_q_backup">Wie sichere oder übertrage ich Daten auf ein neues Smartphone?</string>
-    <string name="faq_a_backup">Gehen Sie zu Menü > Sicherung &amp; Wiederherstellung. Tippen Sie auf \"Sicherung erstellen\", um eine verschlüsselte .dosezy-Datei zu exportieren.</string>
+    <string name="faq_a_backup">Gehen Sie zu Menü > Sichern &amp; Wiederherstellen > Manuell. Tippen Sie auf \"Backup exportieren\", um eine portierbare .zip-Backup-Datei zu erstellen, und wählen Sie auf dem neuen Gerät \"Aus Backup wiederherstellen\".</string>
 
     <string name="faq_q_retro">Kann ich eine vergessene Dosis von gestern nachtragen?</string>
     <string name="faq_a_retro">Ja! Wählen Sie im Zeitplan das gestrige Datum. Innerhalb von 48 Stunden können Sie Dosen nachtragen, wobei Bestand und Protokoll aktualisiert werden.</string>
@@ -996,7 +996,7 @@ Möchten Sie fortfahren?</string>
     <string name="schedule_tap_to_manage">Tippen zum Verwalten</string>
 
     <!-- Reminder Style: Alarm vs Notification (#111) -->
-    <string name="pref_reminder_type_title">Erinnerungsstil</string>
+    <string name="pref_reminder_type_title">Standard-Erinnerungsstil</string>
     <string name="pref_reminder_type_desc">Wählen Sie, ob Erinnerungen als Alarm oder Standardbenachrichtigung ertönen</string>
     <string name="reminder_type_alarm">Alarm</string>
     <string name="reminder_type_alarm_desc">Vollbild-Alarm mit Dauerton. Umgeht Bitte nicht stören.</string>
@@ -1032,10 +1032,10 @@ Möchten Sie fortfahren?</string>
     <!-- Preferences Search and Section Hub (#154) -->
     <string name="pref_search_hint">Einstellungen durchsuchen...</string>
     <string name="pref_empty_search">Keine Einstellungen für \"%1$s\" gefunden</string>
-    <string name="pref_section_general_desc">Sprache &amp; Lokalisierung</string>
+    <string name="pref_section_general_desc">Sprache &amp; Zeitformat</string>
     <string name="pref_section_appearance_desc">Design, Zeitachse &amp; Navigation</string>
     <string name="pref_section_notifications_desc">Alarme, Töne, Schlummer &amp; Erinnerungen</string>
-    <string name="pref_section_dose_tracking_desc">Zeitformate, Verspätung &amp; Schutz</string>
+    <string name="pref_section_dose_tracking_desc">Verspätung, Notizen &amp; Schutzfunktionen</string>
     <string name="pref_settings_count">%1$d Einstellungen</string>
     <string name="pref_setting_count_single">1 Einstellung</string>
     <string name="form_error_interval_hours">Geben Sie ein gültiges Intervall zwischen 1 und 24 Stunden ein</string>

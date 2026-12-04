@@ -61,21 +61,23 @@ import java.time.LocalTime
 @Composable
 fun GridTimePickerDialog(
     initialTime: LocalTime,
-    timeFormat: TimeFormat = TimeFormat.HOUR_12,
+    timeFormat: TimeFormat = TimeFormat.SYSTEM,
     onTimeSelected: (LocalTime) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val resolvedTimeFormat = TimeFormatUtils.resolve(timeFormat, context)
+
     // Guard: Key selectedTimeState on initialTime so updated picker defaults reset stale state
     var selectedTimeState by remember(initialTime) { mutableStateOf(initialTime) }
 
-    val is12Hour = timeFormat == TimeFormat.HOUR_12
+    val is12Hour = resolvedTimeFormat == TimeFormat.HOUR_12
     val isAm = selectedTimeState.hour < 12
     val hour12Display = run {
         val h = selectedTimeState.hour % 12
         if (h == 0) 12 else h
     }
 
-    val context = androidx.compose.ui.platform.LocalContext.current
     val activeLocale = remember(context) {
         LocaleHelper.getCurrentLocale(context)
     }
@@ -84,7 +86,7 @@ fun GridTimePickerDialog(
     }
     val amLabel = amPmLabels.getOrElse(0) { "AM" }
     val pmLabel = amPmLabels.getOrElse(1) { "PM" }
-    val displayString = TimeFormatUtils.formatLocalTime(selectedTimeState, timeFormat, activeLocale)
+    val displayString = TimeFormatUtils.formatLocalTime(selectedTimeState, resolvedTimeFormat, activeLocale, context)
 
     AlertDialog(
         onDismissRequest = onDismiss,

@@ -1,37 +1,105 @@
 package com.example.dosezy.utils
 
+import android.content.Context
 import com.example.dosezy.data.model.TimeFormat
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+import java.time.format.FormatStyle
 import java.util.Date
 import java.util.Locale
 
 // Guard: Core library desugaring enables java.time on API 24+; do not restrict to Android O (API 26+) so Android 7.0/7.1 devices format time correctly
 object TimeFormatUtils {
 
-    fun formatTime(localDateTime: LocalDateTime, timeFormat: TimeFormat, locale: Locale = Locale.getDefault()): String {
-        val formatter = when (timeFormat) {
-            TimeFormat.HOUR_12 -> DateTimeFormatter.ofPattern("h:mm a", locale)
+    /**
+     * Resolves [TimeFormat.SYSTEM] (or null) to concrete [TimeFormat.HOUR_12] or [TimeFormat.HOUR_24]
+     * using Android's OS 24-hour preference when [context] is available, falling back to locale default.
+     */
+    fun resolve(
+        timeFormat: TimeFormat?,
+        context: Context? = null,
+        locale: Locale = Locale.getDefault()
+    ): TimeFormat {
+        return when (timeFormat) {
+            TimeFormat.HOUR_12 -> TimeFormat.HOUR_12
+            TimeFormat.HOUR_24 -> TimeFormat.HOUR_24
+            TimeFormat.SYSTEM, null -> {
+                if (context != null) {
+                    if (android.text.format.DateFormat.is24HourFormat(context)) {
+                        TimeFormat.HOUR_24
+                    } else {
+                        TimeFormat.HOUR_12
+                    }
+                } else {
+                    val pattern = try {
+                        DateTimeFormatterBuilder.getLocalizedDateTimePattern(
+                            null,
+                            FormatStyle.SHORT,
+                            IsoChronology.INSTANCE,
+                            locale
+                        )
+                    } catch (_: Exception) {
+                        ""
+                    }
+                    if (pattern.contains('H') || pattern.contains('k')) {
+                        TimeFormat.HOUR_24
+                    } else {
+                        TimeFormat.HOUR_12
+                    }
+                }
+            }
+        }
+    }
+
+    fun is24Hour(
+        timeFormat: TimeFormat?,
+        context: Context? = null,
+        locale: Locale = Locale.getDefault()
+    ): Boolean = resolve(timeFormat, context, locale) == TimeFormat.HOUR_24
+
+    fun formatTime(
+        localDateTime: LocalDateTime,
+        timeFormat: TimeFormat,
+        locale: Locale = Locale.getDefault(),
+        context: Context? = null
+    ): String {
+        val resolved = resolve(timeFormat, context, locale)
+        val formatter = when (resolved) {
             TimeFormat.HOUR_24 -> DateTimeFormatter.ofPattern("HH:mm", locale)
+            else -> DateTimeFormatter.ofPattern("h:mm a", locale)
         }
         return localDateTime.format(formatter)
     }
 
-    fun formatLocalTime(localTime: LocalTime, timeFormat: TimeFormat, locale: Locale = Locale.getDefault()): String {
-        val formatter = when (timeFormat) {
-            TimeFormat.HOUR_12 -> DateTimeFormatter.ofPattern("h:mm a", locale)
+    fun formatLocalTime(
+        localTime: LocalTime,
+        timeFormat: TimeFormat,
+        locale: Locale = Locale.getDefault(),
+        context: Context? = null
+    ): String {
+        val resolved = resolve(timeFormat, context, locale)
+        val formatter = when (resolved) {
             TimeFormat.HOUR_24 -> DateTimeFormatter.ofPattern("HH:mm", locale)
+            else -> DateTimeFormatter.ofPattern("h:mm a", locale)
         }
         return localTime.format(formatter)
     }
 
     // Guard: Trim and try fallback patterns (unspaced AM/PM, single-digit 24h) to prevent DateTimeParseException (#BUG-TIME-PARSING-FLEXIBLE)
-    fun parseTime(timeString: String, timeFormat: TimeFormat, locale: Locale = Locale.getDefault()): Date? {
+    fun parseTime(
+        timeString: String,
+        timeFormat: TimeFormat,
+        locale: Locale = Locale.getDefault(),
+        context: Context? = null
+    ): Date? {
         val trimmed = timeString.trim()
-        val patterns = when (timeFormat) {
-            TimeFormat.HOUR_12 -> listOf("h:mm a", "hh:mm a", "h:mma", "hh:mma")
+        val resolved = resolve(timeFormat, context, locale)
+        val patterns = when (resolved) {
             TimeFormat.HOUR_24 -> listOf("HH:mm", "H:mm")
+            else -> listOf("h:mm a", "hh:mm a", "h:mma", "hh:mma")
         }
         for (pattern in patterns) {
             try {

@@ -219,15 +219,14 @@ fun MenuScreen(navController: NavController) {
                 )
             }
 
-            // 2. Caregiver Sharing (Disabled, Coming Soon)
+            // 2. Caregiver Sharing
             item {
                 MenuItem(
                     icon = Icons.Default.People,
                     title = androidx.compose.ui.res.stringResource(R.string.menu_sharing),
                     color = MaterialTheme.colorScheme.onSurface,
-                    enabled = false,
                     badge = stringResource(R.string.coming_soon),
-                    onClick = {}
+                    onClick = { navController.navigate("caregiver_sharing") }
                 )
             }
 
