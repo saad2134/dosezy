@@ -66,6 +66,7 @@ fun HomeTimelineView(
     onUndo: (String) -> Unit = {},
     onSkip: (String) -> Unit = {},
     onEditNote: (String) -> Unit = {},
+    onOpenActionDialog: (String) -> Unit = {},
     onMarkAllTaken: ((List<ScheduleWithMedicine>) -> Unit)? = null
 ) {
     val lateAfter = currentUser?.lateAfterMinutes ?: 180
@@ -290,7 +291,8 @@ fun HomeTimelineView(
                                 onMarkAsLate = onMarkAsLate,
                                 onUndo = onUndo,
                                 onSkip = onSkip,
-                                onEditNote = onEditNote
+                                onEditNote = onEditNote,
+                                onOpenActionDialog = onOpenActionDialog
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                         }

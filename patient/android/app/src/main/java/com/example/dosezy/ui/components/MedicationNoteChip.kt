@@ -48,10 +48,12 @@ fun MedicationNoteChip(
         border = dosezyStrongBorder(color = Color(0xFFF59E0B), width = 1.dp),
         modifier = modifier
     ) {
+        // Guard: Set explicit compact lineHeight so Surface's default 24.sp bodyLarge leading does not leave a blank-line gap on wrap
         Text(
             text = "📝 $noteText",
             color = contentColor,
             fontSize = 11.sp,
+            lineHeight = 13.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,

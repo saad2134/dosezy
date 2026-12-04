@@ -53,6 +53,7 @@ fun HomeTimeSection(
     onUndo: (String) -> Unit = {},
     onSkip: (String) -> Unit = {},
     onEditNote: (String) -> Unit = {},
+    onOpenActionDialog: (String) -> Unit = {},
     onMarkAllTaken: ((List<ScheduleWithMedicine>) -> Unit)? = null
 ) {
     Column(
@@ -192,7 +193,8 @@ fun HomeTimeSection(
                     onMarkAsLate = onMarkAsLate,
                     onUndo = onUndo,
                     onSkip = onSkip,
-                    onEditNote = onEditNote
+                    onEditNote = onEditNote,
+                    onOpenActionDialog = onOpenActionDialog
                 )
                 Spacer(modifier = Modifier.height(8.dp))
             }

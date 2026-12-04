@@ -149,10 +149,11 @@ class HomeMissedDoseActionRoutingTest {
             isTaken: Boolean,
             isSkipped: Boolean,
             isMissed: Boolean,
-            allowUndo: Boolean
+            allowUndo: Boolean,
+            allowNotes: Boolean = false
         ): Boolean {
             return when {
-                isTaken || isSkipped -> allowUndo
+                isTaken || isSkipped -> allowUndo || allowNotes
                 isMissed -> true
                 else -> true
             }
@@ -162,9 +163,26 @@ class HomeMissedDoseActionRoutingTest {
         assertTrue(isEnabled(isTaken = false, isSkipped = false, isMissed = true, allowUndo = false))
         assertTrue(isEnabled(isTaken = false, isSkipped = false, isMissed = true, allowUndo = true))
 
-        // Taken or skipped doses only allow interaction if dose undo is enabled
-        assertFalse(isEnabled(isTaken = true, isSkipped = false, isMissed = false, allowUndo = false))
-        assertTrue(isEnabled(isTaken = true, isSkipped = false, isMissed = false, allowUndo = true))
+        // Taken or skipped doses allow interaction when either dose undo or dose notes is enabled
+        assertFalse(isEnabled(isTaken = true, isSkipped = false, isMissed = false, allowUndo = false, allowNotes = false))
+        assertTrue(isEnabled(isTaken = true, isSkipped = false, isMissed = false, allowUndo = true, allowNotes = false))
+        assertTrue(isEnabled(isTaken = true, isSkipped = false, isMissed = false, allowUndo = false, allowNotes = true))
+        assertTrue(isEnabled(isTaken = false, isSkipped = true, isMissed = false, allowUndo = true, allowNotes = true))
+    }
+
+    @Test
+    fun testHomeMedicationCard_takenAndSkippedActionRouting_dispatchesDialogOrDirectOption() {
+        fun resolveAction(allowUndo: Boolean, allowNotes: Boolean): String? = when {
+            allowUndo && allowNotes -> "action_dialog"
+            allowNotes -> "edit_note"
+            allowUndo -> "undo"
+            else -> null
+        }
+
+        assertEquals("action_dialog", resolveAction(allowUndo = true, allowNotes = true))
+        assertEquals("edit_note", resolveAction(allowUndo = false, allowNotes = true))
+        assertEquals("undo", resolveAction(allowUndo = true, allowNotes = false))
+        assertEquals(null, resolveAction(allowUndo = false, allowNotes = false))
     }
 
     @Test

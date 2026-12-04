@@ -213,6 +213,26 @@ fun ScheduleActionDialog(
                     }
                 }
 
+                // Skip reason preview when dose was skipped with a clinical reason
+                if (isSkipped && !entry.skipReason.isNullOrBlank()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "⏭️ ${stringResource(R.string.status_skipped)}: ${entry.skipReason}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
                 // Existing dose note preview cleanly formatted without raw debug brackets
                 val displayNotes = DosageFormatUtils.formatDoseNoteForDisplay(entry.doseNotes)
                 if (!displayNotes.isNullOrBlank()) {

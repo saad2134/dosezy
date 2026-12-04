@@ -70,6 +70,7 @@ import com.example.dosezy.ui.components.DosezySnackbarHost
 import com.example.dosezy.ui.components.HomeSkeletonView
 import com.example.dosezy.ui.components.IntakeSafeguardBanner
 import com.example.dosezy.ui.components.RecordDoseTimeDialog
+import com.example.dosezy.ui.components.ScheduleActionDialog
 import com.example.dosezy.ui.components.SkipReasonDialog
 import com.example.dosezy.ui.components.TopBar
 import com.example.dosezy.ui.components.UndoConfirmationDialog
@@ -162,6 +163,7 @@ fun HomeScreen(
     var undoConfirmTarget by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
     var notePromptEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
     var noteEditEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var actionDialogEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
     var markAllConfirmSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
     var markAllRecordTimeSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
     var markAllNotePromptSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
@@ -533,6 +535,12 @@ fun HomeScreen(
                                             noteEditEntry = target
                                         }
                                     },
+                                    onOpenActionDialog = { entryId ->
+                                        val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
+                                        if (target != null) {
+                                            actionDialogEntry = target
+                                        }
+                                    },
                                     onSkip = { entryId ->
                                         skippingEntryId = entryId
                                     },
@@ -573,6 +581,12 @@ fun HomeScreen(
                                             val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
                                             if (target != null) {
                                                 noteEditEntry = target
+                                            }
+                                        },
+                                        onOpenActionDialog = { entryId ->
+                                            val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
+                                            if (target != null) {
+                                                actionDialogEntry = target
                                             }
                                         },
                                         onSkip = { entryId ->
@@ -697,6 +711,37 @@ fun HomeScreen(
                 ) {
                     Text(stringResource(android.R.string.cancel))
                 }
+            }
+        )
+    }
+
+    if (actionDialogEntry != null) {
+        val targetSwm = todayEntries.find {
+            it.scheduleEntry.entryId == actionDialogEntry!!.scheduleEntry.entryId
+        } ?: actionDialogEntry!!
+        ScheduleActionDialog(
+            scheduleWithMedicine = targetSwm,
+            currentUser = currentUser,
+            timeFormat = timeFormat,
+            targetLocale = activeLocale,
+            onTakeDose = {
+                actionDialogEntry = null
+                handleMarkAsTaken(targetSwm.scheduleEntry.entryId)
+            },
+            onSkipDose = {
+                actionDialogEntry = null
+                skippingEntryId = targetSwm.scheduleEntry.entryId
+            },
+            onEditNote = {
+                actionDialogEntry = null
+                noteEditEntry = targetSwm
+            },
+            onUndoDose = {
+                actionDialogEntry = null
+                undoConfirmTarget = targetSwm
+            },
+            onDismiss = {
+                actionDialogEntry = null
             }
         )
     }

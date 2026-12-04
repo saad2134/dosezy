@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -654,9 +653,7 @@ fun ScheduleListItem(
     val timeParts = formattedTime.trim().split(" ", limit = 2)
 
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Max),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Time column cleanly positioned to the left of the medicine card
@@ -689,141 +686,160 @@ fun ScheduleListItem(
 
         // Medicine Card Surface
         Surface(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
+            modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             shadowElevation = 3.dp,
             border = dosezyStrongBorder()
         ) {
-            Row(
+            EqualHeightTrailingRow(
+                trailingWidth = if (onClick != null) 116.dp else 92.dp,
+                trailingSpacing = 10.dp,
+                minRowHeight = 52.dp,
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .then(
                         if (onClick != null) {
                             Modifier.clickable(onClick = onClick)
                         } else Modifier
                     )
                     .padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Medication Icon with image & pill visual support
-                MedicineImage(
-                    imageUri = medicine?.imageUri,
-                    pillShape = medicine?.pillShape,
-                    pillColor = medicine?.pillColor,
-                    modifier = Modifier.size(48.dp)
-                )
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                // Medication Info: Name + Note alongside with wrapping, Dosage underneath
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                mainContent = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = medicine?.medicationName ?: stringResource(R.string.unknown_medicine),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.align(Alignment.CenterVertically)
+                        // Medication Icon with image & pill visual support
+                        MedicineImage(
+                            imageUri = medicine?.imageUri,
+                            pillShape = medicine?.pillShape,
+                            pillColor = medicine?.pillColor,
+                            modifier = Modifier.size(48.dp)
                         )
-                        if (!medicine?.notes.isNullOrBlank()) {
-                            MedicationNoteChip(
-                                note = medicine?.notes,
-                                maxLines = 2,
-                                modifier = Modifier.align(Alignment.CenterVertically)
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        // Medication Info: Name + Note alongside with wrapping, Dosage underneath
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = medicine?.medicationName ?: stringResource(R.string.unknown_medicine),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.align(Alignment.CenterVertically)
+                                )
+                                if (!medicine?.notes.isNullOrBlank()) {
+                                    MedicationNoteChip(
+                                        note = medicine?.notes,
+                                        maxLines = 2,
+                                        modifier = Modifier.align(Alignment.CenterVertically)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage)
+                                    ?: stringResource(R.string.unknown_dosage),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                    Text(
-                        text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage)
-                            ?: stringResource(R.string.unknown_dosage),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxHeight(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    // Uniform-width, full-height Status badge containing optional dose note
-                    Surface(
-                        modifier = Modifier
-                            .width(92.dp)
-                            .fillMaxHeight(),
-                        shape = RoundedCornerShape(10.dp),
-                        color = color.copy(alpha = 0.15f),
-                        border = dosezyStrongBorder(color = color, width = 1.dp)
+                },
+                trailingContent = {
+                    Row(
+                        modifier = Modifier.fillMaxHeight(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(
+                        // Uniform-width, full-height Status badge containing optional skip reason or dose note
+                        Surface(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 6.dp, vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                                .width(92.dp)
+                                .fillMaxHeight(),
+                            shape = RoundedCornerShape(10.dp),
+                            color = color.copy(alpha = 0.15f),
+                            border = dosezyStrongBorder(color = color, width = 1.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
                             ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = color,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = statusText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = color,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (!displayNotes.isNullOrBlank()) {
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "💬 $displayNotes",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 9.sp,
-                                        lineHeight = 11.sp
-                                    ),
-                                    color = if (isPartial) Color(0xFF0284C7) else color,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = color,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = statusText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = color,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (isSkipped && !entry.skipReason.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "⏭️ ${entry.skipReason}",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.sp,
+                                            lineHeight = 11.sp
+                                        ),
+                                        color = color,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (!displayNotes.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "💬 $displayNotes",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.sp,
+                                            lineHeight = 11.sp
+                                        ),
+                                        color = if (isPartial) Color(0xFF0284C7) else color,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    if (onClick != null) {
-                        Icon(
-                            imageVector = if (isLocked) Icons.Default.Lock else Icons.Default.ChevronRight,
-                            contentDescription = if (isLocked) {
-                                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.schedule_dose_locked_badge)
-                            } else {
-                                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.schedule_tap_to_manage)
-                            },
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isLocked) 0.4f else 0.6f),
-                            modifier = if (isLocked) Modifier.size(18.dp) else Modifier.size(18.dp).mirrorInRtl()
-                        )
+                        if (onClick != null) {
+                            Icon(
+                                imageVector = if (isLocked) Icons.Default.Lock else Icons.Default.ChevronRight,
+                                contentDescription = if (isLocked) {
+                                    androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.schedule_dose_locked_badge)
+                                } else {
+                                    androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.schedule_tap_to_manage)
+                                },
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isLocked) 0.4f else 0.6f),
+                                modifier = if (isLocked) Modifier.size(18.dp) else Modifier.size(18.dp).mirrorInRtl()
+                            )
+                        }
                     }
                 }
-            }
+            )
         }
     }
 }
