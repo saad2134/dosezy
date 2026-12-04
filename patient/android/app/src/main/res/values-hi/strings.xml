@@ -121,7 +121,7 @@
     <string name="notif_perm_desc">दवा रिमाइंडर और अलार्म भेजने के लिए आवश्यक।</string>
     <string name="notif_perm_exact_warning">सूचनाएं चालू हैं • समय पर अलार्म बजने के लिए सटीक अलार्म की अनुमति दें (अनुमति देने के लिए टैप करें)</string>
     <string name="notif_perm_all_granted">सूचनाएं और सटीक अलार्म पूरी तरह सक्षम हैं।</string>
-    <string name="notif_oem_bg_item_desc">समय पर अलार्म बजने के लिए बैकग्राउंड सेटिंग्स ठीक करें।</string>
+    <string name="notif_oem_bg_item_desc">समय पर अलार्म बजने के लिए बैटरी उपयोग को \"Unrestricted\" (अप्रतिबंधित) पर सेट करें। Android 14+ पर केवल स्विच नहीं, बल्कि \"Allow background usage\" टेक्स्ट पर टैप करें।</string>
 
     <string name="notif_perm_granted">सूचनाएं भेजने की अनुमति दी गई।</string>
     <string name="notif_battery_title">फ़ोन की बैटरी</string>
@@ -132,7 +132,7 @@
     <string name="notif_sound_silent">फ़ोन साइलेंट है।</string>
     <string name="notif_sound_unknown">अज्ञात ध्वनि मोड।</string>
         <string name="notif_bg_title">बैटरी अनुकूलन</string>
-        <string name="notif_bg_desc">डोज़ी को बैकग्राउंड में चलने की अनुमति दें ताकि दवा के अलार्म हमेशा समय पर बजें।</string>
+        <string name="notif_bg_desc">दवा के अलार्म हमेशा समय पर बजें इसके लिए बैटरी प्रतिबंध बंद करें। Android 14+ पर केवल स्विच नहीं, बल्कि \"Allow background usage\" टेक्स्ट पर टैप करके Unrestricted चुनें।</string>
         <string name="notif_bg_granted">ऐप बैकग्राउंड बैटरी प्रतिबंधों से मुक्त है।</string>
     <string name="ok">ठीक है</string>
     <string name="close">बंद करें</string>
@@ -213,7 +213,7 @@
     <string name="faq_online_docs_button">ऑनलाइन प्रश्नोत्तरी खोलें</string>
 
     <string name="faq_q_battery">मेरा अलार्म क्यों नहीं बजा या देर से बजा?</string>
-    <string name="faq_a_battery">कुछ फोनों में बैटरी अनुकूलन अलार्म रोक देता है। कृपया Dosezy के लिए बैटरी अनुकूलन अक्षम करें और मेनू > प्राथमिकताएं > अनुमतियां में जाकर सटीक अलार्म की अनुमति दें।</string>
+    <string name="faq_a_battery">कुछ फोन में बैटरी अनुकूलन अलार्म में देरी या रोक लगा सकता है। Dosezy के बैटरी उपयोग को Unrestricted पर सेट करें (Android 14+ पर केवल स्विच नहीं, \"Allow background usage\" टेक्स्ट पर टैप करें) और मेनू > प्राथमिकताएं > अनुमतियां में सटीक अलार्म और ओवरले अनुमतियां दें।</string>
 
     <string name="faq_q_privacy">क्या मेरा स्वास्थ्य डेटा क्लाउड पर अपलोड होता है?</string>
     <string name="faq_a_privacy">नहीं! Dosezy 100% ऑफ़लाइन है। आपकी दवाएं और रिकॉर्ड केवल आपके डिवाइस पर सुरक्षित रूप से संग्रहीत रहते हैं, बिना किसी ट्रैकर के। सिंकिंग या साझाकरण केवल तभी होता है जब आप स्पष्ट रूप से चुनते हैं कि आप क्या साझा करना चाहते हैं।</string>

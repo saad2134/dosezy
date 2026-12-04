@@ -78,6 +78,7 @@ fun AppPromptCoordinator(
         }
         if (!showLowStorageDialog && !criticallyLow) {
             // Guard: Read initial DataStore values via .first() so cold-start composition does not evaluate stale defaults before DataStore loads
+            val dsBatteryDismissed = try { prefsStore.batteryPromptDismissedFlow.first() } catch (_: Exception) { false }
             val dsBatteryDismissedAt = try { prefsStore.batteryPromptDismissedAtFlow.first() } catch (_: Exception) { 0L }
             val dsOverlayDismissed = try { prefsStore.overlayPromptDismissedFlow.first() } catch (_: Exception) { false }
 
@@ -92,12 +93,13 @@ fun AppPromptCoordinator(
                     .getLong("battery_prompt_dismissed_at", 0L)
             } catch (_: Exception) { 0L }
 
-            val effectiveDismissedAt = maxOf(dsBatteryDismissedAt, legacyBatteryDismissedAt)
+            var effectiveDismissedAt = maxOf(dsBatteryDismissedAt, legacyBatteryDismissedAt)
             val now = System.currentTimeMillis()
             val cooldownDurationMs = 7L * 24L * 60L * 60L * 1000L // 7 days cooldown
 
-            // Guard: Migrate legacy permanent dismissal to a 7-day cooldown so existing users aren't silenced forever (#150)
-            if (legacyBatteryDismissed && effectiveDismissedAt == 0L) {
+            // Guard: Migrate DataStore/legacy boolean dismissal to 7-day cooldown and apply immediately so upgrade launch does not re-prompt (#150, #163)
+            if ((dsBatteryDismissed || legacyBatteryDismissed) && effectiveDismissedAt == 0L) {
+                effectiveDismissedAt = now
                 coroutineScope.launch {
                     prefsStore.setBatteryPromptDismissed(false)
                     prefsStore.setBatteryPromptDismissedAt(now)

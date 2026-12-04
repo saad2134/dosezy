@@ -111,7 +111,7 @@
     <string name="notif_perm_desc">服薬リマインダーとアラームを送信するために必要です。</string>
     <string name="notif_perm_exact_warning">通知は有効です • 定刻に鳴らすには正確なアラーム権限が必要です（タップして許可）</string>
     <string name="notif_perm_all_granted">通知と正確なアラームは完全に有効です。</string>
-    <string name="notif_oem_bg_item_desc">バックグラウンド設定を調整してアラームを定刻に鳴らします。</string>
+    <string name="notif_oem_bg_item_desc">アラームが定刻に鳴るようバッテリー使用量を「制限なし」に設定してください。Android 14以降ではスイッチだけでなく「バックグラウンドでの使用を許可」の文字をタップしてください。</string>
 
     <string name="notif_perm_granted">通知送信権限が許可されています。</string>
     <string name="notif_battery_title">バッテリー残量</string>
@@ -122,7 +122,7 @@
     <string name="notif_sound_silent">サイレントモードです。</string>
     <string name="notif_sound_unknown">不明なサウンドモードです。</string>
         <string name="notif_bg_title">バッテリー最適化</string>
-        <string name="notif_bg_desc">服薬アラームが常に定刻に鳴るよう、Dosezyのバックグラウンド実行を許可してください。</string>
+        <string name="notif_bg_desc">アラームが常に定刻に鳴るよう、バッテリー制限をオフにしてください。Android 14以降ではスイッチだけでなく「バックグラウンドでの使用を許可」の文字をタップして「制限なし」を選択してください。</string>
         <string name="notif_bg_granted">アプリはバックグラウンドのバッテリー制限から除外されています。</string>
     <string name="ok">OK</string>
     <string name="close">閉じる</string>
@@ -199,7 +199,7 @@
     <string name="faq_online_docs_button">オンラインFAQを開く</string>
 
     <string name="faq_q_battery">アラームが鳴らない、または遅れて鳴るのはなぜですか？</string>
-    <string name="faq_a_battery">一部の端末のバッテリー最適化機能がアラームを制限する場合があります。メニュー > 設定 > 権限 からDosezyのバッテリー最適化を無効にし、正確なアラームの権限を許可してください。</string>
+    <string name="faq_a_battery">端末のバッテリー最適化によりアラームが遅れたり鳴らなかったりする場合があります。Dosezyのバッテリー使用量を「制限なし」に設定し（Android 14以降ではスイッチだけでなく「バックグラウンドでの使用を許可」の文字をタップ）、メニュー > 設定 > 権限 から正確なアラームなどの権限を許可してください。</string>
 
     <string name="faq_q_privacy">健康データはクラウドにアップロードされますか？</string>
     <string name="faq_a_privacy">いいえ。Dosezyは100%ローカルで動作します。お薬や服用記録は端末内のローカルデータベースにのみ保存され、トラッカーはありません。同期や共有は、お客様が明示的に何を共有するかを選択した場合にのみ行われます。</string>

@@ -122,7 +122,7 @@
     <string name="notif_perm_desc">用于发送服药提醒和闹钟。</string>
     <string name="notif_perm_exact_warning">通知已开启 • 需要精准闹钟权限以准时提醒（点击允许）</string>
     <string name="notif_perm_all_granted">通知与精准闹钟已全部开启。</string>
-    <string name="notif_oem_bg_item_desc">配置后台设置以确保闹钟准时响起。</string>
+    <string name="notif_oem_bg_item_desc">将电池用量设为“无限制”以确保闹钟准时响起。在 Android 14+ 上，请点击“允许后台使用”文字本身（不只是开关）。</string>
 
     <string name="notif_perm_granted">已授予发送通知的权限。</string>
     <string name="notif_battery_title">手机电量</string>
@@ -133,7 +133,7 @@
     <string name="notif_sound_silent">手机已静音。</string>
     <string name="notif_sound_unknown">未知声音模式。</string>
         <string name="notif_bg_title">电池优化与后台限制</string>
-        <string name="notif_bg_desc">允许 Dosezy 在后台运行，确保用药闹钟始终准时响起。</string>
+        <string name="notif_bg_desc">关闭电池限制，确保用药闹钟始终准时响起。在 Android 14+ 上，请点击“允许后台使用”文字（不只是开关），然后选择“无限制”。</string>
         <string name="notif_bg_granted">应用已被授予无限制后台运行。</string>
     <string name="ok">确定</string>
     <string name="close">关闭</string>
@@ -214,7 +214,7 @@
     <string name="faq_online_docs_button">打开在线常见问题</string>
 
     <string name="faq_q_battery">为什么我的闹钟没有响或延迟响铃？</string>
-    <string name="faq_a_battery">部分设备激进的电池优化可能会压制闹钟。请在“菜单 > 偏好设置 > 权限”中关闭 Dosezy 的电池优化并授予“精准闹钟”和“悬浮窗”权限。</string>
+    <string name="faq_a_battery">部分设备激进的电池优化可能会延迟或压制闹钟。请将 Dosezy 的电池用量设为“无限制”（在 Android 14+ 上需点击“允许后台使用”文字而非仅打开开关），并在“菜单 > 偏好设置 > 权限”中授予“精准闹钟”和“悬浮窗”权限。</string>
 
     <string name="faq_q_privacy">我的健康数据会被上传到云端吗？</string>
     <string name="faq_a_privacy">不会！Dosezy 100% 本地离线运行。您的药品、服药记录和档案严格保存在手机本地数据库中，无任何追踪器。只有在您明确选择分享并挑选要分享的内容时，才会进行同步或分享。</string>

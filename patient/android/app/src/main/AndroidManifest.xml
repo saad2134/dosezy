@@ -152,9 +152,10 @@
                 android:value="true" />
         </service>
 
+        <!-- Guard: Use a single FileProvider authority matching callers (.provider); semicolon-separated authorities break androidx.core 1.13+ strict authority validation -->
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.provider;${applicationId}.fileprovider"
+            android:authorities="${applicationId}.provider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data

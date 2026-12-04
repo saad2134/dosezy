@@ -131,7 +131,7 @@
     <string name="notif_perm_desc">Required to send dose reminders and alarms.</string>
     <string name="notif_perm_exact_warning">Notifications enabled • Exact alarms needed to ring on time (tap to allow)</string>
     <string name="notif_perm_all_granted">Notifications and exact alarms are fully enabled.</string>
-    <string name="notif_oem_bg_item_desc">Adjust background settings so alarms ring on time.</string>
+    <string name="notif_oem_bg_item_desc">Set battery usage to Unrestricted so alarms ring on time. On Android 14+, tap the \"Allow background usage\" text (not just the switch).</string>
 
     <string name="notif_perm_granted">Permission granted to send notifications.</string>
     <string name="notif_exact_alarm_title">Exact Alarms</string>
@@ -151,7 +151,7 @@
     <string name="notif_sound_silent">Phone is silent.</string>
     <string name="notif_sound_unknown">Unknown sound mode.</string>
     <string name="notif_bg_title">Battery Optimization</string>
-    <string name="notif_bg_desc">Allow Dosezy to run in the background so medication alarms always ring on time.</string>
+    <string name="notif_bg_desc">Turn off battery restrictions so your alarms always ring on time. On Android 14+, tap the \"Allow background usage\" text (not just the switch) and choose Unrestricted.</string>
     <string name="notif_bg_granted">App is exempted from battery restrictions.</string>
     <string name="notif_oem_setup_btn">Fix %1$s Background &amp; Pop-up Settings</string>
     <string name="ok">OK</string>
@@ -233,7 +233,7 @@
     <string name="faq_online_docs_button">Open Online FAQs</string>
 
     <string name="faq_q_battery">Why did my alarm not ring or ring late?</string>
-    <string name="faq_a_battery">Aggressive battery optimization on some devices can silence alarms. Please disable battery optimization for Dosezy and grant Exact Alarms and Overlay permissions in Menu > Preferences > Permissions.</string>
+    <string name="faq_a_battery">Aggressive battery optimization on some devices can delay or silence alarms. Set Dosezy\'s battery usage to Unrestricted (on Android 14+, tap the \"Allow background usage\" text, not just the switch) and grant Exact Alarms and Overlay permissions in Menu > Preferences > Permissions.</string>
 
     <string name="faq_q_privacy">Is my health data uploaded to the cloud?</string>
     <string name="faq_a_privacy">No! Dosezy is 100% offline-first. Your prescriptions, adherence records, and personal profiles are stored strictly on your device in a local database with zero trackers. Syncing or sharing only occurs when you explicitly choose to share and select what you want to share.</string>

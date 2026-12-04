@@ -172,4 +172,36 @@ class UserPreferencesDataStoreTest {
             dataStore.setOverlayPromptDismissed(false)
         }
     }
+
+    @Test
+    fun testBooleanBatteryDismissalMigration_migratesToCooldownTimestampImmediately() = runBlocking {
+        try {
+            // Simulate a v2.5.13 user whose dismissal was stored only in DataStore boolean without a timestamp
+            dataStore.setBatteryPromptDismissed(true)
+            dataStore.setBatteryPromptDismissedAt(0L)
+
+            val dsBatteryDismissed = dataStore.batteryPromptDismissedFlow.first()
+            val dsBatteryDismissedAt = dataStore.batteryPromptDismissedAtFlow.first()
+            assertTrue(dsBatteryDismissed)
+            assertEquals(0L, dsBatteryDismissedAt)
+
+            var effectiveDismissedAt = dsBatteryDismissedAt
+            val now = System.currentTimeMillis()
+            val cooldownDurationMs = 7L * 24L * 60L * 60L * 1000L
+
+            if (dsBatteryDismissed && effectiveDismissedAt == 0L) {
+                effectiveDismissedAt = now
+                dataStore.setBatteryPromptDismissed(false)
+                dataStore.setBatteryPromptDismissedAt(now)
+            }
+
+            val isWithinCooldown = effectiveDismissedAt > 0L && (now - effectiveDismissedAt) < cooldownDurationMs
+            assertTrue("Upgrading users with prior dismissal must stay within 7-day cooldown immediately", isWithinCooldown)
+            assertFalse(dataStore.batteryPromptDismissedFlow.first())
+            assertEquals(now, dataStore.batteryPromptDismissedAtFlow.first())
+        } finally {
+            dataStore.setBatteryPromptDismissed(false)
+            dataStore.setBatteryPromptDismissedAt(0L)
+        }
+    }
 }

@@ -111,7 +111,7 @@
     <string name="notif_perm_desc">Richiesto per inviare promemoria e allarmi per i farmaci.</string>
     <string name="notif_perm_exact_warning">Notifiche attivate • Allarmi precisi necessari per suonare in orario (tocca per consentire)</string>
     <string name="notif_perm_all_granted">Notifiche e allarmi precisi completamente abilitati.</string>
-    <string name="notif_oem_bg_item_desc">Regola le impostazioni in background per far suonare gli allarmi in orario.</string>
+    <string name="notif_oem_bg_item_desc">Imposta l\'utilizzo batteria su \"Senza limitazioni\" per far suonare gli allarmi in orario. Su Android 14+, tocca il testo \"Consenti utilizzo in background\" (non solo l\'interruttore).</string>
 
     <string name="notif_perm_granted">Autorizzazione all\'invio di notifiche concessa.</string>
     <string name="notif_battery_title">Batteria del Telefono</string>
@@ -122,7 +122,7 @@
     <string name="notif_sound_silent">Il telefono è in modalità silenziosa.</string>
     <string name="notif_sound_unknown">Modalità audio sconosciuta.</string>
         <string name="notif_bg_title">Ottimizzazione batteria</string>
-        <string name="notif_bg_desc">Consenti a Dosezy di funzionare in background per far suonare sempre gli allarmi dei farmaci in orario.</string>
+        <string name="notif_bg_desc">Disattiva le restrizioni della batteria affinché gli allarmi suonino sempre in orario. Su Android 14+, tocca il testo \"Consenti utilizzo in background\" (non solo l\'interruttore) e scegli \"Senza limitazioni\".</string>
         <string name="notif_bg_granted">L\'app è esente da restrizioni della batteria in background.</string>
     <string name="ok">OK</string>
     <string name="close">Chiudi</string>
@@ -199,7 +199,7 @@
     <string name="faq_online_docs_button">Apri le FAQ online</string>
 
     <string name="faq_q_battery">Perché il mio allarme non ha suonato o ha suonato in ritardo?</string>
-    <string name="faq_a_battery">L\'ottimizzazione della batteria può bloccare gli allarmi. Disattiva l\'ottimizzazione per Dosezy e concedi i permessi per allarmi precisi in Menu > Preferenze > Autorizzazioni.</string>
+    <string name="faq_a_battery">L\'ottimizzazione aggressiva della batteria può ritardare o bloccare gli allarmi. Imposta la batteria di Dosezy su \"Senza limitazioni\" (su Android 14+, tocca il testo \"Consenti utilizzo in background\", non solo l\'interruttore) e concedi i permessi in Menu > Preferenze > Autorizzazioni.</string>
 
     <string name="faq_q_privacy">I miei dati sanitari vengono caricati sul cloud?</string>
     <string name="faq_a_privacy">No! Dosezy è 100% offline. I tuoi farmaci e registri rimangono esclusivamente sul tuo dispositivo in un database locale senza tracker. La sincronizzazione o la condivisione avviene solo quando scegli esplicitamente di condividere e selezioni cosa vuoi condividere.</string>

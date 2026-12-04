@@ -111,7 +111,7 @@
     <string name="notif_perm_desc">Erforderlich, um Medikamentenerinnerungen und Alarme zu senden.</string>
     <string name="notif_perm_exact_warning">Benachrichtigungen aktiv • Genaue Alarme für pünktliche Erinnerungen erforderlich (tippen zum Erlauben)</string>
     <string name="notif_perm_all_granted">Benachrichtigungen und genaue Alarme sind vollständig aktiviert.</string>
-    <string name="notif_oem_bg_item_desc">Passen Sie die Hintergrundeinstellungen an, damit Alarme pünktlich klingeln.</string>
+    <string name="notif_oem_bg_item_desc">Stellen Sie die Akkunutzung auf \"Nicht eingeschränkt\", damit Alarme pünktlich klingeln. Tippen Sie ab Android 14 auf den Text \"Hintergrundnutzung zulassen\" (nicht nur auf den Schalter).</string>
 
     <string name="notif_perm_granted">Berechtigung zum Senden von Benachrichtigungen erteilt.</string>
     <string name="notif_battery_title">Telefonakku</string>
@@ -122,7 +122,7 @@
     <string name="notif_sound_silent">Telefon ist stumm geschaltet.</string>
     <string name="notif_sound_unknown">Unbekannter Tonmodus.</string>
         <string name="notif_bg_title">Akku-Optimierung</string>
-        <string name="notif_bg_desc">Erlauben Sie Dosezy die Ausführung im Hintergrund, damit Medikamentenalarme immer pünktlich klingeln.</string>
+        <string name="notif_bg_desc">Deaktivieren Sie Akkubeschränkungen, damit Ihre Alarme immer pünktlich klingeln. Tippen Sie ab Android 14 auf den Text \"Hintergrundnutzung zulassen\" (nicht nur auf den Schalter) und wählen Sie \"Nicht eingeschränkt\".</string>
         <string name="notif_bg_granted">App ist von Hintergrund-Akkubeschränkungen ausgenommen.</string>
     <string name="ok">OK</string>
     <string name="close">Schließen</string>
@@ -199,7 +199,7 @@
     <string name="faq_online_docs_button">Online-FAQs öffnen</string>
 
     <string name="faq_q_battery">Warum hat mein Alarm nicht oder verspätet geklingelt?</string>
-    <string name="faq_a_battery">Aggressive Akkuoptimierungen können Alarme unterdrücken. Bitte deaktivieren Sie die Akkuoptimierung für Dosezy und erteilen Sie die Berechtigungen für genaue Alarme und Überlagerung unter Menü > Einstellungen > Berechtigungen.</string>
+    <string name="faq_a_battery">Strenge Akkuoptimierungen können Alarme verzögern oder unterdrücken. Stellen Sie die Akkunutzung für Dosezy auf \"Nicht eingeschränkt\" (tippen Sie ab Android 14 auf den Text \"Hintergrundnutzung zulassen\", nicht nur auf den Schalter) und erteilen Sie die Berechtigungen unter Menü > Einstellungen > Berechtigungen.</string>
 
     <string name="faq_q_privacy">Werden meine Gesundheitsdaten in die Cloud geladen?</string>
     <string name="faq_a_privacy">Nein! Dosezy ist zu 100% offline. Ihre Medikamente, Protokolle und Profile werden ausschließlich lokal auf Ihrem Gerät ohne Tracker gespeichert. Eine Synchronisierung oder Freigabe erfolgt nur, wenn Sie dies ausdrücklich auswählen und festlegen, was geteilt wird.</string>

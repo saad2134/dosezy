@@ -111,7 +111,7 @@
     <string name="notif_perm_desc">ওষুধের রিমাইন্ডার ও অ্যালার্ম পাঠানোর জন্য প্রয়োজনীয়।</string>
     <string name="notif_perm_exact_warning">নোটিফিকেশন চালু আছে • সময়মতো বাজার জন্য সঠিক অ্যালার্মের অনুমতি প্রয়োজন (অনুমতি দিতে চাপুন)</string>
     <string name="notif_perm_all_granted">নোটিফিকেশন এবং সঠিক অ্যালার্ম সম্পূর্ণ সক্রিয়।</string>
-    <string name="notif_oem_bg_item_desc">সময়মতো অ্যালার্ম বাজার জন্য ব্যাকগ্রাউন্ড সেটিংস ঠিক করুন।</string>
+    <string name="notif_oem_bg_item_desc">সময়মতো অ্যালার্ম বাজার জন্য ব্যাটারি ব্যবহার \"Unrestricted\" (বাধাহীন) করুন। Android 14+-এ শুধু সুইচ নয়, \"Allow background usage\" লেখায় ট্যাপ করুন।</string>
 
     <string name="notif_perm_granted">নোটিফিকেশন পাঠানোর অনুমতি দেওয়া হয়েছে।</string>
     <string name="notif_battery_title">ফোনের ব্যাটারি</string>
@@ -122,7 +122,7 @@
     <string name="notif_sound_silent">ফোন সাইলেন্ট মুডে আছে।</string>
     <string name="notif_sound_unknown">অজানা সাউন্ড মুড।</string>
         <string name="notif_bg_title">ব্যাটারি অপ্টিমাইজেশান</string>
-        <string name="notif_bg_desc">ব্যাকগ্রাউন্ডে ডোজ়ি চলতে দিন যাতে ওষুধের অ্যালার্ম সর্বদা সময়মতো বাজে।</string>
+        <string name="notif_bg_desc">অ্যালার্ম যেন সবসময় ঠিক সময়ে বাজে সেজন্য ব্যাটারি সীমাবদ্ধতা বন্ধ করুন। Android 14+-এ শুধু সুইচ নয়, \"Allow background usage\" লেখায় ট্যাপ করে Unrestricted বেছে নিন।</string>
         <string name="notif_bg_granted">অ্যাপটি ব্যাকগ্রাউন্ড ব্যাটারি সীমাবদ্ধতা থেকে মুক্ত।</string>
     <string name="ok">ঠিক আছে</string>
     <string name="close">বন্ধ করুন</string>
@@ -199,7 +199,7 @@
     <string name="faq_online_docs_button">অনলাইন সাধারণ প্রশ্নাবলী খুলুন</string>
 
     <string name="faq_q_battery">আমার অ্যালার্ম কেন বাজেনি বা দেরিতে বেজেছে?</string>
-    <string name="faq_a_battery">কিছু ডিভাইসে ব্যাটারি অপ্টিমাইজেশন অ্যালার্ম আটকে দিতে পারে। অনুগ্রহ করে Dosezy-র জন্য ব্যাটারি অপ্টিমাইজেশন নিষ্ক্রিয় করুন এবং মেনু > পছন্দসমূহ > অনুমতি থেকে সঠিক অ্যালার্মের অনুমতি দিন।</string>
+    <string name="faq_a_battery">কিছু ডিভাইসে কঠোর ব্যাটারি অপ্টিমাইজেশন অ্যালার্ম দেরি বা বন্ধ করে দিতে পারে। Dosezy-র ব্যাটারি ব্যবহার Unrestricted করুন (Android 14+-এ শুধু সুইচ নয়, \"Allow background usage\" লেখায় ট্যাপ করুন) এবং মেনু > পছন্দসমূহ > অনুমতি থেকে সঠিক অ্যালার্ম ও ওভারলে অনুমতি দিন।</string>
 
     <string name="faq_q_privacy">আমার স্বাস্থ্য সংক্রান্ত তথ্য কি ক্লাউডে সংরক্ষিত হয়?</string>
     <string name="faq_a_privacy">না! Dosezy ১০০% অফলাইন। আপনার ওষুধ, রুটিন এবং প্রোফাইল সম্পূর্ণ নিরাপদে আপনার ডিভাইসের নিজস্ব ডেটাবেসে থাকে, কোনো ট্র্যাকার নেই। সিঙ্ক বা শেয়ারিং তখনই ঘটে যখন আপনি স্পষ্টভাবে কী শেয়ার করতে চান তা নির্বাচন করেন।</string>

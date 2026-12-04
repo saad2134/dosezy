@@ -111,7 +111,7 @@
     <string name="notif_perm_desc">Necessário para enviar lembretes de dose e alarmes.</string>
     <string name="notif_perm_exact_warning">Notificações ativadas • Alarmes exatos necessários para tocar no horário (toque para permitir)</string>
     <string name="notif_perm_all_granted">Notificações e alarmes exatos totalmente ativados.</string>
-    <string name="notif_oem_bg_item_desc">Ajuste as configurações de segundo plano para os alarmes tocarem no horário.</string>
+    <string name="notif_oem_bg_item_desc">Defina o uso da bateria como \"Sem restrições\" para os alarmes tocarem no horário. No Android 14+, toque no texto \"Permitir uso em segundo plano\" (não apenas no botão).</string>
 
     <string name="notif_perm_granted">Permissão concedida para enviar notificações.</string>
     <string name="notif_battery_title">Bateria do Telefone</string>
@@ -122,7 +122,7 @@
     <string name="notif_sound_silent">O telefone está no modo silencioso.</string>
     <string name="notif_sound_unknown">Modo de som desconhecido.</string>
         <string name="notif_bg_title">Otimização de bateria</string>
-        <string name="notif_bg_desc">Permita que o Dosezy funcione em segundo plano para que os alarmes de medicamentos sempre toquem no horário.</string>
+        <string name="notif_bg_desc">Desative as restrições de bateria para que os seus alarmes toquem sempre no horário. No Android 14+, toque no texto \"Permitir uso em segundo plano\" (não apenas no botão) e escolha \"Sem restrições\".</string>
         <string name="notif_bg_granted">O aplicativo está isento de restrições de bateria em segundo plano.</string>
     <string name="ok">OK</string>
     <string name="close">Fechar</string>
@@ -199,7 +199,7 @@
     <string name="faq_online_docs_button">Abrir FAQ online</string>
 
     <string name="faq_q_battery">Por que meu alarme não tocou ou tocou com atraso?</string>
-    <string name="faq_a_battery">A otimização de bateria agressiva pode silenciar alarmes. Desative a otimização de bateria para o Dosezy e conceda permissão para alarmes exatos em Menu > Preferências > Permissões.</string>
+    <string name="faq_a_battery">A otimização agressiva de bateria pode atrasar ou silenciar alarmes. Defina a bateria do Dosezy como \"Sem restrições\" (no Android 14+, toque no texto \"Permitir uso em segundo plano\", não apenas no botão) e conceda as permissões em Menu > Preferências > Permissões.</string>
 
     <string name="faq_q_privacy">Meus dados de saúde são enviados para a nuvem?</string>
     <string name="faq_a_privacy">Não! O Dosezy é 100% offline. Seus medicamentos e registros ficam guardados exclusivamente no seu dispositivo, sem rastreadores. A sincronização ou compartilhamento só ocorre quando você escolhe explicitamente compartilhar e seleciona o que deseja compartilhar.</string>

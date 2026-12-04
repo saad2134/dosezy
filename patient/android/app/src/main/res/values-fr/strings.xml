@@ -111,7 +111,7 @@
     <string name="notif_perm_desc">Requis pour envoyer des rappels de prise et des alarmes.</string>
     <string name="notif_perm_exact_warning">Notifications activées • Alarmes précises nécessaires pour sonner à l\'heure (appuyez pour autoriser)</string>
     <string name="notif_perm_all_granted">Notifications et alarmes précises entièrement activées.</string>
-    <string name="notif_oem_bg_item_desc">Réglez les paramètres d\'arrière-plan pour que les alarmes sonnent à l\'heure.</string>
+    <string name="notif_oem_bg_item_desc">Réglez la batterie sur \"Non restreinte\" pour que les alarmes sonnent à l\'heure. Sous Android 14+, appuyez sur le texte \"Autoriser l\'utilisation en arrière-plan\" (pas seulement l\'interrupteur).</string>
 
     <string name="notif_perm_granted">Autorisation accordée pour envoyer des notifications.</string>
     <string name="notif_battery_title">Batterie du téléphone</string>
@@ -122,7 +122,7 @@
     <string name="notif_sound_silent">Le téléphone est en mode silencieux.</string>
     <string name="notif_sound_unknown">Mode sonore inconnu.</string>
         <string name="notif_bg_title">Optimisation de la batterie</string>
-        <string name="notif_bg_desc">Autorisez Dosezy à s\'exécuter en arrière-plan afin que les rappels de médicaments sonnent toujours à l\'heure.</string>
+        <string name="notif_bg_desc">Désactivez les restrictions de batterie pour que vos alarmes sonnent toujours à l\'heure. Sous Android 14+, appuyez sur le texte \"Autoriser l\'utilisation en arrière-plan\" (pas seulement l\'interrupteur) et choisissez \"Non restreinte\".</string>
         <string name="notif_bg_granted">L\'application est exemptée des restrictions de batterie en arrière-plan.</string>
     <string name="ok">OK</string>
     <string name="close">Fermer</string>
@@ -199,7 +199,7 @@
     <string name="faq_online_docs_button">Ouvrir la FAQ en ligne</string>
 
     <string name="faq_q_battery">Pourquoi mon alarme n\'a-t-elle pas sonné ou a sonné en retard ?</string>
-    <string name="faq_a_battery">L\'optimisation de la batterie peut bloquer les alarmes. Désactivez l\'optimisation de la batterie pour Dosezy et accordez les autorisations d\'alarmes exactes dans Menu > Préférences > Autorisations.</string>
+    <string name="faq_a_battery">L\'optimisation de la batterie peut retarder ou bloquer les alarmes. Réglez la batterie de Dosezy sur \"Non restreinte\" (sous Android 14+, appuyez sur le texte \"Autoriser l\'utilisation en arrière-plan\", pas seulement l\'interrupteur) et accordez les autorisations dans Menu > Préférences > Autorisations.</string>
 
     <string name="faq_q_privacy">Mes données de santé sont-elles transmises au cloud ?</string>
     <string name="faq_a_privacy">Non ! Dosezy fonctionne à 100% hors ligne. Vos médicaments et historiques restent exclusivement sur votre appareil sans traceur. La synchronisation ou le partage n\'intervient que si vous choisissez explicitement de partager et sélectionnez ce que vous souhaitez partager.</string>
