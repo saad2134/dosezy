@@ -8,6 +8,8 @@ package com.example.dosezy.ui.screens.home
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,7 +31,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
@@ -43,10 +44,12 @@ import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.ScheduleWithMedicine
 import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.getLocalizedDosageDisplay
+import com.example.dosezy.ui.components.MedicationNoteChip
 import com.example.dosezy.ui.screens.MedicineImage
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.utils.TimeCalculationUtils
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeMedicationCard(
     scheduleWithMedicine: ScheduleWithMedicine,
@@ -146,13 +149,26 @@ fun HomeMedicationCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                // 1. Name
-                Text(
-                    text = medicine?.medicationName ?: stringResource(R.string.unknown_medicine),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                // 1. Name & medicine note alongside with wrapping
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = medicine?.medicationName ?: stringResource(R.string.unknown_medicine),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
+                    if (!medicine?.notes.isNullOrBlank()) {
+                        MedicationNoteChip(
+                            note = medicine?.notes,
+                            maxLines = 2,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
+                    }
+                }
 
                 // 2. Qty / Dosage
                 Text(
@@ -172,42 +188,19 @@ fun HomeMedicationCard(
                     )
                 }
 
-                // 3c. Dose note if taken
-                if (isTaken) {
-                    val displayNotes = com.example.dosezy.utils.DosageFormatUtils.formatDoseNoteForDisplay(entry.doseNotes)
-                    if (!displayNotes.isNullOrBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .then(
-                                    if (currentUser?.allowDoseNotes == true) {
-                                        Modifier.clickable { onEditNote(entry.entryId) }
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .padding(vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "💬 " + stringResource(R.string.home_dose_note_label, displayNotes),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 2
-                            )
-                        }
-                    } else if (currentUser?.allowDoseNotes == true) {
-                        TextButton(
-                            onClick = { onEditNote(entry.entryId) },
-                            modifier = Modifier.height(24.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                        ) {
-                            Text(
-                                text = "💬 " + stringResource(R.string.btn_add_note),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                        }
+                // 3c. Allow adding a dose note when taken and no dose note is recorded yet
+                val displayNotes = com.example.dosezy.utils.DosageFormatUtils.formatDoseNoteForDisplay(entry.doseNotes)
+                if (isTaken && displayNotes.isNullOrBlank() && currentUser?.allowDoseNotes == true) {
+                    TextButton(
+                        onClick = { onEditNote(entry.entryId) },
+                        modifier = Modifier.height(24.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            text = "💬 " + stringResource(R.string.btn_add_note),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                            color = MaterialTheme.colorScheme.outline
+                        )
                     }
                 }
 
@@ -253,15 +246,15 @@ fun HomeMedicationCard(
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            // Action button area: doctor's note renders inside Take button, and Skip shares 50-50 vertical height with Take when visible
+            // Action button area: Take/Taken takes full height (or 50-50 with Skip) and displays dose note if present
             val showSkipButton = currentUser?.allowDoseSkipping == true && !isTaken && !isSkipped
-            val formattedMedNote = com.example.dosezy.utils.DosageFormatUtils.normalizeNoteCapitalization(medicine?.notes)
+            val formattedDoseNote = com.example.dosezy.utils.DosageFormatUtils.formatDoseNoteForDisplay(entry.doseNotes)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
                     .width(120.dp)
-                    .then(if (showSkipButton) Modifier.fillMaxHeight() else Modifier)
+                    .fillMaxHeight()
             ) {
                 Button(
                     onClick = {
@@ -289,16 +282,10 @@ fun HomeMedicationCard(
                     border = dosezyStrongBorder(color = MaterialTheme.colorScheme.onSurface),
                     enabled = enabled,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    modifier = if (showSkipButton) {
-                        Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .heightIn(min = 42.dp)
-                    } else {
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 44.dp)
-                    }
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .heightIn(min = 42.dp)
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -312,9 +299,9 @@ fun HomeMedicationCard(
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center
                         )
-                        if (!formattedMedNote.isNullOrBlank()) {
+                        if (!formattedDoseNote.isNullOrBlank()) {
                             Text(
-                                text = formattedMedNote,
+                                text = "💬 $formattedDoseNote",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 10.sp,
                                     lineHeight = 12.sp,

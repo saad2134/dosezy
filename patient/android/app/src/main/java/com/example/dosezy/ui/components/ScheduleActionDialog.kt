@@ -138,18 +138,11 @@ fun ScheduleActionDialog(
                 )
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    // Guard: Place medicine note to the left of the medication name with FlowRow wrapping (#UI-CONSISTENCY)
+                    // Medication name on left, medicine note to its right with FlowRow wrapping
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        if (!medicine?.notes.isNullOrBlank()) {
-                            MedicationNoteChip(
-                                note = medicine?.notes,
-                                maxLines = 3,
-                                modifier = Modifier.align(Alignment.CenterVertically)
-                            )
-                        }
                         Text(
                             text = medicine?.medicationName ?: stringResource(R.string.form_med_name),
                             style = MaterialTheme.typography.titleMedium,
@@ -157,11 +150,18 @@ fun ScheduleActionDialog(
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.align(Alignment.CenterVertically)
                         )
+                        if (!medicine?.notes.isNullOrBlank()) {
+                            MedicationNoteChip(
+                                note = medicine?.notes,
+                                maxLines = 3,
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "$formattedDate • $formattedTime",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage) ?: "",
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -174,14 +174,14 @@ fun ScheduleActionDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Dosage and Status Badge Row
+                // Date & Time on left, Status Badge on right
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage) ?: "",
+                        text = "$formattedDate • $formattedTime",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
@@ -189,7 +189,8 @@ fun ScheduleActionDialog(
 
                     Surface(
                         color = statusColor.copy(alpha = 0.15f),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(8.dp),
+                        border = dosezyStrongBorder(color = statusColor, width = 1.dp)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -267,11 +268,10 @@ fun ScheduleActionDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (!isTaken && !isSkipped) {
-                            // Primary Take Dose Action
+                            // Primary Take Dose Action (borderless in non-border mode, matching app primary buttons)
                             Button(
                                 onClick = onTakeDose,
                                 shape = RoundedCornerShape(12.dp),
-                                border = dosezyStrongBorder(color = MaterialTheme.colorScheme.onSurface),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -292,11 +292,16 @@ fun ScheduleActionDialog(
                                 )
                             }
 
-                            // Secondary Skip Dose Action (if enabled in preferences)
+                            // Secondary Skip Dose Action (borderless when Strong Borders is OFF, stroked when ON)
                             if (currentUser?.allowDoseSkipping == true) {
-                                OutlinedButton(
+                                Button(
                                     onClick = onSkipDose,
                                     shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                        contentColor = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    border = dosezyStrongBorder(),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(44.dp)
@@ -314,11 +319,16 @@ fun ScheduleActionDialog(
                                 }
                             }
 
-                            // Optional Add/Edit Note Action (if enabled in preferences)
+                            // Optional Add/Edit Note Action (borderless when Strong Borders is OFF, stroked when ON)
                             if (currentUser?.allowDoseNotes == true) {
-                                OutlinedButton(
+                                Button(
                                     onClick = onEditNote,
                                     shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                        contentColor = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    border = dosezyStrongBorder(),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(44.dp)
@@ -338,9 +348,14 @@ fun ScheduleActionDialog(
                         } else {
                             // Doses Already Taken or Skipped
                             if (currentUser?.allowDoseNotes == true) {
-                                OutlinedButton(
+                                Button(
                                     onClick = onEditNote,
                                     shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                        contentColor = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    border = dosezyStrongBorder(),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(44.dp)
@@ -358,14 +373,16 @@ fun ScheduleActionDialog(
                                 }
                             }
 
-                            // Undo action (if allowed by preferences)
+                            // Undo action (borderless when Strong Borders is OFF, red stroke when ON)
                             if (currentUser?.allowDoseUndo == true) {
-                                OutlinedButton(
+                                Button(
                                     onClick = onUndoDose,
                                     shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
                                         contentColor = MaterialTheme.colorScheme.error
                                     ),
+                                    border = dosezyStrongBorder(color = MaterialTheme.colorScheme.error),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(44.dp)

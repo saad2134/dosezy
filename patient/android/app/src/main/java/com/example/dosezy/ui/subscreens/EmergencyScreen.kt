@@ -35,7 +35,12 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.LocalHospital
 import androidx.compose.material.icons.outlined.LocalPolice
-import androidx.compose.material3.Divider
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -316,9 +321,96 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
             }
         }
 
-        // Patient Medical Alert & Emergency Profile Card
+        // Patient Medical Alert & Emergency Profile Card with smooth tree/branch hierarchy
         val user = currentUser
         if (user != null) {
+            val branchColor = Color(0xFFEF4444).copy(alpha = 0.45f)
+            val hasPhone = user.contactNumber.isNotBlank()
+            val hasAllergies = !user.allergies.isNullOrBlank()
+            val allergyAccent = if (hasAllergies) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
+            val hasConditions = !user.medicalConditions.isNullOrBlank()
+            val condAccent = if (hasConditions) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+
+            @Composable
+            fun TreeBranchRow(
+                isLast: Boolean,
+                onClick: (() -> Unit)? = null,
+                content: @Composable () -> Unit
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .drawBehind {
+                            val strokePx = 2.dp.toPx()
+                            val isRtl = layoutDirection == LayoutDirection.Rtl
+                            val trunkOffset = 19.dp.toPx()
+                            val branchLen = 15.dp.toPx()
+                            val trunkX = if (isRtl) size.width - trunkOffset else trunkOffset
+                            val branchEndX = if (isRtl) trunkX - branchLen else trunkX + branchLen
+                            val branchY = 29.dp.toPx().coerceAtMost(size.height * 0.65f)
+                            val radius = 8.dp.toPx()
+                            val dir = if (isRtl) -1f else 1f
+
+                            // Vertical trunk segment connecting header and subsequent branches cleanly
+                            val trunkPath = Path().apply {
+                                moveTo(trunkX, 0f)
+                                if (isLast) {
+                                    lineTo(trunkX, (branchY - radius).coerceAtLeast(0f))
+                                    quadraticBezierTo(
+                                        trunkX,
+                                        branchY,
+                                        trunkX + dir * radius,
+                                        branchY
+                                    )
+                                    lineTo(branchEndX, branchY)
+                                } else {
+                                    lineTo(trunkX, size.height)
+                                    moveTo(trunkX, (branchY - radius).coerceAtLeast(0f))
+                                    quadraticBezierTo(
+                                        trunkX,
+                                        branchY,
+                                        trunkX + dir * radius,
+                                        branchY
+                                    )
+                                    lineTo(branchEndX, branchY)
+                                }
+                            }
+                            drawPath(
+                                path = trunkPath,
+                                color = branchColor,
+                                style = Stroke(
+                                    width = strokePx,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                            )
+
+                            // Smooth directional arrow tip pointing toward row badge
+                            val tipSize = 4.dp.toPx()
+                            val arrowPath = Path().apply {
+                                moveTo(branchEndX - dir * tipSize, branchY - tipSize)
+                                lineTo(branchEndX, branchY)
+                                lineTo(branchEndX - dir * tipSize, branchY + tipSize)
+                            }
+                            drawPath(
+                                path = arrowPath,
+                                color = branchColor,
+                                style = Stroke(
+                                    width = strokePx,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                            )
+                        }
+                        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                        .padding(start = 38.dp, top = 12.dp, bottom = if (isLast) 2.dp else 4.dp),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    content()
+                }
+            }
+
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -329,15 +421,12 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                 shadowElevation = 2.dp,
                 border = dosezyStrongBorder(color = Color(0xFFEF4444))
             ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                Column(modifier = Modifier.padding(18.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Squircle emergency badge frame
+                        // Squircle emergency badge frame (trunk originates at horizontal center 19.dp)
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
@@ -361,14 +450,8 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                         )
                     }
 
-                    Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-
-                    // Patient Name, Age & Gender
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
+                    // Branch 1: Patient Name, Age & Gender
+                    TreeBranchRow(isLast = false) {
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
@@ -402,16 +485,11 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                         }
                     }
 
-                    // Patient Contact Phone (tappable + formatted with spacings)
-                    if (user.contactNumber.isNotBlank()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { openPhone(context, user.contactNumber) }
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    // Branch 2: Patient Contact Phone (tappable + formatted with spacings)
+                    if (hasPhone) {
+                        TreeBranchRow(
+                            isLast = false,
+                            onClick = { openPhone(context, user.contactNumber) }
                         ) {
                             Box(
                                 modifier = Modifier
@@ -443,14 +521,8 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                         }
                     }
 
-                    // Allergies
-                    val hasAllergies = !user.allergies.isNullOrBlank()
-                    val allergyAccent = if (hasAllergies) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
+                    // Branch 3: Allergies
+                    TreeBranchRow(isLast = false) {
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
@@ -481,14 +553,8 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                         }
                     }
 
-                    // Medical Conditions
-                    val hasConditions = !user.medicalConditions.isNullOrBlank()
-                    val condAccent = if (hasConditions) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
+                    // Branch 4 (last): Medical Conditions
+                    TreeBranchRow(isLast = true) {
                         Box(
                             modifier = Modifier
                                 .size(34.dp)

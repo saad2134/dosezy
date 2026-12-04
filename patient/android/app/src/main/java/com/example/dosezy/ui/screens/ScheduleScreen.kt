@@ -273,30 +273,21 @@ fun ScheduleScreen(navController: NavController) {
                             items = scheduleWithMedicine,
                             key = { it.scheduleEntry.entryId }
                         ) { swm ->
-                            // Guard: Wrap schedule item in a clickable surface allowing retrospective status updates (#109)
-                            Surface(
+                            // Guard: ScheduleListItem renders time on left beside clickable medicine card (#109)
+                            ScheduleListItem(
+                                scheduleWithMedicine = swm,
+                                timeFormat = timeFormat,
+                                targetLocale = currentLocale,
+                                lateAfter = considerLateAfter,
+                                missedAfter = considerMissedAfter,
+                                now = currentTime,
+                                onClick = {
+                                    actionDialogEntry = swm
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 0.dp,
-                                shadowElevation = 3.dp,
-                                border = dosezyStrongBorder()
-                            ) {
-                                ScheduleListItem(
-                                    scheduleWithMedicine = swm,
-                                    timeFormat = timeFormat,
-                                    targetLocale = currentLocale,
-                                    lateAfter = considerLateAfter,
-                                    missedAfter = considerMissedAfter,
-                                    now = currentTime,
-                                    onClick = {
-                                        actionDialogEntry = swm
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
                         }
                     } else {
                         item {

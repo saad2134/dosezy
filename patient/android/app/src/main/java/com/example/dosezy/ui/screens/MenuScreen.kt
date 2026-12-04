@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -219,27 +221,33 @@ fun MenuScreen(navController: NavController) {
                 )
             }
 
-            // 2. Caregiver Sharing
+            // 2 & 3. Caregiver Sharing and Backup & Restore (split equally in a single row)
             item {
-                MenuItem(
-                    icon = Icons.Default.People,
-                    title = androidx.compose.ui.res.stringResource(R.string.menu_sharing),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    badge = stringResource(R.string.coming_soon),
-                    onClick = { navController.navigate("caregiver_sharing") }
-                )
-            }
-
-            // 3. Backup & Restore
-            item {
-                MenuItem(
-                    icon = Icons.Default.Loop,
-                    title = androidx.compose.ui.res.stringResource(R.string.menu_backup_restore),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    onClick = {
-                        navController.navigate("backup_restore")
-                    }
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CompactMenuTile(
+                        icon = Icons.Default.People,
+                        title = androidx.compose.ui.res.stringResource(R.string.menu_sharing),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        onClick = { navController.navigate("caregiver_sharing") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    CompactMenuTile(
+                        icon = Icons.Default.Loop,
+                        title = androidx.compose.ui.res.stringResource(R.string.menu_backup_restore),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        onClick = { navController.navigate("backup_restore") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
             }
 
             // 4. Export Data
@@ -748,6 +756,60 @@ fun MenuItem(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun CompactMenuTile(
+    icon: ImageVector,
+    title: String,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    modifier = Modifier.size(28.dp),
+                    tint = color
+                )
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = "Navigate",
+                    tint = Color(0xFF9CA3AF),
+                    modifier = Modifier.size(20.dp).mirrorInRtl()
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = color,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                maxLines = 2
+            )
         }
     }
 }

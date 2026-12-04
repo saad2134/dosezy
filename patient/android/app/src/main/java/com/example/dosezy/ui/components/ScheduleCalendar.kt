@@ -11,9 +11,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,6 +64,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
@@ -582,6 +588,7 @@ fun ScheduleList(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScheduleListItem(
     scheduleWithMedicine: ScheduleWithMedicine,
@@ -595,162 +602,227 @@ fun ScheduleListItem(
 ) {
     val entry = scheduleWithMedicine.scheduleEntry
     val medicine = scheduleWithMedicine.medicine
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    // Status Indicator: Clear set of states (Taken, Late, Missed, Partial, Upcoming, Skipped)
+    val isPassed = now.isAfter(entry.scheduledDateTime)
+    val isTaken = entry.status == MedicationStatus.TAKEN_ON_TIME || entry.status == MedicationStatus.TAKEN_LATE
+    val isSkipped = entry.status == MedicationStatus.SKIPPED
+    val isMissed = entry.status == MedicationStatus.MISSED || (!isTaken && !isSkipped && isPassed && TimeCalculationUtils.isMissed(entry.scheduledDateTime, now, missedAfter))
+    val isPartial = isTaken && (entry.doseNotes?.contains("[Partial Stock:") == true)
+    // Guard: Only flag pending doses as late after lateAfter grace threshold elapses; prevents 1-minute-old pending doses from prematurely showing as Late (#BUG-SCHEDULE-LATE)
+    val isLate = (entry.status == MedicationStatus.TAKEN_LATE && !isPartial) ||
+            (!isTaken && !isSkipped && isPassed && !isMissed && TimeCalculationUtils.isLate(entry.scheduledDateTime, now, lateAfter, missedAfter))
+
+    val (icon, color, statusText) = when {
+        isPartial -> Triple(
+            Icons.Default.PieChart,
+            Color(0xFF0284C7), // Cyan / Blue
+            androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_partial)
+        )
+        isTaken && !isLate -> Triple(
+            Icons.Default.Done,
+            Color(0xFF10B981), // Emerald Green
+            androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_taken)
+        )
+        isLate -> Triple(
+            Icons.Default.HourglassTop,
+            Color(0xFFF59E0B), // Warm Amber
+            androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_late)
+        )
+        isMissed -> Triple(
+            Icons.Default.Close,
+            Color(0xFFEF4444), // Rose Red
+            androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_missed)
+        )
+        isSkipped -> Triple(
+            Icons.Default.FastForward,
+            Color(0xFF94A3B8), // Muted Slate
+            androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_skipped)
+        )
+        else -> Triple(
+            Icons.Default.Upcoming,
+            Color(0xFF64748B), // Slate / Muted
+            androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_upcoming)
+        )
+    }
+
+    val isLocked = entry.scheduledDateTime.isBefore(now.minusHours(48))
+    // Guard: Cleanly format dose notes, phrasing partial doses as "Took X of Y" without raw debug bracket tags
+    val displayNotes = com.example.dosezy.utils.DosageFormatUtils.formatDoseNoteForDisplay(entry.doseNotes)
+    val formattedTime = TimeFormatUtils.formatTime(entry.scheduledDateTime, timeFormat, targetLocale, context)
+    val timeParts = formattedTime.trim().split(" ", limit = 2)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (onClick != null) {
-                    Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(onClick = onClick)
-                } else Modifier
-            )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .height(IntrinsicSize.Max),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Medication Icon with image & pill visual support
-        MedicineImage(
-            imageUri = medicine?.imageUri,
-            pillShape = medicine?.pillShape,
-            pillColor = medicine?.pillColor,
-            modifier = Modifier.size(56.dp)
-        )
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        // Medication Info
+        // Time column cleanly positioned to the left of the medicine card
         Column(
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .width(56.dp)
+                .padding(end = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = medicine?.medicationName ?: stringResource(R.string.unknown_medicine),
-                style = MaterialTheme.typography.bodyLarge,
+                text = timeParts.first(),
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                maxLines = 1
             )
-            if (!medicine?.notes.isNullOrBlank()) {
-                MedicationNoteChip(
-                    note = medicine?.notes,
-                    modifier = Modifier.padding(top = 2.dp),
-                    maxLines = 1
-                )
-            }
-            // Guard: Cleanly format dose notes, phrasing partial doses as "Took X of Y" without raw debug bracket tags
-            val displayNotes = com.example.dosezy.utils.DosageFormatUtils.formatDoseNoteForDisplay(entry.doseNotes)
-            val isPartialDose = (entry.status == MedicationStatus.TAKEN_ON_TIME || entry.status == MedicationStatus.TAKEN_LATE) &&
-                    (entry.doseNotes?.contains("[Partial Stock:") == true)
-            if (!displayNotes.isNullOrBlank()) {
+            if (timeParts.size > 1) {
                 Text(
-                    text = "💬 $displayNotes",
+                    text = timeParts[1],
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (isPartialDose) Color(0xFF0284C7) else MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
                     maxLines = 1
                 )
             }
-            Text(
-                text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage)
-                    ?: stringResource(R.string.unknown_dosage),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            // TimeFormatUtils to format time according to user preference & locale
-            val context = androidx.compose.ui.platform.LocalContext.current
-            Text(
-                text = TimeFormatUtils.formatTime(entry.scheduledDateTime, timeFormat, targetLocale, context),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
 
-        Spacer(modifier = Modifier.width(16.dp))
-
-        // Status Indicator: Clear set of states (Taken, Late, Missed, Partial, Upcoming, Skipped) with distinct icon, colour and word
-        val isPassed = now.isAfter(entry.scheduledDateTime)
-        val isTaken = entry.status == MedicationStatus.TAKEN_ON_TIME || entry.status == MedicationStatus.TAKEN_LATE
-        val isSkipped = entry.status == MedicationStatus.SKIPPED
-        val isMissed = entry.status == MedicationStatus.MISSED || (!isTaken && !isSkipped && isPassed && TimeCalculationUtils.isMissed(entry.scheduledDateTime, now, missedAfter))
-        val isPartial = isTaken && (entry.doseNotes?.contains("[Partial Stock:") == true)
-        // Guard: Only flag pending doses as late after lateAfter grace threshold elapses; prevents 1-minute-old pending doses from prematurely showing as Late (#BUG-SCHEDULE-LATE)
-        val isLate = (entry.status == MedicationStatus.TAKEN_LATE && !isPartial) ||
-                (!isTaken && !isSkipped && isPassed && !isMissed && TimeCalculationUtils.isLate(entry.scheduledDateTime, now, lateAfter, missedAfter))
-
-        val (icon, color, statusText) = when {
-            isPartial -> Triple(
-                Icons.Default.PieChart,
-                Color(0xFF0284C7), // Cyan / Blue
-                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_partial)
-            )
-            isTaken && !isLate -> Triple(
-                Icons.Default.Done,
-                Color(0xFF10B981), // Emerald Green
-                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_taken)
-            )
-            isLate -> Triple(
-                Icons.Default.HourglassTop,
-                Color(0xFFF59E0B), // Warm Amber
-                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_late)
-            )
-            isMissed -> Triple(
-                Icons.Default.Close,
-                Color(0xFFEF4444), // Rose Red
-                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_missed)
-            )
-            isSkipped -> Triple(
-                Icons.Default.FastForward,
-                Color(0xFF94A3B8), // Muted Slate
-                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_skipped)
-            )
-            else -> Triple(
-                Icons.Default.Upcoming,
-                Color(0xFF64748B), // Slate / Muted
-                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_upcoming)
-            )
-        }
-
-        val isLocked = entry.scheduledDateTime.isBefore(now.minusHours(48))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Medicine Card Surface
+        Surface(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            shadowElevation = 3.dp,
+            border = dosezyStrongBorder()
         ) {
-            // Status badge: distinct squircle pill with icon, colour and word
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = color.copy(alpha = 0.15f),
-                border = dosezyStrongBorder(color = color, width = 1.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = color,
-                        modifier = Modifier.size(14.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (onClick != null) {
+                            Modifier.clickable(onClick = onClick)
+                        } else Modifier
                     )
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Medication Icon with image & pill visual support
+                MedicineImage(
+                    imageUri = medicine?.imageUri,
+                    pillShape = medicine?.pillShape,
+                    pillColor = medicine?.pillColor,
+                    modifier = Modifier.size(48.dp)
+                )
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                // Medication Info: Name + Note alongside with wrapping, Dosage underneath
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = medicine?.medicationName ?: stringResource(R.string.unknown_medicine),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
+                        if (!medicine?.notes.isNullOrBlank()) {
+                            MedicationNoteChip(
+                                note = medicine?.notes,
+                                maxLines = 2,
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
+                        }
+                    }
                     Text(
-                        text = statusText,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = color
+                        text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage)
+                            ?: stringResource(R.string.unknown_dosage),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
 
-            if (onClick != null) {
-                Icon(
-                    imageVector = if (isLocked) Icons.Default.Lock else Icons.Default.ChevronRight,
-                    contentDescription = if (isLocked) {
-                        androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.schedule_dose_locked_badge)
-                    } else {
-                        androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.schedule_tap_to_manage)
-                    },
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isLocked) 0.4f else 0.6f),
-                    modifier = if (isLocked) Modifier.size(18.dp) else Modifier.size(18.dp).mirrorInRtl()
-                )
+                Spacer(modifier = Modifier.width(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxHeight(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    // Uniform-width, full-height Status badge containing optional dose note
+                    Surface(
+                        modifier = Modifier
+                            .width(92.dp)
+                            .fillMaxHeight(),
+                        shape = RoundedCornerShape(10.dp),
+                        color = color.copy(alpha = 0.15f),
+                        border = dosezyStrongBorder(color = color, width = 1.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = color,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = statusText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = color,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (!displayNotes.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "💬 $displayNotes",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 9.sp,
+                                        lineHeight = 11.sp
+                                    ),
+                                    color = if (isPartial) Color(0xFF0284C7) else color,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    if (onClick != null) {
+                        Icon(
+                            imageVector = if (isLocked) Icons.Default.Lock else Icons.Default.ChevronRight,
+                            contentDescription = if (isLocked) {
+                                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.schedule_dose_locked_badge)
+                            } else {
+                                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.schedule_tap_to_manage)
+                            },
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isLocked) 0.4f else 0.6f),
+                            modifier = if (isLocked) Modifier.size(18.dp) else Modifier.size(18.dp).mirrorInRtl()
+                        )
+                    }
+                }
             }
         }
     }

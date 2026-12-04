@@ -245,7 +245,7 @@ fun AboutScreen(navController: NavController) {
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
-            // Author and Lead Maintainer Card (Saad)
+            // Author and Lead Maintainer Card (Saad) - single row with handle below name and GitHub button on right
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -253,67 +253,88 @@ fun AboutScreen(navController: NavController) {
                 shadowElevation = 2.dp,
                 border = dosezyStrongBorder()
             ) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp)
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Developer avatar (Squircle frame per Rule 12)
-                        // Guard: AsyncImage fetches dynamic avatar with ETag conditional validation while local drawable serves as offline fallback
-                        AsyncImage(
-                            model = ImageRequest.Builder(context)
-                                .data(AppSignature.authorAvatarUrl)
-                                .crossfade(true)
-                                .placeholder(R.drawable.avatar_saad)
-                                .error(R.drawable.avatar_saad)
-                                .fallback(R.drawable.avatar_saad)
-                                .build(),
-                            contentDescription = AppSignature.authorName,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(14.dp)),
-                            contentScale = ContentScale.Crop
+                    // Developer avatar (Squircle frame per Rule 12)
+                    // Guard: AsyncImage fetches dynamic avatar with ETag conditional validation while local drawable serves as offline fallback
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(AppSignature.authorAvatarUrl)
+                            .crossfade(true)
+                            .placeholder(R.drawable.avatar_saad)
+                            .error(R.drawable.avatar_saad)
+                            .fallback(R.drawable.avatar_saad)
+                            .build(),
+                        contentDescription = AppSignature.authorName,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(14.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = AppSignature.authorName,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
+                        Text(
+                            text = "@${AppSignature.authorHandle} | saad1inc",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(R.string.about_developer_role),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
 
-                        Spacer(modifier = Modifier.width(14.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
 
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = AppSignature.authorName,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                    Surface(
+                        onClick = { openUrl(context, AppSignature.githubProfileUrl) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_github),
+                                contentDescription = stringResource(R.string.about_developer_github),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
                             )
-                            Text(
-                                text = stringResource(R.string.about_developer_role),
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Medium
+                            Icon(
+                                imageVector = Icons.Outlined.ArrowOutward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .mirrorInRtl()
                             )
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    AboutLinkCard(
-                        painter = painterResource(R.drawable.ic_github),
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        title = stringResource(R.string.about_developer_github),
-                        description = "@${AppSignature.authorHandle}",
-                        onClick = {
-                            openUrl(context, AppSignature.githubProfileUrl)
-                        }
-                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Publishing Partner Card (Attenomy)
+            // Publishing Partner Card (Attenomy) - single row with domain below name and Website button on right
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -321,61 +342,82 @@ fun AboutScreen(navController: NavController) {
                 shadowElevation = 2.dp,
                 border = dosezyStrongBorder()
             ) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp)
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Partner logo (Squircle frame per Rule 12)
-                        // Guard: AsyncImage fetches dynamic logo with ETag conditional validation while local drawable serves as offline fallback
-                        AsyncImage(
-                            model = ImageRequest.Builder(context)
-                                .data(AppSignature.partnerAvatarUrl)
-                                .crossfade(true)
-                                .placeholder(R.drawable.logo_attenomy)
-                                .error(R.drawable.logo_attenomy)
-                                .fallback(R.drawable.logo_attenomy)
-                                .build(),
-                            contentDescription = stringResource(R.string.about_partner_name),
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(14.dp)),
-                            contentScale = ContentScale.Crop
+                    // Partner logo (Squircle frame per Rule 12)
+                    // Guard: AsyncImage fetches dynamic logo with ETag conditional validation while local drawable serves as offline fallback
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(AppSignature.partnerAvatarUrl)
+                            .crossfade(true)
+                            .placeholder(R.drawable.logo_attenomy)
+                            .error(R.drawable.logo_attenomy)
+                            .fallback(R.drawable.logo_attenomy)
+                            .build(),
+                        contentDescription = stringResource(R.string.about_partner_name),
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(14.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.about_partner_name),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
+                        Text(
+                            text = "attenomy.com",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(R.string.about_partner_role),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
 
-                        Spacer(modifier = Modifier.width(14.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
 
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.about_partner_name),
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                    Surface(
+                        onClick = { openUrl(context, AppSignature.partnerWebsiteUrl) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Language,
+                                contentDescription = stringResource(R.string.about_partner_website),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
                             )
-                            Text(
-                                text = stringResource(R.string.about_partner_role),
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Medium
+                            Icon(
+                                imageVector = Icons.Outlined.ArrowOutward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .mirrorInRtl()
                             )
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    AboutLinkCard(
-                        icon = Icons.Outlined.Language,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        title = stringResource(R.string.about_partner_website),
-                        description = "attenomy.com",
-                        onClick = {
-                            openUrl(context, AppSignature.partnerWebsiteUrl)
-                        }
-                    )
                 }
             }
 
