@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,6 +86,10 @@ fun AnalyticsScreen(
     analyticsViewModel: AnalyticsViewModel = sharedAnalyticsViewModel()
 ) {
     val uiState by analyticsViewModel.uiState.collectAsState()
+    // Guard: Refresh LocalDate.now()/LocalDateTime.now() analytics windows whenever AnalyticsScreen opens
+    LaunchedEffect(Unit) {
+        analyticsViewModel.refresh()
+    }
     val currentUser = uiState.currentUser
     val selectedData = uiState.selectedData
     val breakdown = uiState.breakdown
@@ -136,7 +142,7 @@ fun AnalyticsScreen(
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                    border = dosezyStrongBorder(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -252,8 +258,8 @@ fun AnalyticsScreen(
                             value = "${breakdown.totalEntries}",
                             subtitle = stringResource(R.string.status_taken) + ": ${breakdown.totalTaken}",
                             icon = Icons.Default.Medication,
-                            color = Color(0xFF0277BD),
-                            bgColor = Color(0xFF0277BD).copy(alpha = 0.12f)
+                            color = MaterialTheme.colorScheme.primary,
+                            bgColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                         )
                     }
                 }
@@ -267,7 +273,8 @@ fun AnalyticsScreen(
                 item {
                     InsightCard(
                         adherenceRate = selectedData.rate,
-                        totalEntries = breakdown.totalEntries
+                        totalEntries = breakdown.totalEntries,
+                        decidedCount = breakdown.totalDecided
                     )
                 }
 
@@ -300,7 +307,8 @@ fun UnifiedAdherenceCard(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Column(
             modifier = Modifier
@@ -370,7 +378,7 @@ fun UnifiedAdherenceCard(
                                 val ringColor = when {
                                     rData.rate >= 80 -> Color(0xFF10B981)
                                     rData.rate >= 50 -> Color(0xFFF59E0B)
-                                    else -> Color(0xFF0277BD)
+                                    else -> MaterialTheme.colorScheme.primary
                                 }
 
                                 Surface(
@@ -379,7 +387,8 @@ fun UnifiedAdherenceCard(
                                         .clip(RoundedCornerShape(14.dp))
                                         .clickable { onSelectRange(rData.range) },
                                     shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                                    border = dosezyStrongBorder(width = 1.dp)
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(10.dp),
@@ -444,7 +453,7 @@ fun UnifiedAdherenceCard(
                     val ringColor = when {
                         selectedData.rate >= 80 -> Color(0xFF10B981)
                         selectedData.rate >= 50 -> Color(0xFFF59E0B)
-                        else -> Color(0xFF0277BD)
+                        else -> MaterialTheme.colorScheme.primary
                     }
                     CircularProgressIndicator(
                         progress = animatedProgress,
@@ -493,7 +502,8 @@ fun UnifiedAdherenceCard(
             // Subtitle: Using Dosezy since...
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp)
             ) {
                 Text(
                     text = sinceText,
@@ -522,7 +532,8 @@ fun StatCard(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -570,7 +581,8 @@ fun StatCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
     }
@@ -584,7 +596,8 @@ fun WeeklyTrendCard(past7Days: List<DayStat>) {
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -618,12 +631,13 @@ fun WeeklyTrendCard(past7Days: List<DayStat>) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.weight(1f)
                     ) {
+                        // Guard: Show placeholder '-' when 0 doses have come due yet rather than false 0% compliance (#BUG-ANALYTICS-DECIDED)
                         Text(
-                            text = if (stat.total > 0) "${stat.rate}%" else "-",
+                            text = if (stat.decided > 0) "${stat.rate}%" else "-",
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (stat.rate >= 80) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (stat.decided > 0 && stat.rate >= 80) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         Spacer(modifier = Modifier.height(6.dp))
@@ -637,7 +651,7 @@ fun WeeklyTrendCard(past7Days: List<DayStat>) {
                                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
                             contentAlignment = Alignment.BottomCenter
                         ) {
-                            val barFill = if (stat.total > 0) (stat.rate / 100f).coerceIn(0.15f, 1f) else 0f
+                            val barFill = if (stat.decided > 0) (stat.rate / 100f).coerceIn(0.15f, 1f) else 0f
                             if (barFill > 0f) {
                                 Box(
                                     modifier = Modifier
@@ -647,7 +661,7 @@ fun WeeklyTrendCard(past7Days: List<DayStat>) {
                                         .background(
                                             if (stat.rate >= 80) Color(0xFF10B981)
                                             else if (stat.rate >= 50) Color(0xFFF59E0B)
-                                            else Color(0xFF0277BD)
+                                            else MaterialTheme.colorScheme.primary
                                         )
                                 )
                             }
@@ -670,11 +684,12 @@ fun WeeklyTrendCard(past7Days: List<DayStat>) {
 }
 
 @Composable
-fun InsightCard(adherenceRate: Int, totalEntries: Int) {
+fun InsightCard(adherenceRate: Int, totalEntries: Int, decidedCount: Int = totalEntries) {
+    // Guard: Show onboarding prompt when decidedCount == 0 so future/skipped-only schedules do not display an amber warning at 0%
     val (insightText, insightColor) = when {
-        totalEntries == 0 -> Pair(
+        decidedCount == 0 -> Pair(
             stringResource(R.string.analytics_insights_start),
-            Color(0xFF0277BD)
+            MaterialTheme.colorScheme.primary
         )
         adherenceRate >= 80 -> Pair(
             stringResource(R.string.analytics_insights_excellent),
@@ -690,7 +705,7 @@ fun InsightCard(adherenceRate: Int, totalEntries: Int) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         color = insightColor.copy(alpha = 0.1f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, insightColor.copy(alpha = 0.25f))
+        border = dosezyStrongBorder(color = insightColor)
     ) {
         Row(
             modifier = Modifier.padding(16.dp),

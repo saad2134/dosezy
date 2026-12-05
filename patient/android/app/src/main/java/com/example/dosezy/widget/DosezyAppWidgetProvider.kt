@@ -31,7 +31,16 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == Intent.ACTION_CONFIGURATION_CHANGED) {
-            updateAppWidgets(context)
+            // Guard: Hold goAsync() and execute immediately on API 24-25 so configuration changes do not get aborted mid-debounce (#BUG-WIDGET-CONFIG)
+            val pendingResult = try { goAsync() } catch (_: Exception) { null }
+            val appContext = context.applicationContext
+            widgetScope.launch {
+                try {
+                    performUpdateAllWidgets(appContext)
+                } finally {
+                    try { pendingResult?.finish() } catch (_: Exception) {}
+                }
+            }
         }
     }
 
@@ -40,7 +49,16 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        updateAppWidgets(context)
+        // Guard: Hold goAsync() without a 150ms sleep so background/freezer OS policies do not abort APPWIDGET_UPDATE before Room loads
+        val pendingResult = try { goAsync() } catch (_: Exception) { null }
+        val appContext = context.applicationContext
+        widgetScope.launch {
+            try {
+                performUpdateAllWidgets(appContext)
+            } finally {
+                try { pendingResult?.finish() } catch (_: Exception) {}
+            }
+        }
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -89,7 +107,38 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        // Guard: Execute immediate synchronous widget update for configure activity or targeted widget ID without 150ms debounce delay so widget renders populated layout before launcher binding and Android 12+ background suspension
+        // Guard: Suspend helper for goAsync() broadcast receivers and countdown workers so widget IPC finishes before background freezing
+        suspend fun updateAppWidgetsImmediate(context: Context) {
+            val appContext = context.applicationContext
+            synchronized(this) {
+                debounceJob?.cancel()
+                debounceJob = null
+            }
+            try {
+                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    performUpdateAllWidgets(appContext)
+                }
+            } catch (_: Exception) {
+                updateAppWidgets(appContext)
+            }
+        }
+
+        // Guard: Suspend helper for UI configure activity to update widget on Dispatchers.IO without blocking the main thread
+        suspend fun updateWidgetImmediate(context: Context, appWidgetId: Int) {
+            if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
+            val appContext = context.applicationContext
+            try {
+                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    kotlinx.coroutines.withTimeoutOrNull(2000L) {
+                        performUpdateAllWidgets(appContext, targetWidgetId = appWidgetId)
+                    }
+                }
+            } catch (_: Exception) {
+                updateAppWidgets(appContext)
+            }
+        }
+
+        // Guard: Execute immediate widget update off the main thread for targeted widget ID without 150ms debounce delay
         fun updateWidget(
             context: Context,
             @Suppress("UNUSED_PARAMETER") appWidgetManager: AppWidgetManager? = null,
@@ -97,14 +146,12 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
         ) {
             val appContext = context.applicationContext
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                try {
-                    kotlinx.coroutines.runBlocking {
-                        kotlinx.coroutines.withTimeoutOrNull(2000L) {
-                            performUpdateAllWidgets(appContext, targetWidgetId = appWidgetId)
-                        }
+                widgetScope.launch {
+                    try {
+                        performUpdateAllWidgets(appContext, targetWidgetId = appWidgetId)
+                    } catch (_: Exception) {
+                        updateAppWidgets(appContext)
                     }
-                } catch (_: Exception) {
-                    updateAppWidgets(appContext)
                 }
             } else {
                 updateAppWidgets(appContext)
@@ -147,10 +194,11 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
                     val layoutId = if (isDark) R.layout.widget_dosezy_dark else R.layout.widget_dosezy_light
                     val views = RemoteViews(context.packageName, layoutId)
 
-                    // Header click opens MainActivity (switches to bound profile if specific)
+                    // Header click opens MainActivity (switches to bound profile if specific and routes to Home)
                     val clickIntent = Intent(context, MainActivity::class.java).apply {
                         // Guard: Use SINGLE_TOP to bring existing instance to foreground without destroying in-progress UI state
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        putExtra("fragment", "home")
                         if (targetUserId != DosezyWidgetPrefs.ACTIVE_PROFILE_ID && user != null) {
                             putExtra("switch_to_user_id", user.userId)
                         }
@@ -163,12 +211,8 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
                     )
                     views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
 
-                    // Connect scrollable ListView to DosezyWidgetService with theme in intent URI
-                    val serviceIntent = Intent(context, DosezyWidgetService::class.java).apply {
-                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                        putExtra("is_dark", isDark)
-                        data = Uri.parse("dosezy://widget/service/$appWidgetId?dark=$isDark&ts=${System.currentTimeMillis()}")
-                    }
+                    // Connect scrollable ListView to DosezyWidgetService with theme in intent URI; avoid dynamic timestamps so notifyAppWidgetViewDataChanged updates in place without adapter teardown
+                    val serviceIntent = createServiceIntent(context, appWidgetId, isDark)
                     // Guard: setRemoteAdapter(Intent) is deprecated in API 35+ in favor of RemoteCollectionItems (API 31+); required for API 24-30 backward compatibility
                     @Suppress("DEPRECATION")
                     views.setRemoteAdapter(R.id.widget_medicine_list, serviceIntent)
@@ -201,7 +245,7 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
                     }
                     // Guard: Derive target language from user profile or fallback to global saved language so header date and status messages match app locale even if user is null (#BUG-WIDGET-LOCALE)
                     val targetLang = user?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
-                    val widgetLocale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang)
+                    val widgetLocale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang, context)
                     val dateFormat = SimpleDateFormat("EEE, MMM d", widgetLocale)
                     val dateString = dateFormat.format(System.currentTimeMillis())
                     views.setTextViewText(R.id.widget_title_text, titleText)
@@ -217,8 +261,12 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
                         views.setTextViewText(R.id.widget_status_message, localizedContext.getString(R.string.widget_no_profile))
                     } else {
                         val todayEntries = db.scheduleDao().getScheduleForDateRangeDirect(user.userId, startOfDay, endOfDay)
-                        // Guard: Exclude ad-hoc PRN doses from widget scheduled progress counts to prevent inflating totalToday or falsely reporting all scheduled doses taken
-                        val scheduledToday = todayEntries.filter { !it.entryId.startsWith("PRN_") }
+                        val activeMedIds = db.medicineDao().getActiveMedicinesByUserDirect(user.userId).map { it.medicineId }.toSet()
+                        // Guard: Exclude ad-hoc PRN doses and PENDING entries of archived medicines from widget progress counts (#BUG-WIDGET-ARCHIVED)
+                        val scheduledToday = todayEntries.filter {
+                            !it.entryId.startsWith("PRN_") &&
+                                (it.status != MedicationStatus.PENDING || it.medicineId in activeMedIds)
+                        }
                         val totalToday = scheduledToday.size
                         val takenToday = scheduledToday.count { it.status == MedicationStatus.TAKEN_ON_TIME || it.status == MedicationStatus.TAKEN_LATE }
                         val skippedToday = scheduledToday.count { it.status == MedicationStatus.SKIPPED }
@@ -254,6 +302,15 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
                 appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_medicine_list)
             } catch (e: Exception) {
                 e.printStackTrace()
+            }
+        }
+
+        // Guard: Stable URI without changing timestamps ensures Intent.filterEquals returns true so launchers update list data in place
+        internal fun createServiceIntent(context: Context, appWidgetId: Int, isDark: Boolean): Intent {
+            return Intent(context, DosezyWidgetService::class.java).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                putExtra("is_dark", isDark)
+                data = Uri.parse("dosezy://widget/service/$appWidgetId?dark=$isDark")
             }
         }
     }

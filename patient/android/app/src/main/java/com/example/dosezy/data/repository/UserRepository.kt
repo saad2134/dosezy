@@ -1,5 +1,6 @@
 package com.example.dosezy.data.repository
 
+import androidx.room.withTransaction
 import com.example.dosezy.data.DosezyDatabase
 import com.example.dosezy.data.model.User
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +60,22 @@ class UserRepository(private val database: DosezyDatabase) {
                 database.userDao().deleteUser(user)
             } catch (e: Exception) {
                 android.util.Log.e("UserRepository", "Error deleting user", e)
+                throw e
+            }
+        }
+
+    // Guard: Atomically delete user and promote next active profile inside one transaction to prevent intermediate 0-active-user Room emissions
+    suspend fun deleteUserAndPromoteNext(user: User, promoteUserId: String?) =
+        withContext(Dispatchers.IO) {
+            try {
+                database.withTransaction {
+                    database.userDao().deleteUser(user)
+                    if (promoteUserId != null) {
+                        database.userDao().setCurrentUserAtomic(promoteUserId)
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("UserRepository", "Error atomically deleting user", e)
                 throw e
             }
         }

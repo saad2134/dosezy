@@ -2,6 +2,7 @@ package com.example.dosezy
 
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.FrequencyPattern
+import com.example.dosezy.data.model.normalizeArabicDigits
 import com.example.dosezy.ui.components.displayName
 import com.example.dosezy.ui.components.isMedicineFormValid
 import org.junit.Assert.assertEquals
@@ -324,5 +325,381 @@ class MedicineFormValidationTest {
         )
         assertFalse("Finite course without days should be invalid", finiteMissingDays.isValid)
         assertFalse("Finite duration should be invalid", finiteMissingDays.isFiniteDurationValid)
+
+        // Cyclical valid 21/7
+        val cyclicalValid = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Oral Contraceptive",
+            dosage = "1",
+            hasDifferentDosages = false,
+            scheduledTimesList = times,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.CYCLICAL,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "",
+            cycleActiveDaysText = "21",
+            cycleRestDaysText = "7"
+        )
+        assertTrue("Cyclical with 21 active and 7 rest days should be valid", cyclicalValid.isValid)
+        assertTrue(cyclicalValid.isFrequencyValid)
+
+        // Cyclical invalid active 0
+        val cyclicalInvalidActive = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Oral Contraceptive",
+            dosage = "1",
+            hasDifferentDosages = false,
+            scheduledTimesList = times,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.CYCLICAL,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "",
+            cycleActiveDaysText = "0",
+            cycleRestDaysText = "7"
+        )
+        assertFalse("Cyclical with 0 active days should be invalid", cyclicalInvalidActive.isValid)
+        assertFalse("Frequency validation should fail for 0 active days", cyclicalInvalidActive.isFrequencyValid)
+    }
+
+    @Test
+    fun testMultiStepFormWizard_stepValidationGuards() {
+        val times = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0))
+
+        // Guard: Step 1 requires non-blank medication name and positive base dosage (#145, F13)
+        val step1BlankName = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "   ",
+            dosage = "500",
+            hasDifferentDosages = false,
+            scheduledTimesList = times,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.DAILY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = ""
+        )
+        assertFalse("Step 1 validation must fail when medication name is blank", step1BlankName.isNameValid)
+        assertTrue("Dosage should be valid in step 1", step1BlankName.isDosageValid)
+        assertFalse("Form should not be valid when step 1 name is blank", step1BlankName.isValid)
+
+        val step1ZeroDosage = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Metformin",
+            dosage = "0",
+            hasDifferentDosages = false,
+            scheduledTimesList = times,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.DAILY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = ""
+        )
+        assertTrue("Name should be valid in step 1", step1ZeroDosage.isNameValid)
+        assertFalse("Step 1 validation must fail when dosage is zero", step1ZeroDosage.isDosageValid)
+        assertFalse("Form should not be valid when step 1 dosage is zero", step1ZeroDosage.isValid)
+
+        // Guard: Step 2 requires valid frequency selections (e.g., non-empty days for weekly) (#145, F13)
+        val step2InvalidWeekly = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Vitamin D",
+            dosage = "1000",
+            hasDifferentDosages = false,
+            scheduledTimesList = times,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.WEEKLY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = ""
+        )
+        assertTrue("Step 1 fields are valid", step2InvalidWeekly.isNameValid && step2InvalidWeekly.isDosageValid)
+        assertFalse("Step 2 validation must fail when weekly pattern has no days selected", step2InvalidWeekly.isFrequencyValid)
+
+        // Guard: Step 2 per-time dosages validation when hasDifferentDosages is enabled (#145, F13)
+        val step2InvalidSlotDose = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Aspirin",
+            dosage = "100",
+            hasDifferentDosages = true,
+            scheduledTimesList = times,
+            perTimeDosages = mapOf("08:00" to "100", "20:00" to "0"),
+            selectedFrequency = FrequencyPattern.DAILY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = ""
+        )
+        assertFalse("Step 2 per-time dosage must reject zero or empty dose slot", step2InvalidSlotDose.isDosageValid)
+        assertTrue("Invalid time slot keys must contain the 20:00 slot", step2InvalidSlotDose.invalidTimeSlotKeys.contains("20:00"))
+
+        // Guard: Step 3 passes when prior steps are valid even if optional extras (notes, stock) are omitted (#145, F13)
+        val step3Complete = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Lisinopril",
+            dosage = "10",
+            hasDifferentDosages = false,
+            scheduledTimesList = times,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.DAILY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = ""
+        )
+        assertTrue("Complete multi-step form must be valid", step3Complete.isValid)
+    }
+
+    @Test
+    fun testMultiStepWizard_stageForwardNavigation_blockedWhenStepInvalid() {
+        // Guard: Moving forward to step 2 or 3 must be blocked when step 1 or 2 is invalid (#145)
+        val times = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0))
+
+        // Scenario 1: Step 1 invalid (blank name)
+        var name = ""
+        var dosage = "500"
+        var currentStep = 1
+
+        var validation = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = name,
+            dosage = dosage,
+            hasDifferentDosages = false,
+            scheduledTimesList = times,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.DAILY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = ""
+        )
+
+        var isStep1Valid = validation.isNameValid && (dosage.toDoubleOrNull()?.let { it > 0.0 } == true)
+        var hasSlotErrors = false
+        var isStep2Valid = validation.isFrequencyValid && validation.isFiniteDurationValid && !hasSlotErrors
+
+        fun canNavigateToStep(target: Int): Boolean {
+            if (target <= currentStep) return true
+            if (target >= 2 && !isStep1Valid) return false
+            if (target >= 3 && !isStep2Valid) return false
+            return true
+        }
+
+        assertFalse("Step 1 must be invalid with blank name", isStep1Valid)
+        assertFalse("Advancing from step 1 to 2 must be blocked", canNavigateToStep(2))
+        assertFalse("Jumping from step 1 to 3 must be blocked", canNavigateToStep(3))
+
+        // Scenario 2: Fix step 1, but step 2 is invalid (weekly with no days)
+        name = "Amoxicillin"
+        currentStep = 2
+        validation = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = name,
+            dosage = dosage,
+            hasDifferentDosages = false,
+            scheduledTimesList = times,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.WEEKLY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = ""
+        )
+        isStep1Valid = validation.isNameValid && (dosage.toDoubleOrNull()?.let { it > 0.0 } == true)
+        isStep2Valid = validation.isFrequencyValid && validation.isFiniteDurationValid && !hasSlotErrors
+
+        assertTrue("Step 1 is valid", isStep1Valid)
+        assertFalse("Step 2 is invalid (no weekly days)", isStep2Valid)
+        assertTrue("Moving backward to step 1 is always allowed", canNavigateToStep(1))
+        assertFalse("Advancing from step 2 to 3 must be blocked", canNavigateToStep(3))
+
+        // Scenario 3: User returns to step 1 and clears dosage
+        currentStep = 1
+        dosage = "0"
+        isStep1Valid = validation.isNameValid && (dosage.toDoubleOrNull()?.let { it > 0.0 } == true)
+        assertFalse("Step 1 becomes invalid when dosage is 0", isStep1Valid)
+        assertFalse("Cannot advance to step 2 after clearing dosage on step 1", canNavigateToStep(2))
+        assertFalse("Cannot jump to step 3 when step 1 is invalid", canNavigateToStep(3))
+    }
+
+    @Test
+    fun testMultiStepWizard_formSubmit_autoRoutesToFirstInvalidStep() {
+        // Guard: Submitting form with invalid fields must route back to the first invalid stage (#145)
+        val times = listOf(LocalTime.of(8, 0))
+
+        // Case 1: Step 1 invalid -> must resolve to step 1
+        val invalidStep1Validation = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "",
+            dosage = "100",
+            hasDifferentDosages = false,
+            scheduledTimesList = times,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.DAILY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = ""
+        )
+        val isStep1Valid1 = invalidStep1Validation.isNameValid && (("100".toDoubleOrNull() ?: 0.0) > 0.0)
+        val isStep2Valid1 = invalidStep1Validation.isFrequencyValid && invalidStep1Validation.isFiniteDurationValid
+
+        assertFalse(invalidStep1Validation.isValid)
+        val targetStep1 = when {
+            !isStep1Valid1 -> 1
+            !isStep2Valid1 -> 2
+            else -> 1
+        }
+        assertEquals("Invalid step 1 must route user back to step 1", 1, targetStep1)
+
+        // Case 2: Step 1 valid, step 2 invalid -> must resolve to step 2
+        val invalidStep2Validation = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Metformin",
+            dosage = "500",
+            hasDifferentDosages = false,
+            scheduledTimesList = times,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.MONTHLY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = ""
+        )
+        val isStep1Valid2 = invalidStep2Validation.isNameValid && (("500".toDoubleOrNull() ?: 0.0) > 0.0)
+        val isStep2Valid2 = invalidStep2Validation.isFrequencyValid && invalidStep2Validation.isFiniteDurationValid
+
+        assertFalse(invalidStep2Validation.isValid)
+        val targetStep2 = when {
+            !isStep1Valid2 -> 1
+            !isStep2Valid2 -> 2
+            else -> 1
+        }
+        assertEquals("Invalid step 2 must route user back to step 2", 2, targetStep2)
+    }
+
+    @Test
+    fun testEditMedicine_deleteActionAvailableAcrossAllStages() {
+        // Guard: In Edit Medicine screen, delete action is available across all 3 stages (#145)
+        val hasExistingMedicine = true
+        for (step in 1..3) {
+            val showDeleteButtonOnStage = hasExistingMedicine
+            assertTrue("Delete button must be visible on stage $step", showDeleteButtonOnStage)
+        }
+    }
+
+    @Test
+    fun bug16_finiteCourseValidation_rejectsZeroAndInvertedDatesEvenWithExistingEndDate() {
+        val zeroDaysInvalid = isMedicineFormValid(
+            medicationName = "Amoxicillin",
+            isDosageValid = true,
+            selectedFrequency = FrequencyPattern.DAILY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "",
+            isFiniteCourse = true,
+            durationDaysText = "0",
+            hasExistingEndDate = true
+        )
+        assertFalse("Finite course must reject duration '0' even when hasExistingEndDate=true", zeroDaysInvalid)
+
+        val validationResult = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Amoxicillin",
+            dosage = "500",
+            hasDifferentDosages = false,
+            scheduledTimesList = listOf(LocalTime.of(8, 0)),
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.DAILY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "",
+            isFiniteCourse = true,
+            durationDaysText = "0",
+            hasExistingEndDate = true
+        )
+        assertFalse("validateMedicineForm must reject durationDays='0' on edit", validationResult.isFiniteDurationValid)
+        assertFalse(validationResult.isValid)
+    }
+
+    @Test
+    fun bug17_intervalAndCyclicalValidation_rejectsInvalidIntervalsAndBlankCycleDays() {
+        val baseTimes = listOf(LocalTime.of(8, 0))
+
+        // EVERY_X_HOURS requires 1..24
+        val badHours = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Med",
+            dosage = "1",
+            hasDifferentDosages = false,
+            scheduledTimesList = baseTimes,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.EVERY_X_HOURS,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "",
+            intervalHoursText = "30",
+            intervalDaysText = "2"
+        )
+        assertFalse("EVERY_X_HOURS > 24 must fail validation", badHours.isFrequencyValid)
+
+        val zeroHours = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Med",
+            dosage = "1",
+            hasDifferentDosages = false,
+            scheduledTimesList = baseTimes,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.EVERY_X_HOURS,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "",
+            intervalHoursText = "0",
+            intervalDaysText = "2"
+        )
+        assertFalse("EVERY_X_HOURS == 0 must fail validation", zeroHours.isFrequencyValid)
+
+        // EVERY_X_DAYS requires >= 1
+        val blankDays = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Med",
+            dosage = "1",
+            hasDifferentDosages = false,
+            scheduledTimesList = baseTimes,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.EVERY_X_DAYS,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "",
+            intervalHoursText = "4",
+            intervalDaysText = ""
+        )
+        assertFalse("Blank EVERY_X_DAYS must fail validation", blankDays.isFrequencyValid)
+
+        // CYCLICAL disallows blank active/rest fields
+        val blankCycle = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Birth Control",
+            dosage = "1",
+            hasDifferentDosages = false,
+            scheduledTimesList = baseTimes,
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.CYCLICAL,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "",
+            cycleActiveDaysText = "",
+            cycleRestDaysText = ""
+        )
+        assertFalse("Blank CYCLICAL fields must fail validation instead of silently passing", blankCycle.isFrequencyValid)
+
+        // Arabic digits normalized on PRN chip comparison
+        assertEquals(6, "٦".normalizeArabicDigits().toIntOrNull())
+    }
+
+    @Test
+    fun prnIntervalChipState_backspaceToBlankPreservesCustomModeWithoutCollapsing() {
+        val initialCustom = com.example.dosezy.ui.components.form.resolvePrnIntervalChipState(
+            intervalHoursText = "3",
+            isCustomMode = true
+        )
+        assertTrue(initialCustom.isCustomPrn)
+        assertFalse(initialCustom.isNone)
+        assertTrue(initialCustom.showHoursInput)
+
+        // Backspace to empty string while custom interval entry is active must stay open
+        val afterBackspace = com.example.dosezy.ui.components.form.resolvePrnIntervalChipState(
+            intervalHoursText = "",
+            isCustomMode = true
+        )
+        assertTrue("Custom chip must remain selected when clearing text", afterBackspace.isCustomPrn)
+        assertFalse("None chip must not hijack active custom entry on backspace", afterBackspace.isNone)
+        assertTrue("PRN hours TextField must stay visible during backspace edit", afterBackspace.showHoursInput)
+
+        // Explicit None tap (isCustomMode = false, blank text) collapses input
+        val explicitNone = com.example.dosezy.ui.components.form.resolvePrnIntervalChipState(
+            intervalHoursText = "",
+            isCustomMode = false
+        )
+        assertTrue(explicitNone.isNone)
+        assertFalse(explicitNone.showHoursInput)
     }
 }

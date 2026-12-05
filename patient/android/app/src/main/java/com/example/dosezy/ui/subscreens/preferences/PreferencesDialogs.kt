@@ -38,6 +38,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.dosezy.data.model.AlarmSound
 import com.example.dosezy.data.model.Language
 import com.example.dosezy.data.model.Theme
@@ -120,88 +124,124 @@ fun AlarmSoundSelectionDialog(
         try {
             if (sound == AlarmSound.CUSTOM) {
                 val path = customPathToPlay ?: currentCustomPath
-                if (!path.isNullOrEmpty() && File(path).exists()) {
-                    val mp = MediaPlayer().apply {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                            setAudioAttributes(
-                                AudioAttributes.Builder()
-                                    .setUsage(AudioAttributes.USAGE_ALARM)
-                                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                    .build()
-                            )
-                        } else {
-                            @Suppress("DEPRECATION")
-                            setAudioStreamType(android.media.AudioManager.STREAM_ALARM)
+                // Guard: Strip file:// prefix so File(cleanPath).exists() accurately validates audio preview and prevents silent failure (#BUG-AUDIO-FILE-URI)
+                val cleanPath = path?.removePrefix("file://")
+                if (!cleanPath.isNullOrEmpty() && File(cleanPath).exists()) {
+                    var tempPlayer: MediaPlayer? = null
+                    try {
+                        tempPlayer = MediaPlayer().apply {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                                setAudioAttributes(
+                                    AudioAttributes.Builder()
+                                        .setUsage(AudioAttributes.USAGE_ALARM)
+                                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                        .build()
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                setAudioStreamType(android.media.AudioManager.STREAM_ALARM)
+                            }
+                            setDataSource(cleanPath)
+                            setOnCompletionListener { player ->
+                                try { player.release() } catch (_: Exception) {}
+                                if (mediaPlayer === player) {
+                                    mediaPlayer = null
+                                }
+                                previewingSound = null
+                            }
+                            prepare()
+                            start()
                         }
-                        setDataSource(path)
-                        setOnCompletionListener {
-                            previewingSound = null
-                        }
-                        prepare()
-                        start()
+                        mediaPlayer = tempPlayer
+                    } catch (e: Exception) {
+                        // Guard: Release native MediaPlayer instance if prepare() throws to prevent decoder leaks
+                        try { tempPlayer?.release() } catch (_: Exception) {}
+                        throw e
                     }
-                    mediaPlayer = mp
                 } else {
                     previewingSound = null
                 }
             } else if (sound.rawResId != null) {
-                val afd = context.resources.openRawResourceFd(sound.rawResId)
-                if (afd != null) {
-                    val mp = MediaPlayer().apply {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                            setAudioAttributes(
-                                AudioAttributes.Builder()
-                                    .setUsage(AudioAttributes.USAGE_ALARM)
-                                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                    .build()
-                            )
-                        } else {
-                            @Suppress("DEPRECATION")
-                            setAudioStreamType(android.media.AudioManager.STREAM_ALARM)
+                var afd: android.content.res.AssetFileDescriptor? = null
+                var tempPlayer: MediaPlayer? = null
+                try {
+                    afd = context.resources.openRawResourceFd(sound.rawResId)
+                    if (afd != null) {
+                        tempPlayer = MediaPlayer().apply {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                                setAudioAttributes(
+                                    AudioAttributes.Builder()
+                                        .setUsage(AudioAttributes.USAGE_ALARM)
+                                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                        .build()
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                setAudioStreamType(android.media.AudioManager.STREAM_ALARM)
+                            }
+                            setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                            setOnCompletionListener { player ->
+                                try { player.release() } catch (_: Exception) {}
+                                if (mediaPlayer === player) {
+                                    mediaPlayer = null
+                                }
+                                previewingSound = null
+                            }
+                            prepare()
+                            start()
                         }
-                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                        setOnCompletionListener {
-                            previewingSound = null
-                        }
-                        prepare()
-                        start()
+                        mediaPlayer = tempPlayer
                     }
-                    // Guard: Close AssetFileDescriptor only AFTER prepare() to prevent Bad file descriptor status=0x1 failure in MediaPlayer native layer
-                    try { afd.close() } catch (_: Exception) {}
-                    mediaPlayer = mp
+                } catch (e: Exception) {
+                    try { tempPlayer?.release() } catch (_: Exception) {}
+                    throw e
+                } finally {
+                    // Guard: Always close AssetFileDescriptor even if prepare() fails
+                    try { afd?.close() } catch (_: Exception) {}
                 }
             } else {
                 val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                     ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                val r = RingtoneManager.getRingtone(context, alarmUri)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    r?.audioAttributes = AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
+                val r = alarmUri?.let { RingtoneManager.getRingtone(context, it) }
+                if (r == null) {
+                    ringtone = null
+                    previewingSound = null
                 } else {
-                    @Suppress("DEPRECATION")
-                    r?.streamType = android.media.AudioManager.STREAM_ALARM
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        r.audioAttributes = AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    } else {
+                        @Suppress("DEPRECATION")
+                        r.streamType = android.media.AudioManager.STREAM_ALARM
+                    }
+                    ringtone = r
+                    r.play()
                 }
-                ringtone = r
-                r?.play()
             }
         } catch (_: Exception) {
             previewingSound = null
         }
     }
 
+    val scope = rememberCoroutineScope()
     val audioPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
-            val (savedFile, fileName) = SoundUtils.saveCustomAudio(context, uri)
-            if (savedFile != null) {
-                selectedSound = AlarmSound.CUSTOM
-                currentCustomPath = savedFile.absolutePath
-                currentCustomTitle = fileName
-                onSoundSelected(AlarmSound.CUSTOM, savedFile.absolutePath, fileName)
-                playPreview(AlarmSound.CUSTOM, savedFile.absolutePath)
+            scope.launch {
+                // Guard: Copy picked audio streams on Dispatchers.IO so large files or cloud SAF providers never block Main thread
+                val (savedFile, fileName) = withContext(Dispatchers.IO) {
+                    SoundUtils.saveCustomAudio(context, uri)
+                }
+                if (savedFile != null) {
+                    selectedSound = AlarmSound.CUSTOM
+                    currentCustomPath = savedFile.absolutePath
+                    currentCustomTitle = fileName
+                    onSoundSelected(AlarmSound.CUSTOM, savedFile.absolutePath, fileName)
+                    playPreview(AlarmSound.CUSTOM, savedFile.absolutePath)
+                }
             }
         }
     }
@@ -220,6 +260,15 @@ fun AlarmSoundSelectionDialog(
         AlarmSound.CALM_BELL,
         AlarmSound.CUSTOM
     )
+
+    fun launchAudioPicker() {
+        try {
+            audioPickerLauncher.launch("audio/*")
+        } catch (e: Exception) {
+            android.util.Log.e("AlarmSoundDialog", "No audio picker found", e)
+            android.widget.Toast.makeText(context, R.string.err_cannot_open_link, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
 
     AlertDialog(
         onDismissRequest = {
@@ -275,7 +324,7 @@ fun AlarmSoundSelectionDialog(
                                 selected = isSelected,
                                 onClick = {
                                     if (isCustom && currentCustomPath == null) {
-                                        audioPickerLauncher.launch("audio/*")
+                                        launchAudioPicker()
                                     } else {
                                         selectedSound = sound
                                         playPreview(sound)
@@ -291,7 +340,7 @@ fun AlarmSoundSelectionDialog(
                                 if (isCustom) {
                                     IconButton(
                                         onClick = {
-                                            audioPickerLauncher.launch("audio/*")
+                                            launchAudioPicker()
                                         }
                                     ) {
                                         Icon(
@@ -328,7 +377,7 @@ fun AlarmSoundSelectionDialog(
                             .clip(RoundedCornerShape(8.dp))
                             .clickable {
                                 if (isCustom && currentCustomPath == null) {
-                                    audioPickerLauncher.launch("audio/*")
+                                    launchAudioPicker()
                                 } else {
                                     selectedSound = sound
                                     playPreview(sound)
@@ -389,6 +438,7 @@ fun TimeFormatSelectionDialog(
     SelectionDialog(
         title = stringResource(R.string.pref_select_time_format),
         options = listOf(
+            stringResource(R.string.system_default) to TimeFormat.SYSTEM,
             stringResource(R.string.time_format_12) to TimeFormat.HOUR_12,
             stringResource(R.string.time_format_24) to TimeFormat.HOUR_24
         ),
@@ -413,7 +463,8 @@ fun LateAfterSelectionDialog(
         val label = if (mins < 60 || mins % 60 != 0) {
             stringResource(R.string.minutes_format, mins)
         } else {
-            stringResource(R.string.hours_format, mins / 60)
+            val hours = mins / 60
+            if (hours == 1) stringResource(R.string.hour_format, hours) else stringResource(R.string.hours_format, hours)
         }
         label to mins
     }
@@ -442,7 +493,8 @@ fun MissedAfterSelectionDialog(
         val label = if (mins < 60 || mins % 60 != 0) {
             stringResource(R.string.minutes_format, mins)
         } else {
-            stringResource(R.string.hours_format, mins / 60)
+            val hours = mins / 60
+            if (hours == 1) stringResource(R.string.hour_format, hours) else stringResource(R.string.hours_format, hours)
         }
         label to mins
     }

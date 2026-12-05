@@ -287,4 +287,118 @@ class AlarmViewModelTest {
         coVerify(exactly = 1) { scheduleRepository.recordDoseSkipped(eq("entry_123"), eq("Patient asleep"), any()) }
         coVerify(exactly = 0) { scheduleRepository.recordDoseSkipped(eq("entry_456"), any(), any()) }
     }
+
+    @Test
+    fun bug2_loadCohort_includesMissedEntriesAndIsolatesPrimaryProfile() = runTest(testDispatcher) {
+        val missedEntry = testEntry.copy(entryId = "entry_missed_1", status = MedicationStatus.MISSED)
+        val otherUser = User(userId = "user_other", fullName = "Other", age = 25, gender = Gender.FEMALE, contactNumber = "999")
+        val otherEntry = ScheduleEntry(
+            entryId = "entry_other_1",
+            medicineId = "med_other",
+            userId = "user_other",
+            scheduledDateTime = LocalDateTime.now().minusMinutes(5),
+            status = MedicationStatus.MISSED
+        )
+        coEvery { scheduleDao.getScheduleEntryById("entry_missed_1") } returns missedEntry
+        coEvery { scheduleDao.getScheduleEntryById("entry_other_1") } returns otherEntry
+        coEvery { medicineDao.getMedicineByIdDirect("med_123") } returns testMedicine
+        coEvery { userDao.getUserByIdDirect("user_123") } returns testUser
+        coEvery { userDao.getUserByIdDirect("user_other") } returns otherUser
+
+        val viewModel = AlarmViewModel(database, scheduleRepository, context, testDispatcher)
+        viewModel.loadCohort(listOf("entry_missed_1", "entry_other_1"))
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isLoaded)
+        assertEquals("user_123", state.user?.userId)
+        assertEquals(1, state.medicinesList.size)
+        assertEquals("entry_missed_1", state.medicinesList.first().first.entryId)
+    }
+
+    @Test
+    fun bug29_confirmTakeWithSafeguardOrComplete_startsSafeguardBeforeCohortFinishesLoading() = runTest(testDispatcher) {
+        val safeguardUser = testUser.copy(intakeSafeguardEnabled = true, intakeCountdownSeconds = 90)
+        coEvery { scheduleDao.getScheduleEntryById("entry_123") } returns testEntry
+        coEvery { medicineDao.getMedicineByIdDirect("med_123") } returns testMedicine
+        coEvery { userDao.getUserByIdDirect("user_123") } returns safeguardUser
+
+        com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+        val viewModel = AlarmViewModel(database, scheduleRepository, context, testDispatcher)
+
+        var completed = false
+        // Invoke before loadCohort completes so _uiState.value.user is still null
+        viewModel.confirmTakeWithSafeguardOrComplete(
+            entryIds = listOf("entry_123"),
+            fallbackMedName = "Aspirin",
+            scheduledTime = "08:00 AM",
+            isIntakeReAlert = false
+        ) {
+            completed = true
+        }
+        advanceUntilIdle()
+
+        assertTrue(completed)
+        assertNotNull(
+            "Safeguard countdown must start even when confirm Take is tapped before loadCohort populates user",
+            com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
+        )
+        coVerify(exactly = 0) {
+            scheduleRepository.recordDoseTaken(any(), any(), any<String>(), any(), any(), any())
+        }
+        com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+    }
+
+    @Test
+    fun resetForIncomingUser_cancelsSlowPriorLoadCohort_preventingCrossProfilePhiRace() = runTest(testDispatcher) {
+        val secondUser = User(userId = "user_456", fullName = "Incoming User", age = 31, gender = Gender.FEMALE, contactNumber = "555")
+        val secondMed = Medicine(medicineId = "med_456", userId = "user_456", medicationName = "Metformin", dosage = 500.0, dosageUnit = DosageUnit.MG, timesPerDay = 1, frequency = Frequency(FrequencyPattern.DAILY), scheduledTimes = listOf(LocalTime.of(8, 0)))
+        val secondEntry = ScheduleEntry(entryId = "entry_456", medicineId = "med_456", userId = "user_456", scheduledDateTime = LocalDateTime.now().minusMinutes(5), status = MedicationStatus.PENDING)
+
+        coEvery { scheduleDao.getScheduleEntryById("entry_123") } coAnswers {
+            kotlinx.coroutines.delay(500L)
+            testEntry
+        }
+        coEvery { medicineDao.getMedicineByIdDirect("med_123") } returns testMedicine
+        coEvery { userDao.getUserByIdDirect("user_123") } returns testUser
+
+        coEvery { scheduleDao.getScheduleEntryById("entry_456") } returns secondEntry
+        coEvery { medicineDao.getMedicineByIdDirect("med_456") } returns secondMed
+        coEvery { userDao.getUserByIdDirect("user_456") } returns secondUser
+
+        val viewModel = AlarmViewModel(database, scheduleRepository, context, testDispatcher)
+        viewModel.loadCohort(listOf("entry_123"))
+        testScheduler.advanceTimeBy(100L)
+
+        // Incoming cross-profile alarm arrives before user_123 DB lookup completes
+        viewModel.resetForIncomingUser()
+        viewModel.loadCohort(listOf("entry_456"))
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("user_456", state.user?.userId)
+        assertEquals(listOf("entry_456"), state.medicinesList.map { it.first.entryId })
+    }
+
+    @Test
+    fun cancelPendingPlayback_cancelsDelayedStartPlaybackJob_beforeAudioStarts() = runTest(testDispatcher) {
+        coEvery { scheduleDao.getScheduleEntryById("entry_slow_audio") } coAnswers {
+            kotlinx.coroutines.delay(500L)
+            testEntry.copy(entryId = "entry_slow_audio")
+        }
+        coEvery { userDao.getUserByIdDirect("user_123") } returns testUser
+
+        com.example.dosezy.notifications.AlarmAudioPlayer.stop()
+        val viewModel = AlarmViewModel(database, scheduleRepository, context, testDispatcher)
+        viewModel.startPlaybackIfNeeded("entry_slow_audio")
+        testScheduler.advanceTimeBy(100L)
+
+        viewModel.cancelPendingPlayback()
+        advanceUntilIdle()
+
+        assertFalse(
+            "Audio player must remain silent when cancelPendingPlayback cancels an in-flight lookup",
+            com.example.dosezy.notifications.AlarmAudioPlayer.isPlaying()
+        )
+    }
 }

@@ -6,6 +6,7 @@
 package com.example.dosezy.ui.components.form
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -34,8 +35,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import com.example.dosezy.ui.components.AppSwitch
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.example.dosezy.data.model.normalizeArabicDigits
@@ -56,7 +58,7 @@ import com.example.dosezy.R
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.TimeFormat
-import com.example.dosezy.ui.components.displayName
+import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.utils.TimeFormatUtils
 import java.time.LocalTime
 import java.util.Locale
@@ -79,10 +81,21 @@ fun DosageInputSection(
     modifier: Modifier = Modifier,
     isDosageError: Boolean = false,
     dosageErrorMessage: String? = null,
-    invalidTimeSlotKeys: Set<String> = emptySet()
+    invalidTimeSlotKeys: Set<String> = emptySet(),
+    showSingleDosageRow: Boolean = true
 ) {
     var dosageUnitExpanded by remember { mutableStateOf(false) }
+
+    // Guard: Intercept back navigation when dosage unit dropdown is expanded so back press closes menu instead of exiting medication form (#BUG-FORM-BACK-DROPDOWN)
+    BackHandler(enabled = dosageUnitExpanded) {
+        dosageUnitExpanded = false
+    }
+
     val showDifferentDosagesOption = scheduledTimesList.size > 1 && selectedFrequency != FrequencyPattern.AS_NEEDED
+
+    if (!showSingleDosageRow && !showDifferentDosagesOption) {
+        return
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Spacer(modifier = Modifier.height(18.dp))
@@ -109,13 +122,10 @@ fun DosageInputSection(
                         .weight(1f)
                         .padding(end = 12.dp)
                 )
-                Switch(
+                AppSwitch(
                     checked = hasDifferentDosages,
                     onCheckedChange = { onHasDifferentDosagesChange(it) },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = Color(0xFF1193D4)
-                    )
+                    checkedTrackColor = Color(0xFF1193D4)
                 )
             }
 
@@ -131,7 +141,7 @@ fun DosageInputSection(
             ) {
                 OutlinedTextField(
                     shape = RoundedCornerShape(16.dp),
-                    value = selectedDosageUnit.displayName,
+                    value = selectedDosageUnit.getLocalizedName(),
                     onValueChange = {},
                     readOnly = true,
                     label = { Text(stringResource(R.string.form_dosage_unit)) },
@@ -141,7 +151,7 @@ fun DosageInputSection(
                         .menuAnchor(),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF1193D4),
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                     ),
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = dosageUnitExpanded)
@@ -155,7 +165,7 @@ fun DosageInputSection(
                 ) {
                     DosageUnit.values().forEach { unit ->
                         DropdownMenuItem(
-                            text = { Text(unit.displayName) },
+                            text = { Text(unit.getLocalizedName()) },
                             onClick = {
                                 onDosageUnitChange(unit)
                                 dosageUnitExpanded = false
@@ -169,9 +179,10 @@ fun DosageInputSection(
             Spacer(modifier = Modifier.height(12.dp))
 
             // Per-time doses list with aligned, equal-height (56.dp) time and dose containers
+            val context = androidx.compose.ui.platform.LocalContext.current
             scheduledTimesList.forEach { time ->
                 val key = String.format(Locale.US, "%02d:%02d", time.hour, time.minute)
-                val timeStr = TimeFormatUtils.formatLocalTime(time, timeFormat)
+                val timeStr = TimeFormatUtils.formatLocalTime(time, timeFormat, context = context)
                 val currentVal = perTimeDosages[key] ?: (if (dosage.isNotBlank()) dosage else "")
 
                 Row(
@@ -184,7 +195,7 @@ fun DosageInputSection(
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                        border = dosezyStrongBorder(width = 1.dp),
                         modifier = Modifier
                             .width(105.dp)
                             .height(56.dp)
@@ -224,7 +235,7 @@ fun DosageInputSection(
                         },
                         suffix = {
                             Text(
-                                text = selectedDosageUnit.displayName,
+                                text = selectedDosageUnit.getLocalizedName(isPlural = (currentVal.normalizeArabicDigits().toDoubleOrNull() ?: 1.0) > 1.0),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -239,13 +250,13 @@ fun DosageInputSection(
                         isError = slotError,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = if (slotError) MaterialTheme.colorScheme.error else Color(0xFF1193D4),
-                            unfocusedBorderColor = if (slotError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                            unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = slotError),
                             errorBorderColor = MaterialTheme.colorScheme.error
                         )
                     )
                 }
             }
-        } else {
+        } else if (showSingleDosageRow) {
             // Single dose and unit row when different dosages is disabled
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -267,7 +278,7 @@ fun DosageInputSection(
                     } else null,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = if (isDosageError) MaterialTheme.colorScheme.error else Color(0xFF1193D4),
-                        unfocusedBorderColor = if (isDosageError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isDosageError),
                         errorBorderColor = MaterialTheme.colorScheme.error
                     ),
                     singleLine = true
@@ -280,7 +291,7 @@ fun DosageInputSection(
                 ) {
                     OutlinedTextField(
                         shape = RoundedCornerShape(16.dp),
-                        value = selectedDosageUnit.displayName,
+                        value = selectedDosageUnit.getLocalizedName(),
                         onValueChange = {},
                         readOnly = true,
                         label = { Text(stringResource(R.string.form_dosage_unit)) },
@@ -290,7 +301,7 @@ fun DosageInputSection(
                             .menuAnchor(),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Color(0xFF1193D4),
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                            unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                         ),
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = dosageUnitExpanded)
@@ -304,7 +315,7 @@ fun DosageInputSection(
                     ) {
                         DosageUnit.values().forEach { unit ->
                             DropdownMenuItem(
-                                text = { Text(unit.displayName) },
+                                text = { Text(unit.getLocalizedName()) },
                                 onClick = {
                                     onDosageUnitChange(unit)
                                     dosageUnitExpanded = false
@@ -316,8 +327,9 @@ fun DosageInputSection(
                 }
             }
 
-            // Quick fractional dose chips for discrete units (tablets and capsules)
-            if (selectedDosageUnit == DosageUnit.TABLET || selectedDosageUnit == DosageUnit.CAPSULE) {
+            // Quick fractional dose chips for discrete units (tablets, capsules, sachets, and scoops)
+            if (selectedDosageUnit == DosageUnit.TABLET || selectedDosageUnit == DosageUnit.CAPSULE ||
+                selectedDosageUnit == DosageUnit.SACHET || selectedDosageUnit == DosageUnit.SCOOP) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -329,10 +341,7 @@ fun DosageInputSection(
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = if (isSelected) Color(0xFF1193D4).copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSelected) Color(0xFF1193D4) else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                            ),
+                            border = if (isSelected) BorderStroke(1.dp, Color(0xFF1193D4)) else dosezyStrongBorder(width = 1.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(36.dp)

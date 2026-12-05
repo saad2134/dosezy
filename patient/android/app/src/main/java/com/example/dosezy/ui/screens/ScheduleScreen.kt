@@ -22,6 +22,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -51,8 +53,10 @@ import com.example.dosezy.ui.components.SkipReasonDialog
 import com.example.dosezy.ui.components.TopBar
 import com.example.dosezy.ui.components.UndoConfirmationDialog
 import com.example.dosezy.ui.theme.DosezyTheme
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.ui.viewmodels.ScheduleViewModel
 import com.example.dosezy.ui.viewmodels.UserViewModel
+import com.example.dosezy.utils.TimeFormatUtils
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -74,18 +78,23 @@ fun ScheduleScreen(navController: NavController) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val currentLocale = remember(context) { com.example.dosezy.utils.LocaleHelper.getCurrentLocale(context) }
+    // Guard: Derive locale from currentUser?.language so date headers, list times, and dialogs dynamically update on profile or language switch (#BUG-SCHEDULE-LOCALE)
+    val currentLocale = remember(currentUser?.language) {
+        com.example.dosezy.utils.LocaleHelper.getLocale(currentUser?.language ?: com.example.dosezy.data.model.Language.SYSTEM)
+    }
 
-    // State for interactive dose actions on past and current schedule items (#109)
-    var actionDialogEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var manualRecordEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var skippingEntryId by remember { mutableStateOf<String?>(null) }
-    var notePromptEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var noteEditEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var undoConfirmTarget by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
+    // Guard: Key transient dialog states on active userId so profile switches never expose or mutate another patient's schedule entries
+    val activeUserIdKey = currentUser?.userId
+    var actionDialogEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var manualRecordEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var skippingEntryId by remember(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var notePromptEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var noteEditEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var undoConfirmTarget by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
 
-    // Get user's time format preference
-    val timeFormat = currentUser?.timeFormat ?: TimeFormat.HOUR_12
+    // Get user's resolved time format preference (honors TimeFormat.SYSTEM via OS 24h setting)
+    val timeFormat = TimeFormatUtils.resolve(currentUser?.timeFormat, context)
+    val considerLateAfter = currentUser?.lateAfterMinutes ?: 180
     val considerMissedAfter = currentUser?.missedAfterMinutes ?: 360
 
     // Guard: Past schedule entries default to scheduled time for retrospective logging while today and future entries use LocalDateTime.now() so overdue doses trigger TAKEN_LATE detection (#BUG-SCHEDULE-LATE-STATUS)
@@ -124,9 +133,27 @@ fun ScheduleScreen(navController: NavController) {
         }
     }
 
+    var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    // Guard: Update currentTime and check midnight rollover immediately on ON_RESUME so Late/Today status refreshes right away
+    DisposableEffect(lifecycleOwner, currentUser) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                currentTime = LocalDateTime.now()
+                scheduleViewModel.checkMidnightDateTransition()
+                currentUser?.let { user ->
+                    scheduleViewModel.autoMarkMissedMedications(user.userId, user.missedAfterMinutes)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     // Auto-refresh every minute for real-time updates and check midnight date transition
     LaunchedEffect(currentUser) {
         // Guard: Check midnight date transition on launch and user change to avoid displaying yesterday's doses
+        currentTime = LocalDateTime.now()
         scheduleViewModel.checkMidnightDateTransition()
         currentUser?.let { user ->
             scheduleViewModel.autoMarkMissedMedications(
@@ -136,6 +163,7 @@ fun ScheduleScreen(navController: NavController) {
         }
         while (true) {
             delay(60000)
+            currentTime = LocalDateTime.now()
             // Guard: Reconnect schedule and calendar date on midnight transition to avoid displaying yesterday's doses
             scheduleViewModel.checkMidnightDateTransition()
             currentUser?.let { user ->
@@ -180,7 +208,8 @@ fun ScheduleScreen(navController: NavController) {
                             shape = RoundedCornerShape(16.dp),
                             color = MaterialTheme.colorScheme.surface,
                             tonalElevation = 0.dp,
-                            shadowElevation = 2.dp
+                            shadowElevation = 2.dp,
+                            border = dosezyStrongBorder()
                         ) {
                             val rawScheduleEntries by scheduleViewModel.scheduleEntries.collectAsState()
 
@@ -205,17 +234,20 @@ fun ScheduleScreen(navController: NavController) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = selectedDate.format(
-                                    DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(currentLocale)
+                                text = com.example.dosezy.utils.TimeFormatUtils.formatStandardDate(
+                                    selectedDate,
+                                    currentLocale,
+                                    includeYear = true
                                 ),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f)
                             )
-                            if (selectedDate != LocalDate.now()) {
+                            val today = currentTime.toLocalDate()
+                            if (selectedDate != today) {
                                 androidx.compose.material3.TextButton(
-                                    onClick = { scheduleViewModel.setSelectedDate(LocalDate.now()) },
+                                    onClick = { scheduleViewModel.setSelectedDate(today) },
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                     colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
                                         contentColor = MaterialTheme.colorScheme.primary
@@ -241,27 +273,21 @@ fun ScheduleScreen(navController: NavController) {
                             items = scheduleWithMedicine,
                             key = { it.scheduleEntry.entryId }
                         ) { swm ->
-                            // Guard: Wrap schedule item in a clickable surface allowing retrospective status updates (#109)
-                            Surface(
+                            // Guard: ScheduleListItem renders time on left beside clickable medicine card (#109)
+                            ScheduleListItem(
+                                scheduleWithMedicine = swm,
+                                timeFormat = timeFormat,
+                                targetLocale = currentLocale,
+                                lateAfter = considerLateAfter,
+                                missedAfter = considerMissedAfter,
+                                now = currentTime,
+                                onClick = {
+                                    actionDialogEntry = swm
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 1.dp,
-                                shadowElevation = 1.dp
-                            ) {
-                                ScheduleListItem(
-                                    scheduleWithMedicine = swm,
-                                    timeFormat = timeFormat,
-                                    targetLocale = currentLocale,
-                                    missedAfter = considerMissedAfter,
-                                    onClick = {
-                                        actionDialogEntry = swm
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
                         }
                     } else {
                         item {
@@ -395,7 +421,7 @@ fun ScheduleScreen(navController: NavController) {
         val target = noteEditEntry!!
         DoseNoteDialog(
             medicationName = target.medicine?.medicationName ?: "",
-            initialNote = target.scheduleEntry.doseNotes ?: "",
+            initialNote = com.example.dosezy.utils.DosageFormatUtils.extractUserNote(target.scheduleEntry.doseNotes),
             isEditing = true,
             onConfirm = { note ->
                 val entryId = target.scheduleEntry.entryId

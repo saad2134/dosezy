@@ -21,8 +21,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -47,9 +49,13 @@ import com.example.dosezy.ui.subscreens.AddMedScreen
 import com.example.dosezy.ui.subscreens.EditMedScreen
 import com.example.dosezy.ui.subscreens.AnalyticsScreen
 import com.example.dosezy.ui.subscreens.BackupRestoreScreen
+import com.example.dosezy.ui.subscreens.CaregiverSharingScreen
+import com.example.dosezy.ui.subscreens.CloudSetupScreen
 import com.example.dosezy.ui.subscreens.EmergencyScreen
+import com.example.dosezy.ui.subscreens.FaqScreen
 import com.example.dosezy.ui.subscreens.HelpSupportScreen
 import com.example.dosezy.ui.subscreens.ManageProfileScreen
+import com.example.dosezy.ui.subscreens.PharmacyOrderScreen
 import com.example.dosezy.ui.subscreens.PreferencesScreen
 import com.example.dosezy.ui.subscreens.SwitchProfileScreen
 import com.example.dosezy.ui.components.AppPromptCoordinator
@@ -58,6 +64,7 @@ import com.example.dosezy.data.model.Theme
 import com.example.dosezy.notifications.AlarmActivity
 import com.example.dosezy.notifications.AlarmAudioPlayer
 import com.example.dosezy.ui.theme.DosezyTheme
+import com.example.dosezy.utils.ReviewPreferences
 import com.example.dosezy.ui.viewmodels.UserViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -70,34 +77,77 @@ class MainActivity : ComponentActivity() {
     override fun applyOverrideConfiguration(overrideConfiguration: android.content.res.Configuration?) {
         if (overrideConfiguration != null) {
             val savedLanguage = com.example.dosezy.utils.LocaleHelper.getSavedLanguage(this)
-            val targetLocale = com.example.dosezy.utils.LocaleHelper.getLocale(savedLanguage)
-            overrideConfiguration.setLocale(targetLocale)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-                overrideConfiguration.setLocales(android.os.LocaleList(targetLocale))
+            // Guard: Only override configuration if user explicitly set a non-system language; let system-provided configuration pass through cleanly for Language.SYSTEM (#151)
+            if (savedLanguage != com.example.dosezy.data.model.Language.SYSTEM) {
+                val targetLocale = com.example.dosezy.utils.LocaleHelper.getLocale(savedLanguage, this)
+                overrideConfiguration.setLocale(targetLocale)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                    overrideConfiguration.setLocales(android.os.LocaleList(targetLocale))
+                }
+                overrideConfiguration.setLayoutDirection(targetLocale)
             }
-            overrideConfiguration.setLayoutDirection(targetLocale)
         }
         super.applyOverrideConfiguration(overrideConfiguration)
     }
 
     private val pendingRouteState = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private val pendingTargetEntryIdState = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private val pendingTargetTimeState = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private val pendingTargetUserIdState = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    private fun consumeLaunchIntentExtras(targetIntent: android.content.Intent, isNewIntent: Boolean) {
+        // Guard: Stop ringing alarm sound and vibration if launched from notification tap or while alarm is playing (#BUG-ALARM-TAP-STOP)
+        if (targetIntent.getBooleanExtra("from_alarm", false) || AlarmAudioPlayer.isPlaying()) {
+            AlarmActivity.stopActiveAlarm()
+        }
+        val targetUserId = targetIntent.getStringExtra("switch_to_user_id")
+        val switchedProfile = !targetUserId.isNullOrBlank()
+        if (switchedProfile) {
+            pendingTargetUserIdState.value = targetUserId
+            // Guard: Clear stale deep-link target state if notification/widget references a deleted user profile
+            userViewModel.setCurrentUserById(targetUserId!!) {
+                pendingTargetUserIdState.value = null
+                pendingTargetEntryIdState.value = null
+                pendingTargetTimeState.value = null
+            }
+        } else {
+            pendingTargetUserIdState.value = null
+        }
+        val targetEntryId = targetIntent.getStringExtra("target_entry_id")
+        val targetTime = targetIntent.getStringExtra("target_time")
+        if (!targetEntryId.isNullOrBlank()) {
+            pendingTargetEntryIdState.value = targetEntryId
+        }
+        if (!targetTime.isNullOrBlank()) {
+            pendingTargetTimeState.value = targetTime
+        }
+        val targetFragment = targetIntent.getStringExtra("fragment")
+        if (targetFragment in listOf("home", "schedule", "medicines")) {
+            pendingRouteState.value = targetFragment
+        } else if (isNewIntent && switchedProfile) {
+            pendingRouteState.value = "home"
+        }
+        // Guard: Clear consumed notification/widget extras so dark-mode, locale, or font-scale recreation never replays them
+        targetIntent.removeExtra("from_alarm")
+        targetIntent.removeExtra("switch_to_user_id")
+        targetIntent.removeExtra("target_entry_id")
+        targetIntent.removeExtra("target_time")
+        targetIntent.removeExtra("fragment")
+    }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        // Guard: Stop ringing alarm sound and vibration if brought to foreground from notification tap or while alarm is playing (#BUG-ALARM-TAP-STOP)
-        if (intent.getBooleanExtra("from_alarm", false) || AlarmAudioPlayer.isPlaying()) {
-            AlarmActivity.stopActiveAlarm()
-        }
-        val targetUserId = intent.getStringExtra("switch_to_user_id")
-        if (!targetUserId.isNullOrBlank()) {
-            userViewModel.setCurrentUserById(targetUserId)
-        }
-        // Guard: Route to target screen when tapped notification specifies fragment (schedule or medicines)
-        val targetFragment = intent.getStringExtra("fragment")
-        if (targetFragment in listOf("schedule", "medicines")) {
-            pendingRouteState.value = targetFragment
-        }
+        consumeLaunchIntentExtras(intent, isNewIntent = true)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Guard: Preserve unconsumed notification/widget deep-link extras across Activity recreation (e.g. API 33+ per-profile language switch)
+        pendingRouteState.value?.let { outState.putString("pending_route", it) }
+        pendingTargetEntryIdState.value?.let { outState.putString("pending_target_entry_id", it) }
+        pendingTargetTimeState.value?.let { outState.putString("pending_target_time", it) }
+        pendingTargetUserIdState.value?.let { outState.putString("pending_target_user_id", it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,21 +155,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Guard: Do not programmatically lock portrait orientation so tablets, foldables, and desktop displays resize cleanly (#120)
 
-        // Guard: Stop ringing alarm sound and vibration if cold-started from notification tap or while alarm is playing (#BUG-ALARM-TAP-STOP)
-        if (intent.getBooleanExtra("from_alarm", false) || AlarmAudioPlayer.isPlaying()) {
-            AlarmActivity.stopActiveAlarm()
-        }
+        // Guard: Record initial install epoch timestamp on cold start to gate review prompt eligibility (#146)
+        ReviewPreferences.recordAppLaunch(applicationContext)
 
-        // Guard: Synchronously handle profile switch intent extra on cold start to prevent profile jumpiness and initial state flickering
-        val targetUserId = intent.getStringExtra("switch_to_user_id")
-        if (!targetUserId.isNullOrBlank()) {
-            userViewModel.setCurrentUserById(targetUserId)
-        }
-
-        // Guard: Parse initial launch intent extras to route directly to target screen on cold start
-        val targetFragment = intent.getStringExtra("fragment")
-        if (targetFragment in listOf("schedule", "medicines")) {
-            pendingRouteState.value = targetFragment
+        if (savedInstanceState == null) {
+            consumeLaunchIntentExtras(intent, isNewIntent = false)
+        } else {
+            pendingRouteState.value = savedInstanceState.getString("pending_route")
+            pendingTargetEntryIdState.value = savedInstanceState.getString("pending_target_entry_id")
+            pendingTargetTimeState.value = savedInstanceState.getString("pending_target_time")
+            pendingTargetUserIdState.value = savedInstanceState.getString("pending_target_user_id")
         }
 
         // Safety fallback: if an uncaught locale/formatting error occurs, reset language to SYSTEM so app opens cleanly on next launch
@@ -133,10 +178,15 @@ class MainActivity : ComponentActivity() {
 
             if (isLocaleOrFormatError) {
                 try {
+                    // Guard: Use synchronous commit() and reset Android 13+ LocaleManager before process crash
                     getSharedPreferences("app_prefs", MODE_PRIVATE)
                         .edit()
                         .putString("selected_language", com.example.dosezy.data.model.Language.SYSTEM.name)
-                        .apply()
+                        .commit()
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                        getSystemService(android.app.LocaleManager::class.java)?.applicationLocales =
+                            android.os.LocaleList.getEmptyLocaleList()
+                    }
                     androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(androidx.core.os.LocaleListCompat.getEmptyLocaleList())
                 } catch (_: Throwable) {}
             }
@@ -147,13 +197,6 @@ class MainActivity : ComponentActivity() {
             val userViewModel: UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
             val currentUser by userViewModel.currentUser.collectAsState()
             val context = androidx.compose.ui.platform.LocalContext.current
-
-            LaunchedEffect(intent) {
-                val launchUserId = intent.getStringExtra("switch_to_user_id")
-                if (!launchUserId.isNullOrBlank()) {
-                    userViewModel.setCurrentUserById(launchUserId)
-                }
-            }
 
             // Read theme from SharedPreferences synchronously to prevent launch flash
             val prefs = remember { context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE) }
@@ -185,13 +228,20 @@ class MainActivity : ComponentActivity() {
                 currentUser?.language?.let { lang ->
                     val currentSaved = com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
                     if (currentSaved != lang) {
-                        com.example.dosezy.utils.LocaleHelper.applyLanguage(context, lang, forceRecreate = false)
+                        // Guard: Single authoritative locale application path so changing language never triggers double Activity recreation on API 33+ (#BUG-DOUBLE-LOCALE-RECREATE)
+                        com.example.dosezy.utils.LocaleHelper.applyLanguage(context, lang, forceRecreate = true)
                     }
                 }
             }
 
             val currentLang = currentUser?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
-            val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(currentLang)
+            val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(currentLang, context)
+            // Guard: Synchronize Locale.getDefault() on cold start and profile switch for API 24-32 ComponentActivity compatibility
+            LaunchedEffect(currentLocale) {
+                if (java.util.Locale.getDefault() != currentLocale) {
+                    java.util.Locale.setDefault(currentLocale)
+                }
+            }
             val isRtl = currentLocale.language == "ar"
             val layoutDirection = if (isRtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr
 
@@ -199,8 +249,10 @@ class MainActivity : ComponentActivity() {
                 com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, currentLang)
             }
 
-            val localizedConfig = remember(currentLang) {
-                val config = android.content.res.Configuration(context.resources.configuration)
+            // Guard: Key localizedConfig on LocalConfiguration.current so orientation/split-screen changes propagate screenWidthDp to DosezyTheme
+            val baseConfig = LocalConfiguration.current
+            val localizedConfig = remember(currentLang, baseConfig) {
+                val config = android.content.res.Configuration(baseConfig)
                 config.setLocale(currentLocale)
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
                     config.setLocales(android.os.LocaleList(currentLocale))
@@ -209,23 +261,30 @@ class MainActivity : ComponentActivity() {
                 config
             }
 
-            androidx.compose.runtime.key(currentLang) {
-                // Guard: Provide LocalContext with localizedContext so child composables calling LocalContext.current resolve strings in active profile language (#BUG-MAIN-LOCALIZED-CONTEXT)
-                androidx.compose.runtime.CompositionLocalProvider(
-                    androidx.compose.ui.platform.LocalLayoutDirection provides layoutDirection,
-                    androidx.compose.ui.platform.LocalContext provides localizedContext,
-                    androidx.compose.ui.platform.LocalConfiguration provides localizedConfig
+            // Guard: Omit key(currentLang) around DosezyApp so dynamic language or profile switches keep NavHost back stack intact (#BUG-KEY-NAV-WIPE)
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides layoutDirection,
+                androidx.compose.ui.platform.LocalContext provides localizedContext,
+                androidx.compose.ui.platform.LocalConfiguration provides localizedConfig
+            ) {
+                DosezyTheme(
+                    darkTheme = isDark,
+                    strongBorders = currentUser?.thickerCalendarDayHighlight == true
                 ) {
-                    DosezyTheme(darkTheme = isDark) {
-                        androidx.compose.material3.Surface(
-                            modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                            color = MaterialTheme.colorScheme.background
-                        ) {
-                            DosezyApp(
-                                pendingRouteState = pendingRouteState,
-                                onRouteConsumed = { pendingRouteState.value = null }
-                            )
-                        }
+                    androidx.compose.material3.Surface(
+                        modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background
+                    ) {
+                        DosezyApp(
+                            pendingRouteState = pendingRouteState,
+                            onRouteConsumed = { pendingRouteState.value = null },
+                            pendingTargetEntryIdState = pendingTargetEntryIdState,
+                            onTargetEntryIdConsumed = { pendingTargetEntryIdState.value = null },
+                            pendingTargetTimeState = pendingTargetTimeState,
+                            onTargetTimeConsumed = { pendingTargetTimeState.value = null },
+                            pendingTargetUserIdState = pendingTargetUserIdState,
+                            onTargetUserIdConsumed = { pendingTargetUserIdState.value = null }
+                        )
                     }
                 }
             }
@@ -237,7 +296,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun DosezyApp(
     pendingRouteState: androidx.compose.runtime.State<String?> = androidx.compose.runtime.mutableStateOf(null),
-    onRouteConsumed: () -> Unit = {}
+    onRouteConsumed: () -> Unit = {},
+    pendingTargetEntryIdState: androidx.compose.runtime.State<String?> = androidx.compose.runtime.mutableStateOf(null),
+    onTargetEntryIdConsumed: () -> Unit = {},
+    pendingTargetTimeState: androidx.compose.runtime.State<String?> = androidx.compose.runtime.mutableStateOf(null),
+    onTargetTimeConsumed: () -> Unit = {},
+    pendingTargetUserIdState: androidx.compose.runtime.State<String?> = androidx.compose.runtime.mutableStateOf(null),
+    onTargetUserIdConsumed: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
@@ -246,65 +311,94 @@ fun DosezyApp(
     val users by userViewModel.users.collectAsState()
     val currentUser by userViewModel.currentUser.collectAsState()
     val isViewModelLoading by userViewModel.isLoading.collectAsState()
+    val isOnboardingRestoreInProgress by userViewModel.isOnboardingRestoreInProgress.collectAsState()
 
-    AppPromptCoordinator(
-        currentUser = currentUser,
-        preferencesDataStore = userViewModel.preferencesDataStore
-    )
+    // Guard: Persist initialization flag across Activity recreation (dark mode, font scale) so NavHost back stack is never overwritten with a duplicate home route
+    var isInitialized by rememberSaveable { mutableStateOf(false) }
 
-    var isInitialized by remember { mutableStateOf(false) }
-
-    fun navigateToInitialDestination() {
-        if (currentUser == null) {
-            navController.navigate("newuser/1") {
-                popUpTo("loading") { inclusive = true }
-            }
-        } else {
-            val startRoute = when (pendingRouteState.value) {
-                "schedule" -> "schedule"
-                "medicines" -> "medicines"
-                else -> "home"
-            }
-            if (pendingRouteState.value != null) {
-                onRouteConsumed()
-            }
-            navController.navigate(startRoute) {
-                popUpTo("loading") { inclusive = true }
-            }
-        }
-    }
-
-    // Check user data on app start
+    // Check user data on app start without fixed-timeout false-positive routing to onboarding (#BUG-COLD-START-TIMEOUT)
     LaunchedEffect(users, currentUser, isViewModelLoading) {
         if (!isInitialized && !isViewModelLoading) {
             isInitialized = true
-            navigateToInitialDestination()
         }
     }
 
-    // Guard: Navigate to schedule screen dynamically when notification is tapped while MainActivity is in foreground
-    LaunchedEffect(pendingRouteState.value) {
+    if (!isInitialized) {
+        androidx.compose.material3.Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            com.example.dosezy.ui.components.HomeSkeletonView(
+                modifier = Modifier.statusBarsPadding()
+            )
+        }
+        return
+    }
+
+    // Guard: Render AppPromptCoordinator only after initialization and active profile creation so POST_NOTIFICATIONS never fires over loading skeleton or disclaimer
+    if (currentUser != null) {
+        AppPromptCoordinator(
+            currentUser = currentUser,
+            preferencesDataStore = userViewModel.preferencesDataStore
+        )
+    }
+
+    // Guard: Latch initial route once Room load completes so currentUser == null never transiently mounts HomeScreen (#BUG-NAV-START-DEST)
+    val initialStartDestination = rememberSaveable {
+        if (currentUser == null) "newuser/1" else "home"
+    }
+
+    // Guard: Consume cold-start deep link onto "home" root stack, and update graph startDestination to "home" once onboarding finishes
+    LaunchedEffect(isInitialized) {
+        if (currentUser != null) {
+            val target = pendingRouteState.value
+            if (target in listOf("schedule", "medicines")) {
+                onRouteConsumed()
+                navController.navigate(target!!) {
+                    popUpTo("home") { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            } else if (target == "home") {
+                onRouteConsumed()
+            }
+        }
+    }
+
+    // Guard: Ensure NavGraph startDestination becomes "home" whenever an active user exists, including after Activity recreation on non-home tabs
+    LaunchedEffect(currentUser != null, currentDestination?.route) {
+        if (currentUser != null && navController.graph.startDestinationRoute != "home") {
+            navController.graph.setStartDestination("home")
+        }
+    }
+
+    // Guard: Recover to home if user data finishes arriving on onboarding step 1, unless a multi-profile backup restore is actively running
+    LaunchedEffect(currentUser?.userId, currentDestination?.route, isOnboardingRestoreInProgress) {
+        if (currentUser != null && currentDestination?.route == "newuser/1" && !isOnboardingRestoreInProgress) {
+            navController.navigate("home") {
+                popUpTo("newuser/1") { inclusive = true }
+            }
+        }
+    }
+
+    // Guard: Navigate to target screen dynamically when notification is tapped while MainActivity is in foreground (#137)
+    LaunchedEffect(pendingRouteState.value, isInitialized, currentUser?.userId) {
         val target = pendingRouteState.value
         if (target != null && isInitialized && currentUser != null) {
             onRouteConsumed()
             navController.navigate(target) {
+                if (target == "home") {
+                    popUpTo("home") { inclusive = false }
+                } else {
+                    popUpTo("home") { saveState = true }
+                    restoreState = true
+                }
                 launchSingleTop = true
             }
         }
     }
 
-    // Timeout fallback - if loading takes too long and no user, go to onboarding
-    LaunchedEffect(Unit) {
-        if (!isInitialized) {
-            kotlinx.coroutines.delay(2000)
-            if (!isInitialized) {
-                isInitialized = true
-                navigateToInitialDestination()
-            }
-        }
-    }
-
-    // Show navigation bar only for main screens, not for loading or onboarding
+    // Show navigation bar only for main screens after initialization completes
     val showBottomBar = currentDestination?.route in listOf("home", "schedule", "medicines", "menu")
 
     androidx.compose.material3.Scaffold(
@@ -321,10 +415,12 @@ fun DosezyApp(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = "loading",
+            startDestination = initialStartDestination,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding()),
+                .padding(bottom = innerPadding.calculateBottomPadding())
+                // Guard: Consume Scaffold bottomBar insets so child screens using imePadding()/navigationBarsPadding() do not double-pad (#BUG-INSET-DOUBLE-PAD)
+                .consumeWindowInsets(innerPadding),
             // Guard: 140ms lightweight micro-fade provides buttery-smooth page switches and masks composition measurement hitches on older devices
             enterTransition = { fadeIn(animationSpec = tween(140, easing = LinearEasing)) },
             exitTransition = { fadeOut(animationSpec = tween(140, easing = LinearEasing)) },
@@ -332,15 +428,18 @@ fun DosezyApp(
             popExitTransition = { fadeOut(animationSpec = tween(140, easing = LinearEasing)) }
         ) {
             // Main Screens
-            composable("loading") {
-                com.example.dosezy.ui.components.HomeSkeletonView(
-                    modifier = Modifier.statusBarsPadding()
-                )
-            }
             composable("home") {
                 HomeScreen(
                     navController = navController,
-                    shouldRefresh = true
+                    shouldRefresh = false,
+                    targetEntryId = pendingTargetEntryIdState.value,
+                    targetTime = pendingTargetTimeState.value,
+                    targetUserId = pendingTargetUserIdState.value,
+                    onTargetScrolled = {
+                        onTargetEntryIdConsumed()
+                        onTargetTimeConsumed()
+                        onTargetUserIdConsumed()
+                    }
                 )
             }
             composable("schedule") {
@@ -390,6 +489,9 @@ fun DosezyApp(
             composable("help_support") {
                 HelpSupportScreen(navController)
             }
+            composable("faq") {
+                FaqScreen(navController)
+            }
             composable("about") {
                 AboutScreen(navController)
             }
@@ -399,6 +501,17 @@ fun DosezyApp(
 
             composable("backup_restore") {
                 BackupRestoreScreen(navController)
+            }
+            composable("cloud_setup") {
+                CloudSetupScreen(navController)
+            }
+            composable("caregiver_sharing") {
+                CaregiverSharingScreen(navController)
+            }
+
+            // Dedicated Pharmacy Refill Order Subscreen (#155)
+            composable("pharmacy_order") {
+                PharmacyOrderScreen(navController)
             }
 
             // New User Onboarding Flow

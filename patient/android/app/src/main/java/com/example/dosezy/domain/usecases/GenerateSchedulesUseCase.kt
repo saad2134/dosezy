@@ -43,8 +43,12 @@ class GenerateSchedulesUseCase @Inject constructor(
                     val scheduleEntries = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
                     val latestEntry = scheduleEntries.maxByOrNull { it.scheduledDateTime }
 
-                    // Guard: Skip if schedule already reached the medication finite endDate to prevent repeated recurrence scans
-                    if (medicine.endDate != null && latestEntry != null && !latestEntry.scheduledDateTime.toLocalDate().isBefore(medicine.endDate)) {
+                    // Guard: Skip if schedule reached finite endDate, unless rolling regimen still has remaining doses on endDate
+                    val hasMoreRollingOnEndDate = medicine.frequency.isRollingInterval && latestEntry != null && medicine.endDate != null &&
+                        (ScheduleRecurrenceEngine.getRollingIntervalMinutes(medicine)?.let { mins ->
+                            mins > 0 && !latestEntry.scheduledDateTime.plusMinutes(mins).toLocalDate().isAfter(medicine.endDate)
+                        } == true)
+                    if (medicine.endDate != null && latestEntry != null && !latestEntry.scheduledDateTime.toLocalDate().isBefore(medicine.endDate) && !hasMoreRollingOnEndDate) {
                         return@forEach
                     }
 
@@ -53,8 +57,29 @@ class GenerateSchedulesUseCase @Inject constructor(
                         val latestDate = latestEntry?.scheduledDateTime?.toLocalDate()
                         // Guard: Anchor to latestDate rather than plusDays(1) and filter by latestEntry.scheduledDateTime to prevent dropping evening or nocturnal doses
                         val startGenerateFrom = if (latestDate == null || latestDate.isBefore(today)) today else latestDate
-                        val newEntries = ScheduleRecurrenceEngine.generateScheduleEntries(medicine, startGenerateFrom, 30)
-                            .filter { latestEntry == null || it.scheduledDateTime.isAfter(latestEntry.scheduledDateTime) }
+                        // Guard: For rolling interval regimens, extend forward using fixed interval spacing anchored to the latest schedule entry (#119)
+                        val newEntries = if (medicine.frequency.isRollingInterval && latestEntry != null) {
+                            val intervalMinutes = ScheduleRecurrenceEngine.getRollingIntervalMinutes(medicine)
+                            if (intervalMinutes != null && intervalMinutes > 0) {
+                                // Guard: Advance rolling anchor to present window so stale historical latestEntry does not generate 30 days of past missed doses or skip future alarms
+                                var anchor = latestEntry.scheduledDateTime.plusMinutes(intervalMinutes)
+                                val nowCutoff = LocalDateTime.now().minusMinutes(15)
+                                if (anchor.isBefore(nowCutoff)) {
+                                    val diffMinutes = java.time.Duration.between(anchor, nowCutoff).toMinutes()
+                                    val steps = (diffMinutes / intervalMinutes) + 1
+                                    anchor = anchor.plusMinutes(steps * intervalMinutes)
+                                }
+                                ScheduleRecurrenceEngine.generateRollingScheduleEntries(
+                                    medicine = medicine,
+                                    anchorDateTime = anchor,
+                                    daysCount = 30
+                                )
+                            } else {
+                                ScheduleRecurrenceEngine.generateScheduleEntries(medicine, startGenerateFrom, 30)
+                            }
+                        } else {
+                            ScheduleRecurrenceEngine.generateScheduleEntries(medicine, startGenerateFrom, 30)
+                        }.filter { latestEntry == null || it.scheduledDateTime.isAfter(latestEntry.scheduledDateTime) }
                         if (newEntries.isNotEmpty()) {
                             database.scheduleDao().insertScheduleEntries(newEntries)
                             Log.d(TAG, "Auto-extended schedule for medicine: ${medicine.medicationName} by 30 days starting from $startGenerateFrom")

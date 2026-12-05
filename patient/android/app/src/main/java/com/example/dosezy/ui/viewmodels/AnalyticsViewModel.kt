@@ -57,7 +57,8 @@ data class DayStat(
     val dayLabel: String,
     val total: Int,
     val taken: Int,
-    val rate: Int
+    val rate: Int,
+    val decided: Int = 0
 )
 
 data class AnalyticsBreakdown(
@@ -100,30 +101,39 @@ class AnalyticsViewModel @Inject constructor(
     private val _currentUser = MutableStateFlow<User?>(null)
     val currentUser: StateFlow<User?> = _currentUser.asStateFlow()
 
+    // Guard: Trigger in-memory recalculation when opening AnalyticsScreen across midnight or overdue boundaries without DB emissions
+    private val _refreshTrigger = MutableStateFlow(0L)
+
     private val _uiState = MutableStateFlow(AnalyticsUiState())
     val uiState: StateFlow<AnalyticsUiState> = _uiState.asStateFlow()
 
+    fun refresh() {
+        _refreshTrigger.value += 1L
+    }
+
     init {
+        val currentUserFlow = userRepository.getAllUsers()
+            .map { users -> users.firstOrNull { it.isCurrentUser } }
+            .distinctUntilChanged()
+
         viewModelScope.launch {
-            userRepository.getAllUsers()
-                .distinctUntilChanged()
-                .collect { users ->
-                    val user = users.firstOrNull { it.isCurrentUser }
-                    _currentUser.value = user
-                }
+            currentUserFlow.collect { user ->
+                _currentUser.value = user
+            }
         }
 
         viewModelScope.launch {
-            // Guard: Decouple range selection from database re-queries so switching tabs selects from in-memory precomputed rangeDataList without cancelling and re-executing SQLite queries
-            _currentUser.flatMapLatest { user ->
-                if (user == null) {
-                    flowOf(AnalyticsUiState(isLoading = false, isEmpty = true, selectedRange = _selectedRange.value))
-                } else {
-                    scheduleRepository.getScheduleForUser(user.userId).map { entries ->
-                        calculateAnalytics(entries, user, _selectedRange.value)
+            // Guard: Drive analytics directly from currentUserFlow so Room startup does not flash isEmpty = true before the active user loads
+            kotlinx.coroutines.flow.combine(currentUserFlow, _refreshTrigger) { user, _ -> user }
+                .flatMapLatest { user ->
+                    if (user == null) {
+                        flowOf(AnalyticsUiState(isLoading = false, isEmpty = true, selectedRange = _selectedRange.value))
+                    } else {
+                        scheduleRepository.getScheduleForUser(user.userId).map { entries ->
+                            calculateAnalytics(entries, user, _selectedRange.value)
+                        }
                     }
-                }
-            }.flowOn(Dispatchers.Default)
+                }.flowOn(Dispatchers.Default)
             .collect { state ->
                 // Guard: Retain active range selection when fresh schedule entries are emitted by Room
                 val currentRange = _selectedRange.value
@@ -244,12 +254,14 @@ class AnalyticsViewModel @Inject constructor(
             }
             val dayDecided = dayTaken + dayMissed + dayOverduePending
             val dayRate = if (dayDecided > 0) ((dayTaken.toDouble() / dayDecided.toDouble()) * 100).toInt() else 0
+            // Guard: Track dayDecided so weekly trend bar displays placeholder '-' when no doses have come due yet rather than false 0% (#BUG-ANALYTICS-DECIDED)
             DayStat(
                 date = date,
                 dayLabel = date.dayOfWeek.getDisplayName(TextStyle.SHORT, targetLocale).uppercase(targetLocale),
                 total = dayEntries.size,
                 taken = dayTaken,
-                rate = dayRate
+                rate = dayRate,
+                decided = dayDecided
             )
         }
 

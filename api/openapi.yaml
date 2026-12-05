@@ -10,7 +10,7 @@ info:
     - **Documentation:** `https://docs.dosezy.app`
     - **Patient Web App:** `https://patient.dosezy.app`
     - **Caregiver Portal:** `https://caregiver.dosezy.app`
-  version: 2.5.13
+  version: 2.5.14
   contact:
     name: Dosezy Maintainers
     email: reach.saad@outlook.com
@@ -63,7 +63,7 @@ paths:
                     example: ok
                   version:
                     type: string
-                    example: 2.5.13
+                    example: 2.5.14
                   timestamp:
                     type: string
                     format: date-time
@@ -419,8 +419,8 @@ components:
 
     TimeFormat:
       type: string
-      enum: [HOUR_12, HOUR_24]
-      default: HOUR_12
+      enum: [SYSTEM, HOUR_12, HOUR_24]
+      default: SYSTEM
 
     Language:
       type: string
@@ -429,12 +429,12 @@ components:
 
     DosageUnit:
       type: string
-      enum: [MG, MCG, ML, DROP, TABLET, CAPSULE, MEQ, PUFF, AMPULE, SPRAY]
+      enum: [MG, MCG, ML, DROP, TABLET, CAPSULE, MEQ, PUFF, AMPULE, SPRAY, SACHET, SCOOP]
 
     FrequencyPattern:
       type: string
-      description: Recurrence cadence pattern for medication scheduling (DAILY, WEEKLY, MONTHLY, EVERY_X_HOURS, EVERY_X_DAYS, CUSTOM [Every X Weeks], AS_NEEDED [PRN])
-      enum: [DAILY, WEEKLY, MONTHLY, EVERY_X_HOURS, EVERY_X_DAYS, CUSTOM, AS_NEEDED]
+      description: Recurrence cadence pattern for medication scheduling (DAILY, WEEKLY, MONTHLY, EVERY_X_HOURS, EVERY_X_DAYS, CUSTOM [Every X Weeks], AS_NEEDED [PRN], CYCLICAL)
+      enum: [DAILY, WEEKLY, MONTHLY, EVERY_X_HOURS, EVERY_X_DAYS, CUSTOM, AS_NEEDED, CYCLICAL]
 
     Frequency:
       type: object
@@ -480,6 +480,31 @@ components:
           nullable: true
           description: Week interval for CUSTOM recurrence pattern (e.g. 2 for every 2 weeks)
           example: 2
+        isRollingInterval:
+          type: boolean
+          description: Whether subsequent pending doses re-anchor dynamically from actual intake time (#119)
+          default: false
+          example: false
+        cycleActiveDays:
+          type: integer
+          nullable: true
+          description: Active intake days per cycle for CYCLICAL pattern (e.g. 21)
+          example: 21
+        cycleRestDays:
+          type: integer
+          nullable: true
+          description: Pause/rest days per cycle for CYCLICAL pattern (e.g. 7)
+          example: 7
+        asNeededIntervalHours:
+          type: integer
+          nullable: true
+          description: Minimum safe interval in hours between AS_NEEDED doses
+          example: 4
+        asNeededNotifyEligible:
+          type: boolean
+          description: Whether to notify when an AS_NEEDED dose becomes eligible again
+          default: true
+          example: true
 
     MedicationStatus:
       type: string
@@ -487,7 +512,7 @@ components:
 
     PillShape:
       type: string
-      enum: [ROUND, CAPSULE, OVAL, LIQUID, INHALER, INJECTION, DROPS, PATCH, SPRAY]
+      enum: [ROUND, CAPSULE, OVAL, LIQUID, INHALER, INJECTION, DROPS, PATCH, SPRAY, SACHET]
       default: ROUND
       example: ROUND
 
@@ -661,6 +686,11 @@ components:
           example: false
         reminderType:
           $ref: '#/components/schemas/ReminderType'
+        slotRollupEnabled:
+          type: boolean
+          description: Whether Home time slots show grouped collapse/expand controls when Timeline View is enabled (#138)
+          default: false
+          example: false
 
     UserCreateInput:
       type: object
@@ -766,6 +796,11 @@ components:
           example: false
         reminderType:
           $ref: '#/components/schemas/ReminderType'
+        slotRollupEnabled:
+          type: boolean
+          description: Whether Home time slots show grouped collapse/expand controls when Timeline View is enabled (#138)
+          default: false
+          example: false
 
     Medicine:
       type: object

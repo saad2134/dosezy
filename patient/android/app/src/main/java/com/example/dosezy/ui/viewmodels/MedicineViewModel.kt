@@ -27,6 +27,7 @@ class MedicineViewModel @Inject constructor(
     private val _medicines = MutableStateFlow<List<Medicine>>(emptyList())
     val medicines: StateFlow<List<Medicine>> = _medicines.asStateFlow()
 
+    private val _rawArchivedMedicines = MutableStateFlow<List<Medicine>>(emptyList())
     private val _archivedMedicines = MutableStateFlow<List<Medicine>>(emptyList())
     val archivedMedicines: StateFlow<List<Medicine>> = _archivedMedicines.asStateFlow()
 
@@ -42,6 +43,8 @@ class MedicineViewModel @Inject constructor(
 
     private var medicinesJob: kotlinx.coroutines.Job? = null
     private var archivedMedicinesJob: kotlinx.coroutines.Job? = null
+    // Guard: Avoid restarting Room observers on non-ID preference updates and flush stale lists on user switches
+    private var lastLoadedUserId: String? = null
 
     init {
         loadCurrentUserAndMedicines()
@@ -49,29 +52,43 @@ class MedicineViewModel @Inject constructor(
 
     private fun loadCurrentUserAndMedicines() {
         viewModelScope.launch {
-            userRepository.getAllUsers().collect { users ->
-                val currentUser = users.find { it.isCurrentUser }
-                _currentUserId.value = currentUser?.userId
+            try {
+                userRepository.getAllUsers().collect { users ->
+                    val currentUser = users.find { it.isCurrentUser }
+                    val newUserId = currentUser?.userId
+                    _currentUserId.value = newUserId
 
-                currentUser?.let { user ->
-                    loadUserMedicines(user.userId)
-                } ?: run {
-                    // Guard: Cancel observation jobs and flush cached StateFlow lists when no active user exists to prevent stale patient data leakage across profile lifecycles
-                    medicinesJob?.cancel()
-                    archivedMedicinesJob?.cancel()
-                    _medicines.value = emptyList()
-                    _rawMedicines.value = emptyList()
-                    _archivedMedicines.value = emptyList()
-                    _sortMode.value = MedicineSortMode.DEFAULT
-                    _customOrder.value = emptyList()
-                    _isLoading.value = false
+                    if (newUserId != null) {
+                        if (newUserId != lastLoadedUserId) {
+                            lastLoadedUserId = newUserId
+                            loadUserMedicines(newUserId)
+                        }
+                    } else {
+                        // Guard: Cancel observation jobs and flush cached StateFlow lists when no active user exists to prevent stale patient data leakage across profile lifecycles
+                        lastLoadedUserId = null
+                        medicinesJob?.cancel()
+                        archivedMedicinesJob?.cancel()
+                        _medicines.value = emptyList()
+                        _rawMedicines.value = emptyList()
+                        _rawArchivedMedicines.value = emptyList()
+                        _archivedMedicines.value = emptyList()
+                        _sortMode.value = MedicineSortMode.DEFAULT
+                        _customOrder.value = emptyList()
+                        _isLoading.value = false
+                    }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _isLoading.value = false
+                android.util.Log.e("MedicineViewModel", "Error observing user medicines", e)
             }
         }
     }
 
     fun setCurrentUser(userId: String) {
-        if (_currentUserId.value != userId) {
+        if (lastLoadedUserId != userId) {
+            lastLoadedUserId = userId
             _currentUserId.value = userId
             loadUserMedicines(userId)
         }
@@ -80,6 +97,11 @@ class MedicineViewModel @Inject constructor(
     private fun loadUserMedicines(userId: String) {
         medicinesJob?.cancel()
         archivedMedicinesJob?.cancel()
+        // Guard: Flush prior profile lists immediately before launching new user's Room queries to avoid cross-profile data flash
+        _medicines.value = emptyList()
+        _rawMedicines.value = emptyList()
+        _rawArchivedMedicines.value = emptyList()
+        _archivedMedicines.value = emptyList()
         _isLoading.value = true
 
         val initialMode = orderPreferences?.getSortMode(userId) ?: MedicineSortMode.DEFAULT
@@ -88,22 +110,49 @@ class MedicineViewModel @Inject constructor(
         _customOrder.value = initialOrder
 
         medicinesJob = viewModelScope.launch {
-            medicineRepository.getMedicinesByUser(userId).collect { medicines ->
-                _rawMedicines.value = medicines
-                applySorting()
+            try {
+                medicineRepository.getMedicinesByUser(userId).collect { medicines ->
+                    _rawMedicines.value = medicines
+                    applySorting()
+                    _isLoading.value = false
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 _isLoading.value = false
+                android.util.Log.e("MedicineViewModel", "Error loading medicines", e)
             }
         }
         archivedMedicinesJob = viewModelScope.launch {
-            medicineRepository.getArchivedMedicinesByUser(userId).collect { archived ->
-                _archivedMedicines.value = archived
+            try {
+                medicineRepository.getArchivedMedicinesByUser(userId).collect { archived ->
+                    _rawArchivedMedicines.value = archived
+                    applySorting()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("MedicineViewModel", "Error loading archived medicines", e)
             }
         }
+    }
+
+    // Guard: Refresh persisted sortMode and customOrder in-memory after OVERWRITE/MERGE backup restores on the same active user
+    fun refreshOrderPreferences() {
+        val userId = _currentUserId.value ?: return
+        _sortMode.value = orderPreferences?.getSortMode(userId) ?: MedicineSortMode.DEFAULT
+        _customOrder.value = orderPreferences?.getCustomOrder(userId) ?: emptyList()
+        applySorting()
     }
 
     private fun applySorting() {
         _medicines.value = MedicineOrderPreferences.sortMedicines(
             medicines = _rawMedicines.value,
+            mode = _sortMode.value,
+            customOrder = _customOrder.value
+        )
+        _archivedMedicines.value = MedicineOrderPreferences.sortMedicines(
+            medicines = _rawArchivedMedicines.value,
             mode = _sortMode.value,
             customOrder = _customOrder.value
         )
@@ -168,11 +217,21 @@ class MedicineViewModel @Inject constructor(
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    fun addMedicine(medicine: Medicine) {
+    @JvmOverloads
+    fun addMedicine(
+        medicine: Medicine,
+        onError: ((Throwable) -> Unit)? = null,
+        onComplete: (() -> Unit)? = null
+    ) {
         viewModelScope.launch {
             _isLoading.value = true
             try {
                 medicineRepository.insertMedicine(medicine)
+                onComplete?.invoke()
+            } catch (e: Exception) {
+                // Guard: Catch alarm scheduling or SQLite write exceptions so new medication submission fails gracefully instead of crashing
+                android.util.Log.e("MedicineViewModel", "Failed to add medicine", e)
+                onError?.invoke(e)
             } finally {
                 _isLoading.value = false
             }
@@ -182,10 +241,34 @@ class MedicineViewModel @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.O)
     fun updateMedicine(
         medicine: Medicine,
-        effectiveDate: com.example.dosezy.data.model.ScheduleEffectiveDate = com.example.dosezy.data.model.ScheduleEffectiveDate.TODAY
+        effectiveDate: com.example.dosezy.data.model.ScheduleEffectiveDate = com.example.dosezy.data.model.ScheduleEffectiveDate.TODAY,
+        onError: ((Throwable) -> Unit)? = null,
+        onComplete: (() -> Unit)? = null
     ) {
         viewModelScope.launch {
-            medicineRepository.updateMedicine(medicine, effectiveDate)
+            try {
+                medicineRepository.updateMedicine(medicine, effectiveDate)
+                onComplete?.invoke()
+            } catch (e: Exception) {
+                android.util.Log.e("MedicineViewModel", "Failed to update medicine", e)
+                onError?.invoke(e)
+            }
+        }
+    }
+
+    fun refillMedicineStock(
+        medicineId: String,
+        addedQuantity: Double,
+        onComplete: ((Double?) -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            val newStock = try {
+                medicineRepository.refillMedicineStock(medicineId, addedQuantity)
+            } catch (e: Exception) {
+                android.util.Log.e("MedicineViewModel", "Failed to refill medicine stock", e)
+                null
+            }
+            onComplete?.invoke(newStock)
         }
     }
 

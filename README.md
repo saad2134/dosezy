@@ -20,7 +20,7 @@
 
 ### 💊 Patient App (Free, Open-source, Offline & Private by Default)
 
-> 💡 **Note:** New releases may take 2–5 days to appear on stores like F-Droid. Get the latest version directly from [GitHub Releases](https://github.com/saad2134/dosezy/releases). For automatic updates when sideloading, try [ObtainX](https://bikram-agarwal.github.io/obtainx/).
+> 💡 **Note:** New releases may take 2-5 days to appear on stores like F-Droid. Get the latest version directly from [GitHub Releases](https://github.com/saad2134/dosezy/releases). For automatic updates when sideloading, try [ObtainX](https://bikram-agarwal.github.io/obtainx/).
 >
 > **Official Publication Partner:** [Attenomy](https://attenomy.com).
 
@@ -85,7 +85,7 @@ Dosezy transforms daily medication management into a stress-free experience. Inp
 - 🔁 **Nagging Reminders & ADHD Intake Safeguard**: Never forget a dose when busy or distracted. Dosezy can ring repeatedly until taken, and starts a quiet countdown timer when you tap "Take" that alerts you again if you walk away before consuming your medicine.
 - 🎵 **Custom Sounds & Dynamic Snooze**: Choose from gentle built-in alert tones or your own device ringtones with in-app audio previews, dedicated alarm volume controls, and customizable snooze intervals (5, 10, 15, 20, or 30 minutes) with on-the-fly snooze chips.
 - 📦 **Pill Inventory & Low-Stock Warnings**: Real-time stock tracking with automatic deduction on intake. Configurable low-stock alerts notify you well before running out of essential medications.
-- 🛒 **Dosezy Pharmacy Refill Order**: Instantly compile formatted prescription refill orders for 15, 30, 60, or 90 days from active inventory or low-stock filters with multi-profile consolidation and smart bottle supply calculations for eye drops. Preview your order with live WhatsApp markdown formatting, then tap to Share via Chat or copy to clipboard.
+- 🛒 **Dosezy Pharmacy Refill Order**: Generate a **Medicine Order List to send to your Pharmacist or Chemist over email or chat (WhatsApp, etc.)** for 15, 30, 60, 90, or custom 1-365 days from low-stock or active medicines, with family consolidation, bottle calculations, and clear countable stock units.
 - 🕒 **Manually Record Dose Time**: Easily record the actual time you took medications when logging doses later to maintain accurate adherence histories.
 - 🌐 **Crossing Time Zones (Doses Shift With You)**: Traveling across time zones? Dosezy automatically keeps your reminders anchored to your local daily routine without time distortion.
 - 🧭 **Customizable Bottom Navigation**: Toggle to hide the central '+' button for a clean, symmetrical 4-tab layout, placing an "Add Medicine" button directly below active medications on the Medicines screen.
@@ -94,20 +94,20 @@ Dosezy transforms daily medication management into a stress-free experience. Inp
 - ✍️ **Per-Dose Notes & Symptom Logging**: Keep track of meals and how you feel. Attach notes, meal context (*"With food"*), or side effects when logging a dose with quick-tap suggestions, and view or edit notes anytime from your dose cards or calendar.
 - ⏸️ **Clinical Dose Skipping**: Safely pause doses with required clinical explanations (*Doctor advised pause*, *Adverse reaction*, *Fasting*, *Illness*, *Ran out of medicine*) without penalizing your adherence streak.
 - 🕒 **12-First Grid Time Picker**: Visual, tremor-friendly grid time selector that places 12 at the top for natural morning/night scheduling, avoiding frustrating circular clock dials.
-- 📅 **Interactive Schedule Calendar**: Day, week, and month calendar views with color-coded compliance dots (taken, late, missed, skipped) and full TalkBack screen reader accessibility for visually impaired users.
-- 📊 **Adherence Analytics & Compliance Scores**: Multi-ring progress tracking across Today, 7 Days, 30 Days, 90 Days, and All-Time, plus individual medication compliance rates to keep you and your doctor informed.
-- 🔍 **Real-Time Medicine Search**: Rapidly find and filter prescriptions in large medicine rosters by name or instruction with instant empty-state guidance.
-- 💊 **Discontinued Medications Archive**: Neatly archives stopped medications into an expandable accordion at the bottom of the Medicines screen, preserving all past adherence history while keeping active prescriptions clutter-free.
+- 🔄 **Rolling Intake Intervals & Flexible Schedules**: Supports daily, weekly, monthly, cyclical (e.g., 21 on / 7 off), every X hours/days/weeks, and PRN schedules, plus dynamic rolling intervals that shift your next dose from when you actually took the last one.
+- 📅 **Interactive Schedule Calendar & Unified Dose Actions**: Switch cleanly between Week strip and Month calendar views with color-coded adherence dots and TalkBack narration. Tap Taken or Skipped directly on Home or Schedule cards to log meal/symptom notes, record reasons, or undo mistakes cleanly.
+- 🔍 **Search Active & Discontinued Medicines**: Find prescriptions fast with instant search across active medicines and expandable Discontinued Medications while keeping all history intact.
 - 👥 **Multi-Family Profiles**: Manage medications for parents, children, or partners on one device with separate medicines, schedules, stock counts, personal emergency contacts, and 5-second deletion countdown safeguards.
 - 📱 **Interactive Home Screen Widget**: Scroll through your daily doses directly on your Android home screen with instant profile-switching support.
 - 📄 **Doctor PDF Reports & Data Exports**: Generate clean, print-ready adherence summary reports for medical appointments, or export JSON backups and CSV spreadsheets anytime.
 - 🔒 **Full Encrypted ZIP Backups & Selective Restore**: Export complete encrypted archives. Restore individual profiles with intelligent conflict resolution (Merge Data, Overwrite, or Create New Profile).
 - 🚨 **Emergency Services & Personal Contacts**: 1-tap dialing for national emergency numbers across 10 regions (auto-detected via SIM/locale), plus dedicated personal doctor and family emergency contacts per profile.
-- 🎨 **Accessibility & Visual Customization**: Large touch targets, presbyopia-safe 7.8:1 high-contrast typography, 9 customizable pill shapes (including sprays), 10 palette colors, and adaptive System Dark/Light themes.
+- 🎨 **Accessibility & Visual Customization**: Strong Borders high-contrast mode, large touch targets, 10 customizable pill shapes (including sprays and sachets), `sachet` & `scoop` dosage units, Timeline View with collapsible time slots, and adaptive Light/Dark themes.
+- ❓ **Bundled Offline Help & FAQs**: Searchable offline Frequently Asked Questions inside the app in 12 languages alongside 1-tap battery reliability diagnostics (Samsung, Xiaomi, Motorola, OnePlus, etc.).
 - 🛡️ **Lock Screen Privacy Safeguard**: Keeps your health data private by masking sensitive medicine names and doses on your lock screen until unlocked.
-- 🌐 **12 Native Languages**: Fully translated across all screens, notifications, alarms, and settings in English, Spanish, Hindi, Chinese, Portuguese, Arabic, French, German, Japanese, Russian, Italian, and Bengali.
-- 🛡️ **Notification Reliability Shield**: Built-in diagnostic assistant that checks exact alarm permissions and battery optimization, providing 1-tap device setup guides (Samsung, Xiaomi, OnePlus, etc.) so alarms never fail.
-- 🔒 **100% Private & Offline**: No account creation, no sign-ups, and no internet permissions. All health data is encrypted and stays strictly on your phone.  
+- 🌐 **12 Native Languages**: Fully translated across all screens, notifications, alarms, FAQs, and settings in English, Spanish, Hindi, Chinese, Portuguese, Arabic, French, German, Japanese, Russian, Italian, and Bengali.
+- 🛡️ **Notification Reliability Shield**: Built-in diagnostic check that spots battery restrictions or blocked exact alarms and links directly to settings so reminders never fail.
+- 🔒 **100% Private & Offline**: Zero accounts, zero ads, zero trackers, and no internet permission needed. Your health data stays on your device, with encrypted `.dosezy` backup files whenever you want to move to a new phone.
 
 ### 🩺 Caregiver Cloud Platform (Optional, Self-Hostable, Coming Soon)
 
@@ -262,7 +262,7 @@ dosezy/
       <td><strong>v1.0 - v2.5</strong></td>
       <td><strong>Local-First Android Client & Schema Parity</strong></td>
       <td>Core Adherence & Ecosystem Parity</td>
-      <td>Jetpack Compose UI, 12 native localizations, Room offline database v15, time zone travel, manual dose recording, per-dose symptom notes, dose undo confirmation, pharmacy refill orders with smart bottle supplies, full-screen alarms, emergency dialer, shared OpenAPI 3.0 contract.</td>
+      <td>Jetpack Compose UI, 12 native localizations & offline FAQs, Room offline database v23 with cross-version migration matrix, time zone travel, manual dose time, per-dose notes, dose skipping & undo, rolling intake intervals, Pharmacy Order for email or chat (1-365 days), full-screen alarms, emergency dialer, Strong Borders accessibility, and shared OpenAPI 3.0 contract.</td>
       <td align="center">🟢 Released (v2.5.13)<br><sub>🟡 In Dev (v2.5.14)</sub></td>
     </tr>
     <tr>

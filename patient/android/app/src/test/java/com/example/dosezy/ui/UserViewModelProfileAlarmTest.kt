@@ -895,5 +895,274 @@ class UserViewModelProfileAlarmTest {
             }
         }
     }
+
+    @Test
+    fun testSetCurrentUser_synchronizesLockscreenDetailsEnabledToAppPrefs() = runTest(testDispatcher) {
+        // Guard: Verify switching current user updates lockscreen_details_enabled in app_prefs (#BUG-LOCKSCREEN-PROFILE-SWITCH)
+        val privateUser = User(
+            userId = "user_switch_priv",
+            fullName = "Private Profile",
+            age = 35,
+            gender = Gender.FEMALE,
+            contactNumber = "1234567890",
+            lockscreenDetailsEnabled = false,
+            isCurrentUser = false
+        )
+        userRepository.insertUser(testUser)
+        userRepository.insertUser(privateUser)
+
+        val vm = UserViewModel(userRepository, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        advanceUntilIdle()
+
+        val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+
+        // Switch to privateUser
+        vm.setCurrentUser(privateUser)
+        advanceUntilIdle()
+        awaitCondition { !prefs.getBoolean("lockscreen_details_enabled", true) }
+
+        assertFalse(
+            "app_prefs lockscreen_details_enabled must be false after switching to private user",
+            prefs.getBoolean("lockscreen_details_enabled", true)
+        )
+
+        // Switch back to testUser (lockscreenDetailsEnabled = true by default)
+        vm.setCurrentUser(testUser)
+        advanceUntilIdle()
+        awaitCondition { prefs.getBoolean("lockscreen_details_enabled", false) }
+
+        assertTrue(
+            "app_prefs lockscreen_details_enabled must be true after switching to testUser",
+            prefs.getBoolean("lockscreen_details_enabled", false)
+        )
+    }
+
+    @Test
+    fun testAddUser_whenCurrent_synchronizesLockscreenDetailsEnabledToAppPrefs() = runTest(testDispatcher) {
+        // Guard: Verify adding a new current user updates lockscreen_details_enabled in app_prefs (#BUG-LOCKSCREEN-PROFILE-SWITCH)
+        val vm = UserViewModel(userRepository, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        advanceUntilIdle()
+
+        val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("lockscreen_details_enabled", true).commit()
+
+        val newPrivateUser = User(
+            userId = "user_new_priv",
+            fullName = "New Private Profile",
+            age = 42,
+            gender = Gender.MALE,
+            contactNumber = "5555555555",
+            lockscreenDetailsEnabled = false,
+            isCurrentUser = true
+        )
+
+        vm.addUser(newPrivateUser)
+        advanceUntilIdle()
+        awaitCondition { !prefs.getBoolean("lockscreen_details_enabled", true) }
+
+        assertFalse(
+            "app_prefs lockscreen_details_enabled must be false after adding new current user with private lockscreen",
+            prefs.getBoolean("lockscreen_details_enabled", true)
+        )
+    }
+
+    @Test
+    fun testDeleteUser_whenCurrent_promotesNextUserAndSynchronizesLockscreenDetailsEnabled() = runTest(testDispatcher) {
+        // Guard: Verify deleting current user promotes next user and updates lockscreen_details_enabled in app_prefs (#BUG-USER-DELETE-LOCKSCREEN-SYNC)
+        val user1 = testUser.copy(userId = "user_del_curr", isCurrentUser = true, lockscreenDetailsEnabled = false)
+        val user2 = secondUser.copy(userId = "user_del_next", isCurrentUser = false, lockscreenDetailsEnabled = true)
+        userRepository.insertUser(user1)
+        userRepository.insertUser(user2)
+
+        val vm = UserViewModel(userRepository, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        advanceUntilIdle()
+
+        val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("lockscreen_details_enabled", false).commit()
+
+        vm.deleteUser(user1)
+        advanceUntilIdle()
+        awaitCondition { prefs.getBoolean("lockscreen_details_enabled", false) }
+
+        assertTrue(
+            "app_prefs lockscreen_details_enabled must be true after deleting current user and promoting user2",
+            prefs.getBoolean("lockscreen_details_enabled", false)
+        )
+    }
+
+    @Test
+    fun testDeleteUser_whenLastUser_resetsLockscreenDetailsEnabledToTrue() = runTest(testDispatcher) {
+        // Guard: Verify deleting the only remaining user resets lockscreen_details_enabled in app_prefs to true (#BUG-USER-DELETE-LOCKSCREEN-SYNC)
+        val soleUser = testUser.copy(userId = "user_del_sole", isCurrentUser = true, lockscreenDetailsEnabled = false, theme = Theme.DARK)
+        userRepository.insertUser(soleUser)
+        com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(
+            context,
+            com.example.dosezy.widget.DosezyWidgetPrefs.ACTIVE_PROFILE_ID,
+            "dark",
+            isCurrentProfile = true
+        )
+
+        val vm = UserViewModel(userRepository, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        advanceUntilIdle()
+
+        val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("lockscreen_details_enabled", false).commit()
+
+        vm.deleteUser(soleUser)
+        advanceUntilIdle()
+        awaitCondition { prefs.getBoolean("lockscreen_details_enabled", false) }
+        advanceUntilIdle()
+
+        assertTrue(
+            "app_prefs lockscreen_details_enabled must be reset to true when no users remain",
+            prefs.getBoolean("lockscreen_details_enabled", false)
+        )
+        assertEquals(
+            "ACTIVE_PROFILE widget theme must reset to system when last user is deleted",
+            "system",
+            com.example.dosezy.widget.DosezyWidgetPrefs.getWidgetProfileTheme(context, com.example.dosezy.widget.DosezyWidgetPrefs.ACTIVE_PROFILE_ID)
+        )
+    }
+
+    @Test
+    fun testStorageUtils_isStorageCriticallyLow_zeroBytesThreshold() {
+        // Guard: Verify isStorageCriticallyLow returns true when internal storage is critically low or 0 bytes free (#BUG-CRITICAL-STORAGE-ZERO)
+        val mockContext = io.mockk.mockk<Context>()
+        val mockFile = io.mockk.mockk<java.io.File>()
+        io.mockk.every { mockContext.filesDir } returns mockFile
+        io.mockk.every { mockFile.usableSpace } returns 0L
+
+        assertTrue("0 bytes free must evaluate as critically low", com.example.dosezy.utils.StorageUtils.isStorageCriticallyLow(mockContext))
+
+        io.mockk.every { mockFile.usableSpace } returns 1024L * 1024L
+        assertTrue("1MB free must evaluate as critically low", com.example.dosezy.utils.StorageUtils.isStorageCriticallyLow(mockContext))
+
+        io.mockk.every { mockFile.usableSpace } returns 100L * 1024L * 1024L
+        assertFalse("100MB free must not evaluate as critically low", com.example.dosezy.utils.StorageUtils.isStorageCriticallyLow(mockContext))
+    }
+
+    @Test
+    fun bug18_updateCurrentUser_rapidTogglesDoNotOverwritePriorChanges() = runTest(testDispatcher) {
+        userRepository.insertUser(testUser)
+        val vm = UserViewModel(userRepository, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        awaitCondition { vm.currentUser.value?.userId == testUser.userId }
+
+        vm.updateCurrentUser { it.copy(timelineModeEnabled = true) }
+        vm.updateCurrentUser { it.copy(slotRollupEnabled = true) }
+        awaitCondition {
+            val u = userRepository.getUserByIdSync(testUser.userId)
+            u?.timelineModeEnabled == true && u.slotRollupEnabled == true
+        }
+        advanceUntilIdle()
+
+        val saved = userRepository.getUserByIdSync(testUser.userId)!!
+        assertTrue("First rapid toggle must be preserved", saved.timelineModeEnabled)
+        assertTrue("Second rapid toggle must also be persisted", saved.slotRollupEnabled)
+    }
+
+    @Test
+    fun addUser_whenInsertThrows_invokesOnErrorCallbackAndUnlocksState() = runTest(testDispatcher) {
+        val failingUserRepo = io.mockk.spyk(userRepository)
+        io.mockk.coEvery { failingUserRepo.insertUser(any()) } throws RuntimeException("Disk full")
+        val vm = UserViewModel(failingUserRepo, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        advanceUntilIdle()
+
+        var errorCalled = false
+        var completeCalled = false
+        vm.addUser(
+            user = testUser.copy(userId = "user_err_1"),
+            onComplete = { completeCalled = true },
+            onError = { errorCalled = true }
+        )
+        awaitCondition { errorCalled }
+        advanceUntilIdle()
+
+        assertTrue("onError must fire when insertUser throws", errorCalled)
+        assertFalse("onComplete must not fire on DB write error", completeCalled)
+        assertFalse("isLoading must be cleared after error", vm.isLoading.value)
+    }
+
+    @Test
+    fun updateUser_afterConcurrentSwitch_preservesPersistedIsCurrentUserFlag() = runTest(testDispatcher) {
+        userRepository.insertUser(testUser.copy(isCurrentUser = true))
+        userRepository.insertUser(secondUser.copy(isCurrentUser = false))
+        val vm = UserViewModel(userRepository, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        awaitCondition { vm.currentUser.value?.userId == testUser.userId }
+
+        val staleSnapshotOfUserA = testUser.copy(isCurrentUser = true)
+        vm.setCurrentUser(secondUser)
+        vm.updateUser(staleSnapshotOfUserA.copy(fullName = "Renamed A"))
+        awaitCondition {
+            userRepository.getUserByIdSync(testUser.userId)?.fullName == "Renamed A"
+        }
+        advanceUntilIdle()
+
+        val freshA = userRepository.getUserByIdSync(testUser.userId)!!
+        val freshB = userRepository.getUserByIdSync(secondUser.userId)!!
+        assertFalse("Stale snapshot must not revert isCurrentUser = false in SQLite", freshA.isCurrentUser)
+        assertTrue("Newly switched active profile must stay isCurrentUser = true", freshB.isCurrentUser)
+    }
+
+    @Test
+    fun updateCurrentUser_whenUpdateThrows_revertsOptimisticStateWithoutCrashing() = runTest(testDispatcher) {
+        val failingRepo = io.mockk.spyk(userRepository)
+        failingRepo.insertUser(testUser)
+        val vm = UserViewModel(failingRepo, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        awaitCondition { vm.currentUser.value?.userId == testUser.userId }
+
+        io.mockk.coEvery { failingRepo.updateUser(any()) } throws RuntimeException("Disk full")
+        vm.updateCurrentUser { it.copy(timelineModeEnabled = true) }
+        awaitCondition { vm.currentUser.value?.timelineModeEnabled == false }
+        advanceUntilIdle()
+
+        assertFalse(
+            "Optimistic timelineModeEnabled must revert when updateUser throws",
+            vm.currentUser.value?.timelineModeEnabled ?: true
+        )
+    }
+
+    @Test
+    fun updateCurrentUser_errorAfterProfileSwitch_doesNotRevertSwitchedProfile() = runTest(testDispatcher) {
+        val spyRepo = io.mockk.spyk(userRepository)
+        spyRepo.insertUser(testUser.copy(isCurrentUser = true))
+        spyRepo.insertUser(secondUser.copy(isCurrentUser = false))
+        val vm = UserViewModel(spyRepo, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        awaitCondition { vm.currentUser.value?.userId == testUser.userId }
+
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        io.mockk.coEvery { spyRepo.updateUser(match { it.userId == testUser.userId }) } coAnswers {
+            gate.await()
+            throw RuntimeException("Simulated DB write failure")
+        }
+
+        vm.updateCurrentUser { it.copy(timelineModeEnabled = true) }
+        vm.setCurrentUser(secondUser)
+        gate.complete(Unit)
+        awaitCondition { vm.currentUser.value?.userId == secondUser.userId }
+        advanceUntilIdle()
+
+        assertEquals(
+            "Error during User A update must not leave Profile B reverted to Profile A",
+            secondUser.userId,
+            vm.currentUser.value?.userId
+        )
+    }
+
+    @Test
+    fun setCurrentUserById_missingUser_invokesOnUserNotFoundCallback() = runTest(testDispatcher) {
+        userRepository.insertUser(testUser.copy(isCurrentUser = true))
+        val vm = UserViewModel(userRepository, medicineRepository, scheduleRepository, medicineNotificationManager, context)
+        awaitCondition { vm.currentUser.value?.userId == testUser.userId }
+
+        var notFoundInvoked = false
+        vm.setCurrentUserById("deleted_user_999") {
+            notFoundInvoked = true
+        }
+        awaitCondition { notFoundInvoked }
+        advanceUntilIdle()
+
+        assertTrue("Missing target userId must invoke onUserNotFound callback", notFoundInvoked)
+        assertEquals(testUser.userId, vm.currentUser.value?.userId)
+    }
 }
 

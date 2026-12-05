@@ -35,6 +35,11 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
         const val CHANNEL_ID = "dosezy_medicine_reminders_v4"
         const val NOTIFICATION_CHANNEL_ID = "dosezy_medicine_notifications_v1"
         const val REFILL_CHANNEL_ID = "dosezy_refill_alerts"
+        const val PRN_ELIGIBLE_CHANNEL_ID = "dosezy_prn_eligible_channel"
+        const val ACTION_PRN_ELIGIBLE_ALERT = "com.example.dosezy.PRN_ELIGIBLE_ALERT"
+        const val EXTRA_PRN_MEDICINE_ID = "prn_medicine_id"
+        const val EXTRA_PRN_MEDICINE_NAME = "prn_medicine_name"
+        const val EXTRA_PRN_INTERVAL_HOURS = "prn_interval_hours"
         const val EXTRA_ENTRY_ID = "entry_id"
         const val EXTRA_MEDICINE_NAME = "medicine_name"
         const val EXTRA_SCHEDULED_TIME = "scheduled_time"
@@ -43,9 +48,177 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_NAGGING_COUNT = "nagging_count"
         const val EXTRA_IS_INTAKE_SAFEGUARD = "is_intake_safeguard"
         const val ACTION_INTAKE_SAFEGUARD_EXPIRED = "com.example.dosezy.INTAKE_SAFEGUARD_EXPIRED"
+        const val ACTION_DISMISS_ALARM = "com.example.dosezy.DISMISS_ALARM"
         const val EXTRA_IS_INTAKE_REALERT = "is_intake_realert"
         const val EXTRA_SNOOZE_MINUTES = "extra_snooze_minutes"
         const val EXTRA_USER_ID = "user_id"
+
+        internal suspend fun rescheduleAllAlarmsGlobal(context: Context) {
+            val database = DosezyDatabase.getInstance(context)
+            val userRepository = UserRepository(database)
+            val scheduleRepository = ScheduleRepository(database)
+
+            try {
+                val allUsers = userRepository.getAllUsersList()
+                allUsers.forEach { user ->
+                    Log.d(TAG, "Rescheduling alarms for user: ${user.fullName} (${user.userId})")
+                    scheduleRepository.rescheduleAllAlarms(user.userId, context)
+                }
+                // Guard: Re-arm active persisted snooze and nagging alarms after reboot or MY_PACKAGE_REPLACED (#BUG-BOOT-SNOOZE-NAGGING)
+                restorePersistedSnoozeAndNaggingAlarms(context, database)
+                Log.d(TAG, "Successfully rescheduled alarms for ${allUsers.size} users after boot/timezone/update change")
+                // Guard: Force expired safeguard evaluation on boot/package-replace/time change because AlarmManager alarms may have been wiped
+                IntakeSafeguardManager.initialize(context, forceExpiredExecution = true)
+                com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgetsImmediate(context)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error rescheduling alarms after boot/timezone change", e)
+            }
+        }
+
+        internal suspend fun restorePersistedSnoozeAndNaggingAlarms(context: Context, database: DosezyDatabase) {
+            try {
+                val prefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+                val nowMillis = System.currentTimeMillis()
+                val nowDt = java.time.LocalDateTime.now()
+                val alarmScheduler = AlarmScheduler(context)
+                val allKeys = prefs.all.keys.toList()
+
+                // Restore active grouped snooze alarms
+                allKeys.filter { it.startsWith("snooze_group_ids_") }.forEach { key ->
+                    val primaryId = key.removePrefix("snooze_group_ids_")
+                    val idsStr = prefs.getString(key, "") ?: ""
+                    val triggerTime = prefs.getLong("snooze_group_trigger_$primaryId", 0L)
+                    val savedUserId = prefs.getString("snooze_group_user_$primaryId", null)
+                    val rawIds = idsStr.split(",").filter { it.isNotBlank() }
+
+                    val validPairs = if (triggerTime > nowMillis && rawIds.isNotEmpty()) {
+                        rawIds.mapNotNull { id ->
+                            val entry = database.scheduleDao().getScheduleEntryById(id)
+                            if (entry != null && !entry.entryId.startsWith("PRN_") && entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING) {
+                                val med = database.medicineDao().getMedicineByIdDirect(entry.medicineId)
+                                if (med != null && !med.isArchived) Pair(entry, med) else null
+                            } else null
+                        }
+                    } else emptyList()
+
+                    if (validPairs.isEmpty()) {
+                        // Guard: Cancel raw AlarmManager PendingIntents when persisted snooze expires or becomes invalid during timezone/time shifts
+                        alarmScheduler.cancelRawSnoozeAlarm(primaryId)
+                        val editor = prefs.edit()
+                            .remove("snooze_group_ids_$primaryId")
+                            .remove("snooze_group_names_$primaryId")
+                            .remove("snooze_group_trigger_$primaryId")
+                            .remove("snooze_group_user_$primaryId")
+                        rawIds.forEach { editor.remove("snooze_member_$it") }
+                        editor.apply()
+                    } else {
+                        val validIds = validPairs.map { it.first.entryId }
+                        val validNames = validPairs.map { it.second.medicationName }
+                        val newPrimary = validIds.first()
+                        val effectiveUserId = savedUserId ?: validPairs.first().first.userId
+                        val user = database.userDao().getUserByIdDirect(effectiveUserId)
+                        if (newPrimary != primaryId || validIds.size != rawIds.size) {
+                            val editor = prefs.edit()
+                            rawIds.forEach { if (it !in validIds) editor.remove("snooze_member_$it") }
+                            if (newPrimary != primaryId) {
+                                alarmScheduler.cancelRawSnoozeAlarm(primaryId)
+                                editor.remove("snooze_group_ids_$primaryId")
+                                    .remove("snooze_group_names_$primaryId")
+                                    .remove("snooze_group_trigger_$primaryId")
+                                    .remove("snooze_group_user_$primaryId")
+                            }
+                            editor.apply()
+                        }
+                        val remMins = ((triggerTime - nowMillis) / (60 * 1000L)).toInt().coerceAtLeast(1)
+                        alarmScheduler.scheduleGroupedSnooze(
+                            entryIds = validIds,
+                            minutes = remMins,
+                            medicineNames = validNames,
+                            explicitTriggerTime = triggerTime,
+                            timeFormat = user?.timeFormat,
+                            userId = effectiveUserId
+                        )
+                    }
+                }
+
+                // Restore active grouped nagging reminders
+                allKeys.filter { it.startsWith("nagging_group_ids_") }.forEach { key ->
+                    val primaryId = key.removePrefix("nagging_group_ids_")
+                    val idsStr = prefs.getString(key, "") ?: ""
+                    val triggerTime = prefs.getLong("nagging_group_trigger_$primaryId", 0L)
+                    val count = prefs.getInt("nagging_group_count_$primaryId", 1)
+                    val schedTime = prefs.getString("nagging_group_sched_$primaryId", "") ?: ""
+                    val savedUserId = prefs.getString("nagging_group_user_$primaryId", null)
+                    val rawIds = idsStr.split(",").filter { it.isNotBlank() }
+
+                    val validPairs = if (triggerTime > nowMillis && rawIds.isNotEmpty()) {
+                        rawIds.mapNotNull { id ->
+                            val entry = database.scheduleDao().getScheduleEntryById(id)
+                            if (entry != null && !entry.entryId.startsWith("PRN_") && entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING) {
+                                val med = database.medicineDao().getMedicineByIdDirect(entry.medicineId)
+                                if (med != null && !med.isArchived) Pair(entry, med) else null
+                            } else null
+                        }
+                    } else emptyList()
+
+                    val effectiveUserId = savedUserId ?: validPairs.firstOrNull()?.first?.userId
+                    val user = effectiveUserId?.let { database.userDao().getUserByIdDirect(it) }
+                    val isMissed = validPairs.firstOrNull()?.let { (entry, _) ->
+                        user != null && com.example.dosezy.utils.TimeCalculationUtils.isMissed(
+                            entry.scheduledDateTime,
+                            nowDt,
+                            user.missedAfterMinutes
+                        )
+                    } ?: false
+
+                    if (validPairs.isEmpty() || isMissed || user?.naggingRemindersEnabled == false) {
+                        // Guard: Cancel raw AlarmManager PendingIntents when nagging becomes invalid, missed, or disabled
+                        alarmScheduler.cancelRawNaggingAlarm(primaryId)
+                        val editor = prefs.edit()
+                            .remove("nagging_group_ids_$primaryId")
+                            .remove("nagging_group_names_$primaryId")
+                            .remove("nagging_group_trigger_$primaryId")
+                            .remove("nagging_group_count_$primaryId")
+                            .remove("nagging_group_sched_$primaryId")
+                            .remove("nagging_group_user_$primaryId")
+                        rawIds.forEach { editor.remove("nagging_member_$it") }
+                        editor.apply()
+                    } else {
+                        val validIds = ArrayList(validPairs.map { it.first.entryId })
+                        val validNames = ArrayList(validPairs.map { it.second.medicationName })
+                        val newPrimary = validIds.first()
+                        if (newPrimary != primaryId || validIds.size != rawIds.size) {
+                            val editor = prefs.edit()
+                            rawIds.forEach { if (it !in validIds) editor.remove("nagging_member_$it") }
+                            if (newPrimary != primaryId) {
+                                alarmScheduler.cancelRawNaggingAlarm(primaryId)
+                                editor.remove("nagging_group_ids_$primaryId")
+                                    .remove("nagging_group_names_$primaryId")
+                                    .remove("nagging_group_trigger_$primaryId")
+                                    .remove("nagging_group_count_$primaryId")
+                                    .remove("nagging_group_sched_$primaryId")
+                                    .remove("nagging_group_user_$primaryId")
+                            }
+                            editor.apply()
+                        }
+                        val remMins = ((triggerTime - nowMillis) / (60 * 1000L)).toInt().coerceAtLeast(1)
+                        alarmScheduler.scheduleNaggingReminder(
+                            entryId = newPrimary,
+                            minutes = remMins,
+                            medicineName = validNames.distinct().joinToString(", "),
+                            naggingCount = count,
+                            entryIds = validIds,
+                            medicineNames = validNames,
+                            scheduledTime = schedTime.ifBlank { null },
+                            explicitTriggerTime = triggerTime,
+                            userId = effectiveUserId
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error restoring persisted snooze and nagging alarms", e)
+            }
+        }
 
         fun createNotificationChannels(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -106,6 +279,19 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     setShowBadge(true)
                 }
                 notificationManager.createNotificationChannel(refillChannel)
+
+                // Guard: Register PRN next dose eligible notification channel for non-alarming gentle alerts (#142)
+                val prnEligibleChannel = NotificationChannel(
+                    PRN_ELIGIBLE_CHANNEL_ID,
+                    context.getString(com.example.dosezy.R.string.prn_eligible_channel_name),
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    description = context.getString(com.example.dosezy.R.string.prn_eligible_channel_desc)
+                    enableLights(true)
+                    enableVibration(true)
+                    setShowBadge(true)
+                }
+                notificationManager.createNotificationChannel(prnEligibleChannel)
             }
         }
 
@@ -123,7 +309,18 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             userLanguage: com.example.dosezy.data.model.Language? = null,
             isAlarmMode: Boolean = true
         ) {
-            val allowLockscreen = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).getBoolean("lockscreen_details_enabled", true)
+            val targetUser = userId?.let {
+                try {
+                    kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                        kotlinx.coroutines.withTimeoutOrNull(500L) {
+                            com.example.dosezy.data.DosezyDatabase.getInstance(context).userDao().getUserByIdDirect(it)
+                        }
+                    }
+                } catch (_: Exception) { null }
+            }
+            // Guard: Derive lockscreen privacy setting from target user profile to prevent PHI exposure when updating notifications (#BUG-LOCKSCREEN-MULTIUSER)
+            val allowLockscreen = targetUser?.lockscreenDetailsEnabled
+                ?: context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).getBoolean("lockscreen_details_enabled", true)
             MedicineAlarmReceiver().showNotification(
                 context = context,
                 entryId = entryId,
@@ -256,21 +453,55 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             return
         }
 
+        // Guard: Handle PRN next eligible dose alert broadcast when minimum dosing interval elapses (#142)
+        if (action == ACTION_PRN_ELIGIBLE_ALERT) {
+            val medId = intent.getStringExtra(EXTRA_PRN_MEDICINE_ID)
+            val medName = intent.getStringExtra(EXTRA_PRN_MEDICINE_NAME) ?: "Medicine"
+            val interval = intent.getIntExtra(EXTRA_PRN_INTERVAL_HOURS, 0)
+            val targetUserId = intent.getStringExtra(EXTRA_USER_ID)
+            if (medId != null) {
+                val pendingResult = try { goAsync() } catch (_: Exception) { null }
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        // Guard: Verify medicine and user profile still exist and are unarchived before posting PRN eligible alert (#BUG-PRN-ORPHAN)
+                        val med = database.medicineDao().getMedicineByIdDirect(medId)
+                        if (med == null || med.isArchived) return@launch
+                        val effectiveUserId = targetUserId ?: med.userId
+                        val user = database.userDao().getUserByIdDirect(effectiveUserId) ?: return@launch
+                        showPrnEligibleNotification(context, medId, med.medicationName.ifBlank { medName }, interval, user.userId)
+                    } catch (_: Exception) {
+                    } finally {
+                        try { pendingResult?.finish() } catch (_: Exception) {}
+                    }
+                }
+            }
+            return
+        }
+
         if (action == Intent.ACTION_BOOT_COMPLETED ||
             action == "android.intent.action.QUICKBOOT_POWERON" ||
             action == "android.intent.action.LOCKED_BOOT_COMPLETED" ||
             action == Intent.ACTION_REBOOT ||
             action == Intent.ACTION_TIMEZONE_CHANGED ||
             action == Intent.ACTION_TIME_CHANGED ||
-            action == Intent.ACTION_DATE_CHANGED) {
-            
+            action == Intent.ACTION_DATE_CHANGED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED") {
+
             Log.d(TAG, "Received system broadcast action: $action - rescheduling all alarms")
-            // Guard: goAsync() returns null in unit tests and can throw if receiver lifecycle expired; guard against NPE and IllegalStateException
+            // Guard: Hold partial WakeLock and goAsync() across boot/time-change/exact-alarm rescheduling so Doze does not suspend work mid-rebuild
             val pendingResult = try { goAsync() } catch (_: Exception) { null }
+            val powerManager = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            val wakeLock = powerManager?.newWakeLock(
+                android.os.PowerManager.PARTIAL_WAKE_LOCK,
+                "Dosezy:RescheduleWakeLock"
+            )
+            try { wakeLock?.acquire(30 * 1000L) } catch (_: Exception) {}
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     rescheduleAllAlarms(context)
                 } finally {
+                    try { wakeLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
                     pendingResult?.finish()
                 }
             }
@@ -316,7 +547,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     val primary = validPendingEntries.first()
                     val targetUserId = primary.userId
                     // Guard: Isolate cohort strictly to primary entry profile to prevent cross-profile notification and alarm contamination (#BUG-RECEIVER-MULTIUSER)
-                    val userPendingEntries = validPendingEntries.filter { it.userId == targetUserId }.toMutableList()
+                    val userPendingEntriesRaw = validPendingEntries.filter { it.userId == targetUserId }.toMutableList()
 
                     val slotMillis = primary.scheduledDateTime.withSecond(0).withNano(0)
                         .atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -325,11 +556,24 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                         slotMillis,
                         slotMillis + 59999L
                     ).filter { it.status == com.example.dosezy.data.model.MedicationStatus.PENDING && !it.entryId.startsWith("PRN_") }
-                    val existingIds = userPendingEntries.map { it.entryId }.toSet()
+                    val existingIds = userPendingEntriesRaw.map { it.entryId }.toSet()
                     for (sibling in slotEntries) {
                         if (sibling.entryId !in existingIds) {
-                            userPendingEntries.add(sibling)
+                            userPendingEntriesRaw.add(sibling)
                         }
+                    }
+
+                    // Guard: Exclude entries whose medicine was deleted or archived so earlier-today PENDING rows never resurrect (#BUG-ARCHIVED-COHORT)
+                    val activeMedsCache = mutableMapOf<String, com.example.dosezy.data.model.Medicine>()
+                    val userPendingEntries = userPendingEntriesRaw.filter { e ->
+                        val med = activeMedsCache[e.medicineId] ?: database.medicineDao().getMedicineByIdDirect(e.medicineId)?.also {
+                            if (!it.isArchived) activeMedsCache[e.medicineId] = it
+                        }
+                        med != null && !med.isArchived
+                    }
+                    if (userPendingEntries.isEmpty()) {
+                        Log.d(TAG, "Ignoring alarm - all target entries belong to deleted or archived medicines")
+                        return@launch
                     }
 
                     val primaryEntry = userPendingEntries.first()
@@ -338,15 +582,17 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
 
                     // Retrieve medicine dosage details for each valid pending entry
                     val medicineDetails = userPendingEntries.mapNotNull { e ->
-                        val m = database.medicineDao().getMedicineByIdDirect(e.medicineId) ?: return@mapNotNull null
+                        val m = activeMedsCache[e.medicineId] ?: return@mapNotNull null
                         val dose = m.getDosageDisplay(e.scheduledDateTime.toLocalTime(), e.dosage)
                         Pair(m.medicationName, dose)
                     }
 
+                    // Guard: Keep 1:1 non-distinct name alignment with activeEntryIds so cancelSnooze/cancelNagging never loses names on duplicates
                     val activeMedicineNames = ArrayList(userPendingEntries.mapNotNull { e ->
-                        database.medicineDao().getMedicineByIdDirect(e.medicineId)?.medicationName
-                    }.distinct())
-                    val effectiveMedicineName = if (activeMedicineNames.isNotEmpty()) activeMedicineNames.joinToString(", ") else medicineName
+                        activeMedsCache[e.medicineId]?.medicationName
+                    })
+                    val distinctMedicineNames = activeMedicineNames.distinct()
+                    val effectiveMedicineName = if (distinctMedicineNames.isNotEmpty()) distinctMedicineNames.joinToString(", ") else medicineName
                     val activeEntryIds = ArrayList(userPendingEntries.map { it.entryId })
 
                     // Guard: Check if any medication in the cohort requires full alarm behavior (#111)
@@ -373,12 +619,12 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
 
                     // Guard: Derive locale from user's explicit profile language so scheduled time matches profile preferences (#BUG-NOTIF-LOCALE)
                     val targetLanguage = user?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
-                    val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLanguage)
+                    val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLanguage, context)
 
                     // Guard: Core library desugaring enables java.time on API 24+; format scheduled time with user's preferred 12h/24h mode and locale across all supported OS versions
                     val formattedScheduledTime = if (user != null) {
                         try {
-                            com.example.dosezy.utils.TimeFormatUtils.formatTime(primaryEntry.scheduledDateTime, user.timeFormat, currentLocale)
+                            com.example.dosezy.utils.TimeFormatUtils.formatTime(primaryEntry.scheduledDateTime, user.timeFormat, currentLocale, context)
                         } catch (_: Exception) {
                             scheduledTime
                         }
@@ -534,12 +780,15 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             medicineName
         }
 
-        // Guard: Use SINGLE_TOP/CLEAR_TOP with profile switch and route so clicking notification switches user and displays schedule
+        // Guard: Use SINGLE_TOP/CLEAR_TOP with profile switch and route so clicking notification defaults to Home screen checklist (#137)
+        // Guard: Pass target_entry_id and target_time so HomeScreen automatically scrolls to alert slot (#137)
         // Guard: Pass from_alarm flag so tapping notification stops continuous alarm audio and vibration in MainActivity (#BUG-ALARM-TAP-STOP)
         val mainIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra("fragment", "schedule")
+            putExtra("fragment", "home")
             putExtra("from_alarm", true)
+            putExtra("target_entry_id", entryId)
+            putExtra("target_time", scheduledTime ?: "")
             userId?.let { putExtra("switch_to_user_id", it) }
         }
 
@@ -590,30 +839,49 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             putExtra(EXTRA_SNOOZE_MINUTES, alternateSnoozeMinutes)
         }
 
+        val dismissIntent = Intent(context, NotificationActionReceiver::class.java).apply {
+            action = ACTION_DISMISS_ALARM
+            putExtra(EXTRA_ENTRY_ID, entryId)
+            if (entryIds != null) {
+                putStringArrayListExtra(EXTRA_ENTRY_IDS, entryIds)
+            }
+        }
+        // Guard: Use suffixed string hashes instead of linear +1..+4 offsets so 1-minute-apart schedules (where hashCode differs by 1) never overwrite each other's action PendingIntents
+        val dismissPendingIntent = PendingIntent.getBroadcast(
+            context,
+            "${entryId}_action_dismiss".hashCode(),
+            dismissIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val takenPendingIntent = PendingIntent.getBroadcast(
             context,
-            entryId.hashCode() + 1,
+            "${entryId}_action_taken".hashCode(),
             takenIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val snoozePendingIntent = PendingIntent.getBroadcast(
             context,
-            entryId.hashCode() + 2,
+            "${entryId}_action_snooze".hashCode(),
             snoozeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Guard: Distinct requestCode (+3) prevents collision with primary snooze PendingIntent
         val alternateSnoozePendingIntent = PendingIntent.getBroadcast(
             context,
-            entryId.hashCode() + 3,
+            "${entryId}_action_alt_snooze".hashCode(),
             alternateSnoozeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-        val effectiveAllowLockscreen = allowLockscreenDetails && prefs.getBoolean("lockscreen_details_enabled", true)
+        // Guard: Honor profile lockscreen details setting; fallback to global preference only if profile is absent (#BUG-LOCKSCREEN-MULTIUSER)
+        val effectiveAllowLockscreen = if (targetUser != null) {
+            targetUser.lockscreenDetailsEnabled
+        } else {
+            allowLockscreenDetails && prefs.getBoolean("lockscreen_details_enabled", true)
+        }
 
         // Full screen alarm intent
         val alarmIntent = Intent(context, AlarmActivity::class.java).apply {
@@ -654,7 +922,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
 
         val fullScreenPendingIntent = PendingIntent.getActivity(
             context,
-            entryId.hashCode() + 10,
+            "${entryId}_fullscreen".hashCode(),
             alarmIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             optionsBundle
@@ -736,7 +1004,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
         val targetPriority = if (isAlarmMode) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH
         val targetCategory = if (isAlarmMode) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER
 
-        // Create notification: AlarmAudioPlayer handles audio for alarms; channel sound plays for notifications
+        // Guard: Silence update-only notifications unconditionally so Notification-style reminders do not re-chime/vibrate on in-app updates
         val notificationBuilder = NotificationCompat.Builder(localizedContext, targetChannelId)
             .setSmallIcon(R.mipmap.ic_launcher)
             .apply {
@@ -749,7 +1017,20 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             .setPriority(targetPriority)
             .setCategory(targetCategory)
             .setAutoCancel(true)
-            .setSilent(isAlarmMode)
+            .apply {
+                // Guard: Attach deleteIntent only for alarm-mode notifications so swiping notification-mode reminders does not kill an active AlarmActivity
+                if (isAlarmMode) {
+                    setDeleteIntent(dismissPendingIntent)
+                }
+            }
+            .setOnlyAlertOnce(isUpdateOnly)
+            .setSilent(isAlarmMode || isUpdateOnly)
+            .apply {
+                // Guard: Android 7.0/7.1 (API 24-25) lacks NotificationChannel; set DEFAULT_ALL for notification-mode reminders so sound and vibration fire
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && !isAlarmMode && !isUpdateOnly) {
+                    setDefaults(NotificationCompat.DEFAULT_ALL)
+                }
+            }
 
         // Guard: Mask sensitive medication names/dosages on lock screen by default to prevent PHI leakage (#HIPAA, #GDPR)
         if (effectiveAllowLockscreen) {
@@ -819,29 +1100,85 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
         }
     }
 
+    // Guard: Post gentle notification when minimum dosing interval for PRN medicine has passed (#142)
+    fun showPrnEligibleNotification(
+        context: Context,
+        medicineId: String,
+        medicineName: String,
+        intervalHours: Int,
+        userId: String?
+    ) {
+        val targetUser = userId?.let {
+            try {
+                kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                    kotlinx.coroutines.withTimeoutOrNull(500L) {
+                        DosezyDatabase.getInstance(context).userDao().getUserByIdDirect(it)
+                    }
+                }
+            } catch (_: Exception) { null }
+        }
+        val userLang = targetUser?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
+        val localizedContext = com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, userLang)
+        createNotificationChannels(context)
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            userId?.let { putExtra("switch_to_user_id", it) }
+            putExtra("fragment", "home")
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            (medicineId + "_prn_click").hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val appIconBitmap = runCatching {
+            BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
+        }.getOrNull()
+
+        val title = localizedContext.getString(R.string.prn_eligible_notification_title)
+        val body = if (intervalHours > 0) {
+            localizedContext.getString(R.string.prn_eligible_notification_body, intervalHours, medicineName)
+        } else {
+            localizedContext.getString(R.string.prn_eligible_notification_body_generic, medicineName)
+        }
+
+        val notification = NotificationCompat.Builder(localizedContext, PRN_ELIGIBLE_CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .apply {
+                if (appIconBitmap != null) {
+                    setLargeIcon(appIconBitmap)
+                }
+            }
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .apply {
+                // Guard: Android 7.0/7.1 (API 24-25) lacks NotificationChannel; enable default sound and vibration for PRN alerts
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                    setDefaults(NotificationCompat.DEFAULT_ALL)
+                }
+            }
+            .build()
+
+        try {
+            val notificationManager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            notificationManager.notify((medicineId + "_prn_eligible").hashCode(), notification)
+            Log.d(TAG, "Showing PRN eligible notification for: $medicineName")
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not post PRN eligible notification", e)
+        }
+    }
+
 
 
     private suspend fun rescheduleAllAlarms(context: Context) {
-        val userRepository = UserRepository(database)
-        val scheduleRepository = ScheduleRepository(database)
-
-        try {
-            // Get all users
-            val allUsers = userRepository.getAllUsersList()
-
-            // Reschedule alarms for each user
-            allUsers.forEach { user ->
-                Log.d(TAG, "Rescheduling alarms for user: ${user.fullName} (${user.userId})")
-                scheduleRepository.rescheduleAllAlarms(user.userId, context)
-            }
-
-            Log.d(TAG, "Successfully rescheduled alarms for ${allUsers.size} users after boot/timezone change")
-            // Guard: Reconcile in-progress ADHD intake countdown timer state after reboot or timezone change
-            IntakeSafeguardManager.initialize(context)
-            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error rescheduling alarms after boot/timezone change", e)
-        }
+        rescheduleAllAlarmsGlobal(context)
     }
 
     // Helper function to convert Compose icons to NotificationCompat.Action

@@ -74,8 +74,8 @@ class MedicineNotificationManager @Inject constructor(
             }
             val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
             entriesToCancel.forEach { entry ->
-                // Guard: Pass entry directly to cancelAlarm to bypass sequential blocking DB lookups
-                alarmScheduler.cancelAlarm(entry)
+                // Guard: Pass rearmSiblings = false to cancelAlarm to eliminate blocking DB lookups when cancelling all user alarms (#BUG-CANCEL-REARM-BYPASS)
+                alarmScheduler.cancelAlarm(entry, rearmSiblings = false)
                 alarmScheduler.cancelSnooze(entry.entryId)
                 alarmScheduler.cancelNagging(entry.entryId)
                 alarmScheduler.cancelSlotAlarm(entry.userId, entry.scheduledDateTime)
@@ -84,11 +84,13 @@ class MedicineNotificationManager @Inject constructor(
                 // Guard: Dismiss active reminder notifications from shade when cancelling user alarms
                 nManager?.cancel(entry.entryId.hashCode())
             }
-            // Guard: Dismiss any active refill alert notifications for the user's medicines
+            // Guard: Dismiss refill and PRN eligible alarms/notifications for user's medicines when profile alarms are cancelled
             try {
                 val userMeds = database.medicineDao().getMedicinesByUserDirect(userId)
                 userMeds.forEach { med ->
+                    alarmScheduler.cancelPrnEligibleNotification(med.medicineId)
                     nManager?.cancel((med.medicineId + "_refill").hashCode())
+                    nManager?.cancel((med.medicineId + "_prn_eligible").hashCode())
                 }
             } catch (_: Exception) {}
 

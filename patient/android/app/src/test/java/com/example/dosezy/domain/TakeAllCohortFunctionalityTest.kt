@@ -1166,6 +1166,113 @@ class TakeAllCohortFunctionalityTest {
         val shadowAm = org.robolectric.Shadows.shadowOf(alarmManager)
         assertTrue(shadowAm.scheduledAlarms.size >= 2)
     }
+
+    @Test
+    fun snoozeCohortUseCase_excludesAlreadyTakenAndArchivedEntries() = runBlocking {
+        val takenMed = Medicine(
+            medicineId = "med_taken_excl",
+            userId = testUser.userId,
+            medicationName = "TakenMed",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0))
+        )
+        val pendingMed = takenMed.copy(medicineId = "med_pend_incl", medicationName = "PendingMed")
+        database.medicineDao().insertMedicine(takenMed)
+        database.medicineDao().insertMedicine(pendingMed)
+
+        val slot = LocalDateTime.now().minusMinutes(5)
+        val eTaken = ScheduleEntry("e_snz_taken", testUser.userId, takenMed.medicineId, slot, status = MedicationStatus.TAKEN_ON_TIME)
+        val ePend = ScheduleEntry("e_snz_pend", testUser.userId, pendingMed.medicineId, slot, status = MedicationStatus.PENDING)
+        database.scheduleDao().insertScheduleEntries(listOf(eTaken, ePend))
+
+        val snoozeCohortUseCase = SnoozeCohortUseCase(database, context)
+        snoozeCohortUseCase.invoke(listOf(eTaken.entryId, ePend.entryId), user = testUser)
+
+        val prefs = context.getSharedPreferences(com.example.dosezy.notifications.AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+        val groupIds = prefs.getString("snooze_group_ids_${ePend.entryId}", null)
+        assertNotNull("Pending entry must still be snoozed", groupIds)
+        assertTrue(groupIds!!.contains(ePend.entryId))
+        assertFalse("Already taken entry must be excluded from snooze group", groupIds.contains(eTaken.entryId))
+        assertNull("Completed primary entry must not hold snooze group key", prefs.getString("snooze_group_ids_${eTaken.entryId}", null))
+    }
+
+    @Test
+    fun takeCohortUseCase_stopsActiveAlarmAudioPlayerWhenInvokedOutsideAlarmActivity() = runBlocking {
+        val med = Medicine(
+            medicineId = "med_take_stop_audio",
+            userId = testUser.userId,
+            medicationName = "AudioStopMed",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0))
+        )
+        database.medicineDao().insertMedicine(med)
+        val entry = ScheduleEntry("e_stop_audio", testUser.userId, med.medicineId, LocalDateTime.now().minusMinutes(5), status = MedicationStatus.PENDING)
+        database.scheduleDao().insertScheduleEntry(entry)
+
+        val mpField = com.example.dosezy.notifications.AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer")
+        mpField.isAccessible = true
+        val mockPlayer = io.mockk.mockk<android.media.MediaPlayer>(relaxed = true)
+        io.mockk.every { mockPlayer.isPlaying } returns true
+        mpField.set(com.example.dosezy.notifications.AlarmAudioPlayer, mockPlayer)
+
+        try {
+            val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(database)
+            val useCase = TakeCohortUseCase(database, scheduleRepo, context)
+            useCase.invoke(listOf(entry.entryId), user = testUser)
+            io.mockk.verify { mockPlayer.stop() }
+        } finally {
+            com.example.dosezy.notifications.AlarmAudioPlayer.stop()
+        }
+    }
+
+    @Test
+    fun partialCohortSkip_andTake_cancelMissingIdsAfterSlotSyncWithoutDroppingSiblingNotification() = runBlocking {
+        val med1 = Medicine(
+            medicineId = "med_part_1",
+            userId = testUser.userId,
+            medicationName = "PartialMedOne",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(9, 0))
+        )
+        val med2 = med1.copy(medicineId = "med_part_2", medicationName = "PartialMedTwo")
+        database.medicineDao().insertMedicine(med1)
+        database.medicineDao().insertMedicine(med2)
+
+        val slot = LocalDateTime.now().minusMinutes(5)
+        val e1 = ScheduleEntry("part_e1", testUser.userId, med1.medicineId, slot, status = MedicationStatus.PENDING)
+        val e2 = ScheduleEntry("part_e2", testUser.userId, med2.medicineId, slot, status = MedicationStatus.PENDING)
+        database.scheduleDao().insertScheduleEntries(listOf(e1, e2))
+
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val dummyNotif = androidx.core.app.NotificationCompat.Builder(context, "med_channel")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Active Cohort")
+            .build()
+        val staleId = "non_existent_entry_id"
+        nm.notify(e1.entryId.hashCode(), dummyNotif)
+        nm.notify(staleId.hashCode(), dummyNotif)
+
+        val skipUseCase = SkipCohortUseCase(scheduleRepository, context)
+        skipUseCase.invoke(listOf(e1.entryId, staleId), "Skipped one")
+
+        val shadowNm = org.robolectric.Shadows.shadowOf(nm)
+        assertNull("Missing/unresolvable ID notification must be cancelled after slot sync", shadowNm.getNotification(staleId.hashCode()))
+        assertTrue(
+            "Sibling pending notification must remain active when skipping only part of a slot",
+            shadowNm.allNotifications.isNotEmpty()
+        )
+        assertEquals(MedicationStatus.SKIPPED, database.scheduleDao().getScheduleEntryById(e1.entryId)?.status)
+        assertEquals(MedicationStatus.PENDING, database.scheduleDao().getScheduleEntryById(e2.entryId)?.status)
+    }
 }
 
 

@@ -1,0 +1,60 @@
+<en-IN>
+* Added rolling intake intervals, Week/Month calendar view, Strong Borders accessibility, and Sachet & Scoop forms.
+* Added 100% offline 12-language FAQs, collapsible Timeline slots, unified Home/Schedule dose actions, and Motorola battery guides.
+* Upgraded Pharmacy Order into a full screen with custom 1-365 supply days, accurate unit stock, and multi-channel Pharmacist/Chemist sharing.
+</en-IN>
+<en-US>
+* Added rolling intake intervals, Week/Month calendar view, Strong Borders accessibility, and Sachet & Scoop forms.
+* Added 100% offline 12-language FAQs, collapsible Timeline slots, unified Home/Schedule dose actions, and Motorola battery guides.
+* Upgraded Pharmacy Order into a full screen with custom 1-365 supply days, accurate unit stock, and multi-channel Pharmacist/Chemist sharing.
+</en-US>
+<ar>
+* إضافة فترات الجرعات الدورية وتقويم الأسبوع والشهر والحدود البارزة وأشكال الأكياس والمكاييل.
+* إضافة الأسئلة الشائعة دون إنترنت بـ12 لغة وطيّ مجموعات الجدول الزمني وإجراءات الجرعات الموحدة وإرشادات بطارية موتورولا.
+* ترقية طلب الصيدلية إلى شاشة مخصصة مع أيام إمداد 1-365 ووحدات مخزون دقيقة ومشاركة سهلة مع الصيدلي بالبريد أو الدردشة.
+</ar>
+<de-DE>
+* Rollierende Intervalle, Wochen-/Monatskalender, starke Rahmen und Beutel-/Messlöffel-Einheiten hinzugefügt.
+* Offline-FAQs in 12 Sprachen, einklappbare Timeline-Gruppen, einheitliche Dosis-Aktionen und Motorola-Akkuhinweise integriert.
+* Apothekenbestellung als eigene Ansicht mit 1-365 Tagen, genauen Bestandseinheiten und Versand per E-Mail oder Chat verbessert.
+</de-DE>
+<es-419>
+* Nuevos intervalos móviles, vista semanal del calendario, bordes marcados y unidades de sobre y cucharada.
+* Preguntas frecuentes 100% sin conexión en 12 idiomas, grupos plegables en línea de tiempo, acciones unificadas y guías de batería Motorola.
+* Nueva pantalla de Pedido a Farmacia con 1-365 días, unidades reales de stock y envío a su farmacia por correo o chat.
+</es-419>
+<fr-FR>
+* Ajout des intervalles mobiles, de la vue semaine du calendrier, des bordures renforcées et des formats sachet et cuillère.
+* FAQ hors ligne en 12 langues, groupes chronologiques repliables, actions unifiées et guides batterie Motorola.
+* Nouvel écran de commande pharmacie avec durée personnalisée (1-365 j), unités de stock réelles et envoi par e-mail ou chat.
+</fr-FR>
+<hi-IN>
+* रोलिंग खुराक अंतराल, साप्ताहिक कैलेंडर, हाई-कंट्रास्ट बॉर्डर और सैशे व स्कूप इकाइयां जोड़ी गईं।
+* 12 भाषाओं में ऑफलाइन FAQ, फोल्डेबल टाइमलाइन स्लॉट, होम व शेड्यूल पर एकीकृत डोज़ विकल्प और मोटोरोला बैटरी गाइड जोड़े गए।
+* 1-365 कस्टम दिनों, सटीक स्टॉक इकाइयों और ईमेल या चैट शेयरिंग के साथ समर्पित फ़ार्मेसी ऑर्डर स्क्रीन।
+</hi-IN>
+<it-IT>
+* Aggiunti intervalli mobili, vista calendario settimanale, bordi ad alto contrasto e formati bustina e misurino.
+* FAQ offline in 12 lingue, gruppi timeline comprimibili, azioni dose unificate e guide batteria Motorola.
+* Schermata dedicata Ordine Farmacia con 1-365 giorni personalizzati, unità di scorta reali e invio al farmacista via e-mail o chat.
+</it-IT>
+<ja-JP>
+* ローリング服用間隔、週・月カレンダー表示、高コントラスト枠線、分包・計量スプーン形式を追加。
+* 12言語オフラインFAQ、折りたたみタイムライン、統一された服用/スキップ操作、Motorola省電力ガイドを追加。
+* 薬局注文を専用画面化し、1-365日のカスタム日数・正確な在庫単位・メールやチャット共有に対応。
+</ja-JP>
+<pt-BR>
+* Novos intervalos móveis, visualização semanal no calendário, bordas reforçadas e formatos sachê e colher medidora.
+* Perguntas frequentes offline em 12 idiomas, grupos recolhíveis na linha do tempo, ações unificadas e guias de bateria Motorola.
+* Nova tela de Pedido na Farmácia com 1-365 dias personalizados, estoque em unidades reais e envio por e-mail ou chat.
+</pt-BR>
+<ru-RU>
+* Добавлены скользящие интервалы, календарь по неделям, контрастные рамки, саше и мерные ложки.
+* Оффлайн-FAQ на 12 языках, сворачиваемые слоты времени, единые действия для доз и подсказки по батарее Motorola.
+* Выделенный экран заказа в аптеку: выбор 1-365 дней, точный учет единиц и отправка фармацевту по почте или в чате.
+</ru-RU>
+<zh-CN>
+* 新增循环服药间隔、周/月日历视图、高对比度边框及袋剂/量勺剂型单位。
+* 新增12种语言离线常见问题、可折叠时间轴分组、统一的首页与日程操作及摩托罗拉省电指南。
+* 药房补药升级为独立页面，支持1-365天自定义、精准库存单位及邮件或聊天分享给药师。
+</zh-CN>

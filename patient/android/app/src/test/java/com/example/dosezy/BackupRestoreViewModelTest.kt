@@ -209,10 +209,49 @@ class BackupRestoreViewModelTest {
         assertEquals(tempDir, viewModel.uiState.value.inspectionResult?.tempDir)
         assertTrue(tempDir.exists())
 
-        // Trigger onCleared via reflection
+        // Trigger onCleared via reflection and flush IO cleanup dispatcher
         val onClearedMethod = androidx.lifecycle.ViewModel::class.java.getDeclaredMethod("onCleared").apply { isAccessible = true }
         onClearedMethod.invoke(viewModel)
+        advanceUntilIdle()
 
         assertFalse("Extraction tempDir must be deleted when ViewModel is cleared", tempDir.exists())
+    }
+
+    @Test
+    fun testInspectBackupZip_exceptionResetsLoadingAndSurfacesError() = runTest(testDispatcher) {
+        val mockUri = mockk<Uri>()
+        coEvery { backupRestoreManager.inspectBackupZip(mockUri) } throws RuntimeException("Corrupt stream")
+
+        viewModel.inspectBackupZip(mockUri)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse("isLoading must reset after inspectBackupZip throws", state.isLoading)
+        assertFalse(state.isStatusSuccess)
+        assertEquals("Corrupt stream", state.statusMessage)
+    }
+
+    @Test
+    fun testInspectBackupZip_validArchiveZeroProfiles_deletesTempDir() = runTest(testDispatcher) {
+        val emptyProfileTempDir = File(context.cacheDir, "test_inspect_zero_profiles").apply {
+            mkdirs()
+            File(this, "manifest.json").writeText("{}")
+        }
+        assertTrue(emptyProfileTempDir.exists())
+
+        val mockUri = mockk<Uri>()
+        val inspectResult = ZipInspectionResult(
+            success = true,
+            tempDir = emptyProfileTempDir,
+            profiles = emptyList(),
+            message = "No profiles found"
+        )
+        coEvery { backupRestoreManager.inspectBackupZip(mockUri) } returns inspectResult
+
+        viewModel.inspectBackupZip(mockUri)
+        advanceUntilIdle()
+
+        assertFalse("Extracted tempDir must be deleted when valid zip has zero parseable profiles", emptyProfileTempDir.exists())
+        assertNull(viewModel.uiState.value.inspectionResult)
     }
 }

@@ -52,7 +52,8 @@
     <string name="form_error_course_duration">La durée du traitement doit être d\'au moins 1 jour</string>
     <string name="form_error_fix_fields">Veuillez remplir les champs obligatoires surlignés ci-dessus</string>
     <string name="freq_daily">Quotidien</string>
-    <string name="freq_weekly">Hebdomadaire</string>
+    <string name="freq_weekly">Hebdomadaire (jours spécifiques)</string>
+    <string name="freq_weekly_desc">Prendre le médicament uniquement les jours sélectionnés de la semaine.</string>
     <string name="freq_monthly">Mensuel</string>
     <string name="freq_custom">Toutes les X semaines</string>
     <string name="form_select_days_week">Sélectionner les jours de la semaine</string>
@@ -64,8 +65,11 @@
     <string name="day_fri">Ven</string>
     <string name="day_sat">Sam</string>
     <string name="day_sun">Dim</string>
+    <string name="time_per_day_format">%1$d fois par jour</string>
     <string name="times_per_day_format">%1$d fois par jour</string>
+    <string name="time_per_week_format">%1$d fois par semaine</string>
     <string name="times_per_week_format">%1$d fois par semaine</string>
+    <string name="time_per_month_format">%1$d fois par mois</string>
     <string name="times_per_month_format">%1$d fois par mois</string>
 
     <string name="menu_title">Menu</string>
@@ -96,14 +100,18 @@
     <string name="time_format_24">24 heures</string>
 
     <string name="pref_mark_missed_after">Considérer comme manqué après</string>
+    <string name="hour_format">%1$d heure</string>
     <string name="hours_format">%1$d heure(s)</string>
 
         <string name="notif_check_title">Fiabilité des notifications</string>
+    <string name="notif_check_summary">%1$d sur %2$d vérifications réussies</string>
+    <string name="notif_status_group_needs_fixing">À corriger</string>
+    <string name="notif_status_group_all_good">Tout est bon</string>
     <string name="notif_perm_title">Autorisation de notification</string>
     <string name="notif_perm_desc">Requis pour envoyer des rappels de prise et des alarmes.</string>
     <string name="notif_perm_exact_warning">Notifications activées • Alarmes précises nécessaires pour sonner à l\'heure (appuyez pour autoriser)</string>
     <string name="notif_perm_all_granted">Notifications et alarmes précises entièrement activées.</string>
-    <string name="notif_oem_bg_item_desc">Réglez les paramètres d\'arrière-plan pour que les alarmes sonnent à l\'heure.</string>
+    <string name="notif_oem_bg_item_desc">Réglez la batterie sur \"Non restreinte\" pour que les alarmes sonnent à l\'heure. Sous Android 14+, appuyez sur le texte \"Autoriser l\'utilisation en arrière-plan\" (pas seulement l\'interrupteur).</string>
 
     <string name="notif_perm_granted">Autorisation accordée pour envoyer des notifications.</string>
     <string name="notif_battery_title">Batterie du téléphone</string>
@@ -114,7 +122,7 @@
     <string name="notif_sound_silent">Le téléphone est en mode silencieux.</string>
     <string name="notif_sound_unknown">Mode sonore inconnu.</string>
         <string name="notif_bg_title">Optimisation de la batterie</string>
-        <string name="notif_bg_desc">Désactivez l\'optimisation de la batterie pour que les alarmes ne soient pas coupées.</string>
+        <string name="notif_bg_desc">Désactivez les restrictions de batterie pour que vos alarmes sonnent toujours à l\'heure. Sous Android 14+, appuyez sur le texte \"Autoriser l\'utilisation en arrière-plan\" (pas seulement l\'interrupteur) et choisissez \"Non restreinte\".</string>
         <string name="notif_bg_granted">L\'application est exemptée des restrictions de batterie en arrière-plan.</string>
     <string name="ok">OK</string>
     <string name="close">Fermer</string>
@@ -148,12 +156,22 @@
     <string name="unit_mcg">mcg</string>
     <string name="unit_ml">mL</string>
     <string name="unit_drop">goutte</string>
+    <string name="unit_drops">gouttes</string>
     <string name="unit_tablet">comprimé</string>
+    <string name="unit_tablets">comprimés</string>
     <string name="unit_capsule">gélule</string>
+    <string name="unit_capsules">gélules</string>
     <string name="unit_meq">mEq</string>
     <string name="unit_puff">bouffée</string>
+    <string name="unit_puffs">bouffées</string>
     <string name="unit_ampule">ampoule</string>
+    <string name="unit_ampules">ampoules</string>
     <string name="unit_spray">pulvérisation</string>
+    <string name="unit_sprays">vaporisations</string>
+    <string name="unit_sachet">sachet</string>
+    <string name="unit_sachets">sachets</string>
+    <string name="unit_scoop">dosette</string>
+    <string name="unit_scoops">dosettes</string>
 
     <string name="help_title">Aide &amp; Support</string>
     <string name="help_resources">Ressources</string>
@@ -166,6 +184,49 @@
     <string name="help_email_support_desc">Obtenir de l\'aide par email.</string>
     <string name="help_phone_support_title">Support téléphonique</string>
     <string name="help_phone_support_desc">Appelez-nous pour une aide immédiate.</string>
+
+    <!-- Offline FAQs -->
+    <string name="faq_search_hint">Rechercher dans la FAQ...</string>
+    <string name="faq_cat_all">Toutes</string>
+    <string name="faq_cat_alarms">Alarmes</string>
+    <string name="faq_cat_privacy">Confidentialité</string>
+    <string name="faq_cat_inventory">Stock</string>
+    <string name="faq_cat_schedule">Horaires</string>
+    <string name="faq_cat_adhd">TDAH &amp; Sécurité</string>
+    <string name="faq_empty_search">Aucune question trouvée pour \"%1$s\"</string>
+    <string name="faq_online_docs_title">Besoin de plus de détails ?</string>
+    <string name="faq_online_docs_desc">Consultez la documentation complète et les guides utilisateur sur GitHub.</string>
+    <string name="faq_online_docs_button">Ouvrir la FAQ en ligne</string>
+
+    <string name="faq_q_battery">Pourquoi mon alarme n\'a-t-elle pas sonné ou a sonné en retard ?</string>
+    <string name="faq_a_battery">L\'optimisation de la batterie peut retarder ou bloquer les alarmes. Réglez la batterie de Dosezy sur \"Non restreinte\" (sous Android 14+, appuyez sur le texte \"Autoriser l\'utilisation en arrière-plan\", pas seulement l\'interrupteur) et accordez les autorisations dans Menu > Préférences > Autorisations.</string>
+
+    <string name="faq_q_privacy">Mes données de santé sont-elles transmises au cloud ?</string>
+    <string name="faq_a_privacy">Non ! Dosezy fonctionne à 100% hors ligne. Vos médicaments et historiques restent exclusivement sur votre appareil sans traceur. La synchronisation ou le partage n\'intervient que si vous choisissez explicitement de partager et sélectionnez ce que vous souhaitez partager.</string>
+
+    <string name="faq_q_grouped">Que se passe-t-il si plusieurs médicaments sont prévus à la même heure ?</string>
+    <string name="faq_a_grouped">Dosezy les regroupe sur un seul écran d\'alarme. Vous pouvez appuyer sur \"Tout prendre\" ou valider chaque médicament individuellement.</string>
+
+    <string name="faq_q_silence">Puis-je couper une alarme avec les boutons de volume ?</string>
+    <string name="faq_a_silence">Oui ! Appuyer sur le bouton Volume haut ou Volume bas coupe immédiatement le son et les vibrations sans annuler le rappel.</string>
+
+    <string name="faq_q_adhd">Qu\'est-ce que la protection par compte à rebours ?</string>
+    <string name="faq_a_adhd">Lorsque vous appuyez sur \"Prendre\", un compte à rebours se lance. Si vous êtes distrait avant de prendre votre dose, un rappel automatique retentit.</string>
+
+    <string name="faq_q_stock">Comment fonctionne le suivi des stocks et les alertes de réapprovisionnement ?</string>
+    <string name="faq_a_stock">Le stock diminue automatiquement à chaque prise enregistrée. Lorsqu\'il atteint votre seuil d\'alerte, Dosezy affiche un rappel de renouvellement.</string>
+
+    <string name="faq_q_backup">Comment sauvegarder ou transférer mes données vers un nouveau téléphone ?</string>
+    <string name="faq_a_backup">Allez dans Menu > Sauvegarde et Restauration > Manuel. Appuyez sur \"Exporter la sauvegarde\" pour générer un fichier .zip portable, puis sur votre nouvel appareil appuyez sur \"Restaurer la sauvegarde\".</string>
+
+    <string name="faq_q_retro">Puis-je enregistrer une prise oubliée d\'hier ?</string>
+    <string name="faq_a_retro">Oui ! Dans l\'écran Horaires, sélectionnez la date d\'hier. Dosezy vous permet d\'enregistrer les doses oubliées dans une fenêtre de 48 heures.</string>
+
+    <string name="faq_q_timezone">Que se passe-t-il lorsque je change de fuseau horaire ?</string>
+    <string name="faq_a_timezone">Dosezy adapte automatiquement vos rappels à votre rythme local. Vos alarmes s\'ajustent à votre nouveau fuseau horaire sans réglage manuel.</string>
+
+    <string name="faq_q_profiles">Puis-je gérer les médicaments de mes proches ?</string>
+    <string name="faq_a_profiles">Oui ! Touchez votre icône de profil ou allez dans Menu > Gérer les profils pour ajouter des profils pour enfants, parents ou animaux avec leurs propres horaires.</string>
 
     <!-- Emergency Services -->
     <string name="emergency_title">Contacts d\'urgence</string>
@@ -241,6 +302,17 @@
     <string name="home_all_good_desc">Aucun médicament à prendre aujourd\'hui.</string>
     <string name="no_profiles_found">Aucun profil trouvé</string>
     <string name="status_taken">Pris</string>
+    <string name="status_late">En retard</string>
+    <string name="status_partial">Partiel</string>
+    <string name="status_upcoming">À venir</string>
+    <string name="status_missed">Manquée</string>
+    <string name="status_skipped">Ignorée</string>
+    <string name="calendar_view_month">Mois</string>
+    <string name="calendar_view_week">Semaine</string>
+    <string name="calendar_prev_week">Semaine précédente</string>
+    <string name="calendar_next_week">Semaine suivante</string>
+    <string name="calendar_prev_month">Mois précédent</string>
+    <string name="calendar_next_month">Mois suivant</string>
 
     <string name="image_picker_select_source">Sélectionner la source de l\'image</string>
     <string name="image_picker_choose_method">Choisissez comment vous souhaitez ajouter votre photo</string>
@@ -323,7 +395,7 @@
     <string name="backup_header_sub">Sécurisez vos médicaments, vos horaires et votre historique de prise.</string>
     <string name="backup_storage_note">Les fichiers de sauvegarde sont au format .zip compressé et sont facilement transférables.</string>
     <string name="backup_offline_badge" formatted="false">100% Hors-ligne et Privé</string>
-    <string name="backup_cloud_title">Serveur Cloud Dosezy</string>
+    <string name="backup_cloud_title">Dosezy Cloud</string>
     <string name="backup_cloud_sub">Plateforme gérée pour aidants et synchronisation</string>
     <string name="backup_cloud_desc">Plateforme cloud optionnelle pour le partage familial en temps réel, le suivi à distance par les aidants et la synchronisation multi-appareils dans le respect de la vie privée.</string>
     <string name="backup_export_title">Exporter une sauvegarde complète (.zip)</string>
@@ -333,9 +405,9 @@
     <string name="backup_import_desc">Restaurez vos données à partir d\'un fichier de sauvegarde (.zip) Dosezy précédemment exporté.</string>
     <string name="backup_import_btn">Sélectionner un fichier</string>
     <string name="backup_privacy_title">Confidentialité et Structure</string>
-    <string name="backup_privacy_point1">• 🔒 Stockage local : Votre base de données reste exclusivement sur votre appareil.</string>
-    <string name="backup_privacy_point2">• 📦 Contenu du pack : Base de données SQLite, photos de médicaments et préférences.</string>
-    <string name="backup_privacy_point3">• 🛡️ Restauration sécurisée : Vérification de l\'intégrité avant tout remplacement.</string>
+    <string name="backup_privacy_point1">Stockage local : Votre base de données reste exclusivement sur votre appareil.</string>
+    <string name="backup_privacy_point2">Contenu du pack : Base de données SQLite, photos de médicaments et préférences.</string>
+    <string name="backup_privacy_point3">Restauration sécurisée : Vérification de l\'intégrité avant tout remplacement.</string>
     <string name="backup_restore_confirm_title">Restaurer les données ?</string>
     <string name="backup_restore_confirm_msg">Cette action remplacera la base de données actuelle par celle de la sauvegarde. Cette opération est irréversible.
 
@@ -374,7 +446,7 @@ Voulez-vous continuer ?</string>
     <string name="backup_section_manual">MANUEL</string>
     <string name="backup_tab_automatic">Automatique</string>
     <string name="backup_tab_manual">Manuel</string>
-    <string name="backup_self_hosted_title">Serveur backend auto-hébergé</string>
+    <string name="backup_self_hosted_title">Aidant auto-hébergé</string>
     <string name="backup_self_hosted_sub" formatted="false">100% Open Source &amp; Privé</string>
     <string name="backup_self_hosted_desc">Connectez-vous directement à votre propre instance Dosezy pour une souveraineté totale des données, un tableau de bord familial et le contrôle de l\'infrastructure.</string>
     <string name="backup_status_inspecting">Vérification de l\'archive de sauvegarde...</string>
@@ -418,6 +490,7 @@ Voulez-vous continuer ?</string>
     <string name="import_from_server_or_backup">Importer depuis serveur/sauvegarde</string>
     <string name="tab_cloud_server">Cloud / Serveur</string>
     <string name="tab_local_file">Fichier local</string>
+    <string name="local_backup_card_title">Restaurer depuis un fichier local</string>
     <string name="cloud_sync_locked_desc">La synchronisation cloud pour aidants et les connexions serveurs auto-hébergés sont en cours de développement.</string>
     <string name="local_backup_select_desc">Sélectionnez une archive .zip Dosezy précédemment exportée depuis votre appareil ou Google Drive.</string>
     <string name="local_backup_select_btn">Sélectionner le fichier de sauvegarde .zip</string>
@@ -467,6 +540,7 @@ Voulez-vous continuer ?</string>
     <string name="pill_shape_drops">Gouttes</string>
     <string name="pill_shape_patch">Patch</string>
     <string name="pill_shape_spray">Spray</string>
+    <string name="pill_shape_sachet">Sachet</string>
 
     <string name="med_notes_label">Notes du médecin et avertissements</string>
     <string name="med_notes_placeholder">ex. Prendre au cours du repas, Éviter le pamplemousse, Ordonnance #12345</string>
@@ -492,6 +566,38 @@ Voulez-vous continuer ?</string>
     <string name="custom_recurrence_interval_label">Répéter toutes les (semaines)</string>
     <string name="custom_recurrence_summary">Répété toutes les %1$d semaines le %2$s</string>
     <string name="validation_select_custom_days">Veuillez sélectionner au moins un jour pour la récurrence personnalisée</string>
+    <!-- Rolling Interval Scheduling (#119) -->
+    <string name="freq_rolling_interval_title">Intervalle glissant</string>
+    <string name="freq_rolling_interval_desc">Le minuteur de la prochaine prise commence après l\'enregistrement pour respecter l\'intervalle de sécurité</string>
+    <string name="freq_rolling_badge">Glissant</string>
+
+    <!-- Cyclical & Looping Schedules (#141) -->
+    <string name="freq_cyclical">Cyclique (jours actifs et pause)</string>
+    <string name="freq_cyclical_desc">Prendre le médicament pendant les jours actifs, puis faire une pause (ex. pilule contraceptive).</string>
+    <string name="freq_cycle_format">%1$d j prise, %2$d j pause</string>
+    <string name="freq_cycle_active_days">Jours actifs</string>
+    <string name="freq_cycle_rest_days">Jours de pause</string>
+    <string name="freq_cycle_preset_21_7">21 / 7 (Standard)</string>
+    <string name="freq_cycle_preset_24_4">24 / 4 (Prolongé)</string>
+    <string name="freq_cycle_preset_custom">Personnalisé</string>
+    <string name="cycle_presets_label">Préréglages de cycle</string>
+
+    <!-- PRN Next Dose Eligible Alerts (#142) -->
+    <string name="freq_as_needed_interval_title">Intervalle minimal entre les prises</string>
+    <string name="freq_as_needed_interval_desc">Notifier lorsqu\'il est sécuritaire et autorisé de prendre la prochaine dose.</string>
+    <string name="freq_as_needed_interval_format">Au besoin (min %1$d h)</string>
+    <string name="freq_as_needed_notify_eligible">Notifier quand la prochaine dose est autorisée</string>
+    <string name="freq_as_needed_interval_none">Aucun</string>
+    <string name="freq_as_needed_interval_hours_label">Intervalle minimal (heures)</string>
+    <string name="freq_as_needed_interval_4h">4 h</string>
+    <string name="freq_as_needed_interval_6h">6 h</string>
+    <string name="freq_as_needed_interval_8h">8 h</string>
+    <string name="prn_eligible_channel_name">Prochaine dose disponible (au besoin)</string>
+    <string name="prn_eligible_channel_desc">Notifications lorsque l\'intervalle minimal pour les médicaments au besoin est écoulé.</string>
+    <string name="prn_eligible_notification_title">Prochaine dose disponible</string>
+    <string name="prn_eligible_notification_body">L\'intervalle minimal de %1$d heures pour %2$s est écoulé. Vous pouvez prendre votre prochaine dose si nécessaire.</string>
+    <string name="prn_eligible_notification_body_generic">L\'intervalle minimal pour %1$s est écoulé. Vous pouvez prendre votre prochaine dose si nécessaire.</string>
+
     <string name="btn_log_prn_dose">Enregistrer la prise</string>
     <string name="prn_doses_taken_today">Prises enregistrées aujourd\'hui : %1$d</string>
     <string name="prn_section_title">Médicaments au besoin (PRN)</string>
@@ -650,7 +756,7 @@ Voulez-vous continuer ?</string>
     <string name="medication_deleted_success">Médicament supprimé avec succès</string>
     <string name="status_pending">En attente</string>
     <string name="pharmacy_order_title">Commande pharmacie</string>
-    <string name="pharmacy_order_desc">Générer une liste de médicaments pour WhatsApp ou votre pharmacien</string>
+    <string name="pharmacy_order_desc">Générer une liste de commande de médicaments à envoyer à votre pharmacien ou pharmacie par e-mail ou chat (WhatsApp, etc.)</string>
     <string name="pharmacy_order_scope_low_stock">Stock faible uniquement</string>
     <string name="pharmacy_order_scope_all">Tous les médicaments actifs</string>
     <string name="pharmacy_order_days_format">%1$d jours</string>
@@ -666,8 +772,8 @@ Voulez-vous continuer ?</string>
     <string name="pharmacy_order_footer_confirm">Merci de confirmer la disponibilité et la livraison. Merci !</string>
     <string name="pharmacy_order_footer_brand">Généré via Dosezy (Votre compagnon de traitement)</string>
     <string name="menu_pharmacy_order">Commande pharmacie</string>
-    <string name="menu_pharmacy_order_desc">Créer et partager des commandes de médicaments par WhatsApp</string>
-    <string name="pharmacy_order_markdown_preview">Aperçu Markdown</string>
+    <string name="menu_pharmacy_order_desc">Créer et envoyer des commandes de médicaments à votre pharmacien par e-mail ou chat</string>
+    <string name="pharmacy_order_markdown_preview">Aperçu du message</string>
 
     <string name="about_community_open_source">Communauté &amp; Open Source</string>
     <string name="about_version_build">Version %1$s (Build %2$s)</string>
@@ -684,9 +790,14 @@ Voulez-vous continuer ?</string>
     <string name="country_brazil">Brésil</string>
     <string name="country_bangladesh">Bangladesh</string>
     <string name="country_australia">Australie</string>
+    <string name="country_new_zealand">Nouvelle-Zélande</string>
     <string name="pharmacy_order_refill_filter">Filtre de réapprovisionnement</string>
     <string name="pharmacy_order_days_supply">Jours d\'approvisionnement</string>
     <string name="pharmacy_order_days_format_short">%1$d j</string>
+    <string name="pharmacy_order_days_custom">Perso.</string>
+    <string name="pharmacy_order_custom_days_label">Approvisionnement personnalisé (jours)</string>
+    <string name="pharmacy_order_custom_days_placeholder">ex. 28</string>
+    <string name="unit_days_suffix">jours</string>
     <string name="pharmacy_order_medicines_include">Médicaments à inclure (%1$d/%2$d)</string>
     <string name="pharmacy_order_stock_left">%1$s restant(s)</string>
     <string name="pharmacy_order_no_stock_tracked">Aucun stock suivi</string>
@@ -696,6 +807,7 @@ Voulez-vous continuer ?</string>
     <string name="notif_overlay_prompt_title">Autoriser les pop-ups d\'alarme</string>
     <string name="notif_overlay_prompt_desc">Pour garantir que les rappels s\'affichent par-dessus des applications comme WhatsApp, activez \'Afficher par-dessus d\'autres applications\'.</string>
     <string name="dialog_enable">Activer</string>
+    <string name="dialog_allow">Autoriser</string>
     <string name="dialog_later">Plus tard</string>
 
     <string name="pharmacy_order_include_stock">Inclure le stock actuel dans le message</string>
@@ -722,11 +834,13 @@ Voulez-vous continuer ?</string>
     <string name="pref_hide_add_nav_button_desc">Masquer le bouton \'+\' de la barre de navigation inférieure.</string>
 
     <!-- About Screen Expansion -->
-    <string name="about_developer_title">À propos du développeur</string>
+    <string name="about_developer_title">À propos des développeurs</string>
     <string name="about_developer_name">Saad</string>
     <string name="about_developer_role">Créateur et mainteneur principal</string>
-    <string name="about_developer_bio" formatted="false">Conçu avec soin pour un suivi des médicaments accessible, privé et autonome. Zéro publicité, zéro traceur, 100 % hors ligne.</string>
     <string name="about_developer_github">Profil GitHub</string>
+    <string name="about_partner_name">Attenomy</string>
+    <string name="about_partner_role">Partenaire de publication</string>
+    <string name="about_partner_website">Site officiel</string>
     <string name="about_features_title">Pourquoi Dosezy ?</string>
     <string name="about_feat_offline_title" formatted="false">100 % hors ligne et privé</string>
     <string name="about_feat_offline_desc">Toutes les données restent sur votre appareil sans dépendance au cloud ni traceurs.</string>
@@ -783,8 +897,8 @@ Voulez-vous continuer ?</string>
     <string name="pref_slide_actions_desc">Glisser au lieu d\'appuyer pour prendre ou répéter.</string>
     <string name="pref_timeline_mode_title">Vue Chronologique</string>
     <string name="pref_timeline_mode_desc">Affiche le planning du jour dans une chronologie verticale claire.</string>
-    <string name="pref_calendar_thicker_highlight_title">Cadre Complet des Jours</string>
-    <string name="pref_calendar_thicker_highlight_desc">Entoure chaque jour planifié dans le calendrier d\'un cadre coloré complet.</string>
+    <string name="pref_calendar_thicker_highlight_title">Bordures contrastées</string>
+    <string name="pref_calendar_thicker_highlight_desc">Affiche des bordures nettes et uniformes autour des cartes, champs, boutons et jours du calendrier pour une meilleure lisibilité.</string>
     <string name="alarm_slide_to_take">Glisser pour prendre</string>
     <string name="alarm_slide_to_take_all">Glisser pour tout prendre (%1$d)</string>
     <string name="alarm_slide_to_snooze">Glisser pour reporter (%1$d min)</string>
@@ -829,7 +943,7 @@ Voulez-vous continuer ?</string>
     <!-- Legal, Privacy & Compliance Safeguards -->
     <string name="notif_generic_lockscreen_reminder">Rappel de médicament programmé</string>
     <string name="pref_lockscreen_details_title">Afficher les détails sur l\'écran de verrouillage</string>
-    <string name="pref_lockscreen_details_desc">Masquer noms et dosages jusqu\'au déverrouillage de l\'appareil.</string>
+    <string name="pref_lockscreen_details_desc">Afficher les noms et dosages sur l\'écran de verrouillage. Lorsqu\'elle est désactivée, les détails restent masqués jusqu\'au déverrouillage de l\'appareil.</string>
     <string name="disclaimer_dialog_title">Avis de non-responsabilité médicale et légale</string>
     <string name="disclaimer_dialog_summary">Dosezy est un outil numérique de rappel automatisé et N\'EST PAS un dispositif médical réglementé. Il ne fournit aucun diagnostic, calcul de posologie ou conseil clinique. Consultez toujours votre médecin ou pharmacien pour les instructions d\'ordonnance.</string>
     <string name="disclaimer_checkbox_consent">Je comprends et j\'accepte l\'avis médical et les conditions d\'utilisation.</string>
@@ -837,12 +951,26 @@ Voulez-vous continuer ?</string>
     <string name="disclaimer_link_medical">Avis médical</string>
     <string name="disclaimer_link_privacy">Politique de confidentialité</string>
     <string name="disclaimer_link_terms">Conditions d\'utilisation</string>
+    <string name="about_legal_policies_title">Mentions légales &amp; politiques</string>
+    <string name="about_legal_medical_desc">Avertissement sur le logiciel non clinique</string>
+    <string name="about_legal_privacy_desc">Protection des données et politique de confidentialité</string>
+    <string name="about_legal_terms_desc">Conditions d\'utilisation et licence logicielle</string>
     <string name="emergency_dispatch_warning_title">Avis d\'urgence</string>
     <string name="emergency_dispatch_warning_desc">Dosezy n\'est pas un service d\'urgence ni un substitut du 112/911. En cas d\'urgence vitale, composez directement les services de secours locaux. Vérifiez que le numéro affiché correspond à votre juridiction.</string>
     <string name="pdf_report_disclaimer_footer">Dosezy Suivi des Médicaments • Journal informatif autodéclaré (Non clinique)</string>
     <string name="pharmacy_refill_estimation_disclaimer">Remarque : Les quantités de renouvellement sont des estimations basées sur la fréquence enregistrée. Vérifiez auprès de votre pharmacien ou médecin.</string>
     <string name="alarm_unlock_to_view_details">Déverrouiller pour voir les détails</string>
+    <string name="alarm_lockscreen_privacy_title">Détails des médicaments masqués</string>
     <string name="alarm_lockscreen_details_hidden">Les noms et dosages des médicaments sont masqués lorsque l\'appareil est verrouillé.</string>
+
+    <!-- Multi-Step Medicine Form (#145) -->
+    <string name="form_step_what">Quoi</string>
+    <string name="form_step_when">Quand</string>
+    <string name="form_step_extras">Options</string>
+    <string name="form_step_counter">Étape %1$d sur %2$d</string>
+    <string name="btn_next">Suivant</string>
+    <string name="form_pill_appearance">Style de pilule</string>
+    <string name="form_dosage_card_title">Dosage et concentration</string>
 
     <!-- Schedule Effective Date Selector (#105) -->
     <string name="schedule_effective_dialog_title">Appliquer les modifications d\'horaire</string>
@@ -868,7 +996,7 @@ Voulez-vous continuer ?</string>
     <string name="schedule_tap_to_manage">Appuyer pour gérer</string>
 
     <!-- Reminder Style: Alarm vs Notification (#111) -->
-    <string name="pref_reminder_type_title">Style de rappel</string>
+    <string name="pref_reminder_type_title">Style de rappel par défaut</string>
     <string name="pref_reminder_type_desc">Choisissez si les rappels sonnent comme une alarme ou une notification standard</string>
     <string name="reminder_type_alarm">Alarme</string>
     <string name="reminder_type_alarm_desc">Alerte plein écran avec son continu. Contourne Ne pas déranger.</string>
@@ -892,4 +1020,52 @@ Voulez-vous continuer ?</string>
     <string name="sort_custom_reorder_desc">Utilisez les flèches pour modifier l\'ordre de vos médicaments.</string>
     <string name="sort_move_up">Monter</string>
     <string name="sort_move_down">Descendre</string>
+
+    <!-- Collapsible Time Slots on Home Screen (#138) -->
+    <string name="pref_slot_rollup_title">Créneaux horaires réductibles</string>
+    <string name="pref_slot_rollup_desc">Permet de réduire et développer les groupes de médicaments sur l\'écran d\'accueil. Désactivé par défaut pour éviter les oublis.</string>
+    <string name="home_expand_all">Tout développer</string>
+    <string name="home_collapse_all">Tout réduire</string>
+    <string name="home_slot_expand">Développer le créneau</string>
+    <string name="home_slot_collapse">Réduire le créneau</string>
+
+    <!-- Preferences Search and Section Hub (#154) -->
+    <string name="pref_search_hint">Rechercher dans les préférences...</string>
+    <string name="pref_empty_search">Aucune préférence trouvée pour \"%1$s\"</string>
+    <string name="pref_section_general_desc">Langue et format d\'heure</string>
+    <string name="pref_section_appearance_desc">Thème, chronologie et navigation</string>
+    <string name="pref_section_notifications_desc">Alarmes, sons, répétition et rappels</string>
+    <string name="pref_section_dose_tracking_desc">Retards, notes et garde-fous</string>
+    <string name="pref_settings_count">%1$d paramètres</string>
+    <string name="pref_setting_count_single">1 paramètre</string>
+    <string name="form_error_interval_hours">Entrez un intervalle valide entre 1 et 24 heures</string>
+    <string name="form_error_interval_days">L\'intervalle doit être d\'au moins 1 jour</string>
+    <string name="form_error_interval_weeks">L\'intervalle doit être d\'au moins 1 semaine</string>
+    <string name="form_error_cycle_days">Entrez des jours actifs (&gt; 0) et jours de repos (&gt;= 0) valides</string>
+    <string name="edit_med_not_found">Médicament introuvable ou supprimé</string>
+
+    <!-- Localized UI Labels & Fallbacks (Deep-Dive Audit Fixes) -->
+    <string name="dose_note_tag_with_food">🍽️ Avec repas</string>
+    <string name="dose_note_tag_empty_stomach">⚡ À jeun</string>
+    <string name="dose_note_tag_mild_nausea">🤢 Nausée légère</string>
+    <string name="dose_note_tag_headache">🤕 Maux de tête</string>
+    <string name="dose_note_tag_normal">✨ Normal</string>
+    <string name="prn_min_interval_badge">⏱️ Intervalle min. %1$d h</string>
+    <string name="unknown_medicine">Médicament inconnu</string>
+    <string name="unknown_dosage">Dosage inconnu</string>
+    <string name="image_picker_error_load_gallery">Impossible de charger l\'image depuis la galerie</string>
+    <string name="image_picker_error_save_captured">Impossible d\'enregistrer la photo prise</string>
+    <string name="image_picker_error_camera_failed">Échec de la capture photo</string>
+    <string name="image_picker_error_temp_file">Impossible de créer un fichier temporaire pour la caméra</string>
+    <string name="image_picker_error_open_camera">Impossible d\'ouvrir la caméra</string>
+    <string name="image_picker_error_access_camera">Impossible d\'accéder à la caméra</string>
+    <string name="image_picker_error_open_gallery">Impossible d\'ouvrir la galerie</string>
+    <string name="cd_profile_picture">Photo de profil</string>
+    <string name="cd_add_profile_picture">Ajouter une photo de profil</string>
+    <string name="cd_change_profile_picture">Changer la photo de profil</string>
+    <string name="cd_medicine_image">Image du médicament</string>
+    <string name="cd_success">Succès</string>
+    <string name="cd_error">Erreur</string>
+    <string name="backup_no_connected_instances">Aucune instance connectée pour l\'instant</string>
+    <string name="backup_connect_instance_btn">Connecter une instance</string>
 </resources>

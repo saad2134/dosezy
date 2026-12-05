@@ -63,9 +63,9 @@ class DataExporter(
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun exportAllUsersToCsv(): File = exportUserData(null, ExportFormat.CSV)
 
-    // Guard: Strip directory separators and illegal filesystem characters to prevent FileNotFoundException or invalid paths
+    // Guard: Strip directory separators and illegal filesystem characters while preserving international Unicode letters (\p{L}) and numbers (\p{N}) to prevent renaming non-Latin patient profiles to "user"
     private fun sanitizeFileName(name: String): String {
-        val clean = name.trim().replace(Regex("[^a-zA-Z0-9._-]"), "_").trim('_', '.')
+        val clean = name.trim().replace(Regex("[^\\p{L}\\p{N}._-]"), "_").trim('_', '.')
         return clean.ifBlank { "user" }
     }
 
@@ -261,6 +261,8 @@ class DataExporter(
         userObj.put("customSnoozePopupEnabled", user.customSnoozePopupEnabled)
         // Guard: Explicitly serialize reminderType to retain user alert delivery preference on backup restore (#111)
         userObj.put("reminderType", user.reminderType.name)
+        // Guard: Explicitly serialize slotRollupEnabled to retain collapsible time slots preference on backup restore (#138)
+        userObj.put("slotRollupEnabled", user.slotRollupEnabled)
         root.put("user", userObj)
 
         val medArray = JSONArray()
@@ -289,6 +291,12 @@ class DataExporter(
             mObj.put("intervalHours", med.frequency.intervalHours)
             mObj.put("intervalDays", med.frequency.intervalDays)
             mObj.put("intervalWeeks", med.frequency.intervalWeeks)
+            // Guard: Explicitly export rolling interval setting at root level for flat JSON compatibility and BackupRestoreManager fallback (#119, #BUG-EXPORT-ROLLING)
+            mObj.put("isRollingInterval", med.frequency.isRollingInterval)
+            mObj.put("cycleActiveDays", med.frequency.cycleActiveDays)
+            mObj.put("cycleRestDays", med.frequency.cycleRestDays)
+            mObj.put("asNeededIntervalHours", med.frequency.asNeededIntervalHours)
+            mObj.put("asNeededNotifyEligible", med.frequency.asNeededNotifyEligible)
 
             // Guard: Serialize nested frequency object alongside top-level keys for dual compatibility with Gson and BackupRestoreManager
             val freqObj = JSONObject()
@@ -308,6 +316,12 @@ class DataExporter(
             freqObj.put("intervalHours", med.frequency.intervalHours)
             freqObj.put("intervalDays", med.frequency.intervalDays)
             freqObj.put("intervalWeeks", med.frequency.intervalWeeks)
+            // Guard: Explicitly export rolling interval setting so restored backup preserves dynamic intake spacing (#119)
+            freqObj.put("isRollingInterval", med.frequency.isRollingInterval)
+            freqObj.put("cycleActiveDays", med.frequency.cycleActiveDays)
+            freqObj.put("cycleRestDays", med.frequency.cycleRestDays)
+            freqObj.put("asNeededIntervalHours", med.frequency.asNeededIntervalHours)
+            freqObj.put("asNeededNotifyEligible", med.frequency.asNeededNotifyEligible)
             mObj.put("frequency", freqObj)
             mObj.put("scheduledTimes", JSONArray(med.scheduledTimes.map { it.toString() }))
             mObj.put("imageUri", med.imageUri ?: "")
@@ -380,8 +394,8 @@ class DataExporter(
 
             // User Information Section
             csvBuilder.append("USER INFORMATION\n")
-            // Guard: Include Reminder Type in user and medicine CSV sections to preserve complete reminder configuration in tabular exports (#111)
-            csvBuilder.append("User ID,Full Name,Age,Gender,Contact Number,Allergies,Medical Conditions,Profile Picture Path,Is Current User,Reminder Type\n")
+            // Guard: Include Reminder Type and Slot Rollup in user CSV section to preserve complete configuration in tabular exports (#111, #138)
+            csvBuilder.append("User ID,Full Name,Age,Gender,Contact Number,Allergies,Medical Conditions,Profile Picture Path,Is Current User,Reminder Type,Slot Rollup Enabled\n")
             csvBuilder.append(
                 "${escapeCsv(user.userId)}," +
                 "${escapeCsv(user.fullName)}," +
@@ -392,13 +406,14 @@ class DataExporter(
                 "${escapeCsv(user.medicalConditions ?: "")}," +
                 "${escapeCsv(user.profilePicPath ?: "")}," +
                 "${user.isCurrentUser}," +
-                "${user.reminderType.name}\n\n"
+                "${user.reminderType.name}," +
+                "${user.slotRollupEnabled}\n\n"
             )
 
             // Medicines Section
             csvBuilder.append("MEDICINES\n")
-            // Guard: Include Refill Threshold, Auto Deduct Stock, Is Archived, Custom Dosages, and Days of Week/Month to preserve complete inventory and frequency metadata in CSV exports
-            csvBuilder.append("Medicine ID,User ID,Medication Name,Dosage,Dosage Unit,Times Per Day,Frequency Pattern,Interval Hours,Interval Days,Interval Weeks,Days Per Week,Days Per Month,Selected Days Of Week,Selected Days Of Month,Scheduled Times,Pill Shape,Pill Color,Doctor Notes,Start Date,End Date,Duration Days,Stock,Refill Threshold,Auto Deduct Stock,Is Archived,Custom Dosages,Image URI,Reminder Type\n")
+            // Guard: Include Refill Threshold, Auto Deduct Stock, Is Archived, Custom Dosages, Days of Week/Month, Rolling Interval, and Cyclical/PRN fields in CSV exports
+            csvBuilder.append("Medicine ID,User ID,Medication Name,Dosage,Dosage Unit,Times Per Day,Frequency Pattern,Interval Hours,Interval Days,Interval Weeks,Rolling Interval,Days Per Week,Days Per Month,Selected Days Of Week,Selected Days Of Month,Scheduled Times,Pill Shape,Pill Color,Doctor Notes,Start Date,End Date,Duration Days,Stock,Refill Threshold,Auto Deduct Stock,Is Archived,Custom Dosages,Image URI,Reminder Type,Cycle Active Days,Cycle Rest Days,As-Needed Min Interval Hours,As-Needed Notify Eligible\n")
             medicines.forEach { medicine ->
                 val scheduledTimesStr = medicine.scheduledTimes.joinToString(";") { it.toString() }
                 val customDosagesStr = medicine.customDosages?.entries?.joinToString(";") { "${it.key}:${it.value}" } ?: ""
@@ -415,6 +430,7 @@ class DataExporter(
                     "${medicine.frequency.intervalHours ?: ""}," +
                     "${medicine.frequency.intervalDays ?: ""}," +
                     "${medicine.frequency.intervalWeeks ?: ""}," +
+                    "${medicine.frequency.isRollingInterval}," +
                     "${medicine.frequency.daysPerWeek ?: ""}," +
                     "${medicine.frequency.daysPerMonth ?: ""}," +
                     "${escapeCsv(selectedDaysOfWeekStr)}," +
@@ -432,7 +448,11 @@ class DataExporter(
                     "${medicine.isArchived}," +
                     "${escapeCsv(customDosagesStr)}," +
                     "${escapeCsv(medicine.imageUri ?: "")}," +
-                    "${medicine.reminderType?.name ?: ""}\n"
+                    "${medicine.reminderType?.name ?: ""}," +
+                    "${medicine.frequency.cycleActiveDays ?: ""}," +
+                    "${medicine.frequency.cycleRestDays ?: ""}," +
+                    "${medicine.frequency.asNeededIntervalHours ?: ""}," +
+                    "${medicine.frequency.asNeededNotifyEligible}\n"
                 )
             }
             csvBuilder.append("\n")
@@ -499,10 +519,19 @@ class DataExporter(
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
 
-        val chooserIntent = Intent.createChooser(shareIntent, "Share Export File").apply {
+        val chooserIntent = Intent.createChooser(shareIntent, context.getString(com.example.dosezy.R.string.export_share_file)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(chooserIntent)
+        // Guard: Prevent ActivityNotFoundException crashes on stripped ROMs/work profiles lacking share handlers
+        try {
+            context.startActivity(chooserIntent)
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(
+                context,
+                context.getString(com.example.dosezy.R.string.err_share_failed, e.message ?: ""),
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+        }
     }
 
     fun generatePharmacyOrderText(
@@ -543,7 +572,9 @@ class DataExporter(
             sb.append(context.getString(com.example.dosezy.R.string.pharmacy_order_patient_header, singleUser.fullName)).append("\n")
         }
         sb.append(context.getString(com.example.dosezy.R.string.pharmacy_order_date_header, dateStr)).append("\n\n")
-        sb.append("*").append(context.getString(com.example.dosezy.R.string.pharmacy_order_supply_header, supplyDays)).append("*\n\n")
+        // Guard: Coerce supplyDays to at least 1 day to prevent 0 or negative supply header text in pharmacy orders (#BUG-PHARMACY-ORDER-BOUNDS)
+        val safeSupplyDays = supplyDays.coerceAtLeast(1)
+        sb.append("*").append(context.getString(com.example.dosezy.R.string.pharmacy_order_supply_header, safeSupplyDays)).append("*\n\n")
 
         profilesWithMedicines.forEach { (profileUser, profileMeds) ->
             if (profileMeds.isEmpty()) return@forEach
@@ -553,10 +584,8 @@ class DataExporter(
             }
 
             profileMeds.forEachIndexed { index, med ->
-                val isDrop = med.dosageUnit == com.example.dosezy.data.model.DosageUnit.DROP ||
-                        med.pillShape == com.example.dosezy.data.model.PillShape.DROPS
-
-                val totalNeeded = customQuantities[med.medicineId] ?: med.calculateRefillQuantity(supplyDays)
+                // Guard: Coerce custom refill quantities to non-negative to prevent ordering negative units (#BUG-PHARMACY-ORDER-BOUNDS)
+                val totalNeeded = customQuantities[med.medicineId]?.coerceAtLeast(0) ?: med.calculateRefillQuantity(safeSupplyDays)
 
                 val showDosageInTitle = includeDosage && when (med.dosageUnit) {
                     com.example.dosezy.data.model.DosageUnit.MG,
@@ -569,18 +598,16 @@ class DataExporter(
                 val dosageDisplay = if (med.dosage > 0) {
                     com.example.dosezy.utils.DosageFormatUtils.formatDosageAmount(med.dosage, med.dosageUnit)
                 } else ""
-                val strengthUnitStr = med.dosageUnit.getLocalizedName(context)
+                // Guard: Singularize fractional dosages (<= 1.0) in pharmacy order exports (e.g. "0.5 spray")
+                val strengthUnitStr = med.dosageUnit.getLocalizedName(context, isPlural = med.dosage > 1.0)
 
-                val orderUnitStr = if (isDrop) {
-                    if (totalNeeded > 1) context.getString(com.example.dosezy.R.string.unit_bottles) else context.getString(com.example.dosezy.R.string.unit_bottle)
-                } else when (med.dosageUnit) {
-                    com.example.dosezy.data.model.DosageUnit.MG,
-                    com.example.dosezy.data.model.DosageUnit.MCG,
-                    com.example.dosezy.data.model.DosageUnit.MEQ -> {
-                        context.getString(com.example.dosezy.R.string.unit_units)
-                    }
-                    else -> med.dosageUnit.getLocalizedName(context)
-                }
+                // Guard: Format order unit via DosageFormatUtils to accurately show countable units instead of chemical strengths (#129)
+                val orderUnitStr = com.example.dosezy.utils.DosageFormatUtils.formatOrderUnit(
+                    context = context,
+                    unit = med.dosageUnit,
+                    shape = med.pillShape,
+                    quantity = totalNeeded
+                )
 
                 sb.append("${index + 1}. *${med.medicationName}*")
                 if (showDosageInTitle && dosageDisplay.isNotBlank()) {
@@ -590,11 +617,13 @@ class DataExporter(
                 sb.append("   • ").append(context.getString(com.example.dosezy.R.string.pharmacy_order_qty_needed, totalNeeded, orderUnitStr)).append("\n")
 
                 if (includeStock && med.currentStock != null) {
-                    val stockUnitStr = if (isDrop) {
-                        context.getString(com.example.dosezy.R.string.unit_drop)
-                    } else {
-                        med.dosageUnit.getLocalizedName(context)
-                    }
+                    // Guard: Use formatStockUnit to display countable units (or bottles) for current stock instead of chemical strengths (#129)
+                    val stockUnitStr = com.example.dosezy.utils.DosageFormatUtils.formatStockUnit(
+                        context = context,
+                        unit = med.dosageUnit,
+                        shape = med.pillShape,
+                        quantity = med.currentStock
+                    )
                     val formattedStock = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(med.currentStock)
                     sb.append("   • ").append(context.getString(com.example.dosezy.R.string.pharmacy_order_current_stock, formattedStock, stockUnitStr)).append("\n")
                 }
@@ -623,7 +652,16 @@ class DataExporter(
         val chooserIntent = Intent.createChooser(shareIntent, shareTitle).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(chooserIntent)
+        // Guard: Prevent ActivityNotFoundException crashes when no share target can handle plain text
+        try {
+            context.startActivity(chooserIntent)
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(
+                context,
+                context.getString(com.example.dosezy.R.string.err_share_failed, e.message ?: ""),
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+        }
     }
 
     fun copyToClipboard(text: String) {

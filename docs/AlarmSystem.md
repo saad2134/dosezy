@@ -218,7 +218,7 @@ Within the scope of Android application development, all programmatic points of 
 
 No application running on Android (including system apps like Google Clock or Alarmy) can bypass physical hardware limits or system-level revocations without user permissions. Here is how Dosezy protects against them:
 
-1. **Aggressive OEM Battery Task Killers (Xiaomi HyperOS/MIUI, Samsung OneUI, Huawei)**:
+1. **Aggressive OEM Battery Task Killers (Xiaomi HyperOS/MIUI, Samsung OneUI, Motorola, Huawei)**:
    - *The Risk:* Certain phone manufacturers enforce proprietary battery managers that freeze or kill background applications if the user has not marked the app as **Unrestricted**.
    - *Dosezy's Defense:* Dosezy includes a built-in diagnostic engine (**Notification Reliability Dialog**) that prompts for `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` and alerts users if battery restrictions threaten alarm delivery.
 2. **Revoked Exact Alarm Permission (`SCHEDULE_EXACT_ALARM`)**:

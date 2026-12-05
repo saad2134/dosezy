@@ -30,6 +30,8 @@ val DosageUnit.displayName: String
         DosageUnit.PUFF -> "puff"
         DosageUnit.AMPULE -> "ampule"
         DosageUnit.SPRAY -> "spray"
+        DosageUnit.SACHET -> "sachet"
+        DosageUnit.SCOOP -> "scoop"
     }
 
 fun isMedicineFormValid(
@@ -41,19 +43,34 @@ fun isMedicineFormValid(
     intervalWeeksText: String,
     isFiniteCourse: Boolean = false,
     durationDaysText: String = "",
-    hasExistingEndDate: Boolean = false
+    hasExistingEndDate: Boolean = false,
+    intervalHoursText: String = "4",
+    intervalDaysText: String = "2",
+    cycleActiveDaysText: String = "21",
+    cycleRestDaysText: String = "7"
 ): Boolean {
-    // Guard: Validate that finite courses specify a positive duration or retain an existing valid end date to prevent silent conversion to indefinite schedules
-    val isFiniteValid = !isFiniteCourse || hasExistingEndDate || ((durationDaysText.normalizeArabicDigits().toIntOrNull() ?: 0) > 0)
-    return isFiniteValid && medicationName.isNotBlank() && isDosageValid && (
-        selectedFrequency == FrequencyPattern.DAILY ||
-        selectedFrequency == FrequencyPattern.AS_NEEDED ||
-        selectedFrequency == FrequencyPattern.EVERY_X_HOURS ||
-        selectedFrequency == FrequencyPattern.EVERY_X_DAYS ||
-        (selectedFrequency == FrequencyPattern.WEEKLY && selectedDaysOfWeek.isNotEmpty()) ||
-        (selectedFrequency == FrequencyPattern.MONTHLY && selectedDaysOfMonth.isNotEmpty()) ||
-        (selectedFrequency == FrequencyPattern.CUSTOM && selectedDaysOfWeek.isNotEmpty() && (intervalWeeksText.normalizeArabicDigits().toIntOrNull() ?: 0) >= 1)
-    )
+    // Guard: Reject explicit zero/non-positive durations even when hasExistingEndDate is true on edit
+    val isFiniteValid = if (!isFiniteCourse) {
+        true
+    } else if (durationDaysText.isNotBlank()) {
+        (durationDaysText.normalizeArabicDigits().toIntOrNull() ?: 0) > 0
+    } else {
+        hasExistingEndDate
+    }
+    val isFrequencyValid = when (selectedFrequency) {
+        FrequencyPattern.DAILY, FrequencyPattern.AS_NEEDED -> true
+        FrequencyPattern.EVERY_X_HOURS -> (intervalHoursText.normalizeArabicDigits().toIntOrNull() ?: 0) in 1..24
+        FrequencyPattern.EVERY_X_DAYS -> (intervalDaysText.normalizeArabicDigits().toIntOrNull() ?: 0) >= 1
+        FrequencyPattern.WEEKLY -> selectedDaysOfWeek.isNotEmpty()
+        FrequencyPattern.MONTHLY -> selectedDaysOfMonth.isNotEmpty()
+        FrequencyPattern.CUSTOM -> selectedDaysOfWeek.isNotEmpty() && (intervalWeeksText.normalizeArabicDigits().toIntOrNull() ?: 0) >= 1
+        FrequencyPattern.CYCLICAL -> {
+            val active = cycleActiveDaysText.normalizeArabicDigits().toIntOrNull()
+            val rest = cycleRestDaysText.normalizeArabicDigits().toIntOrNull()
+            active != null && active > 0 && rest != null && rest >= 0
+        }
+    }
+    return isFiniteValid && medicationName.isNotBlank() && isDosageValid && isFrequencyValid
 }
 
 data class MedicineFormValidationResult(
@@ -77,7 +94,11 @@ fun validateMedicineForm(
     intervalWeeksText: String,
     isFiniteCourse: Boolean = false,
     durationDaysText: String = "",
-    hasExistingEndDate: Boolean = false
+    hasExistingEndDate: Boolean = false,
+    cycleActiveDaysText: String = "21",
+    cycleRestDaysText: String = "7",
+    intervalHoursText: String = "4",
+    intervalDaysText: String = "2"
 ): MedicineFormValidationResult {
     val isNameValid = medicationName.isNotBlank()
 
@@ -100,13 +121,28 @@ fun validateMedicineForm(
     }
 
     val isFrequencyValid = when (selectedFrequency) {
-        FrequencyPattern.DAILY, FrequencyPattern.AS_NEEDED, FrequencyPattern.EVERY_X_HOURS, FrequencyPattern.EVERY_X_DAYS -> true
+        FrequencyPattern.DAILY, FrequencyPattern.AS_NEEDED -> true
+        FrequencyPattern.EVERY_X_HOURS -> (intervalHoursText.normalizeArabicDigits().toIntOrNull() ?: 0) in 1..24
+        FrequencyPattern.EVERY_X_DAYS -> (intervalDaysText.normalizeArabicDigits().toIntOrNull() ?: 0) >= 1
         FrequencyPattern.WEEKLY -> selectedDaysOfWeek.isNotEmpty()
         FrequencyPattern.MONTHLY -> selectedDaysOfMonth.isNotEmpty()
         FrequencyPattern.CUSTOM -> selectedDaysOfWeek.isNotEmpty() && (intervalWeeksText.normalizeArabicDigits().toIntOrNull() ?: 0) >= 1
+        FrequencyPattern.CYCLICAL -> {
+            // Guard: Require explicit positive active days and non-negative rest days without silent blank defaults
+            val active = cycleActiveDaysText.normalizeArabicDigits().toIntOrNull()
+            val rest = cycleRestDaysText.normalizeArabicDigits().toIntOrNull()
+            active != null && active > 0 && rest != null && rest >= 0
+        }
     }
 
-    val isFiniteValid = !isFiniteCourse || hasExistingEndDate || ((durationDaysText.normalizeArabicDigits().toIntOrNull() ?: 0) > 0)
+    // Guard: Reject explicit zero or non-positive duration text even when editing an existing finite course
+    val isFiniteValid = if (!isFiniteCourse) {
+        true
+    } else if (durationDaysText.isNotBlank()) {
+        (durationDaysText.normalizeArabicDigits().toIntOrNull() ?: 0) > 0
+    } else {
+        hasExistingEndDate
+    }
 
     val isValid = isNameValid && isDosageValid && isFrequencyValid && isFiniteValid
 
@@ -140,7 +176,8 @@ fun MedicineIdentificationCard(
     onMedicationNameChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     isNameError: Boolean = false,
-    nameErrorMessage: String? = null
+    nameErrorMessage: String? = null,
+    onDraftImageCreated: ((String) -> Unit)? = null
 ) = com.example.dosezy.ui.components.form.MedicineIdentificationCard(
     medicineImagePath = medicineImagePath,
     selectedPillShape = selectedPillShape,
@@ -151,7 +188,8 @@ fun MedicineIdentificationCard(
     onMedicationNameChange = onMedicationNameChange,
     modifier = modifier,
     isNameError = isNameError,
-    nameErrorMessage = nameErrorMessage
+    nameErrorMessage = nameErrorMessage,
+    onDraftImageCreated = onDraftImageCreated
 )
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -189,7 +227,18 @@ fun MedicineTimingsAndDosagesCard(
     dosageErrorMessage: String? = null,
     invalidTimeSlotKeys: Set<String> = emptySet(),
     isFrequencyError: Boolean = false,
-    frequencyErrorMessage: String? = null
+    frequencyErrorMessage: String? = null,
+    isRollingInterval: Boolean = false,
+    onRollingIntervalChange: (Boolean) -> Unit = {},
+    cycleActiveDaysText: String = "21",
+    onCycleActiveDaysChange: (String) -> Unit = {},
+    cycleRestDaysText: String = "7",
+    onCycleRestDaysChange: (String) -> Unit = {},
+    asNeededIntervalHoursText: String = "",
+    onAsNeededIntervalHoursChange: (String) -> Unit = {},
+    asNeededNotifyEligible: Boolean = true,
+    onAsNeededNotifyEligibleChange: (Boolean) -> Unit = {},
+    showSingleDosageRow: Boolean = true
 ) = com.example.dosezy.ui.components.form.MedicineTimingsAndDosagesCard(
     selectedFrequency = selectedFrequency,
     onFrequencyChange = onFrequencyChange,
@@ -223,7 +272,18 @@ fun MedicineTimingsAndDosagesCard(
     dosageErrorMessage = dosageErrorMessage,
     invalidTimeSlotKeys = invalidTimeSlotKeys,
     isFrequencyError = isFrequencyError,
-    frequencyErrorMessage = frequencyErrorMessage
+    frequencyErrorMessage = frequencyErrorMessage,
+    isRollingInterval = isRollingInterval,
+    onRollingIntervalChange = onRollingIntervalChange,
+    cycleActiveDaysText = cycleActiveDaysText,
+    onCycleActiveDaysChange = onCycleActiveDaysChange,
+    cycleRestDaysText = cycleRestDaysText,
+    onCycleRestDaysChange = onCycleRestDaysChange,
+    asNeededIntervalHoursText = asNeededIntervalHoursText,
+    onAsNeededIntervalHoursChange = onAsNeededIntervalHoursChange,
+    asNeededNotifyEligible = asNeededNotifyEligible,
+    onAsNeededNotifyEligibleChange = onAsNeededNotifyEligibleChange,
+    showSingleDosageRow = showSingleDosageRow
 )
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -290,4 +350,39 @@ fun MedicineReminderStyleCard(
     profileDefaultType = profileDefaultType,
     modifier = modifier
 )
+
+@Composable
+fun MedicineDosageCard(
+    dosage: String,
+    onDosageChange: (String) -> Unit,
+    selectedDosageUnit: DosageUnit,
+    onDosageUnitChange: (DosageUnit) -> Unit,
+    modifier: Modifier = Modifier,
+    isDosageError: Boolean = false,
+    dosageErrorMessage: String? = null
+) = com.example.dosezy.ui.components.form.MedicineDosageCard(
+    dosage = dosage,
+    onDosageChange = onDosageChange,
+    selectedDosageUnit = selectedDosageUnit,
+    onDosageUnitChange = onDosageUnitChange,
+    modifier = modifier,
+    isDosageError = isDosageError,
+    dosageErrorMessage = dosageErrorMessage
+)
+
+@Composable
+fun MedicineFormStepProgress(
+    currentStep: Int,
+    onStepClick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    maxStepUnlocked: Int = currentStep,
+    isStepValid: ((Int) -> Boolean)? = null
+) = com.example.dosezy.ui.components.form.MedicineFormStepProgress(
+    currentStep = currentStep,
+    onStepClick = onStepClick,
+    modifier = modifier,
+    maxStepUnlocked = maxStepUnlocked,
+    isStepValid = isStepValid
+)
+
 

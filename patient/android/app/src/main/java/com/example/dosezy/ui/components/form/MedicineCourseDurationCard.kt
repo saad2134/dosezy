@@ -41,6 +41,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -69,7 +71,7 @@ fun MedicineCourseDurationCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+        border = dosezyStrongBorder()
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -99,7 +101,8 @@ fun MedicineCourseDurationCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = if (!isFiniteCourse) Color(0xFF1193D4) else MaterialTheme.colorScheme.surfaceVariant,
+                    color = if (!isFiniteCourse) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    border = if (!isFiniteCourse) null else dosezyStrongBorder(),
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
@@ -108,7 +111,7 @@ fun MedicineCourseDurationCard(
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = stringResource(R.string.course_ongoing),
-                            color = if (!isFiniteCourse) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (!isFiniteCourse) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
@@ -117,7 +120,8 @@ fun MedicineCourseDurationCard(
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = if (isFiniteCourse) Color(0xFF1193D4) else MaterialTheme.colorScheme.surfaceVariant,
+                    color = if (isFiniteCourse) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    border = if (isFiniteCourse) null else dosezyStrongBorder(),
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
@@ -126,7 +130,7 @@ fun MedicineCourseDurationCard(
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = stringResource(R.string.course_finite),
-                            color = if (isFiniteCourse) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isFiniteCourse) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
@@ -202,7 +206,7 @@ fun MedicineCourseDurationCard(
                     } else null,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = if (isDurationError) MaterialTheme.colorScheme.error else Color(0xFF1193D4),
-                        unfocusedBorderColor = if (isDurationError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isDurationError),
                         errorBorderColor = MaterialTheme.colorScheme.error
                     )
                 )

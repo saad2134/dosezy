@@ -18,6 +18,8 @@ import com.example.dosezy.utils.TimeCalculationUtils
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -25,6 +27,15 @@ class ScheduleRepository(private val database: DosezyDatabase) {
 
     companion object {
         private const val TAG = "ScheduleRepository"
+        // Guard: Serialize concurrent rescheduleAllAlarms runs (e.g. Application.onCreate + BOOT_COMPLETED receiver) so one run cannot cancel alarms armed by the other
+        private val rescheduleMutex = Mutex()
+
+        // Guard: Round floating-point stock quantities to avoid IEEE 754 drift (e.g. 0.4 - 0.1 == 0.30000000000000004) breaking threshold or zero checks
+        internal fun roundStock(value: Double): Double {
+            val coerced = value.coerceAtLeast(0.0)
+            val rounded = kotlin.math.round(coerced * 100.0) / 100.0
+            return if (rounded < 0.0001) 0.0 else rounded
+        }
         val ENTRY_ID_DATETIME_REGEX = Regex("""_(\d{4})_(\d{2})_(\d{2})_(\d{2})_(\d{2})(?:_(\d{2}))?$""")
 
         @RequiresApi(Build.VERSION_CODES.O)
@@ -107,71 +118,111 @@ class ScheduleRepository(private val database: DosezyDatabase) {
 
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun cancelAlarmsForMedicine(medicineId: String, context: Context) {
+        cancelAlarmsForMedicine(medicineId, context, null)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    suspend fun cancelAlarmsForMedicine(medicineId: String, context: Context, fromTimestamp: LocalDateTime?) {
         val alarmScheduler = AlarmScheduler(context)
         val scheduleEntries = database.scheduleDao().getScheduleEntriesByMedicine(medicineId)
         val now = LocalDateTime.now()
         val activeWindowStart = now.minusHours(24)
         val activeWindowEnd = now.plusDays(8)
-        // Guard: Only cancel alarms within the active window; looping over months of past history triggers thousands of redundant Binder IPC calls
+        // Guard: Only cancel alarms within the active window (and >= fromTimestamp when TOMORROW is chosen) to preserve today's snoozes/safeguards
         val entriesToCancel = scheduleEntries.filter { entry ->
             entry.scheduledDateTime.isAfter(activeWindowStart) &&
-            entry.scheduledDateTime.isBefore(activeWindowEnd)
+            entry.scheduledDateTime.isBefore(activeWindowEnd) &&
+            (fromTimestamp == null || !entry.scheduledDateTime.isBefore(fromTimestamp))
         }
         val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
         entriesToCancel.forEach { entry ->
-            // Guard: Pass entry directly to cancelAlarm to bypass sequential blocking DB lookups
+            // Guard: Pass entry directly to cancelAlarm; avoid calling cancelSlotAlarm unconditionally afterward or re-armed sibling alarms will be immediately wiped
             alarmScheduler.cancelAlarm(entry)
             alarmScheduler.cancelSnooze(entry.entryId)
             alarmScheduler.cancelNagging(entry.entryId)
-            alarmScheduler.cancelSlotAlarm(entry.userId, entry.scheduledDateTime)
             // Guard: Cancel any active intake safeguard alarms for this entry to prevent orphaned re-alerts
             alarmScheduler.cancelIntakeSafeguardAlarm(entry.entryId)
             // Guard: Dismiss active reminder notifications from shade when cancelling medicine alarms
             nManager?.cancel(entry.entryId.hashCode())
         }
-        // Guard: Dismiss any active refill alert notification for deleted/archived medicine
-        nManager?.cancel((medicineId + "_refill").hashCode())
-        // Guard: Reconcile active ADHD intake countdown notification if active countdown references deleted medicine (#BUG-SAFEGUARD-PARTIAL-COHORT)
+        if (fromTimestamp == null) {
+            // Guard: Dismiss any active refill alert notification for deleted/archived medicine
+            nManager?.cancel((medicineId + "_refill").hashCode())
+            // Guard: Cancel PRN next dose eligible alarm and dismiss shade notification for deleted/archived medicine (#142)
+            alarmScheduler.cancelPrnEligibleNotification(medicineId)
+            nManager?.cancel((medicineId + "_prn_eligible").hashCode())
+        }
+        // Guard: Reconcile active ADHD intake countdown notification if cancelled entries reference active countdown (#BUG-SAFEGUARD-PARTIAL-COHORT)
         try {
             val activeCountdown = com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
-            if (activeCountdown != null && (scheduleEntries.any { it.entryId == activeCountdown.entryId } || activeCountdown.entryIds.any { id -> scheduleEntries.any { it.entryId == id } })) {
-                val matchingIds = scheduleEntries.map { it.entryId }.filter { activeCountdown.entryIds.contains(it) || it == activeCountdown.entryId }
+            if (activeCountdown != null && (entriesToCancel.any { it.entryId == activeCountdown.entryId } || activeCountdown.entryIds.any { id -> entriesToCancel.any { it.entryId == id } })) {
+                val matchingIds = entriesToCancel.map { it.entryId }.filter { activeCountdown.entryIds.contains(it) || it == activeCountdown.entryId }
                 com.example.dosezy.notifications.IntakeSafeguardManager.reconcileCountdown(context, matchingIds)
             }
         } catch (_: Exception) {}
-        Log.d(TAG, "Cancelled active alarms for medicine ID: $medicineId (${entriesToCancel.size} active entries)")
+        Log.d(TAG, "Cancelled active alarms for medicine ID: $medicineId (${entriesToCancel.size} active entries, fromTimestamp=$fromTimestamp)")
+    }
+
+    // Guard: Re-sync active today cohort notifications when a sibling medication is archived, updated, or deleted so surviving active pending doses keep their shade notification
+    @RequiresApi(Build.VERSION_CODES.O)
+    suspend fun resyncDueCohortNotificationsForSlots(
+        userId: String,
+        affectedSlotTimes: List<LocalDateTime>,
+        context: Context
+    ) {
+        if (affectedSlotTimes.isEmpty()) return
+        val today = LocalDate.now()
+        val now = LocalDateTime.now()
+        val user = database.userDao().getUserByIdDirect(userId) ?: return
+        // Guard: Exclude archived medicines so archiving a med with a due-today entry never re-posts its notification
+        val activeMedIds = database.medicineDao().getActiveMedicinesByUserDirect(userId).map { it.medicineId }.toSet()
+        affectedSlotTimes
+            .map { it.withSecond(0).withNano(0) }
+            .distinct()
+            .filter { slotTime -> slotTime.toLocalDate() == today && !slotTime.isAfter(now) }
+            .forEach { slotTime ->
+                val isMissed = TimeCalculationUtils.isMissed(slotTime, now, user.missedAfterMinutes)
+                if (!isMissed) {
+                    val slotMillis = slotTime.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                    val remaining = database.scheduleDao()
+                        .getScheduleForDateRangeDirect(userId, slotMillis, slotMillis + 59999L)
+                        .filter { !it.entryId.startsWith("PRN_") && it.status == MedicationStatus.PENDING && it.medicineId in activeMedIds }
+                    val survivor = remaining.firstOrNull()
+                    if (survivor != null) {
+                        syncSlotNotificationAndAlarms(survivor.entryId, survivor, context)
+                    }
+                }
+            }
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    suspend fun rescheduleAllAlarms(userId: String, context: Context) {
+    suspend fun rescheduleAllAlarms(userId: String, context: Context) = rescheduleMutex.withLock {
         val alarmScheduler = AlarmScheduler(context)
 
         try {
             // First check and extend schedules
             autoExtendSchedules(userId)
 
-            // Get all schedule entries for the user
-            val allEntries = database.scheduleDao().getAllScheduleEntries(userId)
-
             val now = LocalDateTime.now()
             val limitTime = now.plusDays(7)
             val activeWindowStart = now.minusHours(24)
             val activeWindowEnd = limitTime.plusDays(1)
+            val startMillis = activeWindowStart.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+            val endMillis = activeWindowEnd.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+
+            // Guard: Query only entries within [now-24h, now+8d] rather than full history to avoid OOM/ANR inside goAsync windows
+            val activeEntries = database.scheduleDao().getScheduleForDateRangeDirect(userId, startMillis, endMillis)
 
             // Guard: Only cancel slot alarms within active window; preserve active snoozes and nagging reminders so rebuilding alarms does not wipe out active snooze timers
-            val entriesToCancel = allEntries.filter { entry ->
-                entry.scheduledDateTime.isAfter(activeWindowStart) &&
-                entry.scheduledDateTime.isBefore(activeWindowEnd)
-            }
-            entriesToCancel.forEach { entry ->
-                // Guard: Pass entry directly to cancelAlarm to bypass sequential blocking DB lookups
-                alarmScheduler.cancelAlarm(entry)
+            activeEntries.forEach { entry ->
+                // Guard: Pass rearmSiblings = false to cancelAlarm to eliminate redundant sequential blocking DB lookups during full alarm rebuilds (#BUG-CANCEL-REARM-BYPASS)
+                alarmScheduler.cancelAlarm(entry, rearmSiblings = false)
                 alarmScheduler.cancelSlotAlarm(entry.userId, entry.scheduledDateTime)
             }
 
             // Schedule grouped alarms for strictly future pending entries within the 7-day window
             var scheduledCount = 0
-            val pendingEntries = allEntries.filter { 
+            val pendingEntries = activeEntries.filter {
                 it.status == MedicationStatus.PENDING &&
                 it.scheduledDateTime.isAfter(now) &&
                 it.scheduledDateTime.isBefore(limitTime)
@@ -179,26 +230,39 @@ class ScheduleRepository(private val database: DosezyDatabase) {
 
             val user = database.userDao().getUserByIdDirect(userId)
             val userTimeFormat = user?.timeFormat
+            val userLanguage = user?.language
+            val defaultReminderType = user?.reminderType ?: com.example.dosezy.data.model.ReminderType.ALARM
+            // Guard: Preload ONLY non-archived active medicines once per user so restored/archived meds never arm alarms
+            val medicinesById = database.medicineDao().getActiveMedicinesByUserDirect(userId).associateBy { it.medicineId }
 
             // Group entries by exact scheduled time slot
             val groupedByTime = pendingEntries.groupBy { it.scheduledDateTime.withSecond(0).withNano(0) }
 
             groupedByTime.forEach { (slotDateTime, entriesInSlot) ->
-                val entriesWithNames = entriesInSlot.mapNotNull { entry ->
-                    val med = database.medicineDao().getMedicineByIdDirect(entry.medicineId)
-                    med?.let { Pair(entry, it.medicationName) }
+                val entriesWithMeds = entriesInSlot.mapNotNull { entry ->
+                    medicinesById[entry.medicineId]?.let { Pair(entry, it) }
                 }
 
-                if (entriesWithNames.isNotEmpty()) {
-                    val entriesList = entriesWithNames.map { it.first }
-                    val namesList = entriesWithNames.map { it.second }
-                    // Guard: Pass user's timeFormat so scheduled alarm intent contains user's preferred 12h/24h time string
-                    alarmScheduler.scheduleGroupedMedicineAlarm(slotDateTime, entriesList, namesList, timeFormat = userTimeFormat)
-                    scheduledCount += entriesWithNames.size
+                if (entriesWithMeds.isNotEmpty()) {
+                    val entriesList = entriesWithMeds.map { it.first }
+                    val namesList = entriesWithMeds.map { it.second.medicationName }
+                    val isAlarmMode = entriesWithMeds.any { (_, med) ->
+                        (med.reminderType ?: defaultReminderType) == com.example.dosezy.data.model.ReminderType.ALARM
+                    }
+                    // Guard: Pass preloaded userLanguage and isAlarmMode to avoid blocking DB queries during BroadcastReceiver goAsync()
+                    alarmScheduler.scheduleGroupedMedicineAlarm(
+                        scheduledDateTime = slotDateTime,
+                        entries = entriesList,
+                        medicineNames = namesList,
+                        timeFormat = userTimeFormat,
+                        userLanguage = userLanguage,
+                        isAlarmOverride = isAlarmMode
+                    )
+                    scheduledCount += entriesWithMeds.size
                 }
             }
 
-            Log.d(TAG, "Rescheduled $scheduledCount alarms for user: $userId (from ${allEntries.size} total entries, limit 7 days)")
+            Log.d(TAG, "Rescheduled $scheduledCount alarms for user: $userId (from ${activeEntries.size} window entries, limit 7 days)")
         } catch (e: Exception) {
             Log.e(TAG, "Error rescheduling alarms for user: $userId", e)
             throw e
@@ -296,99 +360,174 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         notes: String? = null,
         syncSlotNotification: Boolean = true
     ) {
-        // Inspect previous status to prevent double stock deduction
-        val previousEntry = database.scheduleDao().getScheduleEntryById(entryId)
-        val alreadyTaken = previousEntry?.status == MedicationStatus.TAKEN_ON_TIME || previousEntry?.status == MedicationStatus.TAKEN_LATE
+        var previousEntry: ScheduleEntry? = null
+        var alreadyTaken = false
+        var refillAlertMed: Pair<com.example.dosezy.data.model.Medicine, Double>? = null
+        var needsRollingReschedule = false
 
-        // 1. Update schedule entry status in database with UTC epoch millis
-        val takenAtMillis = takenAt.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-        if (notes != null) {
-            database.scheduleDao().updateMedicationStatusWithNotes(entryId, status, takenAtMillis, notes)
-        } else {
-            database.scheduleDao().updateMedicationStatus(entryId, status, takenAtMillis)
+        // Guard: Execute status update, stock deduction, and rolling interval re-anchoring atomically to prevent concurrent double-deduction or partial writes
+        database.withTransaction {
+            previousEntry = database.scheduleDao().getScheduleEntryById(entryId)
+            alreadyTaken = previousEntry?.status == MedicationStatus.TAKEN_ON_TIME || previousEntry?.status == MedicationStatus.TAKEN_LATE
+
+            // 1. Update schedule entry status in database with UTC epoch millis
+            val takenAtMillis = takenAt.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+            if (notes != null) {
+                database.scheduleDao().updateMedicationStatusWithNotes(entryId, status, takenAtMillis, notes)
+            } else {
+                database.scheduleDao().updateMedicationStatus(entryId, status, takenAtMillis)
+            }
+
+            // 2. Stock Auto-Decrement Logic (only if not already taken)
+            val prev = previousEntry
+            if (!alreadyTaken && prev != null) {
+                val medicine = database.medicineDao().getMedicineByIdDirect(prev.medicineId)
+                if (medicine != null && medicine.currentStock != null && medicine.autoDeductOnTake) {
+                    // Guard: Pass prev.dosage to getStockDeductionAmount to prevent inventory calculation drift on custom dose overrides (#123)
+                    val deductAmount = medicine.getStockDeductionAmount(prev.scheduledDateTime.toLocalTime(), prev.dosage)
+                    val actualDeducted = minOf(deductAmount, medicine.currentStock)
+                    // Guard: Round stock result to prevent IEEE 754 precision drift breaking threshold/zero checks
+                    val newStock = roundStock(medicine.currentStock - deductAmount)
+                    val updatedMedicine = medicine.copy(currentStock = newStock)
+                    database.medicineDao().updateMedicine(updatedMedicine)
+                    Log.d(TAG, "Decremented stock for ${medicine.medicationName}: ${medicine.currentStock} -> $newStock (deducted $actualDeducted of $deductAmount)")
+
+                    // Guard: Preserve existing user note when notes == null on partial stock deduction instead of wiping clinical notes
+                    if (actualDeducted < deductAmount) {
+                        val dFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(actualDeducted)
+                        val totalFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(deductAmount)
+                        val partialTag = "[Partial Stock: Took $dFmt of $totalFmt]"
+                        val baseNote = notes?.takeIf { it.isNotBlank() }
+                            ?: com.example.dosezy.utils.DosageFormatUtils.extractUserNote(prev.doseNotes).takeIf { it.isNotBlank() }
+                        val mergedNotes = if (baseNote != null) "$baseNote | $partialTag" else partialTag
+                        database.scheduleDao().updateDoseNotes(entryId, mergedNotes)
+                    }
+
+                    val threshold = medicine.refillThreshold
+                    // Guard: Check medicine.currentStock >= threshold and currentStock > newStock to catch boundary crossings when initial stock equals threshold
+                    val shouldNotifyRefill = threshold != null && ((medicine.currentStock >= threshold && newStock <= threshold && medicine.currentStock > newStock) || (medicine.currentStock > 0.0 && newStock == 0.0))
+                    if (shouldNotifyRefill) {
+                        refillAlertMed = Pair(medicine, newStock)
+                    }
+                }
+            }
+
+            // 3. Dynamic Rolling Interval Schedule Re-anchoring (#119)
+            if (prev != null) {
+                val medicine = database.medicineDao().getMedicineByIdDirect(prev.medicineId)
+                if (medicine != null && medicine.frequency.isRollingInterval) {
+                    val intervalMinutes = com.example.dosezy.domain.ScheduleRecurrenceEngine.getRollingIntervalMinutes(medicine)
+                    if (intervalMinutes != null && intervalMinutes > 0) {
+                        // Guard: Do not overwrite the future chain if a newer taken dose already anchored a later rolling schedule
+                        val hasNewerTakenDose = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId).any { other ->
+                            other.entryId != entryId &&
+                                (other.status == MedicationStatus.TAKEN_ON_TIME || other.status == MedicationStatus.TAKEN_LATE) &&
+                                (other.takenAt ?: other.scheduledDateTime).isAfter(takenAt)
+                        }
+                        if (!hasNewerTakenDose) {
+                            val nextDoseTime = takenAt.plusMinutes(intervalMinutes).withSecond(0).withNano(0)
+                            // Guard: Use minOf(takenAt, prev.scheduledDateTime) so late intakes also clear stranded PENDING doses in the gap window
+                            val cutoffMillis = minOf(takenAt, prev.scheduledDateTime)
+                                .atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+
+                            database.scheduleDao().deleteFuturePendingScheduleEntries(medicine.medicineId, cutoffMillis)
+
+                            val reanchoredEntries = com.example.dosezy.domain.ScheduleRecurrenceEngine.generateRollingScheduleEntries(
+                                medicine = medicine,
+                                anchorDateTime = nextDoseTime,
+                                daysCount = 30
+                            )
+                            if (reanchoredEntries.isNotEmpty()) {
+                                database.scheduleDao().insertScheduleEntries(reanchoredEntries)
+                            }
+                            needsRollingReschedule = true
+                        }
+                    }
+                }
+            }
         }
 
-        // 2. Stop any active alarm sound / popup
+        // Stop active alarm sound / popup outside transaction
         // Guard: Only dismiss AlarmActivity on single-dose actions; during batch cohort processing (syncSlotNotification == false), stopping activity cancels ViewModel scope and aborts remaining doses (#115)
         if (syncSlotNotification) {
             com.example.dosezy.notifications.AlarmActivity.stopActiveAlarm()
         }
 
-        // 3. Stock Auto-Decrement Logic (only if not already taken)
-        if (!alreadyTaken && previousEntry != null) {
+        // Trigger refill warning notification outside transaction
+        val prevForNotif = previousEntry
+        val refillPair = refillAlertMed
+        if (context != null && prevForNotif != null && refillPair != null) {
             try {
-                val medicine = database.medicineDao().getMedicineByIdDirect(previousEntry.medicineId)
-                if (medicine != null && medicine.currentStock != null && medicine.autoDeductOnTake) {
-                    // Guard: Pass previousEntry.dosage to getStockDeductionAmount to prevent inventory calculation drift on custom dose overrides (#123)
-                    val deductAmount = medicine.getStockDeductionAmount(previousEntry.scheduledDateTime.toLocalTime(), previousEntry.dosage)
-                    val actualDeducted = minOf(deductAmount, medicine.currentStock)
-                    val newStock = (medicine.currentStock - deductAmount).coerceAtLeast(0.0)
-                    val updatedMedicine = medicine.copy(currentStock = newStock)
-                    database.medicineDao().updateMedicine(updatedMedicine)
-                    Log.d(TAG, "Decremented stock for ${medicine.medicationName}: ${medicine.currentStock} -> $newStock (deducted $actualDeducted of $deductAmount)")
+                val (medicine, newStock) = refillPair
+                // Guard: Ensure notification channels are registered before posting refill alerts to prevent Android 8.0+ (API 26+) from dropping notifications
+                com.example.dosezy.notifications.MedicineAlarmReceiver.createNotificationChannels(context)
+                // Guard: Resolve notification strings using target profile language to prevent English or mismatched language in multi-profile refill alerts (#BUG-REFILL-LOCALE)
+                val userLang = database.userDao().getUserByIdDirect(prevForNotif.userId)?.language
+                    ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
+                val localizedContext = com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, userLang)
+                val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
 
-                    // Guard: If partial stock was consumed due to stock exhaustion, record note to inform medical reports and preserve inventory symmetry on undo (#123)
-                    if (actualDeducted < deductAmount) {
-                        val dFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(actualDeducted)
-                        val totalFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(deductAmount)
-                        val partialTag = "[Partial Stock: Took $dFmt of $totalFmt]"
-                        val mergedNotes = if (!notes.isNullOrBlank()) "$notes | $partialTag" else partialTag
-                        database.scheduleDao().updateDoseNotes(entryId, mergedNotes)
+                val contentIntent = android.app.PendingIntent.getActivity(
+                    context,
+                    (prevForNotif.medicineId + "_refill_click").hashCode(),
+                    Intent(context, com.example.dosezy.MainActivity::class.java).apply {
+                        // Guard: Use SINGLE_TOP with CLEAR_TOP so tapping refill notification delivers extras to onNewIntent without destroying active MainActivity instance (#BUG-REFILL-SINGLE-TOP)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        // Guard: Pass target user ID and route to medicines screen so tapping refill alert switches profile and navigates to medication list
+                        putExtra("switch_to_user_id", prevForNotif.userId)
+                        putExtra("fragment", "medicines")
+                    },
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                )
+
+                // Guard: Safely decode launcher icon bitmap to prevent crash on resource inflation failure (#BUG-REFILL-NOTIF-BUILDER)
+                val refillIconBitmap = runCatching { BitmapFactory.decodeResource(context.resources, com.example.dosezy.R.mipmap.ic_launcher) }.getOrNull()
+
+                val formattedStock = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(newStock)
+                val builder = androidx.core.app.NotificationCompat.Builder(localizedContext, com.example.dosezy.notifications.MedicineAlarmReceiver.REFILL_CHANNEL_ID)
+                    .setSmallIcon(com.example.dosezy.R.mipmap.ic_launcher)
+                    .apply {
+                        if (refillIconBitmap != null) {
+                            setLargeIcon(refillIconBitmap)
+                        }
                     }
-
-                    // Trigger refill warning notification when crossing threshold boundary or running out
-                    val threshold = medicine.refillThreshold
-                    // Guard: Check medicine.currentStock >= threshold and currentStock > newStock to catch boundary crossings when initial stock equals threshold
-                    val shouldNotifyRefill = threshold != null && ((medicine.currentStock >= threshold && newStock <= threshold && medicine.currentStock > newStock) || (medicine.currentStock > 0.0 && newStock == 0.0))
-                    if (context != null && shouldNotifyRefill) {
-                        // Guard: Ensure notification channels are registered before posting refill alerts to prevent Android 8.0+ (API 26+) from dropping notifications
-                        com.example.dosezy.notifications.MedicineAlarmReceiver.createNotificationChannels(context)
-                        // Guard: Resolve notification strings using target profile language to prevent English or mismatched language in multi-profile refill alerts (#BUG-REFILL-LOCALE)
-                        val userLang = database.userDao().getUserByIdDirect(previousEntry.userId)?.language
-                            ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
-                        val localizedContext = com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, userLang)
-                        val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
-
-                        val contentIntent = android.app.PendingIntent.getActivity(
-                            context,
-                            (previousEntry.medicineId + "_refill_click").hashCode(),
-                            Intent(context, com.example.dosezy.MainActivity::class.java).apply {
-                                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                                // Guard: Pass target user ID and route to medicines screen so tapping refill alert switches profile and navigates to medication list
-                                putExtra("switch_to_user_id", previousEntry.userId)
-                                putExtra("fragment", "medicines")
-                            },
-                            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
-                        )
-
-                        // Guard: Safely decode launcher icon bitmap to prevent crash on resource inflation failure (#BUG-REFILL-NOTIF-BUILDER)
-                        val refillIconBitmap = runCatching { BitmapFactory.decodeResource(context.resources, com.example.dosezy.R.mipmap.ic_launcher) }.getOrNull()
-
-                        val formattedStock = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(newStock)
-                        val builder = androidx.core.app.NotificationCompat.Builder(localizedContext, com.example.dosezy.notifications.MedicineAlarmReceiver.REFILL_CHANNEL_ID)
-                            .setSmallIcon(com.example.dosezy.R.mipmap.ic_launcher)
-                            .apply {
-                                if (refillIconBitmap != null) {
-                                    setLargeIcon(refillIconBitmap)
-                                }
-                            }
-                            .setContentTitle(localizedContext.getString(com.example.dosezy.R.string.notif_refill_alert_title, medicine.medicationName))
-                            .setContentText(localizedContext.getString(com.example.dosezy.R.string.notif_refill_alert_text, formattedStock))
-                            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
-                            .setContentIntent(contentIntent)
-                            .setAutoCancel(true)
-                        nManager.notify((previousEntry.medicineId + "_refill").hashCode(), builder.build())
+                    .setContentTitle(localizedContext.getString(com.example.dosezy.R.string.notif_refill_alert_title, medicine.medicationName))
+                    .setContentText(localizedContext.getString(com.example.dosezy.R.string.notif_refill_alert_text, formattedStock))
+                    .setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
+                    .setContentIntent(contentIntent)
+                    .setAutoCancel(true)
+                    .apply {
+                        // Guard: Android 7.0/7.1 (API 24-25) lacks NotificationChannel; set DEFAULT_ALL so refill warnings ring/vibrate
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                            setDefaults(androidx.core.app.NotificationCompat.DEFAULT_ALL)
+                        }
                     }
-                }
+                nManager.notify((prevForNotif.medicineId + "_refill").hashCode(), builder.build())
             } catch (ex: Exception) {
-                Log.e(TAG, "Error performing stock auto-decrement in recordDoseTaken", ex)
+                Log.e(TAG, "Error posting refill notification in recordDoseTaken", ex)
             }
         }
 
-        // 4. Synchronize active slot notifications, cancel armed alarms, and update widgets
-        // Guard: Allow suppressing intermediate slot synchronization during coordinated batch processing (e.g. IntakeSafeguardManager) to avoid redundant notification churn (#BUG-01)
+        // Guard: Reschedule alarms whenever rolling interval re-anchoring generates new upcoming doses, regardless of syncSlotNotification, to prevent losing next rolling alarm (#119, #BUG-ROLLING-ALARM-BATCH)
+        if (context != null && prevForNotif != null && needsRollingReschedule) {
+            try {
+                rescheduleAllAlarms(prevForNotif.userId, context)
+            } catch (ex: Exception) {
+                Log.e(TAG, "Error rescheduling rolling interval alarms in recordDoseTaken", ex)
+            }
+        }
+
+        // 5. Synchronize active slot notifications, cancel armed alarms, and update widgets
+        // Guard: Pass post-update status snapshot (never stale PENDING) so recordDoseTaken is not treated as an undo (#BUG-STALE-SLOT-SYNC)
         if (context != null && syncSlotNotification) {
-            syncSlotNotificationAndAlarms(entryId, previousEntry, context)
+            val resolvedStatus = runCatching { MedicationStatus.valueOf(status) }.getOrDefault(MedicationStatus.TAKEN_ON_TIME)
+            syncSlotNotificationAndAlarms(entryId, prevForNotif?.copy(status = resolvedStatus), context)
+        }
+
+        // 6. Track user dose intake count for smart in-app review prompting (#146)
+        if (context != null && !alreadyTaken && (status == MedicationStatus.TAKEN_ON_TIME.name || status == MedicationStatus.TAKEN_LATE.name || status == "TAKEN_ON_TIME" || status == "TAKEN_LATE")) {
+            // Guard: Record successfully logged dose to satisfy minimum engagement thresholds for review prompts
+            com.example.dosezy.utils.ReviewPreferences.incrementCompletedDoses(context)
         }
     }
 
@@ -419,8 +558,9 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         com.example.dosezy.notifications.AlarmActivity.stopActiveAlarm()
 
         // 3. Synchronize active slot notifications, cancel armed alarms, and update widgets
+        // Guard: Forward SKIPPED status so syncSlotNotificationAndAlarms does not re-post dismissed notifications or reset nagging (#BUG-STALE-SLOT-SYNC)
         if (context != null) {
-            syncSlotNotificationAndAlarms(entryId, entry, context)
+            syncSlotNotificationAndAlarms(entryId, entry?.copy(status = MedicationStatus.SKIPPED), context)
         }
     }
 
@@ -429,16 +569,20 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         entryId: String,
         context: Context? = null
     ) {
-        // 1. Update schedule entry status in database
+        // Guard: Transition strictly from PENDING so concurrent autoMarkMissed never overwrites a just-taken or skipped dose
         val entry = database.scheduleDao().getScheduleEntryById(entryId)
-        database.scheduleDao().updateMedicationStatus(entryId, "MISSED", null as Long?)
+        val rowsUpdated = database.scheduleDao().markScheduleEntryMissedIfPending(entryId)
+        if (rowsUpdated == 0) {
+            return
+        }
 
         // 2. Stop any active alarm sound / popup
         com.example.dosezy.notifications.AlarmActivity.stopActiveAlarm()
 
         // 3. Synchronize active slot notifications, cancel armed alarms, and update widgets
+        // Guard: Forward MISSED status so syncSlotNotificationAndAlarms reflects post-update state (#BUG-STALE-SLOT-SYNC)
         if (context != null) {
-            syncSlotNotificationAndAlarms(entryId, entry, context)
+            syncSlotNotificationAndAlarms(entryId, entry?.copy(status = MedicationStatus.MISSED), context)
         }
     }
 
@@ -485,8 +629,15 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     val slotMillis = entry.scheduledDateTime.withSecond(0).withNano(0)
                         .atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
                     val slotEntries = database.scheduleDao().getScheduleForDateRangeDirect(entry.userId, slotMillis, slotMillis + 59999L)
+                    // Guard: Load active medicines map so entries belonging to archived medicines never keep notifications or nagging alarms alive
+                    val activeMedsById = database.medicineDao().getActiveMedicinesByUserDirect(entry.userId).associateBy { it.medicineId }
                     // Guard: Include entry in remainingPending if its status is PENDING (e.g. on undo) so cohort notification is restored (#BUG-03)
-                    val remainingPending = slotEntries.filter { !it.entryId.startsWith("PRN_") && it.status == MedicationStatus.PENDING && (entry.status == MedicationStatus.PENDING || it.entryId != entryId) }
+                    val remainingPending = slotEntries.filter {
+                        !it.entryId.startsWith("PRN_") &&
+                        it.status == MedicationStatus.PENDING &&
+                        it.medicineId in activeMedsById &&
+                        (entry.status == MedicationStatus.PENDING || it.entryId != entryId)
+                    }
 
                     if (remainingPending.isEmpty()) {
                         // Guard: Cancel exact slot alarm and entry alarms from AlarmManager when all slot doses are resolved to remove lockscreen alarm icon and prevent phantom CPU wakeups
@@ -495,7 +646,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                             val alarmScheduler = AlarmScheduler(context)
                             alarmScheduler.cancelSlotAlarm(entry.userId, entry.scheduledDateTime)
                             slotEntries.forEach { slotEntry ->
-                                alarmScheduler.cancelAlarm(slotEntry)
+                                alarmScheduler.cancelAlarm(slotEntry, rearmSiblings = false)
                                 alarmScheduler.cancelSnooze(slotEntry.entryId)
                                 alarmScheduler.cancelNagging(slotEntry.entryId)
                                 alarmScheduler.cancelIntakeSafeguardAlarm(slotEntry.entryId)
@@ -508,27 +659,39 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                         slotEntries.forEach { nManager.cancel(it.entryId.hashCode()) }
                     } else {
                         // Other medications remain pending in this slot; update active notification to remove taken medication
-                        // Guard: Check active notifications against all slot entry IDs and stored primaryId; if entry is PENDING on today's schedule and has not exceeded missed threshold, force active alert restoration (#BUG-03, #BUG-UNDO-PAST-DATE, #BUG-UNDO-MISSED-SHADE)
+                        // Guard: Check active notifications and require !isAfter(now) so undoing an early-taken future dose today never pops a premature reminder notification
+                        val nowTime = LocalDateTime.now()
                         val isScheduledToday = entry.scheduledDateTime.toLocalDate() == java.time.LocalDate.now()
+                        val isDueOrPast = !entry.scheduledDateTime.isAfter(nowTime)
                         val user = database.userDao().getUserByIdDirect(entry.userId)
                         val isMissed = user != null && TimeCalculationUtils.isMissed(
                             entry.scheduledDateTime,
-                            LocalDateTime.now(),
+                            nowTime,
                             user.missedAfterMinutes
                         )
-                        val hasActiveNotification = (entry.status == MedicationStatus.PENDING && isScheduledToday && !isMissed) || try {
+                        val hasActiveNotification = (entry.status == MedicationStatus.PENDING && isScheduledToday && isDueOrPast && !isMissed) || try {
                             val active = nManager.activeNotifications
                             active.any { notif ->
                                 slotEntries.any { it.entryId.hashCode() == notif.id } || (primaryId != null && notif.id == primaryId.hashCode())
                             }
                         } catch (_: Exception) { false }
 
-                        // Guard: Cancel prior notifications for the taken entry, stored primary, and all slot items before re-issuing cohort notification to prevent orphan/duplicate notifications in shade
+                        // Guard: Cancel prior notifications and any lingering cohort nagging/snooze PendingIntents across remaining siblings only on undo so partial resolution preserves nagging for remaining siblings
                         nManager.cancel(entryId.hashCode())
                         if (primaryId != null) {
                             nManager.cancel(primaryId.hashCode())
                         }
                         slotEntries.forEach { nManager.cancel(it.entryId.hashCode()) }
+                        if (entry.status == MedicationStatus.PENDING) {
+                            try {
+                                val alarmScheduler = AlarmScheduler(context)
+                                remainingPending.forEach { pendingSibling ->
+                                    if (pendingSibling.entryId != entryId) {
+                                        alarmScheduler.cancelNagging(pendingSibling.entryId)
+                                    }
+                                }
+                            } catch (_: Exception) {}
+                        }
 
                         if (hasActiveNotification) {
                             val newPrimary = remainingPending.first()
@@ -546,10 +709,10 @@ class ScheduleRepository(private val database: DosezyDatabase) {
 
                             // Guard: Derive locale from user's explicit profile language so scheduled time matches profile preferences (#BUG-NOTIF-LOCALE)
                             val targetLanguage = user?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
-                            val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLanguage)
+                            val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLanguage, context)
                             val formattedScheduledTime = if (user != null) {
                                 try {
-                                    com.example.dosezy.utils.TimeFormatUtils.formatTime(newPrimary.scheduledDateTime, user.timeFormat, currentLocale)
+                                    com.example.dosezy.utils.TimeFormatUtils.formatTime(newPrimary.scheduledDateTime, user.timeFormat, currentLocale, context)
                                 } catch (_: Exception) { null }
                             } else null
 
@@ -627,78 +790,133 @@ class ScheduleRepository(private val database: DosezyDatabase) {
 
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun undoDoseTaken(entryId: String, context: Context? = null) {
-        // Inspect previous status to only restore stock if it was actually taken
-        val previousEntry = database.scheduleDao().getScheduleEntryById(entryId)
-        val wasTaken = previousEntry?.status == MedicationStatus.TAKEN_ON_TIME || previousEntry?.status == MedicationStatus.TAKEN_LATE
+        var previousEntry: ScheduleEntry? = null
+        var wasTaken = false
+        var cancelRefillMedicineId: String? = null
+        var isRollingMed = false
 
-        // 1. Revert status to PENDING or delete if it was an as-needed (PRN) dose
-        if (entryId.startsWith("PRN_")) {
-            database.scheduleDao().deleteScheduleEntry(entryId)
-        } else {
-            // Guard: Strip automated partial stock tag and retrospective logging audit tags while preserving user-authored clinical notes (#BUG-04, #109, #123)
-            val cleanedNotes = previousEntry?.doseNotes
-                ?.replace(Regex("\\[Partial Stock: Took [0-9.]* of [0-9.]*\\]"), "")
-                ?.replace(Regex("\\[Logged retrospectively\\]"), "")
-                ?.trim(' ', '|', '-')
-                ?.ifBlank { null }
-            database.scheduleDao().resetScheduleEntryToPendingWithNotes(entryId, cleanedNotes)
-        }
+        // Guard: Wrap undo status reversion, stock restoration, and rolling re-anchoring inside an atomic Room transaction to prevent concurrent corruption
+        database.withTransaction {
+            previousEntry = database.scheduleDao().getScheduleEntryById(entryId)
+            val prev = previousEntry
+            wasTaken = prev?.status == MedicationStatus.TAKEN_ON_TIME || prev?.status == MedicationStatus.TAKEN_LATE
 
-        // 2. Revert stock auto-decrement only if previously taken
-        if (wasTaken && previousEntry != null) {
-            try {
-                val medicine = database.medicineDao().getMedicineByIdDirect(previousEntry.medicineId)
+            // 1. Revert status to PENDING or delete if it was an as-needed (PRN) dose
+            if (entryId.startsWith("PRN_")) {
+                database.scheduleDao().deleteScheduleEntry(entryId)
+            } else {
+                // Guard: Strip automated partial stock tag and retrospective logging audit tags while preserving user-authored clinical notes (#BUG-04, #109, #123)
+                val cleanedNotes = prev?.doseNotes
+                    ?.replace(Regex("\\[Partial Stock: Took [0-9.]* of [0-9.]*\\]"), "")
+                    ?.replace(Regex("\\[Logged retrospectively\\]"), "")
+                    ?.trim(' ', '|', '-')
+                    ?.ifBlank { null }
+                database.scheduleDao().resetScheduleEntryToPendingWithNotes(entryId, cleanedNotes)
+            }
+
+            // 2. Revert stock auto-decrement only if previously taken
+            if (wasTaken && prev != null) {
+                val medicine = database.medicineDao().getMedicineByIdDirect(prev.medicineId)
                 if (medicine != null && medicine.currentStock != null && medicine.autoDeductOnTake) {
                     // Guard: Check for partial stock tag in doseNotes to restore only the quantity actually consumed and prevent artificial inventory inflation (#123)
-                    val partialMatch = previousEntry.doseNotes?.let { Regex("\\[Partial Stock: Took ([0-9]+(?:\\.[0-9]+)?) of ([0-9]+(?:\\.[0-9]+)?)\\]").find(it) }
+                    val partialMatch = prev.doseNotes?.let { Regex("\\[Partial Stock: Took ([0-9]+(?:\\.[0-9]+)?) of ([0-9]+(?:\\.[0-9]+)?)\\]").find(it) }
                     val actualConsumed = partialMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull()
-                    val addAmount = actualConsumed ?: medicine.getStockDeductionAmount(previousEntry.scheduledDateTime.toLocalTime(), previousEntry.dosage)
-                    val restoredStock = medicine.currentStock + addAmount
+                    val addAmount = actualConsumed ?: medicine.getStockDeductionAmount(prev.scheduledDateTime.toLocalTime(), prev.dosage)
+                    // Guard: Round restored stock to avoid IEEE 754 precision overshoot across refillThreshold boundary
+                    val restoredStock = roundStock(medicine.currentStock + addAmount)
                     val updatedMedicine = medicine.copy(currentStock = restoredStock)
                     database.medicineDao().updateMedicine(updatedMedicine)
                     Log.d(TAG, "Restored stock for ${medicine.medicationName}: ${medicine.currentStock} -> $restoredStock on undo (restored $addAmount)")
 
-                    // Guard: Dismiss active refill alert notification from shade when undo restores inventory above refill threshold
                     if (restoredStock > (medicine.refillThreshold ?: 0.0)) {
-                        val nManager = context?.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
-                        nManager?.cancel((previousEntry.medicineId + "_refill").hashCode())
+                        cancelRefillMedicineId = prev.medicineId
                     }
                 }
-            } catch (ex: Exception) {
-                Log.e(TAG, "Error reverting stock in undoDoseTaken", ex)
+            }
+
+            // 3. Rolling Interval Undo Re-anchoring (#119)
+            if (wasTaken && prev != null) {
+                val medicine = database.medicineDao().getMedicineByIdDirect(prev.medicineId)
+                if (medicine != null && medicine.frequency.isRollingInterval) {
+                    isRollingMed = true
+                    val intervalMinutes = com.example.dosezy.domain.ScheduleRecurrenceEngine.getRollingIntervalMinutes(medicine)
+                    if (intervalMinutes != null && intervalMinutes > 0) {
+                        // Guard: Preserve newer taken dose anchors when undoing an older dose out of chronological order
+                        val latestRemainingTaken = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
+                            .filter {
+                                it.entryId != entryId &&
+                                    (it.status == MedicationStatus.TAKEN_ON_TIME || it.status == MedicationStatus.TAKEN_LATE)
+                            }
+                            .maxByOrNull { it.takenAt ?: it.scheduledDateTime }
+                        val latestTakenTime = latestRemainingTaken?.let { it.takenAt ?: it.scheduledDateTime }
+                        if (latestTakenTime == null || !latestTakenTime.isAfter(prev.scheduledDateTime)) {
+                            val baseTime = prev.scheduledDateTime
+                            val entryMillis = baseTime.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                            database.scheduleDao().deleteFuturePendingScheduleEntries(medicine.medicineId, entryMillis + 1000L)
+                            val restoredEntries = com.example.dosezy.domain.ScheduleRecurrenceEngine.generateRollingScheduleEntries(
+                                medicine = medicine,
+                                anchorDateTime = baseTime.plusMinutes(intervalMinutes),
+                                daysCount = 30
+                            )
+                            if (restoredEntries.isNotEmpty()) {
+                                database.scheduleDao().insertScheduleEntries(restoredEntries)
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        // 3. Update app widgets and alarms
-        if (context != null && previousEntry != null) {
+        // Guard: Dismiss active refill alert notification from shade when undo restores inventory above refill threshold
+        if (context != null && cancelRefillMedicineId != null) {
+            try {
+                val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+                nManager?.cancel((cancelRefillMedicineId + "_refill").hashCode())
+            } catch (_: Exception) {}
+        }
+
+        val prevSnapshot = previousEntry
+        // 4. Update app widgets and alarms
+        if (context != null && prevSnapshot != null) {
+            // Guard: When undoing a PRN dose, cancel any pending next dose eligible alarm and dismiss shade notification (#142)
+            if (entryId.startsWith("PRN_")) {
+                try {
+                    val alarmScheduler = AlarmScheduler(context)
+                    alarmScheduler.cancelPrnEligibleNotification(prevSnapshot.medicineId)
+                    val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+                    nManager?.cancel((prevSnapshot.medicineId + "_prn_eligible").hashCode())
+                } catch (_: Exception) {}
+            }
+
             // Guard: Ad-hoc PRN doses do not have scheduled alarms or slot notifications; skip alarm/notification resync to prevent phantom alerts (#BUG-PRN-UNDO-ALARM)
             if (!entryId.startsWith("PRN_")) {
                 val now = LocalDateTime.now()
-                val isScheduledToday = previousEntry.scheduledDateTime.toLocalDate() == java.time.LocalDate.now()
-                if (previousEntry.scheduledDateTime.isAfter(now)) {
-                    // Guard: Reschedule alarms for upcoming doses so undoing a mistakenly marked future dose restores future AlarmManager reminders
+                val isScheduledToday = prevSnapshot.scheduledDateTime.toLocalDate() == java.time.LocalDate.now()
+                if (prevSnapshot.scheduledDateTime.isAfter(now) || isRollingMed) {
+                    // Guard: Reschedule alarms for upcoming doses so undoing a dose restores future AlarmManager reminders
                     try {
-                        rescheduleAllAlarms(previousEntry.userId, context)
+                        rescheduleAllAlarms(prevSnapshot.userId, context)
                     } catch (e: Exception) {
                         Log.e(TAG, "Error rescheduling alarms on undoDoseTaken", e)
                     }
-                } else if (isScheduledToday) {
-                    // Guard: Re-post shade notification and re-arm reminder for current or overdue undone dose on today's schedule (#BUG-03, #BUG-UNDO-PAST-DATE)
+                }
+                if (isScheduledToday) {
+                    // Guard: Re-post shade notification and re-arm reminder only for current or due undone dose on today's schedule (#BUG-03, #BUG-UNDO-PAST-DATE)
                     try {
-                        syncSlotNotificationAndAlarms(entryId, previousEntry.copy(status = MedicationStatus.PENDING), context)
+                        syncSlotNotificationAndAlarms(entryId, prevSnapshot.copy(status = MedicationStatus.PENDING), context)
                     } catch (e: Exception) {
                         Log.e(TAG, "Error resyncing slot notification on undoDoseTaken", e)
                     }
-                } else {
+                } else if (!isRollingMed) {
                     // Guard: For historical past-date doses, disarm any lingering notifications or alarms without posting new ones (#BUG-UNDO-PAST-DATE)
                     try {
                         val alarmScheduler = AlarmScheduler(context)
-                        alarmScheduler.cancelAlarm(previousEntry)
-                        alarmScheduler.cancelNagging(previousEntry.entryId)
-                        alarmScheduler.cancelSnooze(previousEntry.entryId)
-                        alarmScheduler.cancelIntakeSafeguardAlarm(previousEntry.entryId)
+                        alarmScheduler.cancelAlarm(prevSnapshot)
+                        alarmScheduler.cancelNagging(prevSnapshot.entryId)
+                        alarmScheduler.cancelSnooze(prevSnapshot.entryId)
+                        alarmScheduler.cancelIntakeSafeguardAlarm(prevSnapshot.entryId)
                         val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
-                        nManager?.cancel(previousEntry.entryId.hashCode())
+                        nManager?.cancel(prevSnapshot.entryId.hashCode())
                     } catch (_: Exception) {}
                 }
             }
@@ -706,10 +924,29 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                 com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
             } catch (_: Exception) {}
         }
+
+        // 5. Decrement user dose intake count for review prompting if previously taken (#146)
+        if (context != null && wasTaken) {
+            // Guard: Revert recorded intake count on undo to maintain accurate review eligibility metrics
+            com.example.dosezy.utils.ReviewPreferences.decrementCompletedDoses(context)
+        }
     }
 
     suspend fun updateDoseNotes(entryId: String, notes: String?) {
-        database.scheduleDao().updateDoseNotes(entryId, notes)
+        // Guard: Preserve existing partial stock tag when updating clinical dose notes to protect stock reversal symmetry on undo (#123)
+        val existingEntry = database.scheduleDao().getScheduleEntryById(entryId)
+        val partialTag = existingEntry?.doseNotes?.let {
+            Regex("\\[Partial Stock: Took [0-9.]* of [0-9.]*\\]").find(it)?.value
+        }
+        val finalNotes = when {
+            partialTag != null && !notes.isNullOrBlank() -> {
+                val cleanUserNote = notes.replace(Regex("\\[Partial Stock: Took [0-9.]* of [0-9.]*\\]"), "").trim(' ', '|', '-')
+                if (cleanUserNote.isNotBlank()) "$cleanUserNote | $partialTag" else partialTag
+            }
+            partialTag != null -> partialTag
+            else -> notes
+        }
+        database.scheduleDao().updateDoseNotes(entryId, finalNotes)
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
@@ -740,7 +977,8 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             if (fresh.currentStock != null && fresh.autoDeductOnTake) {
                 val deductAmount = fresh.getStockDeductionAmount(dateTime.toLocalTime())
                 val actualDeducted = minOf(deductAmount, fresh.currentStock)
-                val calculatedNewStock = (fresh.currentStock - deductAmount).coerceAtLeast(0.0)
+                // Guard: Round PRN stock result to prevent IEEE 754 precision drift breaking threshold/zero checks
+                val calculatedNewStock = roundStock(fresh.currentStock - deductAmount)
                 val updatedMedicine = fresh.copy(currentStock = calculatedNewStock)
                 database.medicineDao().updateMedicine(updatedMedicine)
                 computedStock = calculatedNewStock
@@ -772,7 +1010,8 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     context,
                     (freshMedicine.medicineId + "_refill_click").hashCode(),
                     Intent(context, com.example.dosezy.MainActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        // Guard: Use SINGLE_TOP with CLEAR_TOP so tapping refill notification delivers extras to onNewIntent without destroying active MainActivity instance (#BUG-REFILL-SINGLE-TOP)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                         // Guard: Pass target user ID and route to medicines screen so tapping refill alert switches profile and navigates to medication list
                         putExtra("switch_to_user_id", freshMedicine.userId)
                         putExtra("fragment", "medicines")
@@ -795,7 +1034,34 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     .setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
                     .setContentIntent(contentIntent)
                     .setAutoCancel(true)
+                    .apply {
+                        // Guard: Android 7.0/7.1 (API 24-25) lacks NotificationChannel; set DEFAULT_ALL so refill warnings ring/vibrate
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                            setDefaults(androidx.core.app.NotificationCompat.DEFAULT_ALL)
+                        }
+                    }
                 nManager.notify((freshMedicine.medicineId + "_refill").hashCode(), builder.build())
+            }
+        }
+
+        // Guard: If as-needed medicine has a minimum interval configured, schedule an alert only when the eligible timestamp is in the future (#142)
+        if (context != null && freshMedicine.frequency.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED) {
+            val intervalHours = freshMedicine.frequency.asNeededIntervalHours
+            if (intervalHours != null && intervalHours > 0 && freshMedicine.frequency.asNeededNotifyEligible) {
+                val triggerEpochMillis = dateTime.plusHours(intervalHours.toLong())
+                    .atZone(java.time.ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+                if (triggerEpochMillis > System.currentTimeMillis()) {
+                    com.example.dosezy.notifications.AlarmScheduler(context)
+                        .schedulePrnEligibleNotification(
+                            medicineId = freshMedicine.medicineId,
+                            medicineName = freshMedicine.medicationName,
+                            triggerEpochMillis = triggerEpochMillis,
+                            intervalHours = intervalHours,
+                            userId = userId
+                        )
+                }
             }
         }
 
@@ -803,7 +1069,53 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             try {
                 com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
             } catch (_: Exception) {}
+            // Guard: Record successfully logged PRN dose to satisfy minimum engagement thresholds for review prompts (#146)
+            com.example.dosezy.utils.ReviewPreferences.incrementCompletedDoses(context)
         }
+    }
+
+    /**
+     * Calculates the consecutive streak of days where scheduled medications were 100% completed (#146).
+     */
+    @RequiresApi(Build.VERSION_CODES.O)
+    suspend fun calculateAdherenceStreak(userId: String): Int {
+        val allEntries = database.scheduleDao().getAllScheduleEntries(userId)
+            .filter { !it.entryId.startsWith("PRN_") }
+        if (allEntries.isEmpty()) return 0
+
+        val groupedByDate = allEntries.groupBy { it.scheduledDateTime.toLocalDate() }
+        val today = LocalDate.now()
+        // Guard: Step over distinct scheduled dates <= today so rest/off-days in WEEKLY, EVERY_X_DAYS, and CYCLICAL regimens do not reset active streaks
+        val scheduledDates = groupedByDate.keys.filter { !it.isAfter(today) }.sortedDescending()
+        if (scheduledDates.isEmpty()) return 0
+
+        var streak = 0
+        for (checkDate in scheduledDates) {
+            val dayEntries = groupedByDate[checkDate].orEmpty()
+            if (dayEntries.isEmpty()) continue
+
+            val dayCompleted = dayEntries.all {
+                it.status == MedicationStatus.TAKEN_ON_TIME ||
+                it.status == MedicationStatus.TAKEN_LATE ||
+                it.status == MedicationStatus.SKIPPED
+            } && dayEntries.any {
+                it.status == MedicationStatus.TAKEN_ON_TIME ||
+                it.status == MedicationStatus.TAKEN_LATE
+            }
+
+            if (checkDate == today && !dayCompleted) {
+                // Pending doses remaining later today do not break prior days' streak, whereas an explicit MISSED today does
+                if (dayEntries.any { it.status == MedicationStatus.MISSED }) break
+                continue
+            }
+
+            if (dayCompleted) {
+                streak++
+            } else {
+                break
+            }
+        }
+        return streak
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
@@ -835,10 +1147,10 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                 // 1. Try parsing intended LocalDateTime directly from entryId
                 var intendedDateTime = parseDateTimeFromEntryId(entry.entryId)
 
-                // 2. Fallback: match against parent Medicine.scheduledTimes
+                // 2. Fallback: match against parent Medicine.scheduledTimes (skip rolling interval meds whose dynamic doses validly occur outside initial scheduledTimes)
                 if (intendedDateTime == null) {
                     val med = medMap[entry.medicineId]
-                    if (med != null && med.scheduledTimes.isNotEmpty()) {
+                    if (med != null && !med.frequency.isRollingInterval && med.scheduledTimes.isNotEmpty()) {
                         intendedDateTime = findClosestScheduledTime(entry.scheduledDateTime, med.scheduledTimes)
                     }
                 }

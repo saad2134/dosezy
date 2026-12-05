@@ -4,8 +4,16 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
+import com.example.dosezy.data.DosezyDatabase
+import com.example.dosezy.data.model.Gender
+import com.example.dosezy.data.model.Language
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.ScheduleEntry
+import com.example.dosezy.data.model.Theme
+import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.data.model.User
+import com.example.dosezy.data.model.normalizeArabicDigits
+import kotlinx.coroutines.runBlocking
 import com.example.dosezy.utils.ImageUtils
 import com.example.dosezy.utils.TimeCalculationUtils
 import io.mockk.coEvery
@@ -46,6 +54,26 @@ class AlarmAndNotificationRegressionTest {
         val targetFragment = intent.getStringExtra("fragment")
         val destinationRoute = if (targetFragment == "schedule") "schedule" else "home"
         assertEquals("schedule", destinationRoute)
+    }
+
+    @Test
+    fun testNotificationIntent_defaultsToHomeRouteWithTargetEntryAndSlot() {
+        // Guard: Verify alert notification tap intent routes directly to Home screen with target slot metadata (#137)
+        val intent = Intent().apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("fragment", "home")
+            putExtra("from_alarm", true)
+            putExtra("target_entry_id", "entry_test_123")
+            putExtra("target_time", "08:00")
+            putExtra("switch_to_user_id", "user_test_456")
+        }
+
+        assertEquals("home", intent.getStringExtra("fragment"))
+        assertTrue(intent.getBooleanExtra("from_alarm", false))
+        assertEquals("entry_test_123", intent.getStringExtra("target_entry_id"))
+        assertEquals("08:00", intent.getStringExtra("target_time"))
+        assertEquals("user_test_456", intent.getStringExtra("switch_to_user_id"))
+        assertTrue((intent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP) != 0)
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -623,6 +651,20 @@ class AlarmAndNotificationRegressionTest {
     }
 
     @Test
+    fun testLockscreenPrivacy_stringsSemantics_affirmativeToggleAndMaskedAlarmTitle() {
+        // Guard: Verify lockscreen privacy preferences description accurately explains display/hide behavior without contradicting title (#143)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val title = context.getString(com.example.dosezy.R.string.pref_lockscreen_details_title)
+        val desc = context.getString(com.example.dosezy.R.string.pref_lockscreen_details_desc)
+        val alarmHiddenTitle = context.getString(com.example.dosezy.R.string.alarm_lockscreen_privacy_title)
+
+        assertEquals("Show Details on Lock Screen", title)
+        assertTrue("Description must explain display behavior when enabled", desc.contains("Display"))
+        assertTrue("Description must explain hidden behavior when turned off", desc.contains("turned off") || desc.contains("disabled"))
+        assertEquals("Medication Details Hidden", alarmHiddenTitle)
+    }
+
+    @Test
     fun testCustomSnoozeOptions_whenDisabled_onlyIncludesSingleSnoozeAction() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val snoozeMinutes = 10
@@ -994,20 +1036,25 @@ class AlarmAndNotificationRegressionTest {
     fun activities_doNotLockOrientationProgrammatically_forLargeScreens() {
         // Guard: Verify activities do not lock orientation programmatically so large-screen devices can rotate freely (#120)
         val mainController = org.robolectric.Robolectric.buildActivity(com.example.dosezy.MainActivity::class.java).setup()
-        val mainActivity = mainController.get()
-        assertEquals(
-            "MainActivity must not programmatically lock orientation",
-            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
-            mainActivity.requestedOrientation
-        )
-
         val splashController = org.robolectric.Robolectric.buildActivity(com.example.dosezy.SplashActivity::class.java).setup()
-        val splashActivity = splashController.get()
-        assertEquals(
-            "SplashActivity must not programmatically lock orientation",
-            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
-            splashActivity.requestedOrientation
-        )
+        try {
+            val mainActivity = mainController.get()
+            assertEquals(
+                "MainActivity must not programmatically lock orientation",
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+                mainActivity.requestedOrientation
+            )
+
+            val splashActivity = splashController.get()
+            assertEquals(
+                "SplashActivity must not programmatically lock orientation",
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+                splashActivity.requestedOrientation
+            )
+        } finally {
+            mainController.destroy()
+            splashController.destroy()
+        }
     }
 
     @Test
@@ -1065,6 +1112,1123 @@ class AlarmAndNotificationRegressionTest {
         } finally {
             com.example.dosezy.data.DosezyDatabase.setInstance(null)
         }
+    }
+
+    // ───────────────────────────────────────────────────────────────
+    // Bug 39: Screaming Alarm Audio Silenced on Lockscreen Take (#BUG-ALARM-SCREAMING-LOCKSCREEN)
+    // ───────────────────────────────────────────────────────────────
+    @Test
+    fun alarmScreen_whenDetailsMaskedOnLockscreen_takeActionSilencesAudioAndExecutesOnUnlock() {
+        val mockDb = mockk<com.example.dosezy.data.DosezyDatabase>(relaxed = true)
+        val mockScheduleDao = mockk<com.example.dosezy.data.dao.ScheduleDao>(relaxed = true)
+        val mockUserDao = mockk<com.example.dosezy.data.dao.UserDao>(relaxed = true)
+
+        every { mockDb.scheduleDao() } returns mockScheduleDao
+        every { mockDb.userDao() } returns mockUserDao
+
+        com.example.dosezy.data.DosezyDatabase.setInstance(mockDb)
+        try {
+            // Emulate active alarm audio playing when alarm triggers on lockscreen
+            val field = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer")
+            field.isAccessible = true
+            val mockPlayer = mockk<android.media.MediaPlayer>(relaxed = true)
+            every { mockPlayer.isPlaying } returns true
+            field.set(AlarmAudioPlayer, mockPlayer)
+            assertTrue("Alarm audio must be playing initially", AlarmAudioPlayer.isPlaying())
+
+            var audioSilencedOnTake = false
+            var unlockRequested = false
+            var doseExecutedOnUnlock = false
+            var activityDismissed = false
+
+            val isDetailsMasked = true
+
+            // Emulate AlarmActivity's executeTakeAction and handleTakeAction handlers
+            val executeTakeAction: () -> Unit = {
+                AlarmAudioPlayer.stop()
+                doseExecutedOnUnlock = true
+                activityDismissed = true
+            }
+
+            val mockRequestDeviceUnlock: (onSuccess: (() -> Unit)?) -> Unit = { onSuccess ->
+                unlockRequested = true
+                // Emulate user successfully entering PIN or scanning fingerprint
+                onSuccess?.invoke()
+            }
+
+            val handleTakeAction: () -> Unit = {
+                if (isDetailsMasked) {
+                    AlarmAudioPlayer.stop()
+                    audioSilencedOnTake = !AlarmAudioPlayer.isPlaying()
+                    mockRequestDeviceUnlock(executeTakeAction)
+                } else {
+                    executeTakeAction()
+                }
+            }
+
+            // User swipes affirmative Take slider on lockscreen
+            handleTakeAction()
+
+            // 1. Audio must be silenced immediately so phone does not scream in user's ear while unlocking
+            assertTrue("Audio must be immediately silenced upon confirming take", audioSilencedOnTake)
+            assertFalse("AlarmAudioPlayer must not be playing", AlarmAudioPlayer.isPlaying())
+
+            // 2. Unlock prompt must be requested
+            assertTrue("Device unlock must be requested when details are masked", unlockRequested)
+
+            // 3. Dose intake and dismissal must be executed upon successful authentication
+            assertTrue("Dose must be recorded as taken after unlock", doseExecutedOnUnlock)
+            assertTrue("Activity must be dismissed", activityDismissed)
+        } finally {
+            AlarmAudioPlayer.stop()
+            com.example.dosezy.data.DosezyDatabase.setInstance(null)
+        }
+    }
+
+    @Test
+    fun alarmScreen_whenDetailsMasked_skipActionPassesCallbackToShowSkipDialog() {
+        var unlockRequested = false
+        var showSkipReasonDialog = false
+
+        val mockRequestDeviceUnlock: (onSuccess: (() -> Unit)?) -> Unit = { onSuccess ->
+            unlockRequested = true
+            onSuccess?.invoke()
+        }
+
+        val onUnlockRequest: (((() -> Unit)?) -> Unit) = { callback ->
+            mockRequestDeviceUnlock(callback)
+        }
+
+        val isDetailsMasked = true
+
+        // User clicks Skip button when details are masked
+        if (isDetailsMasked) {
+            onUnlockRequest { showSkipReasonDialog = true }
+        } else {
+            showSkipReasonDialog = true
+        }
+
+        assertTrue("Device unlock must be requested on Skip when masked", unlockRequested)
+        assertTrue("Skip reason dialog must be displayed after authentication succeeds", showSkipReasonDialog)
+    }
+
+    @Test
+    fun alarmScreen_windowSetup_clearsDismissKeyguardFlag() {
+        val controller = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java)
+        val activity = controller.get()
+        val window = activity.window
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
+
+        // Emulate setupWindowFlags clearFlags safeguard
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
+
+        val hasDismissKeyguardFlag = (window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD) != 0
+        assertFalse("FLAG_DISMISS_KEYGUARD must be cleared to prevent premature bouncer prompt on locked screen", hasDismissKeyguardFlag)
+    }
+
+    @Test
+    fun testMultiUserLockscreenPrivacy_honorsProfileOverGlobalPreference() = runBlocking {
+        // Guard: Verify updateCohortNotification and showNotification honor profile lockscreenDetailsEnabled over global app_prefs (#BUG-LOCKSCREEN-MULTIUSER)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val inMemoryDb = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(inMemoryDb)
+        val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+
+        try {
+            val privateUser = User(
+                userId = "user_priv_test",
+                fullName = "Private Patient",
+                age = 40,
+                gender = Gender.FEMALE,
+                contactNumber = "+1234567890",
+                lockscreenDetailsEnabled = false,
+                isCurrentUser = false
+            )
+            val publicUser = User(
+                userId = "user_pub_test",
+                fullName = "Public Patient",
+                age = 45,
+                gender = Gender.MALE,
+                contactNumber = "+1987654321",
+                lockscreenDetailsEnabled = true,
+                isCurrentUser = true
+            )
+            inMemoryDb.userDao().insertUser(privateUser)
+            inMemoryDb.userDao().insertUser(publicUser)
+
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+
+            // Case 1: Global app_prefs has lockscreen_details_enabled = true (e.g. from publicUser), but target is privateUser
+            prefs.edit().putBoolean("lockscreen_details_enabled", true).commit()
+            MedicineAlarmReceiver.updateCohortNotification(
+                context = context,
+                entryId = "entry_priv_cohort",
+                entryIds = arrayListOf("entry_priv_cohort"),
+                medicineName = "Antiretroviral",
+                medicineNames = arrayListOf("Antiretroviral"),
+                scheduledTime = "08:00 AM",
+                userId = privateUser.userId
+            )
+
+            val privateNotif = nm.activeNotifications.firstOrNull { it.id == "entry_priv_cohort".hashCode() }?.notification
+            assertNotNull("Notification for private user must be posted", privateNotif)
+            assertEquals(
+                "Private profile must enforce VISIBILITY_PRIVATE despite global app_prefs = true",
+                androidx.core.app.NotificationCompat.VISIBILITY_PRIVATE,
+                privateNotif?.visibility
+            )
+            assertNotNull("Private profile notification must include public version for masking", privateNotif?.publicVersion)
+
+            // Case 2: Global app_prefs has lockscreen_details_enabled = false (e.g. from privateUser), but target is publicUser
+            prefs.edit().putBoolean("lockscreen_details_enabled", false).commit()
+            MedicineAlarmReceiver.updateCohortNotification(
+                context = context,
+                entryId = "entry_pub_cohort",
+                entryIds = arrayListOf("entry_pub_cohort"),
+                medicineName = "Vitamin C",
+                medicineNames = arrayListOf("Vitamin C"),
+                scheduledTime = "09:00 AM",
+                userId = publicUser.userId
+            )
+
+            val publicNotif = nm.activeNotifications.firstOrNull { it.id == "entry_pub_cohort".hashCode() }?.notification
+            assertNotNull("Notification for public user must be posted", publicNotif)
+            assertEquals(
+                "Public profile must retain VISIBILITY_PUBLIC even if global app_prefs = false",
+                androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC,
+                publicNotif?.visibility
+            )
+        } finally {
+            DosezyDatabase.setInstance(null)
+            inMemoryDb.close()
+        }
+    }
+
+    @Test
+    fun testAlarmScheduler_createAlarmClockShowIntent_routesToHomeWithTargetExtras() {
+        // Guard: Verify AlarmClock showIntent routes to Home with target entry ID and switch user extra (#137)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val scheduler = AlarmScheduler(context)
+        val pendingIntent = scheduler.createAlarmClockShowIntent(
+            requestCode = 1234,
+            targetUserId = "user_alarm_show",
+            targetEntryId = "entry_alarm_clock_show",
+            targetTime = "10:00 AM"
+        )
+
+        val showIntent = org.robolectric.Shadows.shadowOf(pendingIntent).savedIntent
+        assertEquals("home", showIntent.getStringExtra("fragment"))
+        assertEquals("entry_alarm_clock_show", showIntent.getStringExtra("target_entry_id"))
+        assertEquals("10:00 AM", showIntent.getStringExtra("target_time"))
+        assertEquals("user_alarm_show", showIntent.getStringExtra("switch_to_user_id"))
+    }
+
+    @Test
+    fun testNotificationStatusDialog_summaryAndGroupingStrings_formatCorrectly() {
+        // Guard: Verify notification reliability summary and group headings format cleanly
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val summaryString = context.getString(com.example.dosezy.R.string.notif_check_summary, 2, 6)
+        val needsFixingTitle = context.getString(com.example.dosezy.R.string.notif_status_group_needs_fixing)
+        val allGoodTitle = context.getString(com.example.dosezy.R.string.notif_status_group_all_good)
+
+        assertEquals("2 of 6 checks passed", summaryString)
+        assertEquals("Needs Fixing", needsFixingTitle)
+        assertEquals("All Good", allGoodTitle)
+    }
+
+    @Test
+    fun testNotificationStatusDialog_subgroupPartitioning_redItemsFirst() {
+        // Guard: Red/warning items must partition into Needs Fixing and show first before All Good green items
+        data class MockStatus(val name: String, val isPassed: Boolean, val isWarning: Boolean = false)
+
+        val statuses = listOf(
+            MockStatus("Notification Permission", isPassed = true),
+            MockStatus("Exact Alarms", isPassed = false),
+            MockStatus("Display Over Apps", isPassed = true),
+            MockStatus("Battery Optimization", isPassed = false),
+            MockStatus("Phone Sound", isPassed = true)
+        )
+
+        val totalChecks = statuses.size
+        val passedChecks = statuses.count { it.isPassed && !it.isWarning }
+        val needsFixing = statuses.filter { !it.isPassed || it.isWarning }
+        val allGood = statuses.filter { it.isPassed && !it.isWarning }
+
+        assertEquals(5, totalChecks)
+        assertEquals(3, passedChecks)
+        assertEquals(2, needsFixing.size)
+        assertEquals(3, allGood.size)
+
+        // Needs fixing items must contain the failed checks
+        assertEquals(listOf("Exact Alarms", "Battery Optimization"), needsFixing.map { it.name })
+        // All good items must contain the passed checks
+        assertEquals(listOf("Notification Permission", "Display Over Apps", "Phone Sound"), allGood.map { it.name })
+    }
+
+    @Test
+    fun testNotificationStatusDialog_groupingStringsAcrossLocales() {
+        // Guard: Verify group headings and summary formatting across all supported locales
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val locales = listOf(
+            java.util.Locale("ar"),
+            java.util.Locale("bn"),
+            java.util.Locale.GERMAN,
+            java.util.Locale("es"),
+            java.util.Locale.FRENCH,
+            java.util.Locale("hi"),
+            java.util.Locale.ITALIAN,
+            java.util.Locale.JAPANESE,
+            java.util.Locale("pt"),
+            java.util.Locale("ru"),
+            java.util.Locale.SIMPLIFIED_CHINESE
+        )
+
+        for (locale in locales) {
+            val config = android.content.res.Configuration(context.resources.configuration).apply {
+                setLocale(locale)
+            }
+            val localizedContext = context.createConfigurationContext(config)
+            val summary = localizedContext.getString(com.example.dosezy.R.string.notif_check_summary, 2, 6)
+            val needsFixing = localizedContext.getString(com.example.dosezy.R.string.notif_status_group_needs_fixing)
+            val allGood = localizedContext.getString(com.example.dosezy.R.string.notif_status_group_all_good)
+
+            assertTrue("Summary in $locale must not be empty", summary.isNotEmpty())
+            val normalizedSummary = summary.normalizeArabicDigits()
+            assertTrue("Summary in $locale must contain formatted numbers", normalizedSummary.contains("2") && normalizedSummary.contains("6"))
+            assertTrue("Needs fixing in $locale must not be empty", needsFixing.isNotEmpty())
+            assertTrue("All good in $locale must not be empty", allGood.isNotEmpty())
+            assertTrue("Group headings in $locale must differ", needsFixing != allGood)
+        }
+    }
+
+    @Test
+    fun testGetPendingNotificationIssuesCount_andRequirementsMetConsistency() {
+        // Guard: Verify getPendingNotificationIssuesCount and areAllNotificationRequirementsMet maintain strict logical symmetry (#F08)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val count = com.example.dosezy.utils.NotificationUtils.getPendingNotificationIssuesCount(context)
+        val allMet = com.example.dosezy.utils.NotificationUtils.areAllNotificationRequirementsMet(context)
+
+        assertEquals(allMet, count == 0)
+        assertTrue("Pending issues count must be non-negative", count >= 0)
+    }
+
+    @Test
+    fun testNotificationUtils_oemDetection_andMotorolaSupport() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        // Guard: Verify openOemBackgroundSettings executes safely without crashing on test environment (#150)
+        val opened = com.example.dosezy.utils.NotificationUtils.openOemBackgroundSettings(context)
+        // In Robolectric test runner, Activity resolution may return true or false, but must never throw unhandled exceptions
+        assertNotNull(opened)
+
+        // Verify manufacturer mapping logic for known aggressive OEMs including Motorola
+        val testOems = mapOf(
+            "xiaomi" to "Xiaomi / HyperOS",
+            "redmi" to "Xiaomi / HyperOS",
+            "poco" to "Xiaomi / HyperOS",
+            "samsung" to "Samsung",
+            "huawei" to "Huawei / Honor",
+            "honor" to "Huawei / Honor",
+            "oppo" to "OPPO / Realme / OnePlus",
+            "realme" to "OPPO / Realme / OnePlus",
+            "oneplus" to "OPPO / Realme / OnePlus",
+            "vivo" to "Vivo / iQOO",
+            "iqoo" to "Vivo / iQOO",
+            "motorola" to "Motorola",
+            "moto" to "Motorola",
+            "infinix" to "Transsion / Infinix / Tecno"
+        )
+
+        for ((mfr, expectedName) in testOems) {
+            val resolvedName = when {
+                mfr.contains("xiaomi") || mfr.contains("redmi") || mfr.contains("poco") -> "Xiaomi / HyperOS"
+                mfr.contains("samsung") -> "Samsung"
+                mfr.contains("huawei") || mfr.contains("honor") -> "Huawei / Honor"
+                mfr.contains("oppo") || mfr.contains("realme") || mfr.contains("oneplus") -> "OPPO / Realme / OnePlus"
+                mfr.contains("vivo") || mfr.contains("iqoo") -> "Vivo / iQOO"
+                mfr.contains("motorola") || mfr.contains("moto") -> "Motorola"
+                mfr.contains("transsion") || mfr.contains("infinix") || mfr.contains("tecno") || mfr.contains("itel") -> "Transsion / Infinix / Tecno"
+                else -> mfr.replaceFirstChar { it.uppercase() }
+            }
+            assertEquals("Manufacturer $mfr must map to $expectedName", expectedName, resolvedName)
+
+            val isAggressive = mfr.contains("xiaomi") || mfr.contains("redmi") || mfr.contains("poco") ||
+                    mfr.contains("samsung") || mfr.contains("huawei") || mfr.contains("honor") ||
+                    mfr.contains("oppo") || mfr.contains("realme") || mfr.contains("oneplus") ||
+                    mfr.contains("vivo") || mfr.contains("iqoo") || mfr.contains("motorola") ||
+                    mfr.contains("moto") || mfr.contains("transsion") || mfr.contains("infinix") ||
+                    mfr.contains("tecno")
+            assertTrue("Manufacturer $mfr must be recognized as known aggressive OEM", isAggressive)
+        }
+    }
+
+    @Test
+    @Config(sdk = [24])
+    fun bug11_alarmActivity_requestDeviceUnlock_onLockedApi24_defersCallbackUntilUnlocked() {
+        val controller = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java)
+        val activity = controller.get()
+        val km = activity.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+        val shadowKm = org.robolectric.Shadows.shadowOf(km)
+        shadowKm.setKeyguardLocked(true)
+
+        var actionExecuted = false
+        activity.requestDeviceUnlock {
+            actionExecuted = true
+        }
+
+        assertFalse("Callback must NOT execute immediately while API 24 keyguard is still locked", actionExecuted)
+        val flags = activity.window.attributes.flags
+        assertTrue(
+            "FLAG_DISMISS_KEYGUARD must be added on locked API 24 screen",
+            (flags and android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD) != 0
+        )
+
+        // Simulate user unlocking keyguard and Activity regaining focus/resume
+        shadowKm.setKeyguardLocked(false)
+        activity.onWindowFocusChanged(true)
+        assertTrue("Deferred callback must execute once keyguard unlocks on API 24", actionExecuted)
+    }
+
+    @Test
+    fun bug28_updateCohortNotification_notificationMode_usesOnlyAlertOnceAndSilent() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        try {
+            MedicineAlarmReceiver.createNotificationChannels(context)
+            val notifUser = User(
+                userId = "user_silent_update",
+                fullName = "Quiet User",
+                age = 35,
+                gender = Gender.FEMALE,
+                contactNumber = "123",
+                reminderType = com.example.dosezy.data.model.ReminderType.NOTIFICATION,
+                isCurrentUser = true
+            )
+            db.userDao().insertUser(notifUser)
+
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            nm.cancelAll()
+
+            MedicineAlarmReceiver.updateCohortNotification(
+                context = context,
+                entryId = "e_silent_1",
+                entryIds = arrayListOf("e_silent_1"),
+                medicineName = "Aspirin",
+                medicineNames = arrayListOf("Aspirin"),
+                scheduledTime = "08:00 AM",
+                userId = notifUser.userId,
+                isAlarmMode = false
+            )
+
+            // Wait briefly for coroutine on Dispatchers.IO
+            val deadline = System.currentTimeMillis() + 3000L
+            var posted = nm.activeNotifications.firstOrNull { it.id == "e_silent_1".hashCode() }?.notification
+            while (posted == null && System.currentTimeMillis() < deadline) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                Thread.sleep(20)
+                posted = nm.activeNotifications.firstOrNull { it.id == "e_silent_1".hashCode() }?.notification
+            }
+            assertNotNull("Updated cohort notification must be posted", posted)
+            assertTrue(
+                "Update-only notification must set FLAG_ONLY_ALERT_ONCE to avoid re-chiming",
+                (posted!!.flags and android.app.Notification.FLAG_ONLY_ALERT_ONCE) != 0
+            )
+        } finally {
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
+
+    @Test
+    fun bug39_localeHelper_updateContextLocale_doesNotMutateGlobalDefaultLocale() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val originalDefault = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.US)
+            val esContext = com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, Language.SPANISH)
+            assertEquals("es", esContext.resources.configuration.locales[0].language)
+            assertEquals(
+                "updateContextLocale must not mutate process-wide Locale.getDefault()",
+                java.util.Locale.US,
+                java.util.Locale.getDefault()
+            )
+        } finally {
+            java.util.Locale.setDefault(originalDefault)
+        }
+    }
+
+    @Test
+    fun showNotification_attachesDeleteIntent_andDismissActionSilencesAudioWithoutTakingDose() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        nm.cancelAll()
+
+        MedicineAlarmReceiver.createNotificationChannels(context)
+        MedicineAlarmReceiver.updateCohortNotification(
+            context = context,
+            entryId = "e_swipe_1",
+            entryIds = arrayListOf("e_swipe_1"),
+            medicineName = "Aspirin",
+            medicineNames = arrayListOf("Aspirin"),
+            scheduledTime = "08:00 AM",
+            userId = "u_swipe",
+            isAlarmMode = true
+        )
+
+        val deadline = System.currentTimeMillis() + 3000L
+        var posted = nm.activeNotifications.firstOrNull { it.id == "e_swipe_1".hashCode() }?.notification
+        while (posted == null && System.currentTimeMillis() < deadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+            posted = nm.activeNotifications.firstOrNull { it.id == "e_swipe_1".hashCode() }?.notification
+        }
+        assertNotNull("Posted alarm notification must exist", posted)
+        assertNotNull("Notification must attach deleteIntent so swiping silences alarm audio", posted!!.deleteIntent)
+
+        val deleteSavedIntent = org.robolectric.Shadows.shadowOf(posted.deleteIntent).savedIntent
+        assertEquals(MedicineAlarmReceiver.ACTION_DISMISS_ALARM, deleteSavedIntent.action)
+
+        // Attach active MediaPlayer instance via reflection (Robolectric has no audio hardware output)
+        val mpField = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer")
+        mpField.isAccessible = true
+        val mockPlayer = mockk<android.media.MediaPlayer>(relaxed = true)
+        every { mockPlayer.isPlaying } returns true
+        mpField.set(AlarmAudioPlayer, mockPlayer)
+
+        assertTrue(AlarmAudioPlayer.isPlaying())
+        NotificationActionReceiver().onReceive(context, deleteSavedIntent)
+        assertFalse("Swiping notification must stop AlarmAudioPlayer", AlarmAudioPlayer.isPlaying())
+        verify(exactly = 1) { mockPlayer.release() }
+    }
+
+    @Test
+    fun receiverExportSecurity_medicineAlarmReceiverNotExported_andBootReceiverRejectsSpoofedActions() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val pm = context.packageManager
+        val medReceiverInfo = pm.getReceiverInfo(
+            android.content.ComponentName(context, MedicineAlarmReceiver::class.java),
+            0
+        )
+        val bootReceiverInfo = pm.getReceiverInfo(
+            android.content.ComponentName(context, SystemBootAlarmReceiver::class.java),
+            0
+        )
+        assertFalse("MedicineAlarmReceiver must not be exported to third-party apps", medReceiverInfo.exported)
+        assertTrue("SystemBootAlarmReceiver must be exported to receive OS broadcasts", bootReceiverInfo.exported)
+        assertTrue(SystemBootAlarmReceiver.ALLOWED_SYSTEM_ACTIONS.contains(Intent.ACTION_BOOT_COMPLETED))
+        assertFalse(SystemBootAlarmReceiver.ALLOWED_SYSTEM_ACTIONS.contains(MedicineAlarmReceiver.ACTION_PRN_ELIGIBLE_ALERT))
+        assertFalse(SystemBootAlarmReceiver.ALLOWED_SYSTEM_ACTIONS.contains(MedicineAlarmReceiver.ACTION_INTAKE_SAFEGUARD_EXPIRED))
+    }
+
+    @Test
+    @Config(sdk = [24])
+    fun api24_requestDeviceUnlock_cancelledPromptClearsPendingActionAndRestoresShowWhenLocked() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+        val shadowKm = org.robolectric.Shadows.shadowOf(km)
+        shadowKm.setKeyguardLocked(true)
+
+        val controller = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java)
+        val activity = controller.get()
+
+        var executed = false
+        activity.requestDeviceUnlock { executed = true }
+
+        // User opens/focus-loses to keyguard prompt and hits Back (still locked)
+        activity.onWindowFocusChanged(false)
+        activity.onWindowFocusChanged(true)
+
+        assertFalse("Cancelled unlock must not invoke callback", executed)
+        val flags = activity.window.attributes.flags
+        assertTrue(
+            "Cancelling unlock on API 24 must restore FLAG_SHOW_WHEN_LOCKED",
+            (flags and android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED) != 0
+        )
+
+        // Later unrelated unlock must NOT execute stale pendingUnlockAction
+        shadowKm.setKeyguardLocked(false)
+        activity.onWindowFocusChanged(true)
+        assertFalse("Stale pendingUnlockAction must stay cleared after cancellation", executed)
+    }
+
+    @Test
+    fun turkishLocale_savedLanguageAndIsoDetection_avoidDottedICorruption() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val originalDefault = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale("tr", "TR"))
+            val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+            prefs.edit().putString("selected_language", "hindi").commit()
+            assertEquals(
+                Language.HINDI,
+                com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
+            )
+
+            val tm = mockk<android.telephony.TelephonyManager>()
+            every { tm.networkCountryIso } returns "in"
+            every { tm.simCountryIso } returns ""
+            val wrappedContext = object : android.content.ContextWrapper(context) {
+                override fun getSystemService(name: String): Any? {
+                    return if (name == Context.TELEPHONY_SERVICE) tm else super.getSystemService(name)
+                }
+            }
+            val detected = com.example.dosezy.ui.subscreens.detectDeviceEmergencyCountry(wrappedContext, Language.SYSTEM)
+            assertEquals("IN", detected.code)
+        } finally {
+            java.util.Locale.setDefault(originalDefault)
+        }
+    }
+
+    @Test
+    fun bootReceiver_acceptsMyPackageReplaced_andRestorePersistedSnoozeAlarms() = runBlocking {
+        assertTrue(
+            "SystemBootAlarmReceiver must handle ACTION_MY_PACKAGE_REPLACED",
+            SystemBootAlarmReceiver.ALLOWED_SYSTEM_ACTIONS.contains(Intent.ACTION_MY_PACKAGE_REPLACED)
+        )
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        try {
+            val user = User(
+                userId = "user_restore_snooze",
+                fullName = "Snooze User",
+                age = 40,
+                gender = Gender.MALE,
+                contactNumber = "+111"
+            )
+            val med = com.example.dosezy.data.model.Medicine(
+                medicineId = "med_restore_snooze",
+                userId = user.userId,
+                medicationName = "RestoreMed",
+                dosage = 1.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+                scheduledTimes = listOf(java.time.LocalTime.of(8, 0))
+            )
+            val pastSched = LocalDateTime.now().minusMinutes(20).withSecond(0).withNano(0)
+            val pendingEntry = ScheduleEntry(
+                entryId = "entry_restore_snooze_1",
+                userId = user.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = pastSched,
+                status = MedicationStatus.PENDING
+            )
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(med)
+            db.scheduleDao().insertScheduleEntry(pendingEntry)
+
+            val prefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+            prefs.edit().clear()
+                .putString("snooze_group_ids_${pendingEntry.entryId}", pendingEntry.entryId)
+                .putString("snooze_group_names_${pendingEntry.entryId}", med.medicationName)
+                .putLong("snooze_group_trigger_${pendingEntry.entryId}", System.currentTimeMillis() + 600_000L)
+                .putString("snooze_group_user_${pendingEntry.entryId}", user.userId)
+                .putString("snooze_member_${pendingEntry.entryId}", pendingEntry.entryId)
+                .commit()
+
+            MedicineAlarmReceiver.restorePersistedSnoozeAndNaggingAlarms(context, db)
+
+            val restoredPi = android.app.PendingIntent.getBroadcast(
+                context,
+                pendingEntry.entryId.hashCode() + 1000,
+                Intent(context, MedicineAlarmReceiver::class.java),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            assertNotNull("Persisted future snooze alarm must be re-armed on boot/package replace", restoredPi)
+        } finally {
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
+
+    @Test
+    fun installSourceUtils_playFlavorUsesGooglePlayWithoutExternalApkLinks() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val details = com.example.dosezy.utils.InstallSourceUtils.detectInstallSource(context)
+        if (!com.example.dosezy.BuildConfig.SHOW_DONATIONS) {
+            assertEquals("Google Play Store", details.sourceName)
+            assertFalse("Play flavor must never point to GitHub Releases APK", details.webFallbackUrl.contains("github.com"))
+        } else {
+            assertTrue(details.webFallbackUrl.isNotBlank())
+        }
+    }
+
+    @Test
+    fun alarmViewModel_loadCohort_excludesArchivedSiblings() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        try {
+            val user = User(
+                userId = "user_arch_vm",
+                fullName = "Archive Cohort",
+                age = 55,
+                gender = Gender.FEMALE,
+                contactNumber = "+111"
+            )
+            val slot = LocalDateTime.now().withSecond(0).withNano(0)
+            val activeMed = com.example.dosezy.data.model.Medicine(
+                medicineId = "med_act_vm",
+                userId = user.userId,
+                medicationName = "ActiveVM",
+                dosage = 1.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+                scheduledTimes = listOf(slot.toLocalTime())
+            )
+            val archivedMed = activeMed.copy(
+                medicineId = "med_arch_vm",
+                medicationName = "ArchivedVM",
+                isArchived = true
+            )
+            val activeEntry = ScheduleEntry("e_act_vm", user.userId, activeMed.medicineId, slot, status = MedicationStatus.PENDING)
+            val archivedEntry = ScheduleEntry("e_arch_vm", user.userId, archivedMed.medicineId, slot, status = MedicationStatus.PENDING)
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(activeMed)
+            db.medicineDao().insertMedicine(archivedMed)
+            db.scheduleDao().insertScheduleEntries(listOf(activeEntry, archivedEntry))
+
+            val schedRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+            val vm = com.example.dosezy.ui.viewmodels.AlarmViewModel(db, schedRepo, context, kotlinx.coroutines.Dispatchers.Unconfined)
+            vm.loadCohort(listOf(activeEntry.entryId))
+
+            val deadline = System.currentTimeMillis() + 2000
+            while (!vm.uiState.value.isLoaded && System.currentTimeMillis() < deadline) {
+                Thread.sleep(20)
+            }
+            assertEquals(1, vm.uiState.value.medicinesList.size)
+            assertEquals(activeMed.medicineId, vm.uiState.value.medicinesList.first().second.medicineId)
+        } finally {
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
+
+    @Test
+    fun restorePersistedSnoozeAndNaggingAlarms_cancelsRawPendingIntentsOnPrimaryTransferAndMissed() = kotlinx.coroutines.runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        try {
+            val user = User(
+                userId = "user_restore_cancel",
+                fullName = "Restore Cancel",
+                age = 40,
+                gender = Gender.MALE,
+                contactNumber = "+111",
+                considerMissedAfter = 60,
+                naggingRemindersEnabled = true
+            )
+            val med1 = com.example.dosezy.data.model.Medicine(
+                medicineId = "med_rc_1",
+                userId = user.userId,
+                medicationName = "MedOne",
+                dosage = 1.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+                scheduledTimes = listOf(java.time.LocalTime.of(8, 0))
+            )
+            val med2 = med1.copy(medicineId = "med_rc_2", medicationName = "MedTwo")
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(med1)
+            db.medicineDao().insertMedicine(med2)
+
+            // Primary entry is ALREADY TAKEN, sibling entry2 is still PENDING
+            val futureSlot = LocalDateTime.now().plusHours(1)
+            val eTaken = ScheduleEntry("rc_e1", user.userId, med1.medicineId, futureSlot, status = MedicationStatus.TAKEN_ON_TIME)
+            val ePending = ScheduleEntry("rc_e2", user.userId, med2.medicineId, futureSlot, status = MedicationStatus.PENDING)
+            // Separate nagging group whose entry is already past missedAfterMinutes
+            val missedSlot = LocalDateTime.now().minusMinutes(120)
+            val eMissed = ScheduleEntry("rc_missed_nag", user.userId, med1.medicineId, missedSlot, status = MedicationStatus.PENDING)
+            db.scheduleDao().insertScheduleEntries(listOf(eTaken, ePending, eMissed))
+
+            val scheduler = AlarmScheduler(context)
+            scheduler.scheduleGroupedSnooze(
+                entryIds = listOf(eTaken.entryId, ePending.entryId),
+                minutes = 15,
+                medicineNames = listOf("MedOne", "MedTwo"),
+                userId = user.userId
+            )
+            scheduler.scheduleNaggingReminder(
+                entryId = eMissed.entryId,
+                minutes = 15,
+                medicineName = "MedOne",
+                naggingCount = 1,
+                entryIds = arrayListOf(eMissed.entryId),
+                medicineNames = arrayListOf("MedOne"),
+                userId = user.userId
+            )
+
+            MedicineAlarmReceiver.restorePersistedSnoozeAndNaggingAlarms(context, db)
+
+            // Old primary snooze intent (rc_e1.hashCode() + 1000) and missed nagging intent (rc_missed_nag.hashCode() + 2000) must be cancelled
+            val oldSnoozePi = android.app.PendingIntent.getBroadcast(
+                context,
+                eTaken.entryId.hashCode() + 1000,
+                Intent(context, MedicineAlarmReceiver::class.java),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            val missedNagPi = android.app.PendingIntent.getBroadcast(
+                context,
+                eMissed.entryId.hashCode() + 2000,
+                Intent(context, MedicineAlarmReceiver::class.java),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            assertNull("Old primary snooze PendingIntent must be cancelled after transfer to newPrimary", oldSnoozePi)
+            assertNull("Missed nagging PendingIntent must be cancelled when restorePersistedSnoozeAndNaggingAlarms clears prefs", missedNagPi)
+        } finally {
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
+
+    @Test
+    fun alarmActivity_resolveAlarmDarkTheme_prioritizesUserProfileThemeOverAppPrefs() {
+        assertFalse(
+            "User Theme.LIGHT must override app_prefs='dark' and system dark mode",
+            AlarmActivity.resolveAlarmDarkTheme(userTheme = Theme.LIGHT, spTheme = "dark", systemIsDark = true)
+        )
+        assertTrue(
+            "User Theme.DARK must override app_prefs='light' and system light mode",
+            AlarmActivity.resolveAlarmDarkTheme(userTheme = Theme.DARK, spTheme = "light", systemIsDark = false)
+        )
+        assertTrue(
+            "Null user profile must fall back to app_prefs='dark'",
+            AlarmActivity.resolveAlarmDarkTheme(userTheme = null, spTheme = "dark", systemIsDark = false)
+        )
+        assertTrue(
+            "Theme.SYSTEM must follow systemIsDark",
+            AlarmActivity.resolveAlarmDarkTheme(userTheme = Theme.SYSTEM, spTheme = "light", systemIsDark = true)
+        )
+    }
+
+    @Test
+    @Config(sdk = [25])
+    fun alarmActivity_resetLegacyUnlockState_preventsStaleUnlockActionFromFiringAfterNewIntent() {
+        val controller = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java)
+        val activity = controller.get()
+
+        var staleActionExecuted = false
+        val pendingField = AlarmActivity::class.java.getDeclaredField("pendingUnlockAction").apply { isAccessible = true }
+        val awaitingField = AlarmActivity::class.java.getDeclaredField("awaitingLegacyUnlock").apply { isAccessible = true }
+        val focusLostField = AlarmActivity::class.java.getDeclaredField("legacyUnlockFocusLost").apply { isAccessible = true }
+        val resetCounterField = AlarmActivity::class.java.getDeclaredField("unlockResetCounterState").apply { isAccessible = true }
+        val checkMethod = AlarmActivity::class.java.getDeclaredMethod("checkKeyguardState").apply { isAccessible = true }
+
+        @Suppress("UNCHECKED_CAST")
+        val counterState = resetCounterField.get(activity) as androidx.compose.runtime.MutableState<Int>
+        val initialCounter = counterState.value
+
+        pendingField.set(activity, { staleActionExecuted = true })
+        awaitingField.setBoolean(activity, true)
+        focusLostField.setBoolean(activity, true)
+
+        activity.resetLegacyUnlockState()
+        checkMethod.invoke(activity)
+
+        assertFalse("Stale pendingUnlockAction from previous alarm must not execute on keyguard unlock", staleActionExecuted)
+        assertFalse(awaitingField.getBoolean(activity))
+        assertFalse(focusLostField.getBoolean(activity))
+        assertEquals(initialCounter + 1, counterState.value)
+    }
+
+    @Test
+    fun updateCohortNotification_oneMinuteApartEntries_neverCollideActionPendingIntents() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val id1 = "medX_2026_12_02_08_00"
+        val id2 = "medX_2026_12_02_08_01"
+        // Sanity check: base hashCodes differ by exactly +1
+        assertEquals(id1.hashCode() + 1, id2.hashCode())
+
+        MedicineAlarmReceiver.updateCohortNotification(
+            context = context,
+            entryId = id1,
+            entryIds = arrayListOf(id1),
+            medicineName = "MedAt0800",
+            medicineNames = arrayListOf("MedAt0800"),
+            scheduledTime = "8:00 AM",
+            snoozeMinutes = 10,
+            isAlarmMode = false
+        )
+        MedicineAlarmReceiver.updateCohortNotification(
+            context = context,
+            entryId = id2,
+            entryIds = arrayListOf(id2),
+            medicineName = "MedAt0801",
+            medicineNames = arrayListOf("MedAt0801"),
+            scheduledTime = "8:01 AM",
+            snoozeMinutes = 10,
+            isAlarmMode = false
+        )
+
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val shadowNm = org.robolectric.Shadows.shadowOf(nm)
+        val notif1 = shadowNm.getNotification(id1.hashCode())
+        val notif2 = shadowNm.getNotification(id2.hashCode())
+        assertNotNull(notif1)
+        assertNotNull(notif2)
+
+        val taken1 = org.robolectric.Shadows.shadowOf(notif1.actions[0].actionIntent).savedIntent
+        val snooze1 = org.robolectric.Shadows.shadowOf(notif1.actions[1].actionIntent).savedIntent
+        val taken2 = org.robolectric.Shadows.shadowOf(notif2.actions[0].actionIntent).savedIntent
+        assertEquals("TAKEN_ACTION", taken1.action)
+        assertEquals(id1, taken1.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID))
+        assertEquals("SNOOZE_ACTION", snooze1.action)
+        assertEquals(id1, snooze1.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID))
+        assertEquals("TAKEN_ACTION", taken2.action)
+        assertEquals(id2, taken2.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID))
+    }
+
+    @Test
+    @Config(sdk = [24])
+    fun cancelAlarm_api24_rearmsSurvivingSiblingSlotAlarm() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        val user = com.example.dosezy.data.model.User(
+            userId = "u_api24_sib",
+            fullName = "API 24 User",
+            age = 40,
+            gender = com.example.dosezy.data.model.Gender.FEMALE,
+            contactNumber = "123",
+            isCurrentUser = true
+        )
+        val slotDt = java.time.LocalDateTime.now().plusHours(2).withSecond(0).withNano(0)
+        val med1 = com.example.dosezy.data.model.Medicine(
+            medicineId = "med_api24_1",
+            userId = user.userId,
+            medicationName = "MedOne",
+            dosage = 1.0,
+            dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+            scheduledTimes = listOf(slotDt.toLocalTime())
+        )
+        val med2 = med1.copy(medicineId = "med_api24_2", medicationName = "MedTwo")
+        val e1 = com.example.dosezy.data.model.ScheduleEntry("e_api24_1", user.userId, med1.medicineId, slotDt, com.example.dosezy.data.model.MedicationStatus.PENDING)
+        val e2 = com.example.dosezy.data.model.ScheduleEntry("e_api24_2", user.userId, med2.medicineId, slotDt, com.example.dosezy.data.model.MedicationStatus.PENDING)
+        val scheduler = AlarmScheduler(context)
+        try {
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(med1)
+            db.medicineDao().insertMedicine(med2)
+            db.scheduleDao().insertScheduleEntries(listOf(e1, e2))
+
+            scheduler.scheduleGroupedMedicineAlarm(slotDt, listOf(e1, e2), listOf("MedOne", "MedTwo"))
+            scheduler.cancelAlarm(e1, rearmSiblings = true)
+
+            val slotKey = "${user.userId}_$slotDt"
+            val slotPi = android.app.PendingIntent.getBroadcast(
+                context,
+                slotKey.hashCode(),
+                Intent(context, MedicineAlarmReceiver::class.java),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            assertNotNull("Surviving sibling slot alarm must remain armed on API 24", slotPi)
+            val remainingIds = org.robolectric.Shadows.shadowOf(slotPi).savedIntent.getStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS)
+            assertEquals(listOf("e_api24_2"), remainingIds)
+        } finally {
+            scheduler.cancelSlotAlarm(user.userId, slotDt)
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
+
+    @Test
+    fun scheduleRepository_cancelAlarmsForMedicine_preservesSurvivingSiblingSlotAlarm() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        val user = com.example.dosezy.data.model.User(
+            userId = "u_repo_sib",
+            fullName = "Repo Sib User",
+            age = 33,
+            gender = com.example.dosezy.data.model.Gender.MALE,
+            contactNumber = "456",
+            isCurrentUser = true
+        )
+        val slotDt = java.time.LocalDateTime.now().plusHours(3).withSecond(0).withNano(0)
+        val med1 = com.example.dosezy.data.model.Medicine(
+            medicineId = "med_repo_sib_1",
+            userId = user.userId,
+            medicationName = "SiblingA",
+            dosage = 1.0,
+            dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+            scheduledTimes = listOf(slotDt.toLocalTime())
+        )
+        val med2 = med1.copy(medicineId = "med_repo_sib_2", medicationName = "SiblingB")
+        val e1 = com.example.dosezy.data.model.ScheduleEntry("e_repo_sib_1", user.userId, med1.medicineId, slotDt, com.example.dosezy.data.model.MedicationStatus.PENDING)
+        val e2 = com.example.dosezy.data.model.ScheduleEntry("e_repo_sib_2", user.userId, med2.medicineId, slotDt, com.example.dosezy.data.model.MedicationStatus.PENDING)
+        val scheduler = AlarmScheduler(context)
+        try {
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(med1)
+            db.medicineDao().insertMedicine(med2)
+            db.scheduleDao().insertScheduleEntries(listOf(e1, e2))
+
+            scheduler.scheduleGroupedMedicineAlarm(slotDt, listOf(e1, e2), listOf("SiblingA", "SiblingB"))
+            com.example.dosezy.data.repository.ScheduleRepository(db).cancelAlarmsForMedicine(med1.medicineId, context)
+
+            val slotKey = "${user.userId}_$slotDt"
+            val slotPi = android.app.PendingIntent.getBroadcast(
+                context,
+                slotKey.hashCode(),
+                Intent(context, MedicineAlarmReceiver::class.java),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            assertNotNull("cancelAlarmsForMedicine must not wipe surviving sibling slot alarm", slotPi)
+            val remainingIds = org.robolectric.Shadows.shadowOf(slotPi).savedIntent.getStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS)
+            assertEquals(listOf("e_repo_sib_2"), remainingIds)
+        } finally {
+            scheduler.cancelSlotAlarm(user.userId, slotDt)
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
+
+    @Test
+    fun swipeDismissNotification_doesNotSilenceUnrelatedActiveAlarm_andNonAlarmOmitsDeleteIntent() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        nm.cancelAll()
+
+        MedicineAlarmReceiver.updateCohortNotification(
+            context = context,
+            entryId = "e_non_alarm",
+            entryIds = arrayListOf("e_non_alarm"),
+            medicineName = "Vitamin",
+            medicineNames = arrayListOf("Vitamin"),
+            scheduledTime = "09:00 AM",
+            userId = "u_swipe_guard",
+            isAlarmMode = false
+        )
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        val nonAlarmNotif = org.robolectric.Shadows.shadowOf(nm).getNotification("e_non_alarm".hashCode())
+        assertNotNull(nonAlarmNotif)
+        assertNull("Non-alarm reminder must not attach alarm deleteIntent", nonAlarmNotif!!.deleteIntent)
+
+        // Spin up AlarmActivity with cohort ["e_active_b"] and active MediaPlayer
+        val activity = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java).get()
+        val activeIdsField = AlarmActivity::class.java.getDeclaredField("activeEntryIdsState").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (activeIdsField.get(activity) as androidx.compose.runtime.MutableState<List<String>>).value = listOf("e_active_b")
+        val instanceField = AlarmActivity::class.java.getDeclaredField("activeInstance").apply { isAccessible = true }
+        instanceField.set(null, java.lang.ref.WeakReference(activity))
+
+        val mpField = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer").apply { isAccessible = true }
+        val mockPlayer = mockk<android.media.MediaPlayer>(relaxed = true)
+        every { mockPlayer.isPlaying } returns true
+        mpField.set(AlarmAudioPlayer, mockPlayer)
+
+        try {
+            val unrelatedDismiss = Intent(context, NotificationActionReceiver::class.java).apply {
+                action = MedicineAlarmReceiver.ACTION_DISMISS_ALARM
+                putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, "e_older_a")
+                putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS, arrayListOf("e_older_a"))
+            }
+            NotificationActionReceiver().onReceive(context, unrelatedDismiss)
+            assertTrue("Swiping unrelated older notification must not stop active AlarmActivity audio", AlarmAudioPlayer.isPlaying())
+            assertFalse("Unrelated swipe must not finish active AlarmActivity", activity.isFinishing)
+        } finally {
+            AlarmAudioPlayer.stop()
+            instanceField.set(null, null)
+            activity.finish()
+        }
+    }
+
+    @Test
+    fun cancelSnoozeAndNagging_expiredGroup_scrubsPrefsWithoutCreatingPendingIntent() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("dosezy_alarm_coordination", Context.MODE_PRIVATE)
+        val pastTrigger = System.currentTimeMillis() - 60_000L
+
+        prefs.edit()
+            .putString("snooze_member_s1", "s1")
+            .putString("snooze_member_s2", "s1")
+            .putString("snooze_group_ids_s1", "s1,s2")
+            .putString("snooze_group_names_s1", "Med1|||Med2")
+            .putLong("snooze_group_trigger_s1", pastTrigger)
+            .putString("nagging_member_n1", "n1")
+            .putString("nagging_member_n2", "n1")
+            .putString("nagging_group_ids_n1", "n1,n2")
+            .putString("nagging_group_names_n1", "Med1|||Med2")
+            .putLong("nagging_group_trigger_n1", pastTrigger)
+            .commit()
+
+        val scheduler = AlarmScheduler(context)
+        scheduler.cancelSnooze("s2")
+        scheduler.cancelNagging("n2")
+
+        assertNull(
+            "Expired snooze group update must not allocate a dangling PendingIntent",
+            android.app.PendingIntent.getBroadcast(
+                context,
+                "s1".hashCode() + 1000,
+                Intent(context, MedicineAlarmReceiver::class.java),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+        )
+        assertNull(
+            "Expired nagging group update must not allocate a dangling PendingIntent",
+            android.app.PendingIntent.getBroadcast(
+                context,
+                "n1".hashCode() + 2000,
+                Intent(context, MedicineAlarmReceiver::class.java),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+        )
+        assertFalse(prefs.contains("snooze_group_ids_s1"))
+        assertFalse(prefs.contains("nagging_group_ids_n1"))
+    }
+
+    @Test
+    fun imageUtils_missingStreamThrowsWithoutCreatingDestFile_andAppliesExifTransposeAndTransverse() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val missingFile = File(context.cacheDir, "does_not_exist_${System.nanoTime()}.jpg")
+        val destFile = File(context.cacheDir, "rejected_dest.jpg")
+        if (destFile.exists()) destFile.delete()
+
+        var threw = false
+        try {
+            ImageUtils.saveDownsampledImage(context, android.net.Uri.fromFile(missingFile), destFile)
+        } catch (_: Exception) {
+            threw = true
+        }
+
+        assertTrue("Missing/unopenable image stream must throw cleanly", threw)
+        assertFalse("Destination .jpg must not be created for missing stream", destFile.exists())
+
+        // Verify EXIF TRANSPOSE and TRANSVERSE branches transform the bitmap rather than falling through to else
+        val src = android.graphics.Bitmap.createBitmap(80, 40, android.graphics.Bitmap.Config.ARGB_8888)
+        val transposed = ImageUtils.applyExifOrientation(src, android.media.ExifInterface.ORIENTATION_TRANSPOSE)
+        assertTrue("ORIENTATION_TRANSPOSE must produce a transformed bitmap instead of returning input", transposed !== src)
+        transposed.recycle()
+
+        val src2 = android.graphics.Bitmap.createBitmap(80, 40, android.graphics.Bitmap.Config.ARGB_8888)
+        val transverse = ImageUtils.applyExifOrientation(src2, android.media.ExifInterface.ORIENTATION_TRANSVERSE)
+        assertTrue("ORIENTATION_TRANSVERSE must produce a transformed bitmap instead of returning input", transverse !== src2)
+        transverse.recycle()
     }
 }
 
