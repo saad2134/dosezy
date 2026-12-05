@@ -14,13 +14,21 @@ import com.example.dosezy.data.model.Frequency
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.Gender
 import com.example.dosezy.data.model.MedicationStatus
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.ScheduleEntry
 import com.example.dosezy.R
 import com.example.dosezy.data.model.ScheduleWithMedicine
+import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.data.model.User
 import com.example.dosezy.data.repository.MedicineRepository
 import com.example.dosezy.data.repository.ScheduleRepository
+import com.example.dosezy.ui.components.ScheduleListItem
+import com.example.dosezy.ui.screens.home.HomeMedicationCard
+import com.example.dosezy.ui.theme.DosezyTheme
 import com.example.dosezy.utils.TimeCalculationUtils
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -183,6 +191,85 @@ class HomeMissedDoseActionRoutingTest {
         assertEquals("edit_note", resolveAction(allowUndo = false, allowNotes = true))
         assertEquals("undo", resolveAction(allowUndo = true, allowNotes = false))
         assertEquals(null, resolveAction(allowUndo = false, allowNotes = false))
+    }
+
+    @Test
+    fun testHomeMedicationCardAndScheduleListItem_withWrappedNotesAndSkipReason_rendersWithoutCrashing() {
+        val med = testMedicine.copy(notes = "With Lunch and Dinner")
+        val swmTaken = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry(
+                entryId = "e1",
+                userId = testUser.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = LocalDateTime.now(),
+                status = MedicationStatus.TAKEN_ON_TIME,
+                doseNotes = "Took half tablet"
+            ),
+            medicine = med
+        )
+        val swmSkipped = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry(
+                entryId = "e2",
+                userId = testUser.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = LocalDateTime.now().plusHours(2),
+                status = MedicationStatus.SKIPPED,
+                skipReason = "Fasting today"
+            ),
+            medicine = med
+        )
+        val userBoth = testUser.copy(allowDoseUndo = true, allowDoseNotes = true, allowDoseSkipping = true)
+        val controller = org.robolectric.Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            activity.setContent {
+                DosezyTheme {
+                    androidx.compose.foundation.layout.Column {
+                        // Guard: HomeTimelineView wraps HomeMedicationCard inside Row(Modifier.height(IntrinsicSize.Min))
+                        androidx.compose.foundation.layout.Row(
+                            modifier = androidx.compose.ui.Modifier
+                                .fillMaxWidth()
+                                .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+                        ) {
+                            HomeMedicationCard(
+                                scheduleWithMedicine = swmTaken,
+                                currentDateTime = LocalDateTime.now(),
+                                currentUser = userBoth,
+                                onMarkAsTaken = {},
+                                onMarkAsLate = {}
+                            )
+                        }
+                        HomeMedicationCard(
+                            scheduleWithMedicine = swmTaken,
+                            currentDateTime = LocalDateTime.now(),
+                            currentUser = userBoth,
+                            onMarkAsTaken = {},
+                            onMarkAsLate = {}
+                        )
+                        HomeMedicationCard(
+                            scheduleWithMedicine = swmSkipped,
+                            currentDateTime = LocalDateTime.now(),
+                            currentUser = userBoth,
+                            onMarkAsTaken = {},
+                            onMarkAsLate = {}
+                        )
+                        ScheduleListItem(
+                            scheduleWithMedicine = swmSkipped,
+                            timeFormat = TimeFormat.HOUR_12,
+                            onClick = {}
+                        )
+                    }
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            val decorView = activity.window.decorView
+            val widthSpec = android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY)
+            val heightSpec = android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY)
+            decorView.measure(widthSpec, heightSpec)
+            decorView.layout(0, 0, 1080, 2400)
+        } finally {
+            controller.destroy()
+        }
     }
 
     @Test
