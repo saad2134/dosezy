@@ -30,7 +30,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navigation
+import androidx.navigation.createGraph
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
@@ -44,7 +44,6 @@ import com.example.dosezy.ui.screens.LoadingScreen
 import com.example.dosezy.ui.screens.MedicinesScreen
 import com.example.dosezy.ui.screens.MenuScreen
 import com.example.dosezy.ui.screens.NewUserScreen
-import com.example.dosezy.ui.screens.exitOnboardingTo
 import com.example.dosezy.ui.screens.ScheduleScreen
 import com.example.dosezy.ui.subscreens.AboutScreen
 import com.example.dosezy.ui.subscreens.AddMedScreen
@@ -294,7 +293,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun DosezyApp(
     pendingRouteState: androidx.compose.runtime.State<String?> = androidx.compose.runtime.mutableStateOf(null),
@@ -306,9 +304,6 @@ fun DosezyApp(
     pendingTargetUserIdState: androidx.compose.runtime.State<String?> = androidx.compose.runtime.mutableStateOf(null),
     onTargetUserIdConsumed: () -> Unit = {}
 ) {
-    val navController = rememberNavController()
-    val currentBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = currentBackStackEntry?.destination
     val userViewModel: UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
     val users by userViewModel.users.collectAsState()
     val currentUser by userViewModel.currentUser.collectAsState()
@@ -337,7 +332,118 @@ fun DosezyApp(
         return
     }
 
-    // Guard: Render AppPromptCoordinator only after initialization and active profile creation so POST_NOTIFICATIONS never fires over loading skeleton or disclaimer
+    // Guard: Decouple initial onboarding from MainNavAppHost so the main NavGraph is always rooted at "home" and Scaffold innerPadding changes never trigger setGraph() back to onboarding (#BUG-ONBOARDING-SETGRAPH-RESET)
+    var isOnboardingComplete by rememberSaveable {
+        mutableStateOf(currentUser != null && !isOnboardingRestoreInProgress)
+    }
+
+    if (!isOnboardingComplete) {
+        OnboardingNavHost(
+            userViewModel = userViewModel,
+            onOnboardingComplete = { isOnboardingComplete = true }
+        )
+    } else {
+        MainNavAppHost(
+            userViewModel = userViewModel,
+            pendingRouteState = pendingRouteState,
+            onRouteConsumed = onRouteConsumed,
+            pendingTargetEntryIdState = pendingTargetEntryIdState,
+            onTargetEntryIdConsumed = onTargetEntryIdConsumed,
+            pendingTargetTimeState = pendingTargetTimeState,
+            onTargetTimeConsumed = onTargetTimeConsumed,
+            pendingTargetUserIdState = pendingTargetUserIdState,
+            onTargetUserIdConsumed = onTargetUserIdConsumed
+        )
+    }
+}
+
+@Composable
+private fun OnboardingNavHost(
+    userViewModel: UserViewModel,
+    onOnboardingComplete: () -> Unit
+) {
+    val navController = rememberNavController()
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentUser by userViewModel.currentUser.collectAsState()
+    val isOnboardingRestoreInProgress by userViewModel.isOnboardingRestoreInProgress.collectAsState()
+
+    // Guard: Exit onboarding if user data arrives while stranded on welcome step 1 outside backup restore
+    LaunchedEffect(currentUser?.userId, currentBackStackEntry, isOnboardingRestoreInProgress) {
+        val currentFrame = currentBackStackEntry?.arguments?.getString("frameNumber")?.toIntOrNull() ?: 1
+        if (currentUser != null &&
+            currentBackStackEntry?.destination?.route == "newuser/{frameNumber}" &&
+            currentFrame == 1 &&
+            !isOnboardingRestoreInProgress
+        ) {
+            onOnboardingComplete()
+        }
+    }
+
+    // Guard: Remember onboarding NavGraph once per controller so recompositions never recreate the graph mid-transition
+    val onboardingGraph = remember(navController) {
+        navController.createGraph(startDestination = "newuser/1") {
+            composable(
+                route = "newuser/{frameNumber}",
+                arguments = listOf(
+                    androidx.navigation.navArgument("frameNumber") {
+                        type = androidx.navigation.NavType.StringType
+                        defaultValue = "1"
+                    }
+                )
+            ) { backStackEntry ->
+                val frame = backStackEntry.arguments?.getString("frameNumber")?.toIntOrNull() ?: 1
+
+                NewUserScreen(
+                    navController = navController,
+                    currentFrame = frame,
+                    onNext = { nextFrame ->
+                        if (nextFrame <= 3) {
+                            navController.navigate("newuser/$nextFrame")
+                        } else {
+                            onOnboardingComplete()
+                        }
+                    },
+                    onSkip = onOnboardingComplete,
+                    onCompleteOnboarding = onOnboardingComplete,
+                    isCreatingNewProfile = false
+                )
+            }
+            composable("cloud_setup") {
+                CloudSetupScreen(navController)
+            }
+        }
+    }
+
+    NavHost(
+        navController = navController,
+        graph = onboardingGraph,
+        modifier = Modifier.fillMaxSize(),
+        enterTransition = { fadeIn(animationSpec = tween(140, easing = LinearEasing)) },
+        exitTransition = { fadeOut(animationSpec = tween(140, easing = LinearEasing)) },
+        popEnterTransition = { fadeIn(animationSpec = tween(140, easing = LinearEasing)) },
+        popExitTransition = { fadeOut(animationSpec = tween(140, easing = LinearEasing)) }
+    )
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun MainNavAppHost(
+    userViewModel: UserViewModel,
+    pendingRouteState: androidx.compose.runtime.State<String?>,
+    onRouteConsumed: () -> Unit,
+    pendingTargetEntryIdState: androidx.compose.runtime.State<String?>,
+    onTargetEntryIdConsumed: () -> Unit,
+    pendingTargetTimeState: androidx.compose.runtime.State<String?>,
+    onTargetTimeConsumed: () -> Unit,
+    pendingTargetUserIdState: androidx.compose.runtime.State<String?>,
+    onTargetUserIdConsumed: () -> Unit
+) {
+    val navController = rememberNavController()
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = currentBackStackEntry?.destination
+    val currentUser by userViewModel.currentUser.collectAsState()
+
+    // Guard: Render AppPromptCoordinator only inside MainNavAppHost after active profile exists so POST_NOTIFICATIONS never fires over loading skeleton or onboarding
     if (currentUser != null) {
         AppPromptCoordinator(
             currentUser = currentUser,
@@ -345,89 +451,31 @@ fun DosezyApp(
         )
     }
 
-    // Guard: Latch initial route once per composition host after Room loads so currentUser == null never transiently mounts HomeScreen, without retaining stale onboarding routes across Activity recreation
-    val initialStartDestination = remember {
-        if (currentUser == null) "onboarding" else "home"
-    }
-
-    // Guard: Consume cold-start deep link onto "home" root stack, and update graph startDestination to "home" once onboarding finishes
-    LaunchedEffect(isInitialized) {
-        if (currentUser != null) {
-            val target = pendingRouteState.value
-            if (target in listOf("schedule", "medicines")) {
-                onRouteConsumed()
-                navController.navigate(target!!) {
-                    popUpTo("home") { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            } else if (target == "home") {
-                onRouteConsumed()
-            }
-        }
-    }
-
-    // Guard: Ensure NavGraph startDestination becomes "home" whenever an active user exists, including after Activity recreation on non-home tabs
-    LaunchedEffect(currentUser != null, currentDestination?.route) {
-        if (currentUser != null && navController.graph.startDestinationRoute != "home") {
-            navController.graph.setStartDestination("home")
-        }
-    }
-
-    // Guard: Recover to home only if user data arrives while stranded on onboarding step 1 (frame 3+ completion is handled by NewUserScreen.onComplete without mid-transition double navigation)
-    LaunchedEffect(currentUser?.userId, currentDestination?.route, currentBackStackEntry, isOnboardingRestoreInProgress) {
-        val currentFrame = currentBackStackEntry?.arguments?.getString("frameNumber")?.toIntOrNull() ?: 1
-        if (currentUser != null && currentDestination?.route == "newuser/{frameNumber}" && currentFrame == 1 && !isOnboardingRestoreInProgress) {
-            navController.exitOnboardingTo("home")
-        }
-    }
-
-    // Guard: Navigate to target screen dynamically when notification is tapped while MainActivity is in foreground (#137)
-    LaunchedEffect(pendingRouteState.value, isInitialized, currentUser?.userId) {
+    // Guard: Navigate to target screen on cold-start deep links or foreground notification taps onto the "home"-rooted graph (#137)
+    LaunchedEffect(pendingRouteState.value, currentUser?.userId) {
         val target = pendingRouteState.value
-        if (target != null && isInitialized && currentUser != null) {
+        if (target != null && currentUser != null) {
             onRouteConsumed()
-            navController.navigate(target) {
-                if (target == "home") {
-                    popUpTo("home") { inclusive = false }
-                } else {
-                    popUpTo("home") { saveState = true }
-                    restoreState = true
+            if (target in listOf("home", "schedule", "medicines")) {
+                navController.navigate(target) {
+                    if (target == "home") {
+                        popUpTo("home") { inclusive = false }
+                    } else {
+                        popUpTo("home") { saveState = true }
+                        restoreState = true
+                    }
+                    launchSingleTop = true
                 }
-                launchSingleTop = true
             }
         }
     }
 
-    // Show navigation bar only for main screens after initialization completes
+    // Show navigation bar only for main screens
     val showBottomBar = currentDestination?.route in listOf("home", "schedule", "medicines", "menu")
 
-    androidx.compose.material3.Scaffold(
-        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            if (showBottomBar) {
-                CustomNavigationBar(
-                    navController = navController,
-                    currentDestination = currentDestination,
-                    hideAddButton = currentUser?.hideAddMedicineNavButton == true
-                )
-            }
-        }
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = initialStartDestination,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding())
-                // Guard: Consume Scaffold bottomBar insets so child screens using imePadding()/navigationBarsPadding() do not double-pad (#BUG-INSET-DOUBLE-PAD)
-                .consumeWindowInsets(innerPadding),
-            // Guard: 140ms lightweight micro-fade provides buttery-smooth page switches and masks composition measurement hitches on older devices
-            enterTransition = { fadeIn(animationSpec = tween(140, easing = LinearEasing)) },
-            exitTransition = { fadeOut(animationSpec = tween(140, easing = LinearEasing)) },
-            popEnterTransition = { fadeIn(animationSpec = tween(140, easing = LinearEasing)) },
-            popExitTransition = { fadeOut(animationSpec = tween(140, easing = LinearEasing)) }
-        ) {
+    // Guard: Remember mainNavGraph once per navController so Scaffold innerPadding changes never allocate a new builder or trigger setGraph() (#BUG-ONBOARDING-SETGRAPH-RESET)
+    val mainNavGraph = remember(navController) {
+        navController.createGraph(startDestination = "home") {
             // Main Screens
             composable("home") {
                 HomeScreen(
@@ -515,42 +563,6 @@ fun DosezyApp(
                 PharmacyOrderScreen(navController)
             }
 
-            // New User Onboarding Flow (nested graph keeps root NavGraph intact when popping onboarding)
-            navigation(
-                startDestination = "newuser/1",
-                route = "onboarding"
-            ) {
-                composable(
-                    route = "newuser/{frameNumber}",
-                    arguments = listOf(
-                        androidx.navigation.navArgument("frameNumber") {
-                            type = androidx.navigation.NavType.StringType
-                            defaultValue = "1"
-                        }
-                    )
-                ) { backStackEntry ->
-                    val frame = backStackEntry.arguments?.getString("frameNumber")?.toIntOrNull() ?: 1
-
-                    NewUserScreen(
-                        navController = navController,
-                        currentFrame = frame,
-                        onNext = { nextFrame ->
-                            if (nextFrame <= 3) {
-                                navController.navigate("newuser/$nextFrame")
-                            } else {
-                                // Onboarding complete - clear nested onboarding graph and go to home
-                                navController.exitOnboardingTo("home")
-                            }
-                        },
-                        onSkip = {
-                            // Skip onboarding - clear nested onboarding graph and go to home
-                            navController.exitOnboardingTo("home")
-                        },
-                        isCreatingNewProfile = false // This is regular onboarding
-                    )
-                }
-            }
-
             // Create New Profile Flow (from Switch Profile screen)
             composable("create_profile/{frameNumber}") { backStackEntry ->
                 val frame = backStackEntry.arguments?.getString("frameNumber")?.toIntOrNull() ?: 1
@@ -574,5 +586,33 @@ fun DosezyApp(
                 )
             }
         }
+    }
+
+    androidx.compose.material3.Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (showBottomBar) {
+                CustomNavigationBar(
+                    navController = navController,
+                    currentDestination = currentDestination,
+                    hideAddButton = currentUser?.hideAddMedicineNavButton == true
+                )
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            graph = mainNavGraph,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = innerPadding.calculateBottomPadding())
+                // Guard: Consume Scaffold bottomBar insets so child screens using imePadding()/navigationBarsPadding() do not double-pad (#BUG-INSET-DOUBLE-PAD)
+                .consumeWindowInsets(innerPadding),
+            // Guard: 140ms lightweight micro-fade provides buttery-smooth page switches and masks composition measurement hitches on older devices
+            enterTransition = { fadeIn(animationSpec = tween(140, easing = LinearEasing)) },
+            exitTransition = { fadeOut(animationSpec = tween(140, easing = LinearEasing)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(140, easing = LinearEasing)) },
+            popExitTransition = { fadeOut(animationSpec = tween(140, easing = LinearEasing)) }
+        )
     }
 }

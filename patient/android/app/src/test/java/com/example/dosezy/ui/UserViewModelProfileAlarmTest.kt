@@ -1245,5 +1245,65 @@ class UserViewModelProfileAlarmTest {
         assertEquals("home", navController.currentDestination?.route)
         assertEquals(listOf("home"), navController.currentBackStack.value.mapNotNull { it.destination.route })
     }
+
+    @Test
+    fun mainNavAppHost_rememberedHomeGraph_preservesBackStackAcrossReSetGraphAndTabNavigation() {
+        // Guard: Demonstrates why onboarding must live in a separate NavHost from MainNavAppHost and why MainNavAppHost remembers its "home"-rooted NavGraph (#BUG-ONBOARDING-SETGRAPH-RESET)
+        val navController = androidx.navigation.NavHostController(context)
+        val owner = object : androidx.lifecycle.LifecycleOwner {
+            private val registry = androidx.lifecycle.LifecycleRegistry(this).apply {
+                currentState = androidx.lifecycle.Lifecycle.State.RESUMED
+            }
+            override val lifecycle: androidx.lifecycle.Lifecycle get() = registry
+        }
+        navController.setLifecycleOwner(owner)
+        navController.setViewModelStore(androidx.lifecycle.ViewModelStore())
+        navController.navigatorProvider.addNavigator(androidx.navigation.compose.ComposeNavigator())
+
+        val composeNav = navController.navigatorProvider.getNavigator(androidx.navigation.compose.ComposeNavigator::class.java)
+        val graphNav = navController.navigatorProvider.getNavigator(androidx.navigation.NavGraphNavigator::class.java)
+
+        val homeDest = composeNav.createDestination().apply { route = "home" }
+        val scheduleDest = composeNav.createDestination().apply { route = "schedule" }
+        val medicinesDest = composeNav.createDestination().apply { route = "medicines" }
+        val addMedDest = composeNav.createDestination().apply { route = "add_med" }
+
+        val mainNavGraph = androidx.navigation.NavGraph(graphNav).apply {
+            addDestination(homeDest)
+            addDestination(scheduleDest)
+            addDestination(medicinesDest)
+            addDestination(addMedDest)
+            setStartDestination("home")
+        }
+
+        // Initial composition mounts mainNavGraph once
+        navController.setGraph(mainNavGraph, null)
+        assertEquals("home", navController.currentDestination?.route)
+        assertEquals("home", navController.graph.findStartDestination().route)
+
+        // Switching to Schedule / Medicines works immediately after onboarding transition
+        navController.navigate("schedule") {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+        assertEquals("schedule", navController.currentDestination?.route)
+
+        // Navigating to a subscreen without bottomBar (Scaffold innerPadding change -> NavHost recomposition passing same remembered graph) must keep add_med intact
+        navController.navigate("add_med")
+        navController.setGraph(mainNavGraph, null)
+        assertEquals("add_med", navController.currentDestination?.route)
+        assertTrue(navController.popBackStack())
+        assertEquals("schedule", navController.currentDestination?.route)
+
+        // Returning to Home then tapping Medicines preserves intact backStack
+        navController.navigate("medicines") {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+        assertEquals("medicines", navController.currentDestination?.route)
+        assertEquals(listOf("home", "medicines"), navController.currentBackStack.value.mapNotNull { it.destination.route })
+    }
 }
 

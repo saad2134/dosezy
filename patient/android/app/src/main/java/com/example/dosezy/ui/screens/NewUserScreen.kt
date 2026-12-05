@@ -84,6 +84,7 @@ fun NewUserScreen(
     currentFrame: Int,
     onNext: (Int) -> Unit,
     @Suppress("UNUSED_PARAMETER") onSkip: () -> Unit = {},
+    onCompleteOnboarding: (() -> Unit)? = null,
     isCreatingNewProfile: Boolean = false,
     // Guard: Use activity-scoped sharedUserViewModel() so onboarding and profile creation mutations sync immediately across the entire app
     userViewModel: UserViewModel = sharedUserViewModel(),
@@ -105,10 +106,12 @@ fun NewUserScreen(
     var showExistingProfiles by remember { mutableStateOf(false) }
     var showImportSourceDialog by remember { mutableStateOf(false) }
 
-    // Guard: Return cleanly via popBackStack when creating a secondary profile and pop nested "onboarding" graph when existing users already exist
+    // Guard: Return cleanly via popBackStack when creating a secondary profile; delegate initial onboarding exit when hosted outside main NavGraph (#BUG-ONBOARDING-SETGRAPH-RESET)
     BackHandler(enabled = currentFrame == 1 && (isCreatingNewProfile || users.isNotEmpty())) {
         if (isCreatingNewProfile) {
             navController.popBackStack()
+        } else if (onCompleteOnboarding != null) {
+            onCompleteOnboarding()
         } else {
             navController.exitOnboardingTo("switch_profile")
         }
@@ -159,7 +162,11 @@ fun NewUserScreen(
                     } else if (isCreatingNewProfile) {
                         navController.popBackStack()
                     } else if (users.isNotEmpty()) {
-                        navController.exitOnboardingTo("switch_profile")
+                        if (onCompleteOnboarding != null) {
+                            onCompleteOnboarding()
+                        } else {
+                            navController.exitOnboardingTo("switch_profile")
+                        }
                     } else {
                         navController.popBackStack()
                     }
@@ -196,8 +203,8 @@ fun NewUserScreen(
                                     if (isCreatingNewProfile) {
                                         navController.popBackStack("switch_profile", false)
                                     } else {
-                                        // Guard: Pop nested "onboarding" graph so root NavGraph(0) is never popped (#BUG-ONBOARDING-ROOT-POP)
-                                        navController.exitOnboardingTo("home")
+                                        // Guard: Switch out of dedicated OnboardingHost cleanly when hosted separately, or pop nested onboarding graph as fallback (#BUG-ONBOARDING-SETGRAPH-RESET)
+                                        onCompleteOnboarding?.invoke() ?: navController.exitOnboardingTo("home")
                                     }
                                 },
                                 onError = {
@@ -292,7 +299,7 @@ fun NewUserScreen(
                                         launchSingleTop = true
                                     }
                                 } else {
-                                    navController.exitOnboardingTo("home")
+                                    onCompleteOnboarding?.invoke() ?: navController.exitOnboardingTo("home")
                                 }
                             }
                         }
