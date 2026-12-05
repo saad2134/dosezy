@@ -1,0 +1,43 @@
+name: "Adherence ML CI"
+
+on:
+  pull_request:
+    paths:
+      - "dosezy-adherence-ml/**"
+      - ".github/workflows/adherence-ml-ci.yml"
+  push:
+    branches: [develop]
+    paths:
+      - "dosezy-adherence-ml/**"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: "Lint, type check, test (Python 3.11)"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dosezy-adherence-ml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: dosezy-adherence-ml/requirements-dev.txt
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: flake8
+        run: flake8 src tests
+      - name: mypy
+        run: mypy src
+      - name: pytest
+        run: pytest -q --cov=src/adherence --cov-report=term-missing
+      - name: Negative test ratio gate (>= 60%)
+        run: |
+          total=$(pytest --collect-only -q | grep -c "::")
+          neg=$(pytest --collect-only -q -m negative | grep -c "::")
+          echo "negative tests: $neg / $total"
+          python -c "import sys; sys.exit(0 if $neg * 100 >= 60 * $total else 1)"
