@@ -58,7 +58,8 @@
     <string name="form_error_course_duration">疗程必须至少为1天</string>
     <string name="form_error_fix_fields">请填写上方高亮显示的必填项</string>
     <string name="freq_daily">每天</string>
-    <string name="freq_weekly">每周</string>
+    <string name="freq_weekly">每周（指定日期）</string>
+    <string name="freq_weekly_desc">仅在选定的星期几服药。</string>
     <string name="freq_monthly">每月</string>
     <string name="freq_custom">每 X 周</string>
     <string name="form_select_days_week">选择一周中的天数</string>
@@ -70,8 +71,11 @@
     <string name="day_fri">周五</string>
     <string name="day_sat">周六</string>
     <string name="day_sun">周日</string>
+    <string name="time_per_day_format">每天 %1$d 次</string>
     <string name="times_per_day_format">每天 %1$d 次</string>
+    <string name="time_per_week_format">每周 %1$d 次</string>
     <string name="times_per_week_format">每周 %1$d 次</string>
+    <string name="time_per_month_format">每月 %1$d 次</string>
     <string name="times_per_month_format">每月 %1$d 次</string>
 
     <!-- Menu Screen -->
@@ -106,15 +110,19 @@
     <string name="time_format_24">24小时制</string>
 
     <string name="pref_mark_missed_after">判定超时时间</string>
+    <string name="hour_format">%1$d 小时</string>
     <string name="hours_format">%1$d 小时</string>
 
     <!-- Notification Check Dialog -->
         <string name="notif_check_title">通知可靠性检查</string>
+    <string name="notif_check_summary">已通过 %1$d / %2$d 项检查</string>
+    <string name="notif_status_group_needs_fixing">待修复</string>
+    <string name="notif_status_group_all_good">一切正常</string>
     <string name="notif_perm_title">通知权限</string>
     <string name="notif_perm_desc">用于发送服药提醒和闹钟。</string>
     <string name="notif_perm_exact_warning">通知已开启 • 需要精准闹钟权限以准时提醒（点击允许）</string>
     <string name="notif_perm_all_granted">通知与精准闹钟已全部开启。</string>
-    <string name="notif_oem_bg_item_desc">配置后台设置以确保闹钟准时响起。</string>
+    <string name="notif_oem_bg_item_desc">将电池用量设为“无限制”以确保闹钟准时响起。在 Android 14+ 上，请点击“允许后台使用”文字本身（不只是开关）。</string>
 
     <string name="notif_perm_granted">已授予发送通知的权限。</string>
     <string name="notif_battery_title">手机电量</string>
@@ -125,7 +133,7 @@
     <string name="notif_sound_silent">手机已静音。</string>
     <string name="notif_sound_unknown">未知声音模式。</string>
         <string name="notif_bg_title">电池优化与后台限制</string>
-        <string name="notif_bg_desc">关闭电池优化，防止系统在后台终止闹钟。</string>
+        <string name="notif_bg_desc">关闭电池限制，确保用药闹钟始终准时响起。在 Android 14+ 上，请点击“允许后台使用”文字（不只是开关），然后选择“无限制”。</string>
         <string name="notif_bg_granted">应用已被授予无限制后台运行。</string>
     <string name="ok">确定</string>
     <string name="close">关闭</string>
@@ -162,12 +170,22 @@
     <string name="unit_mcg">微克</string>
     <string name="unit_ml">毫升</string>
     <string name="unit_drop">滴</string>
+    <string name="unit_drops">滴</string>
     <string name="unit_tablet">片</string>
+    <string name="unit_tablets">片</string>
     <string name="unit_capsule">粒</string>
+    <string name="unit_capsules">粒</string>
     <string name="unit_meq">毫克当量 (mEq)</string>
     <string name="unit_puff">喷</string>
+    <string name="unit_puffs">吸</string>
     <string name="unit_ampule">安瓿</string>
+    <string name="unit_ampules">支</string>
     <string name="unit_spray">喷</string>
+    <string name="unit_sprays">喷</string>
+    <string name="unit_sachet">袋</string>
+    <string name="unit_sachets">袋</string>
+    <string name="unit_scoop">勺</string>
+    <string name="unit_scoops">勺</string>
 
     <!-- Help &amp; Support -->
     <string name="help_title">帮助与支持</string>
@@ -181,6 +199,49 @@
     <string name="help_email_support_desc">通过电子邮件获取帮助。</string>
     <string name="help_phone_support_title">电话支持</string>
     <string name="help_phone_support_desc">致电我们获取即时帮助。</string>
+
+    <!-- Offline FAQs -->
+    <string name="faq_search_hint">搜索常见问题...</string>
+    <string name="faq_cat_all">全部</string>
+    <string name="faq_cat_alarms">提醒闹钟</string>
+    <string name="faq_cat_privacy">隐私安全</string>
+    <string name="faq_cat_inventory">药品库存</string>
+    <string name="faq_cat_schedule">用药日程</string>
+    <string name="faq_cat_adhd">安全与ADHD</string>
+    <string name="faq_empty_search">未找到与 \"%1$s\" 相关的常见问题</string>
+    <string name="faq_online_docs_title">需要更多详细信息？</string>
+    <string name="faq_online_docs_desc">在 GitHub 上浏览完整的在线文档和用户指南。</string>
+    <string name="faq_online_docs_button">打开在线常见问题</string>
+
+    <string name="faq_q_battery">为什么我的闹钟没有响或延迟响铃？</string>
+    <string name="faq_a_battery">部分设备激进的电池优化可能会延迟或压制闹钟。请将 Dosezy 的电池用量设为“无限制”（在 Android 14+ 上需点击“允许后台使用”文字而非仅打开开关），并在“菜单 > 偏好设置 > 权限”中授予“精准闹钟”和“悬浮窗”权限。</string>
+
+    <string name="faq_q_privacy">我的健康数据会被上传到云端吗？</string>
+    <string name="faq_a_privacy">不会！Dosezy 100% 本地离线运行。您的药品、服药记录和档案严格保存在手机本地数据库中，无任何追踪器。只有在您明确选择分享并挑选要分享的内容时，才会进行同步或分享。</string>
+
+    <string name="faq_q_grouped">如果同一时间有多种药物需要服用怎么办？</string>
+    <string name="faq_a_grouped">Dosezy 会将它们整合到一个闹钟界面中。您可以点击“全部服用”，也可以单独核对并勾选每种药物。</string>
+
+    <string name="faq_q_silence">我可以用手机音量键静音闹钟吗？</string>
+    <string name="faq_a_silence">可以！按下音量加或音量减键可立即静音并停止震动，且不会关闭提醒或需要解锁手机。</string>
+
+    <string name="faq_q_adhd">什么是服药倒计时安全防范机制？</string>
+    <string name="faq_a_adhd">当您点击“服用”时会启动安全倒计时。如果您在实际服药前分心走开，Dosezy 会自动再次提醒，避免漏服。</string>
+
+    <string name="faq_q_stock">药品库存追踪和补充提醒是如何工作的？</string>
+    <string name="faq_a_stock">每次记录服药后库存会自动扣减。当剩余药量低于设定的低库存阈值时，Dosezy 会显示补充提醒。</string>
+
+    <string name="faq_q_backup">如何备份数据或转移到新手机？</string>
+    <string name="faq_a_backup">前往“菜单 > 备份与恢复 > 手动”，点击“导出完整备份”生成便携式 .zip 备份文件。在新设备上点击“从备份恢复”即可无缝导入全部记录。</string>
+
+    <string name="faq_q_retro">我可以补记昨天的漏服记录吗？</string>
+    <string name="faq_a_retro">可以！在“用药日程”界面选择昨天的日期。Dosezy 允许在 48 小时临床窗口内补记漏服记录，并自动同步库存。</string>
+
+    <string name="faq_q_timezone">跨时区旅行时会发生什么？</string>
+    <string name="faq_a_timezone">Dosezy 会将用药计划固定在您当地的日常生活作息中，提醒时间会自动适应新时区，无需手动调整。</string>
+
+    <string name="faq_q_profiles">我可以为家庭成员管理用药吗？</string>
+    <string name="faq_a_profiles">可以！点击您的个人头像或前往“菜单 > 管理档案”，即可为孩子、父母或宠物添加独立的用药档案和日程。</string>
 
     <!-- Emergency Services -->
     <string name="emergency_title">紧急联系人</string>
@@ -258,6 +319,17 @@
     <string name="home_all_good_desc">今天无需服药。</string>
     <string name="no_profiles_found">未找到个人资料</string>
     <string name="status_taken">已服用</string>
+    <string name="status_late">迟服</string>
+    <string name="status_partial">部分服用</string>
+    <string name="status_upcoming">即将到来</string>
+    <string name="status_missed">已漏服</string>
+    <string name="status_skipped">已跳过</string>
+    <string name="calendar_view_month">按月</string>
+    <string name="calendar_view_week">按周</string>
+    <string name="calendar_prev_week">上一周</string>
+    <string name="calendar_next_week">下一周</string>
+    <string name="calendar_prev_month">上一月</string>
+    <string name="calendar_next_month">下一月</string>
 
     <string name="image_picker_select_source">选择图片来源</string>
     <string name="image_picker_choose_method">选择添加图片的方式</string>
@@ -339,7 +411,7 @@
     <string name="backup_header_sub">安全保护您的药物、服药计划和依从性记录。</string>
     <string name="backup_storage_note">备份文件为.zip压缩包格式，可安全迁移与保存。</string>
     <string name="backup_offline_badge" formatted="false">100% 本地与私密</string>
-    <string name="backup_cloud_title">Dosezy 云端服务器</string>
+    <string name="backup_cloud_title">Dosezy 云端</string>
     <string name="backup_cloud_sub">托管式看护者与多端同步平台</string>
     <string name="backup_cloud_desc">可选的托管云平台，支持家庭实时共享、看护者远程监控以及多设备自动同步，同时确保绝对的数据隐私。</string>
     <string name="backup_export_title">导出完整备份 (.zip)</string>
@@ -349,9 +421,9 @@
     <string name="backup_import_desc">从先前导出的Dosezy备份文件（.zip）中恢复数据。</string>
     <string name="backup_import_btn">选择备份文件</string>
     <string name="backup_privacy_title">隐私与数据结构</string>
-    <string name="backup_privacy_point1">• 🔒 本地存储：数据库仅保存在您的设备本地。</string>
-    <string name="backup_privacy_point2">• 📦 导出包内容：包含SQLite数据库、药品照片和偏好设置。</string>
-    <string name="backup_privacy_point3">• 🛡️ 安全恢复：在覆盖数据前会自动校验文件完整性。</string>
+    <string name="backup_privacy_point1">本地存储：数据库仅保存在您的设备本地。</string>
+    <string name="backup_privacy_point2">导出包内容：包含SQLite数据库、药品照片和偏好设置。</string>
+    <string name="backup_privacy_point3">安全恢复：在覆盖数据前会自动校验文件完整性。</string>
     <string name="backup_restore_confirm_title">确定恢复数据？</string>
     <string name="backup_restore_confirm_msg">此操作将用备份数据替换当前数据库，且无法撤销。
 
@@ -390,7 +462,7 @@
     <string name="backup_section_manual">手动</string>
     <string name="backup_tab_automatic">自动</string>
     <string name="backup_tab_manual">手动</string>
-    <string name="backup_self_hosted_title">自建后端服务器</string>
+    <string name="backup_self_hosted_title">自建照护端</string>
     <string name="backup_self_hosted_sub" formatted="false">100% 开源与私有化</string>
     <string name="backup_self_hosted_desc">直接连接至您自行搭建的Dosezy服务实例，享有完全的数据自主权、家庭看护仪表盘及私有基础设施控制。</string>
     <string name="backup_status_inspecting">正在检查备份压缩包...</string>
@@ -434,6 +506,7 @@
     <string name="import_from_server_or_backup">从服务器/备份文件导入</string>
     <string name="tab_cloud_server">云端 / 服务器</string>
     <string name="tab_local_file">本地文件</string>
+    <string name="local_backup_card_title">从本地文件恢复</string>
     <string name="cloud_sync_locked_desc">看护者云端同步及自建服务器连接功能目前正在开发中，将在后续版本更新中提供。</string>
     <string name="local_backup_select_desc">从您的设备本地或Google Drive中选择先前导出的Dosezy .zip备份文件以恢复档案与药物数据。</string>
     <string name="local_backup_select_btn">选择 .zip 备份文件</string>
@@ -483,6 +556,7 @@
     <string name="pill_shape_drops">滴剂 (Drops)</string>
     <string name="pill_shape_patch">贴剂 (Patch)</string>
     <string name="pill_shape_spray">喷雾剂 (Spray)</string>
+    <string name="pill_shape_sachet">小袋 (Sachet)</string>
 
     <string name="med_notes_label">医生嘱咐及特别警告</string>
     <string name="med_notes_placeholder">例如：饭后服用、忌食西柚、处方号 #12345</string>
@@ -508,6 +582,38 @@
     <string name="custom_recurrence_interval_label">重复间隔 (周数)</string>
     <string name="custom_recurrence_summary">每 %1$d 周在 %2$s 重复</string>
     <string name="validation_select_custom_days">请至少选择自定义重复周期的某一天</string>
+    <!-- Rolling Interval Scheduling (#119) -->
+    <string name="freq_rolling_interval_title">服药滚动间隔</string>
+    <string name="freq_rolling_interval_desc">记录服药后才开始计算下一次时间，以保持安全用药间隔</string>
+    <string name="freq_rolling_badge">滚动</string>
+
+    <!-- Cyclical & Looping Schedules (#141) -->
+    <string name="freq_cyclical">周期循环（服药期与停药期）</string>
+    <string name="freq_cyclical_desc">在服药期内连续服用，随后在停药期暂停（例如避孕药）。</string>
+    <string name="freq_cycle_format">服药 %1$d 天，停药 %2$d 天</string>
+    <string name="freq_cycle_active_days">服药天数</string>
+    <string name="freq_cycle_rest_days">停药天数</string>
+    <string name="freq_cycle_preset_21_7">21 / 7（标准）</string>
+    <string name="freq_cycle_preset_24_4">24 / 4（延长）</string>
+    <string name="freq_cycle_preset_custom">自定义</string>
+    <string name="cycle_presets_label">周期预设</string>
+
+    <!-- PRN Next Dose Eligible Alerts (#142) -->
+    <string name="freq_as_needed_interval_title">两次服药最小间隔</string>
+    <string name="freq_as_needed_interval_desc">当达到安全间隔时间并允许服用下一剂时提醒。</string>
+    <string name="freq_as_needed_interval_format">按需（至少间隔 %1$d 小时）</string>
+    <string name="freq_as_needed_notify_eligible">达到间隔时间时提醒可以服药</string>
+    <string name="freq_as_needed_interval_none">无间隔</string>
+    <string name="freq_as_needed_interval_hours_label">最小间隔（小时）</string>
+    <string name="freq_as_needed_interval_4h">4 小时</string>
+    <string name="freq_as_needed_interval_6h">6 小时</string>
+    <string name="freq_as_needed_interval_8h">8 小时</string>
+    <string name="prn_eligible_channel_name">可服用下一剂（按需药物）</string>
+    <string name="prn_eligible_channel_desc">按需药物达到最小安全服药间隔时间时的通知。</string>
+    <string name="prn_eligible_notification_title">可服用下一剂</string>
+    <string name="prn_eligible_notification_body">%2$s 的最小 %1$d 小时间隔已过。如有需要，您现在可以服用下一剂。</string>
+    <string name="prn_eligible_notification_body_generic">%1$s 的最小间隔已过。如有需要，您现在可以服用下一剂。</string>
+
     <string name="btn_log_prn_dose">记录服药</string>
     <string name="prn_doses_taken_today">今日已记录：%1$d 次</string>
     <string name="prn_section_title">按需服用药品 (PRN)</string>
@@ -666,7 +772,7 @@
     <string name="medication_deleted_success">药物已成功删除</string>
     <string name="status_pending">待处理</string>
     <string name="pharmacy_order_title">药店补药清单</string>
-    <string name="pharmacy_order_desc">生成适用于微信、WhatsApp 或药房的药品补购清单</string>
+    <string name="pharmacy_order_desc">生成药品补购清单，通过电子邮件或聊天应用（微信、WhatsApp 等）发送给您的药师或药房</string>
     <string name="pharmacy_order_scope_low_stock">仅余量不足药品</string>
     <string name="pharmacy_order_scope_all">全部在服药品</string>
     <string name="pharmacy_order_days_format">%1$d 天</string>
@@ -682,8 +788,8 @@
     <string name="pharmacy_order_footer_confirm">请确认药品库存及配送安排，十分感谢！</string>
     <string name="pharmacy_order_footer_brand">由 Dosezy 生成 (您的贴身用药管家)</string>
     <string name="menu_pharmacy_order">药店补药清单</string>
-    <string name="menu_pharmacy_order_desc">生成药品订单并通过微信或WhatsApp分享</string>
-    <string name="pharmacy_order_markdown_preview">Markdown 预览</string>
+    <string name="menu_pharmacy_order_desc">生成补购清单，通过邮件或聊天应用发送给您的药师或药房</string>
+    <string name="pharmacy_order_markdown_preview">消息预览</string>
 
     <string name="about_community_open_source">社区与开源</string>
     <string name="about_version_build">版本 %1$s (构建 %2$s)</string>
@@ -700,9 +806,14 @@
     <string name="country_brazil">巴西</string>
     <string name="country_bangladesh">孟加拉国</string>
     <string name="country_australia">澳大利亚</string>
+    <string name="country_new_zealand">新西兰</string>
     <string name="pharmacy_order_refill_filter">补药筛选</string>
     <string name="pharmacy_order_days_supply">用药天数</string>
     <string name="pharmacy_order_days_format_short">%1$d 天</string>
+    <string name="pharmacy_order_days_custom">自定义</string>
+    <string name="pharmacy_order_custom_days_label">自定义用药天数（天）</string>
+    <string name="pharmacy_order_custom_days_placeholder">例如 28</string>
+    <string name="unit_days_suffix">天</string>
     <string name="pharmacy_order_medicines_include">包含药品 (%1$d/%2$d)</string>
     <string name="pharmacy_order_stock_left">剩余 %1$s</string>
     <string name="pharmacy_order_no_stock_tracked">未追踪库存</string>
@@ -712,6 +823,7 @@
     <string name="notif_overlay_prompt_title">允许闹钟弹窗</string>
     <string name="notif_overlay_prompt_desc">为确保服药提醒在微信、WhatsApp等应用之上及时弹出，请开启“在其他应用上层显示”。</string>
     <string name="dialog_enable">开启</string>
+    <string name="dialog_allow">允许</string>
     <string name="dialog_later">稍后</string>
 
     <string name="pharmacy_order_include_stock">在清单中包含当前库存</string>
@@ -741,8 +853,10 @@
     <string name="about_developer_title">关于开发者</string>
     <string name="about_developer_name">Saad</string>
     <string name="about_developer_role">创建者与主维护人</string>
-    <string name="about_developer_bio" formatted="false">精心打造，致力于让服药管理更简便、纯粹私密且完全独立。无广告、无追踪器、100% 离线运行。</string>
     <string name="about_developer_github">GitHub 个人主页</string>
+    <string name="about_partner_name">Attenomy</string>
+    <string name="about_partner_role">发布合作伙伴</string>
+    <string name="about_partner_website">官方网站</string>
     <string name="about_features_title">为何选择 Dosezy？</string>
     <string name="about_feat_offline_title" formatted="false">100% 离线与隐私安全</string>
     <string name="about_feat_offline_desc">所有数据严格保存在您的设备本地，绝不依赖云端，零隐私追踪。</string>
@@ -799,8 +913,8 @@
     <string name="pref_slide_actions_desc">滑动而非点击以确认服药或推迟提醒。</string>
     <string name="pref_timeline_mode_title">时间轴视图</string>
     <string name="pref_timeline_mode_desc">以展开的垂直时间轴显示当天的服药计划。</string>
-    <string name="pref_calendar_thicker_highlight_title">日程日全框高亮</string>
-    <string name="pref_calendar_thicker_highlight_desc">在日历上用完整彩色边框标出每个有计划的日期。</string>
+    <string name="pref_calendar_thicker_highlight_title">清晰边框</string>
+    <string name="pref_calendar_thicker_highlight_desc">在卡片、输入框、按钮和日历日期周围显示清晰统一的边框，以便于查看。</string>
     <string name="alarm_slide_to_take">滑动以服药</string>
     <string name="alarm_slide_to_take_all">滑动以全部服用 (%1$d)</string>
     <string name="alarm_slide_to_snooze">滑动以稍后提醒 (%1$d分钟)</string>
@@ -845,7 +959,7 @@
     <!-- Legal, Privacy & Compliance Safeguards -->
     <string name="notif_generic_lockscreen_reminder">已计划的服药提醒</string>
     <string name="pref_lockscreen_details_title">在锁定屏幕上显示详情</string>
-    <string name="pref_lockscreen_details_desc">解锁设备前在锁定屏幕上隐藏药品名称和剂量。</string>
+    <string name="pref_lockscreen_details_desc">在锁定屏幕上显示药品名称和剂量。关闭时，详细信息将在解锁设备前保持隐藏。</string>
     <string name="disclaimer_dialog_title">医疗与法律免责声明</string>
     <string name="disclaimer_dialog_summary">Dosezy 是一款自动化数字服药日程提醒工具，并非受监管的医疗器械。本应用不提供医疗诊断、剂量计算或临床建议。用药说明请务必遵从您的医生或药剂师指导。</string>
     <string name="disclaimer_checkbox_consent">我已理解并同意医疗免责声明和用户服务协议。</string>
@@ -853,12 +967,26 @@
     <string name="disclaimer_link_medical">医疗免责声明</string>
     <string name="disclaimer_link_privacy">隐私政策</string>
     <string name="disclaimer_link_terms">用户服务协议</string>
+    <string name="about_legal_policies_title">法律与政策</string>
+    <string name="about_legal_medical_desc">非临床软件实用工具免责声明</string>
+    <string name="about_legal_privacy_desc">数据保护与隐私政策</string>
+    <string name="about_legal_terms_desc">服务条款与软件许可</string>
     <string name="emergency_dispatch_warning_title">紧急救援提示</string>
     <string name="emergency_dispatch_warning_desc">Dosezy 不是紧急调度机构，不能替代 120/110/911 等急救电话。如遇生命危险，请直接拨打当地急救电话。请核对显示的急救号码是否符合您当前所在地区。</string>
     <string name="pdf_report_disclaimer_footer">Dosezy 药品追踪器 • 自主申报信息日志（非临床诊断记录）</string>
     <string name="pharmacy_refill_estimation_disclaimer">注意：补充药品数量为根据记录频度计算的参考估算值。请务必咨询您的药师或医生核准。</string>
     <string name="alarm_unlock_to_view_details">解锁以查看详情</string>
+    <string name="alarm_lockscreen_privacy_title">用药详情已隐藏</string>
     <string name="alarm_lockscreen_details_hidden">设备锁定时隐藏药品名称和用量。</string>
+
+    <!-- Multi-Step Medicine Form (#145) -->
+    <string name="form_step_what">基本信息</string>
+    <string name="form_step_when">用药时间</string>
+    <string name="form_step_extras">高级选项</string>
+    <string name="form_step_counter">第 %1$d 步，共 %2$d 步</string>
+    <string name="btn_next">下一步</string>
+    <string name="form_pill_appearance">药丸样式</string>
+    <string name="form_dosage_card_title">剂量与规格</string>
 
     <!-- Schedule Effective Date Selector (#105) -->
     <string name="schedule_effective_dialog_title">应用服药时间更改</string>
@@ -884,7 +1012,7 @@
     <string name="schedule_tap_to_manage">点击以管理</string>
 
     <!-- Reminder Style: Alarm vs Notification (#111) -->
-    <string name="pref_reminder_type_title">提醒方式</string>
+    <string name="pref_reminder_type_title">默认提醒样式</string>
     <string name="pref_reminder_type_desc">选择提醒方式为闹钟还是标准通知</string>
     <string name="reminder_type_alarm">闹钟</string>
     <string name="reminder_type_alarm_desc">全屏提醒伴随连续铃声。绕过请勿打扰模式。</string>
@@ -908,4 +1036,52 @@
     <string name="sort_custom_reorder_desc">使用箭头调整药品的排列顺序。</string>
     <string name="sort_move_up">上移</string>
     <string name="sort_move_down">下移</string>
+
+    <!-- Collapsible Time Slots on Home Screen (#138) -->
+    <string name="pref_slot_rollup_title">可折叠时间段</string>
+    <string name="pref_slot_rollup_desc">允许在主屏幕上折叠和展开药物分组。默认关闭以防遗漏服药。</string>
+    <string name="home_expand_all">全部展开</string>
+    <string name="home_collapse_all">全部折叠</string>
+    <string name="home_slot_expand">展开时间段</string>
+    <string name="home_slot_collapse">折叠时间段</string>
+
+    <!-- Preferences Search and Section Hub (#154) -->
+    <string name="pref_search_hint">搜索偏好设置...</string>
+    <string name="pref_empty_search">未找到与 \"%1$s\" 匹配的设置</string>
+    <string name="pref_section_general_desc">语言与时间格式</string>
+    <string name="pref_section_appearance_desc">主题、时间线与导航</string>
+    <string name="pref_section_notifications_desc">闹钟、声音、稍后提醒与防漏提醒</string>
+    <string name="pref_section_dose_tracking_desc">延迟、备注与安全保护</string>
+    <string name="pref_settings_count">%1$d项设置</string>
+    <string name="pref_setting_count_single">1项设置</string>
+    <string name="form_error_interval_hours">请输入 1 到 24 小时之间的有效间隔</string>
+    <string name="form_error_interval_days">间隔必须至少为 1 天</string>
+    <string name="form_error_interval_weeks">间隔必须至少为 1 周</string>
+    <string name="form_error_cycle_days">请输入有效的服药天数 (&gt; 0) 和停药天数 (&gt;= 0)</string>
+    <string name="edit_med_not_found">未找到药物或已被删除</string>
+
+    <!-- Localized UI Labels & Fallbacks (Deep-Dive Audit Fixes) -->
+    <string name="dose_note_tag_with_food">🍽️ 随餐服用</string>
+    <string name="dose_note_tag_empty_stomach">⚡ 空腹</string>
+    <string name="dose_note_tag_mild_nausea">🤢 轻微恶心</string>
+    <string name="dose_note_tag_headache">🤕 头痛</string>
+    <string name="dose_note_tag_normal">✨ 正常</string>
+    <string name="prn_min_interval_badge">⏱️ 最短间隔 %1$d 小时</string>
+    <string name="unknown_medicine">未知药物</string>
+    <string name="unknown_dosage">未知剂量</string>
+    <string name="image_picker_error_load_gallery">从相册加载图片失败</string>
+    <string name="image_picker_error_save_captured">保存拍摄的图片失败</string>
+    <string name="image_picker_error_camera_failed">相机拍摄失败</string>
+    <string name="image_picker_error_temp_file">无法为相机创建临时文件</string>
+    <string name="image_picker_error_open_camera">无法打开相机</string>
+    <string name="image_picker_error_access_camera">无法访问相机</string>
+    <string name="image_picker_error_open_gallery">无法打开相册</string>
+    <string name="cd_profile_picture">头像</string>
+    <string name="cd_add_profile_picture">添加头像</string>
+    <string name="cd_change_profile_picture">更换头像</string>
+    <string name="cd_medicine_image">药物图片</string>
+    <string name="cd_success">成功</string>
+    <string name="cd_error">错误</string>
+    <string name="backup_no_connected_instances">尚无已连接的实例</string>
+    <string name="backup_connect_instance_btn">连接实例</string>
 </resources>

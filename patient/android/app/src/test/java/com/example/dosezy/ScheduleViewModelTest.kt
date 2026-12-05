@@ -485,5 +485,123 @@ class ScheduleViewModelTest {
             )
         }
     }
+
+    @Test
+    fun markAsMissed_whileSameEntryIsInFlightTaken_isSkippedSafely() = runTest {
+        val viewModel = createViewModel()
+        val overdueEntry = testScheduleEntry.copy(scheduledDateTime = LocalDateTime.now().minusHours(2))
+        coEvery { scheduleRepository.getPendingEntriesBefore(any(), any()) } returns listOf(overdueEntry)
+        coEvery { scheduleRepository.recordDoseTaken(any(), any(), any<String>(), any(), any(), any()) } coAnswers {
+            kotlinx.coroutines.delay(500L)
+        }
+
+        // Start in-flight markAsTaken
+        viewModel.markAsTaken("entry_1", LocalDateTime.now().toString(), null)
+        viewModel.autoMarkMissedMedications("user_123", 60)
+
+        coVerify(exactly = 0) {
+            scheduleRepository.recordDoseMissed("entry_1", any())
+        }
+    }
+
+    @Test
+    fun markAsTaken_and_logAsNeededDose_catchRepositoryExceptionsGracefully() = runTest {
+        val viewModel = createViewModel()
+        coEvery { scheduleRepository.recordDoseTaken(any(), any(), any<String>(), any(), any(), any()) } throws RuntimeException("DB write error")
+        coEvery { scheduleRepository.logAsNeededDose(any(), any(), any(), any()) } throws RuntimeException("PRN DB error")
+
+        viewModel.markAsTaken("entry_1", "2026-10-30T08:00:00", null)
+        viewModel.logAsNeededDose(
+            com.example.dosezy.data.model.Medicine(
+                medicineId = "med_prn_err",
+                userId = "user_123",
+                medicationName = "PRN",
+                dosage = 1.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                timesPerDay = 0,
+                frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED),
+                scheduledTimes = emptyList()
+            )
+        )
+        // Must not throw uncaught exceptions out of viewModelScope
+    }
+
+    @Test
+    fun loadCurrentUserAndSchedule_tracksLoadedTodayUserIdAcrossProfileSwitch() = runTest {
+        val user1 = testUser.copy(userId = "user_1", isCurrentUser = true)
+        val user2 = testUser.copy(userId = "user_2", isCurrentUser = false)
+        val usersFlow = kotlinx.coroutines.flow.MutableStateFlow(listOf(user1, user2))
+        every { userRepository.getAllUsers() } returns usersFlow
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_1", any()) } returns flowOf(emptyList())
+        val user2Flow = kotlinx.coroutines.flow.MutableSharedFlow<List<ScheduleWithMedicine>>()
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_2", any()) } returns user2Flow
+
+        val viewModel = ScheduleViewModel(scheduleRepository, userRepository, context)
+        assertEquals("user_1", viewModel.loadedTodayUserId.value)
+
+        // Switch active profile to user_2 -> before user_2 schedule emits, loadedTodayUserId must NOT equal "user_2"
+        usersFlow.value = listOf(user1.copy(isCurrentUser = false), user2.copy(isCurrentUser = true))
+        org.junit.Assert.assertNull("loadedTodayUserId must clear during switch until new user's schedule emits", viewModel.loadedTodayUserId.value)
+
+        user2Flow.emit(emptyList())
+        assertEquals("user_2", viewModel.loadedTodayUserId.value)
+    }
+
+    @Test
+    fun observeTodaySchedule_cancellationException_doesNotPolluteLoadedTodayUserId() = runTest {
+        val user1 = testUser.copy(userId = "user_c1", isCurrentUser = true)
+        val user2 = testUser.copy(userId = "user_c2", isCurrentUser = false)
+        val user3 = testUser.copy(userId = "user_c3", isCurrentUser = false)
+        val usersFlow = MutableStateFlow(listOf(user1, user2, user3))
+        every { userRepository.getAllUsers() } returns usersFlow
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_c1", any()) } returns flowOf(emptyList())
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_c2", any()) } returns kotlinx.coroutines.flow.flow {
+            kotlinx.coroutines.delay(5_000L)
+            emit(emptyList())
+        }
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_c3", any()) } returns flowOf(emptyList())
+
+        val viewModel = ScheduleViewModel(scheduleRepository, userRepository, context)
+        assertEquals("user_c1", viewModel.loadedTodayUserId.value)
+
+        // Rapidly switch c1 -> c2 (cancels mid-delay with CancellationException) -> c3
+        usersFlow.value = listOf(user1.copy(isCurrentUser = false), user2.copy(isCurrentUser = true), user3)
+        usersFlow.value = listOf(user1.copy(isCurrentUser = false), user2.copy(isCurrentUser = false), user3.copy(isCurrentUser = true))
+
+        assertEquals("user_c3", viewModel.loadedTodayUserId.value)
+        assertFalse(viewModel.isRefreshing.value)
+    }
+
+    @Test
+    fun logAsNeededDose_rejectsCrossProfileMedicine() = runTest {
+        val viewModel = ScheduleViewModel(scheduleRepository, userRepository, context)
+        val foreignMed = testMedicine.copy(medicineId = "med_foreign", userId = "user_other_profile")
+
+        viewModel.logAsNeededDose(foreignMed)
+
+        coVerify(exactly = 0) {
+            scheduleRepository.logAsNeededDose(any(), any(), any(), any())
+        }
+    }
+
+    @Test
+    fun logAsNeededDose_rapidDoubleCall_executesRepositoryOnlyOnce() = runTest {
+        val viewModel = createViewModel()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coEvery { scheduleRepository.logAsNeededDose(any(), any(), any(), any()) } coAnswers {
+            gate.await()
+            mockk(relaxed = true)
+        }
+
+        // First call enters in-flight lock; second immediate double-tap must be deduplicated
+        viewModel.logAsNeededDose(testMedicine)
+        viewModel.logAsNeededDose(testMedicine)
+        gate.complete(Unit)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            scheduleRepository.logAsNeededDose(testMedicine, "user_123", any(), context)
+        }
+    }
 }
 

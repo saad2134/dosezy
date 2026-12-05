@@ -7,6 +7,7 @@ package com.example.dosezy.ui.screens
 
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -23,6 +24,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,9 +32,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -59,6 +63,17 @@ import com.example.dosezy.ui.viewmodels.NewUserViewModel
 import com.example.dosezy.ui.viewmodels.UserViewModel
 import com.example.dosezy.utils.sharedUserViewModel
 
+// Guard: Exit nested "onboarding" graph atomically without popping root NavGraph(id=0), updating startDestination to "home" synchronously (#BUG-ONBOARDING-ROOT-POP)
+internal fun NavController.exitOnboardingTo(targetRoute: String = "home") {
+    if (graph.findNode("home") != null && graph.startDestinationRoute != "home") {
+        graph.setStartDestination("home")
+    }
+    navigate(targetRoute) {
+        popUpTo("onboarding") { inclusive = true }
+        launchSingleTop = true
+    }
+}
+
 /**
  * Screen coordinating the multi-step user onboarding and profile creation flow.
  * Refactored to delegate state management to NewUserViewModel and modular step components.
@@ -69,6 +84,7 @@ fun NewUserScreen(
     currentFrame: Int,
     onNext: (Int) -> Unit,
     @Suppress("UNUSED_PARAMETER") onSkip: () -> Unit = {},
+    onCompleteOnboarding: (() -> Unit)? = null,
     isCreatingNewProfile: Boolean = false,
     // Guard: Use activity-scoped sharedUserViewModel() so onboarding and profile creation mutations sync immediately across the entire app
     userViewModel: UserViewModel = sharedUserViewModel(),
@@ -81,19 +97,37 @@ fun NewUserScreen(
     val scheduleRepository = remember { ScheduleRepository(database) }
     val backupManager = remember { BackupRestoreManager(context, database, scheduleRepository) }
 
-    val isProfileSetupValid by newUserViewModel.isProfileValid.collectAsState()
     val isImporting by newUserViewModel.isImporting.collectAsState()
     val loadingMessage by newUserViewModel.loadingMessage.collectAsState()
     val inspectionResult by newUserViewModel.inspectionResult.collectAsState()
 
     var completeProfileSetup by remember { mutableStateOf({}) }
+    var isSavingProfile by remember { mutableStateOf(false) }
     var showExistingProfiles by remember { mutableStateOf(false) }
     var showImportSourceDialog by remember { mutableStateOf(false) }
+
+    // Guard: Return cleanly via popBackStack when creating a secondary profile; delegate initial onboarding exit when hosted outside main NavGraph (#BUG-ONBOARDING-SETGRAPH-RESET)
+    BackHandler(enabled = currentFrame == 1 && (isCreatingNewProfile || users.isNotEmpty())) {
+        if (isCreatingNewProfile) {
+            navController.popBackStack()
+        } else if (onCompleteOnboarding != null) {
+            onCompleteOnboarding()
+        } else {
+            navController.exitOnboardingTo("switch_profile")
+        }
+    }
+
+    // Guard: Intercept system back press when existing profiles modal is displayed so back gesture dismisses the modal (#BUG-PROFILES-MODAL-BACK)
+    BackHandler(enabled = showExistingProfiles) {
+        showExistingProfiles = false
+    }
 
     val prefs = remember { context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE) }
     var isDisclaimerAccepted by remember {
         mutableStateOf(prefs.getBoolean("legal_disclaimer_accepted_v1", false))
     }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -117,6 +151,7 @@ fun NewUserScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { com.example.dosezy.ui.components.DosezySnackbarHost(snackbarHostState) },
         bottomBar = {
             NewUserBottomBar(
                 currentFrame = currentFrame,
@@ -124,28 +159,21 @@ fun NewUserScreen(
                 onBack = {
                     if (currentFrame > 1) {
                         navController.popBackStack()
-                    } else {
-                        if (users.isNotEmpty()) {
-                            navController.navigate("switch_profile") {
-                                popUpTo(navController.currentBackStackEntry?.destination?.route ?: "newuser/1") { inclusive = true }
-                            }
+                    } else if (isCreatingNewProfile) {
+                        navController.popBackStack()
+                    } else if (users.isNotEmpty()) {
+                        if (onCompleteOnboarding != null) {
+                            onCompleteOnboarding()
                         } else {
-                            navController.popBackStack()
+                            navController.exitOnboardingTo("switch_profile")
                         }
+                    } else {
+                        navController.popBackStack()
                     }
                 },
                 onNext = { onNext(currentFrame + 1) },
                 onCompleteProfileSetup = {
-                    if (isProfileSetupValid) {
-                        completeProfileSetup()
-                        if (isCreatingNewProfile) {
-                            navController.popBackStack("switch_profile", false)
-                        } else {
-                            navController.navigate("home") {
-                                popUpTo("newuser/1") { inclusive = true }
-                            }
-                        }
-                    }
+                    completeProfileSetup()
                 }
             )
         }
@@ -165,12 +193,37 @@ fun NewUserScreen(
                 3 -> ProfileSetupPage(
                     isDefaultUser = !isCreatingNewProfile && (users.isEmpty() || users.none { it.isCurrentUser }),
                     onComplete = { user ->
-                        newUserViewModel.saveUser(user) {
-                            userViewModel.addUser(user)
+                        // Guard: Persist via activity-scoped UserViewModel and await completion before popping NavBackStackEntry so NewUserViewModel scope cancellation and double-inserts cannot occur
+                        if (!isSavingProfile) {
+                            isSavingProfile = true
+                            userViewModel.addUser(
+                                user = user,
+                                onComplete = {
+                                    isSavingProfile = false
+                                    if (isCreatingNewProfile) {
+                                        navController.popBackStack("switch_profile", false)
+                                    } else {
+                                        // Guard: Switch out of dedicated OnboardingHost cleanly when hosted separately, or pop nested onboarding graph as fallback (#BUG-ONBOARDING-SETGRAPH-RESET)
+                                        onCompleteOnboarding?.invoke() ?: navController.exitOnboardingTo("home")
+                                    }
+                                },
+                                onError = {
+                                    // Guard: Unlock Save button and surface error if DB write fails
+                                    isSavingProfile = false
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                                    }
+                                }
+                            )
                         }
                     },
                     onValidationChange = { isValid ->
                         newUserViewModel.setProfileValid(isValid)
+                    },
+                    onValidationError = {
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                        }
                     },
                     setCompleteAction = { action ->
                         completeProfileSetup = action
@@ -190,15 +243,25 @@ fun NewUserScreen(
             if (showImportSourceDialog) {
                 ImportSourceDialog(
                     onDismiss = { showImportSourceDialog = false },
+                    onConnectInstance = { navController.navigate("cloud_setup") },
                     onSelectLocalFile = {
-                        importLauncher.launch(
-                            arrayOf(
-                                "application/zip",
-                                "application/x-zip-compressed",
-                                "application/octet-stream",
-                                "*/*"
+                        // Guard: Handle devices/work-profiles lacking an ACTION_OPEN_DOCUMENT handler without crashing
+                        try {
+                            importLauncher.launch(
+                                arrayOf(
+                                    "application/zip",
+                                    "application/x-zip-compressed",
+                                    "application/octet-stream",
+                                    "*/*"
+                                )
                             )
-                        )
+                        } catch (_: Exception) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.err_cannot_open_link),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                 )
             }
@@ -207,23 +270,36 @@ fun NewUserScreen(
                 ProfileImportDialog(
                     inspectionResult = inspectionResult!!,
                     onDismiss = {
-                        inspectionResult?.tempDir?.deleteRecursively()
+                        val staleDir = inspectionResult?.tempDir
                         newUserViewModel.setInspectionResult(null)
+                        if (staleDir != null) {
+                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                try { staleDir.deleteRecursively() } catch (_: Exception) {}
+                            }
+                        }
                     },
                     onConfirmImport = { decisions ->
                         val tempDir = inspectionResult!!.tempDir!!
                         newUserViewModel.setInspectionResult(null)
+                        userViewModel.setOnboardingRestoreInProgress(true)
                         newUserViewModel.executeRestore(
                             tempDir = tempDir,
                             decisions = decisions,
                             backupManager = backupManager,
                             restoringMessage = context.getString(R.string.backup_status_restoring)
                         ) { success, message, targetUser ->
+                            userViewModel.setOnboardingRestoreInProgress(false)
                             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                             if (success && targetUser != null) {
                                 userViewModel.setCurrentUser(targetUser)
-                                navController.navigate("home") {
-                                    popUpTo("newuser/1") { inclusive = true }
+                                // Guard: Pop to "home" when adding a secondary profile, or clear nested "onboarding" graph when completing initial onboarding
+                                if (isCreatingNewProfile) {
+                                    navController.navigate("home") {
+                                        popUpTo("home") { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                } else {
+                                    onCompleteOnboarding?.invoke() ?: navController.exitOnboardingTo("home")
                                 }
                             }
                         }
@@ -297,11 +373,13 @@ fun ProfileSetupPage(
     onComplete: (User) -> Unit,
     isDefaultUser: Boolean = false,
     onValidationChange: (Boolean) -> Unit = {},
+    onValidationError: (() -> Unit)? = null,
     setCompleteAction: (() -> Unit) -> Unit = {}
 ) = com.example.dosezy.ui.screens.newuser.ProfileSetupPage(
     onComplete = onComplete,
     isDefaultUser = isDefaultUser,
     onValidationChange = onValidationChange,
+    onValidationError = onValidationError,
     setCompleteAction = setCompleteAction
 )
 

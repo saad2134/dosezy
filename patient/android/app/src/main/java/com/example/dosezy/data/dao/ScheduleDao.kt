@@ -43,6 +43,10 @@ interface ScheduleDao {
     @Query("UPDATE schedule_entries SET status = :status, takenAt = :takenAt, skipReason = NULL WHERE entryId = :entryId")
     suspend fun updateMedicationStatus(entryId: String, status: String, takenAt: Long?)
 
+    // Guard: Only transition PENDING entries to MISSED atomically so autoMarkMissed cannot overwrite a concurrently taken or skipped dose
+    @Query("UPDATE schedule_entries SET status = 'MISSED', takenAt = NULL, skipReason = NULL WHERE entryId = :entryId AND status = 'PENDING'")
+    suspend fun markScheduleEntryMissedIfPending(entryId: String): Int
+
     // Guard: Clear skipReason = NULL when marking taken with notes so prior skip reasons do not leak into history or medical export reports
     @Query("UPDATE schedule_entries SET status = :status, takenAt = :takenAt, doseNotes = :notes, skipReason = NULL WHERE entryId = :entryId")
     suspend fun updateMedicationStatusWithNotes(entryId: String, status: String, takenAt: Long?, notes: String?)

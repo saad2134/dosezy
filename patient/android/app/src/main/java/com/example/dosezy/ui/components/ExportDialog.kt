@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.dosezy.R
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import java.io.File
 
 enum class ExportFormat(
@@ -87,7 +90,9 @@ fun ExportDialog(
             tonalElevation = 6.dp
         ) {
             Column(
-                modifier = Modifier.padding(24.dp)
+                modifier = Modifier
+                    .padding(24.dp)
+                    .verticalScroll(rememberScrollState())
             ) {
                 // Header
                 Row(
@@ -185,13 +190,14 @@ fun ExportDialog(
                                 containerColor = if (saveLocation == location) {
                                     MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                                 } else {
-                                    Color.Transparent
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
                                 }
                             ),
-                            border = androidx.compose.foundation.BorderStroke(
-                                width = 1.dp,
-                                color = if (saveLocation == location) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                            ),
+                            border = if (saveLocation == location) {
+                                androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                            } else {
+                                dosezyStrongBorder()
+                            },
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Row(
@@ -242,7 +248,12 @@ fun ExportDialog(
                     OutlinedButton(
                         onClick = onDismiss,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        border = dosezyStrongBorder(),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     ) {
                         Text(
                             text = stringResource(R.string.cancel),
@@ -292,20 +303,22 @@ fun ExportSuccessDialog(
             tonalElevation = 6.dp
         ) {
             Column(
-                modifier = Modifier.padding(32.dp),
+                modifier = Modifier
+                    .padding(32.dp)
+                    .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // Success Icon
                 Card(
                     modifier = Modifier.size(64.dp),
-                    shape = RoundedCornerShape(32.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer
                     )
                 ) {
                     Icon(
                         imageVector = Icons.Default.Download,
-                        contentDescription = "Success",
+                        contentDescription = stringResource(R.string.cd_success),
                         modifier = Modifier
                             .padding(16.dp)
                             .size(32.dp),
@@ -372,7 +385,12 @@ fun ExportSuccessDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp),
+                            border = dosezyStrongBorder(),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Folder,

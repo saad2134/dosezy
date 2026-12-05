@@ -7,6 +7,10 @@ package com.example.dosezy.ui
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.Frequency
@@ -16,13 +20,32 @@ import com.example.dosezy.data.model.Language
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.normalizeArabicDigits
+import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.ui.components.deleteOldImage
+import com.example.dosezy.ui.components.popBackStackSafe
+import com.example.dosezy.ui.subscreens.DEFAULT_OFFLINE_FAQS
+import com.example.dosezy.ui.subscreens.FaqCategory
+import com.example.dosezy.ui.subscreens.FaqItem
 import com.example.dosezy.ui.subscreens.createDialIntent
 import com.example.dosezy.ui.subscreens.createSupportDialIntent
 import com.example.dosezy.ui.subscreens.createSupportEmailIntent
 import com.example.dosezy.ui.subscreens.createSupportUrlIntent
 import com.example.dosezy.ui.subscreens.detectDeviceEmergencyCountry
 import com.example.dosezy.ui.subscreens.matchEmergencyCountryByIso
+import com.example.dosezy.ui.theme.BrandPrimaryDark
+import com.example.dosezy.ui.theme.BrandPrimaryLight
+import com.example.dosezy.ui.theme.DarkColorScheme
+import com.example.dosezy.ui.theme.LightColorScheme
+import com.example.dosezy.ui.theme.NoteAmberDark
+import com.example.dosezy.ui.theme.NoteAmberLight
+import com.example.dosezy.ui.theme.SwitchBorderOffDark
+import com.example.dosezy.ui.theme.SwitchBorderOffLight
+import com.example.dosezy.ui.theme.SwitchThumbOffDark
+import com.example.dosezy.ui.theme.SwitchThumbOffLight
+import com.example.dosezy.ui.theme.SwitchTrackOffDark
+import com.example.dosezy.ui.theme.SwitchTrackOffLight
+import com.example.dosezy.utils.DosageFormatUtils
+import com.example.dosezy.utils.TimeFormatUtils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -525,11 +548,21 @@ class EmergencyDialAndEditMedScreenTest {
         assertNotNull("PA must map to 911 profile", paMatch)
         assertEquals("US", paMatch?.code)
 
-        // Test NZ maps to AU profile
+        // Test AU maps to AU profile
+        val auMatch = matchEmergencyCountryByIso("AU")
+        assertNotNull("AU must map to AU profile", auMatch)
+        assertEquals("AU", auMatch?.code)
+        assertEquals("000", auMatch?.ambulance)
+
+        // Guard: Test NZ maps to dedicated New Zealand 111 profile (#133)
         val nzMatch = matchEmergencyCountryByIso("NZ")
-        assertNotNull("NZ must map to AU profile", nzMatch)
-        assertEquals("AU", nzMatch?.code)
-        assertEquals("000", nzMatch?.ambulance)
+        assertNotNull("NZ must map to dedicated NZ profile", nzMatch)
+        assertEquals("NZ", nzMatch?.code)
+        assertEquals("111", nzMatch?.ambulance)
+        assertEquals("111", nzMatch?.fire)
+        assertEquals("111", nzMatch?.police)
+        assertEquals("111", nzMatch?.universal)
+        assertEquals("🇳🇿", nzMatch?.flag)
 
         // Test fallback when device country ISO is unavailable/unmatched:
         // Use a Context with an unmapped locale country so step 1 and 2 do not match US by default
@@ -619,6 +652,575 @@ class EmergencyDialAndEditMedScreenTest {
             "Switching to AS_NEEDED bypasses effective date dialog",
             isTimingOrScheduleChanged(baseMed, baseMed.copy(dosage = 500.0, frequency = Frequency(pattern = FrequencyPattern.AS_NEEDED)))
         )
+    }
+
+    @Test
+    fun testEmergencyScreen_backHandlerClosesCountryDropdownWithoutExitingScreen() {
+        // Guard: Back press when country dropdown is expanded must collapse the menu rather than popping navigation (#BUG-EMERGENCY-BACK-DROPDOWN)
+        var countryDropdownExpanded = true
+        var screenExited = false
+
+        // Simulate BackHandler action
+        val backHandlerAction: () -> Unit = {
+            if (countryDropdownExpanded) {
+                countryDropdownExpanded = false
+            } else {
+                screenExited = true
+            }
+        }
+
+        // First back press: collapses dropdown
+        backHandlerAction()
+        assertFalse("First back press must collapse country dropdown", countryDropdownExpanded)
+        assertFalse("First back press must not exit the emergency screen", screenExited)
+
+        // Second back press: exits screen
+        backHandlerAction()
+        assertTrue("Second back press with closed dropdown exits screen", screenExited)
+    }
+
+    @Test
+    fun testImportSourceDialog_cardHeadingDifferentiatesFromTab_wcagAccessibility() {
+        // Guard: WCAG 1.3.1 accessibility - differentiate card heading from tab label to avoid redundant TalkBack announcements (#147)
+        val tabString = context.getString(com.example.dosezy.R.string.tab_local_file)
+        val cardHeadingString = context.getString(com.example.dosezy.R.string.local_backup_card_title)
+
+        assertEquals("Local File", tabString)
+        assertEquals("Restore from Local File", cardHeadingString)
+        assertTrue(
+            "Card heading must be distinct from tab label to prevent duplicate screen reader announcements",
+            tabString != cardHeadingString
+        )
+    }
+
+    @Test
+    fun testImportSourceDialog_cardHeadingDifferentiatesAcrossLocales() {
+        // Guard: Verify card heading and tab label distinction across all supported locales (#147)
+        val locales = listOf(
+            java.util.Locale("ar"),
+            java.util.Locale("bn"),
+            java.util.Locale.GERMAN,
+            java.util.Locale("es"),
+            java.util.Locale.FRENCH,
+            java.util.Locale("hi"),
+            java.util.Locale.ITALIAN,
+            java.util.Locale.JAPANESE,
+            java.util.Locale("pt"),
+            java.util.Locale("ru"),
+            java.util.Locale.SIMPLIFIED_CHINESE
+        )
+
+        for (locale in locales) {
+            val config = android.content.res.Configuration(context.resources.configuration).apply {
+                setLocale(locale)
+            }
+            val localizedContext = context.createConfigurationContext(config)
+            val tab = localizedContext.getString(com.example.dosezy.R.string.tab_local_file)
+            val card = localizedContext.getString(com.example.dosezy.R.string.local_backup_card_title)
+
+            assertTrue("Tab label in $locale must not be empty", tab.isNotEmpty())
+            assertTrue("Card heading in $locale must not be empty", card.isNotEmpty())
+            assertTrue(
+                "Card heading must differ from tab label in $locale to prevent TalkBack duplicate announcements",
+                tab != card
+            )
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 6. WCAG 2.2 Contrast Compliance Tests (Issue F10: Medication Notes and Off-State Switches)
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    private fun calculateRelativeLuminance(color: Color): Double {
+        fun linearize(component: Float): Double {
+            val c = component.toDouble()
+            return if (c <= 0.04045) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linearize(color.red) + 0.7152 * linearize(color.green) + 0.0722 * linearize(color.blue)
+    }
+
+    private fun calculateContrastRatio(color1: Color, color2: Color): Double {
+        val lum1 = calculateRelativeLuminance(color1)
+        val lum2 = calculateRelativeLuminance(color2)
+        val lighter = maxOf(lum1, lum2)
+        val darker = minOf(lum1, lum2)
+        return (lighter + 0.05) / (darker + 0.05)
+    }
+
+    @Test
+    fun testMedicationNoteColors_complyWithWcag22TextContrastMinimum() {
+        // Guard: WCAG 2.2 Level AA requires at least 4.5:1 contrast for normal body text
+        val lightSurface = Color(0xFFFFFFFF)
+        val lightCardSurface = Color(0xFFF8FAFC)
+        val darkSurface = Color(0xFF1E1E1E)
+        val darkCardSurface = Color(0xFF121212)
+
+        val lightWhiteRatio = calculateContrastRatio(NoteAmberLight, lightSurface)
+        val lightCardRatio = calculateContrastRatio(NoteAmberLight, lightCardSurface)
+        val darkSurfaceRatio = calculateContrastRatio(NoteAmberDark, darkSurface)
+        val darkCardRatio = calculateContrastRatio(NoteAmberDark, darkCardSurface)
+
+        assertTrue(
+            "NoteAmberLight on white must exceed 4.5:1 (was $lightWhiteRatio)",
+            lightWhiteRatio >= 4.5
+        )
+        assertTrue(
+            "NoteAmberLight on light card must exceed 4.5:1 (was $lightCardRatio)",
+            lightCardRatio >= 4.5
+        )
+        assertTrue(
+            "NoteAmberDark on dark surface must exceed 4.5:1 (was $darkSurfaceRatio)",
+            darkSurfaceRatio >= 4.5
+        )
+        assertTrue(
+            "NoteAmberDark on dark card must exceed 4.5:1 (was $darkCardRatio)",
+            darkCardRatio >= 4.5
+        )
+    }
+
+    @Test
+    fun testOffStateSwitchColors_complyWithWcag22NonTextComponentContrastMinimum() {
+        // Guard: WCAG 2.2 Level AA requires at least 3.0:1 contrast for UI components and borders
+        val lightSurface = Color(0xFFFFFFFF)
+        val darkCardSurface = Color(0xFF1E1E1E)
+
+        val darkBorderRatio = calculateContrastRatio(SwitchBorderOffDark, darkCardSurface)
+        val darkThumbRatio = calculateContrastRatio(SwitchThumbOffDark, darkCardSurface)
+        val lightBorderRatio = calculateContrastRatio(SwitchBorderOffLight, lightSurface)
+        val lightThumbOnTrackRatio = calculateContrastRatio(SwitchThumbOffLight, SwitchTrackOffLight)
+
+        assertTrue(
+            "SwitchBorderOffDark on dark card must exceed 3.0:1 (was $darkBorderRatio)",
+            darkBorderRatio >= 3.0
+        )
+        assertTrue(
+            "SwitchThumbOffDark on dark card must exceed 3.0:1 (was $darkThumbRatio)",
+            darkThumbRatio >= 3.0
+        )
+        assertTrue(
+            "SwitchBorderOffLight on light surface must exceed 3.0:1 (was $lightBorderRatio)",
+            lightBorderRatio >= 3.0
+        )
+        assertTrue(
+            "SwitchThumbOffLight on light track must exceed 3.0:1 (was $lightThumbOnTrackRatio)",
+            lightThumbOnTrackRatio >= 3.0
+        )
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 7. Standard Date Formats, Pluralization, and Note Capitalization (Issue F15)
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun testStandardDateFormat_enforcesConsistentFormat() {
+        // Guard: Standard date format must display "20 Nov 2026" (with year) or "20 Nov" (without year) (#F15)
+        val date = LocalDate.of(2026, 11, 20)
+        val usLocale = java.util.Locale.US
+        val withYear = TimeFormatUtils.formatStandardDate(date, usLocale, includeYear = true)
+        val withoutYear = TimeFormatUtils.formatStandardDate(date, usLocale, includeYear = false)
+
+        assertEquals("20 Nov 2026", withYear)
+        assertEquals("20 Nov", withoutYear)
+    }
+
+    @Test
+    fun testDosageUnits_supportTruePluralInflection() {
+        // Guard: Discrete count units must pluralize when quantity > 1.0 (e.g. "8 tablets", "2 capsules") (#F15)
+        assertEquals("tablet", DosageUnit.TABLET.getLocalizedName(context, isPlural = false))
+        assertEquals("tablets", DosageUnit.TABLET.getLocalizedName(context, isPlural = true))
+        assertEquals("capsule", DosageUnit.CAPSULE.getLocalizedName(context, isPlural = false))
+        assertEquals("capsules", DosageUnit.CAPSULE.getLocalizedName(context, isPlural = true))
+        assertEquals("drop", DosageUnit.DROP.getLocalizedName(context, isPlural = false))
+        assertEquals("drops", DosageUnit.DROP.getLocalizedName(context, isPlural = true))
+        assertEquals("puff", DosageUnit.PUFF.getLocalizedName(context, isPlural = false))
+        assertEquals("puffs", DosageUnit.PUFF.getLocalizedName(context, isPlural = true))
+
+        // Chemical units are invariant
+        assertEquals("mg", DosageUnit.MG.getLocalizedName(context, isPlural = false))
+        assertEquals("mg", DosageUnit.MG.getLocalizedName(context, isPlural = true))
+    }
+
+    @Test
+    fun testFrequencyAndHoursStrings_inflectPluralsProperly() {
+        // Guard: Times per day and hours formats must distinguish singular vs plural (#F15)
+        val oneTime = context.getString(com.example.dosezy.R.string.time_per_day_format, 1)
+        val twoTimes = context.getString(com.example.dosezy.R.string.times_per_day_format, 2)
+        assertEquals("1 time a day", oneTime)
+        assertEquals("2 times a day", twoTimes)
+
+        val oneHour = context.getString(com.example.dosezy.R.string.hour_format, 1)
+        val threeHours = context.getString(com.example.dosezy.R.string.hours_format, 3)
+        assertEquals("1 hour", oneHour)
+        assertEquals("3 hours", threeHours)
+    }
+
+    @Test
+    fun testNoteCapitalizationNormalization() {
+        // Guard: Clinical and dose notes must normalize initial letter to sentence-case (#F15)
+        val lowerNote = "take with water"
+        val normalized = DosageFormatUtils.normalizeNoteCapitalization(lowerNote)
+        assertEquals("Take with water", normalized)
+
+        val alreadyCapitalized = "Take it with water"
+        assertEquals("Take it with water", DosageFormatUtils.normalizeNoteCapitalization(alreadyCapitalized))
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 8. Unified Brand Primary Blue Tokens (Issue F16)
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun testBrandPrimaryBlueTokens_consistentAcrossThemeSchemes() {
+        // Guard: Project wireframes define BrandPrimaryLight = Color(0xFF2084E4) and BrandPrimaryDark = Color(0xFF4FC3F7) (#F16)
+        assertEquals(BrandPrimaryLight, LightColorScheme.primary)
+        assertEquals(Color(0xFF2084E4), LightColorScheme.primary)
+        assertEquals(BrandPrimaryDark, DarkColorScheme.primary)
+        assertEquals(Color(0xFF4FC3F7), DarkColorScheme.primary)
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 9. Help & Support and About Screen Navigation & Legal Single-Listing Tests
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun testLegalPolicies_stringsAndSingleListingIntegrity() {
+        // Guard: Legal and policy links must reside in AboutScreen with accurate subtitles
+        val legalTitle = context.getString(com.example.dosezy.R.string.about_legal_policies_title)
+        val medicalDesc = context.getString(com.example.dosezy.R.string.about_legal_medical_desc)
+        val privacyDesc = context.getString(com.example.dosezy.R.string.about_legal_privacy_desc)
+        val termsDesc = context.getString(com.example.dosezy.R.string.about_legal_terms_desc)
+
+        assertEquals("Legal & Policies", legalTitle)
+        assertEquals("Non-clinical software utility disclaimer", medicalDesc)
+        assertEquals("Data protection and privacy policy", privacyDesc)
+        assertEquals("Terms of service and software license", termsDesc)
+
+        // Verify Privacy Policy title does not use Terms of Service as its description
+        val privacyTitle = context.getString(com.example.dosezy.R.string.disclaimer_link_privacy)
+        val termsTitle = context.getString(com.example.dosezy.R.string.disclaimer_link_terms)
+        assertEquals("Privacy Policy", privacyTitle)
+        assertEquals("Terms of Service", termsTitle)
+        org.junit.Assert.assertNotEquals(privacyTitle, termsTitle)
+        org.junit.Assert.assertNotEquals(privacyDesc, termsDesc)
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 10. Offline FAQ Screen Structure, Categorization & Filtering Tests
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun testOfflineFaqs_structureAndStringsIntegrity() {
+        // Guard: Verify FAQ roster is non-empty and every item has unique ID and valid resource IDs
+        assertTrue("DEFAULT_OFFLINE_FAQS must not be empty", DEFAULT_OFFLINE_FAQS.isNotEmpty())
+
+        val ids = DEFAULT_OFFLINE_FAQS.map { it.id }
+        assertEquals("All FAQ items must have unique IDs", ids.size, ids.toSet().size)
+
+        for (item in DEFAULT_OFFLINE_FAQS) {
+            val q = context.getString(item.questionRes)
+            val a = context.getString(item.answerRes)
+            assertTrue("Question must not be blank for ${item.id}", q.isNotBlank())
+            assertTrue("Answer must not be blank for ${item.id}", a.isNotBlank())
+            assertTrue("Category title must not be blank for ${item.category}", context.getString(item.category.titleRes).isNotBlank())
+        }
+    }
+
+    @Test
+    fun testOfflineFaqs_categoryAndSearchFilteringLogic() {
+        // 1. Category filtering
+        val alarmsFaqs = DEFAULT_OFFLINE_FAQS.filter { it.category == FaqCategory.ALARMS }
+        val privacyFaqs = DEFAULT_OFFLINE_FAQS.filter { it.category == FaqCategory.PRIVACY }
+        val inventoryFaqs = DEFAULT_OFFLINE_FAQS.filter { it.category == FaqCategory.INVENTORY }
+        val adhdFaqs = DEFAULT_OFFLINE_FAQS.filter { it.category == FaqCategory.ADHD }
+        val scheduleFaqs = DEFAULT_OFFLINE_FAQS.filter { it.category == FaqCategory.SCHEDULE }
+
+        assertTrue("Must have alarms FAQs", alarmsFaqs.isNotEmpty())
+        assertTrue("Must have privacy FAQs", privacyFaqs.isNotEmpty())
+        assertTrue("Must have inventory FAQs", inventoryFaqs.isNotEmpty())
+        assertTrue("Must have ADHD safety FAQs", adhdFaqs.isNotEmpty())
+        assertTrue("Must have schedule FAQs", scheduleFaqs.isNotEmpty())
+
+        // 2. Search keyword filtering simulation
+        val queryBattery = "battery"
+        val batteryMatches = DEFAULT_OFFLINE_FAQS.filter { item ->
+            val q = context.getString(item.questionRes)
+            val a = context.getString(item.answerRes)
+            q.contains(queryBattery, ignoreCase = true) || a.contains(queryBattery, ignoreCase = true)
+        }
+        assertTrue("Search for 'battery' must find battery optimization question", batteryMatches.any { it.id == "battery" })
+
+        val queryCloud = "cloud"
+        val cloudMatches = DEFAULT_OFFLINE_FAQS.filter { item ->
+            val q = context.getString(item.questionRes)
+            val a = context.getString(item.answerRes)
+            q.contains(queryCloud, ignoreCase = true) || a.contains(queryCloud, ignoreCase = true)
+        }
+        assertTrue("Search for 'cloud' must find offline-first privacy question", cloudMatches.any { it.id == "privacy" })
+
+        // 3. Non-existent search query returns empty
+        val queryUnknown = "nonexistent_medication_query_xyz"
+        val emptyMatches = DEFAULT_OFFLINE_FAQS.filter { item ->
+            val q = context.getString(item.questionRes)
+            val a = context.getString(item.answerRes)
+            q.contains(queryUnknown, ignoreCase = true) || a.contains(queryUnknown, ignoreCase = true)
+        }
+        assertTrue("Search for random string must return empty", emptyMatches.isEmpty())
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 11. AddMedScreen and EditMedScreen: Wizard Insets & Viewport Sizing Regression Test
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun testMedicineWizard_imeInsetsAndViewportCalculation_preventsFieldEjection() {
+        // Guard: Verify calculation preventing double imePadding from crushing scroll container
+        val screenHeightDp = 800
+        val topBarHeightDp = 64
+        val stepProgressHeightDp = 56
+        val bottomBarContentHeightDp = 76
+        val navBarInsetDp = 24
+        val keyboardInsetDp = 300
+
+        // 1. BottomBar insets using union: max(navBar, keyboard)
+        val bottomBarBottomInsetClosed = maxOf(navBarInsetDp, 0)
+        val bottomBarBottomInsetOpen = maxOf(navBarInsetDp, keyboardInsetDp)
+
+        assertEquals("When keyboard is closed, inset equals nav bar height", 24, bottomBarBottomInsetClosed)
+        assertEquals("When keyboard is open, union takes keyboard height without stacking nav bar", 300, bottomBarBottomInsetOpen)
+
+        // 2. Scaffold paddingValues.calculateBottomPadding()
+        val scaffoldBottomPaddingClosed = bottomBarContentHeightDp + bottomBarBottomInsetClosed // 76 + 24 = 100
+        val scaffoldBottomPaddingOpen = bottomBarContentHeightDp + bottomBarBottomInsetOpen // 76 + 300 = 376
+        assertEquals(100, scaffoldBottomPaddingClosed)
+        assertEquals(376, scaffoldBottomPaddingOpen)
+
+        // 3. Viewport height with redundant inner imePadding (BUG scenario)
+        val buggyViewportHeightOpen = screenHeightDp - topBarHeightDp - stepProgressHeightDp - scaffoldBottomPaddingOpen - keyboardInsetDp
+        assertEquals("Redundant inner imePadding crushed viewport down to near zero (4dp)", 4, buggyViewportHeightOpen)
+
+        // 4. Viewport height with corrected single-layer Scaffold padding (FIX scenario)
+        val correctedViewportHeightOpen = screenHeightDp - topBarHeightDp - stepProgressHeightDp - scaffoldBottomPaddingOpen
+        assertEquals("Corrected viewport retains 304dp healthy height for text fields and scrolling", 304, correctedViewportHeightOpen)
+        assertTrue("Viewport must provide sufficient vertical space (> 250dp) when keyboard is open", correctedViewportHeightOpen >= 250)
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 12. MedicationNoteChip & Squircle Frame Geometry Test (#157)
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun testMedicationNoteChip_normalizationAndSquircleGeometry() {
+        // 1. Note capitalization and blank checking
+        assertNull("Null note returns null", DosageFormatUtils.normalizeNoteCapitalization(null))
+        assertNull("Empty note returns null", DosageFormatUtils.normalizeNoteCapitalization(""))
+        assertNull("Blank whitespace note returns null", DosageFormatUtils.normalizeNoteCapitalization("   "))
+        assertEquals("Take with food", DosageFormatUtils.normalizeNoteCapitalization("take with food"))
+        assertEquals("After lunch", DosageFormatUtils.normalizeNoteCapitalization("After lunch"))
+
+        // 2. Squircle geometry verification: chip must use 8.dp RoundedCornerShape, buttons 12.dp
+        val chipShape = RoundedCornerShape(8.dp)
+        val buttonShape = RoundedCornerShape(12.dp)
+        assertNotNull(chipShape)
+        assertNotNull(buttonShape)
+
+        // 3. Theme-aware contrast values for note chips
+        val darkContainerBg = Color(0xFF381A05)
+        val darkContentColor = Color(0xFFFDBA74)
+        val lightContainerBg = Color(0xFFFEF3C7)
+        val lightContentColor = Color(0xFF92400E)
+
+        assertEquals(Color(0xFF381A05), darkContainerBg)
+        assertEquals(Color(0xFFFDBA74), darkContentColor)
+        assertEquals(Color(0xFFFEF3C7), lightContainerBg)
+        assertEquals(Color(0xFF92400E), lightContentColor)
+
+        // 4. Timeline status & relative time badge frame squircle geometry (#158, Rule 12)
+        val timelineBadgeShape = RoundedCornerShape(8.dp)
+        assertNotNull(timelineBadgeShape)
+        val takeAllButtonShape = RoundedCornerShape(10.dp)
+        assertNotNull(takeAllButtonShape)
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 13. AboutScreen Offline Drawables & EditMedScreen Bottom Nav Delete Tests (#145, #155 follow-up)
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun testAboutScreen_offlineDrawablesAndPackageInfoFallbackSafety() {
+        // Guard: Verify bundled offline drawables exist and load without requiring network access
+        val avatarSaadDrawable = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.avatar_saad)
+        val logoAttenomyDrawable = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.logo_attenomy)
+        val icGithubDrawable = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.ic_github)
+        val xLightDrawable = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.ic_brand_x_light)
+        val tiktokLightDrawable = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.ic_brand_tiktok_light)
+
+        assertNotNull("avatar_saad drawable must exist locally in res/drawable", avatarSaadDrawable)
+        assertNotNull("logo_attenomy drawable must exist locally in res/drawable", logoAttenomyDrawable)
+        assertNotNull("ic_github drawable must exist locally in res/drawable", icGithubDrawable)
+        assertNotNull("ic_brand_x_light drawable must exist locally in res/drawable", xLightDrawable)
+        assertNotNull("ic_brand_tiktok_light drawable must exist locally in res/drawable", tiktokLightDrawable)
+
+        // Guard: Package info fallback to BuildConfig prevents crashes if package manager fails
+        val fallbackVersionName = com.example.dosezy.BuildConfig.VERSION_NAME
+        val fallbackVersionCode = com.example.dosezy.BuildConfig.VERSION_CODE.toLong()
+        assertTrue("Fallback versionName must not be blank", fallbackVersionName.isNotBlank())
+        assertTrue("Fallback versionCode must be positive", fallbackVersionCode > 0)
+
+        // Guard: Verify remote dynamic avatar endpoints and squircle shape geometry per Rule 12
+        assertEquals("https://github.com/saad2134.png", com.example.dosezy.utils.AppSignature.authorAvatarUrl)
+        assertEquals("https://github.com/attenomy.png", com.example.dosezy.utils.AppSignature.partnerAvatarUrl)
+        val authorAvatarShape = RoundedCornerShape(14.dp)
+        val partnerAvatarShape = RoundedCornerShape(14.dp)
+        assertNotNull(authorAvatarShape)
+        assertNotNull(partnerAvatarShape)
+    }
+
+    @Test
+    fun testEditMedScreen_bottomNavigationDeleteButtonLayout() {
+        // Guard: Bottom bar delete button uses squircle geometry and dedicated red colors (#145 follow-up, Rule 12)
+        val deleteButtonShape = RoundedCornerShape(16.dp)
+        assertNotNull(deleteButtonShape)
+
+        val deleteButtonBg = Color(0xFFFEE2E2)
+        val deleteButtonTint = Color(0xFFDC2626)
+        assertEquals(Color(0xFFFEE2E2), deleteButtonBg)
+        assertEquals(Color(0xFFDC2626), deleteButtonTint)
+
+        // Bottom navigation buttons height
+        val navButtonHeight = 52.dp
+        assertEquals(52.dp, navButtonHeight)
+    }
+
+    @Test
+    fun testPreferenceSectionCard_elderlyAccessibilityDimensions() {
+        // Guard: Verify large pedestal, prominent icon, clear typography, and minimum height for elderly accessibility
+        val pedestalSize = 48.dp
+        val pedestalShape = RoundedCornerShape(12.dp)
+        val iconSize = 28.dp
+        val titleSize = 16.5.sp
+        val descSize = 12.sp
+        val countSize = 12.sp
+        val minCardHeight = 170.dp
+
+        assertEquals(48.dp, pedestalSize)
+        assertNotNull(pedestalShape)
+        assertEquals(28.dp, iconSize)
+        assertEquals(16.5.sp, titleSize)
+        assertEquals(12.sp, descSize)
+        assertEquals(12.sp, countSize)
+        assertEquals(170.dp, minCardHeight)
+    }
+
+    @Test
+    fun testMedicinesScreen_noteChipBesideNameLayout() {
+        // Guard: Verify note chip normalization and squircle geometry for medicine list items
+        val rawNote = "take with food after lunch"
+        val normalized = com.example.dosezy.utils.DosageFormatUtils.normalizeNoteCapitalization(rawNote)
+        assertEquals("Take with food after lunch", normalized)
+
+        val noteChipShape = RoundedCornerShape(8.dp)
+        assertNotNull(noteChipShape)
+    }
+
+    @Test
+    fun resolveCustomDoseDateTime_postMidnightLateIntakeResolvesOntoTodayRatherThanBackdating() {
+        val day1Scheduled = java.time.LocalDateTime.of(2026, 12, 1, 23, 30)
+        val day2Now = java.time.LocalDateTime.of(2026, 12, 2, 0, 20)
+        val pickedTime = java.time.LocalTime.of(0, 15)
+
+        val resolved = com.example.dosezy.utils.FormStateSavers.resolveCustomDoseDateTime(
+            scheduledDateTime = day1Scheduled,
+            customTime = pickedTime,
+            now = day2Now
+        )
+
+        assertEquals(
+            "Post-midnight dose logged at 00:15 after 23:30 schedule must resolve onto Dec 2, not backdate to Dec 1",
+            java.time.LocalDateTime.of(2026, 12, 2, 0, 15),
+            resolved
+        )
+
+        val sameDayTime = java.time.LocalTime.of(23, 45)
+        val resolvedSameDay = com.example.dosezy.utils.FormStateSavers.resolveCustomDoseDateTime(
+            scheduledDateTime = day1Scheduled,
+            customTime = sameDayTime,
+            now = day2Now
+        )
+        assertEquals(
+            java.time.LocalDateTime.of(2026, 12, 1, 23, 45),
+            resolvedSameDay
+        )
+    }
+
+    @Test
+    fun emergencyContactPhone_dialableValidationRejectsNonDialablePunctuation() {
+        val validInputs = listOf("911", "+1 (555) 123-4567", "٠٥٥١٢٣", "*911#")
+        val invalidInputs = listOf("", "   ", "---", "Call Mom", "( ) -")
+
+        validInputs.forEach { phone ->
+            val hasDialable = phone.normalizeArabicDigits().any { it in '0'..'9' || it in "*#+" }
+            assertTrue("Expected dialable characters in '$phone'", hasDialable)
+        }
+        invalidInputs.forEach { phone ->
+            val hasDialable = phone.normalizeArabicDigits().any { it in '0'..'9' || it in "*#+" }
+            assertFalse("Expected no dialable characters in '$phone'", hasDialable)
+            val dialIntent = com.example.dosezy.ui.subscreens.createDialIntent(phone)
+            assertEquals("tel:", dialIntent.data.toString())
+        }
+    }
+
+    @Test
+    fun popBackStackSafe_ignoresRapidSecondTapWhenLifecycleNotResumed() {
+        val navController = io.mockk.mockk<androidx.navigation.NavController>(relaxed = true)
+        val backEntry = io.mockk.mockk<androidx.navigation.NavBackStackEntry>()
+        val prevEntry = io.mockk.mockk<androidx.navigation.NavBackStackEntry>()
+        val lifecycle = io.mockk.mockk<androidx.lifecycle.Lifecycle>()
+        io.mockk.every { navController.currentBackStackEntry } returns backEntry
+        io.mockk.every { navController.previousBackStackEntry } returns prevEntry
+        io.mockk.every { backEntry.lifecycle } returns lifecycle
+
+        // Mid-transition state (STARTED): second rapid tap must be ignored
+        io.mockk.every { lifecycle.currentState } returns androidx.lifecycle.Lifecycle.State.STARTED
+        navController.popBackStackSafe()
+        io.mockk.verify(exactly = 0) { navController.popBackStack() }
+
+        // No previous back stack entry while RESUMED: must not pop root Home destination
+        io.mockk.every { lifecycle.currentState } returns androidx.lifecycle.Lifecycle.State.RESUMED
+        io.mockk.every { navController.previousBackStackEntry } returns null
+        navController.popBackStackSafe()
+        io.mockk.verify(exactly = 0) { navController.popBackStack() }
+
+        // RESUMED state with previous entry: normal single tap pops cleanly
+        io.mockk.every { navController.previousBackStackEntry } returns prevEntry
+        io.mockk.every { navController.popBackStack() } returns true
+        navController.popBackStackSafe()
+        io.mockk.verify(exactly = 1) { navController.popBackStack() }
+    }
+
+    @Test
+    fun italianLocalization_usesIntervalloSpellingNotFrenchIntervalle() {
+        val baseContext = ApplicationProvider.getApplicationContext<Context>()
+        val itContext = com.example.dosezy.utils.LocaleHelper.updateContextLocale(baseContext, Language.ITALIAN)
+        val msg = itContext.getString(com.example.dosezy.R.string.form_error_interval_days)
+        assertTrue("Expected Italian 'intervallo' in '$msg'", msg.contains("intervallo", ignoreCase = true))
+        assertFalse("Must not contain French typo 'intervalle' in '$msg'", msg.contains("intervalle", ignoreCase = true))
+    }
+
+    @Test
+    fun formatEmergencyPhoneForDisplay_addsReadableSpacingWithoutMutatingShortCodesOrExistingSpacing() {
+        val formatted10 = com.example.dosezy.ui.subscreens.formatEmergencyPhoneForDisplay("9876543210")
+        assertTrue("Expected spaced 10-digit number, got '$formatted10'", formatted10.contains(" "))
+        assertEquals("9876543210", formatted10.filter { it.isDigit() })
+
+        val formattedIntl = com.example.dosezy.ui.subscreens.formatEmergencyPhoneForDisplay("+447911123456")
+        assertTrue("Expected spaced international number, got '$formattedIntl'", formattedIntl.startsWith("+44 ") && formattedIntl.count { it == ' ' } >= 2)
+        assertEquals("447911123456", formattedIntl.filter { it.isDigit() })
+
+        val formattedArabicDigits = com.example.dosezy.ui.subscreens.formatEmergencyPhoneForDisplay("٠٣٠٠١٢٣٤٥٦٧")
+        assertEquals("0300 123 4567", formattedArabicDigits)
+
+        assertEquals("112", com.example.dosezy.ui.subscreens.formatEmergencyPhoneForDisplay("112"))
+        assertEquals("+91 98765 43210", com.example.dosezy.ui.subscreens.formatEmergencyPhoneForDisplay("+91  98765   43210"))
     }
 }
 

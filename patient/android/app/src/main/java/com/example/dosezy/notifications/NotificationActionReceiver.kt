@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.PowerManager
 import android.util.Log
 import androidx.annotation.RequiresApi
 import com.example.dosezy.data.DosezyDatabase
@@ -19,7 +20,7 @@ import javax.inject.Inject
 
 class NotificationActionReceiver : BroadcastReceiver() {
 
-    private lateinit var database: DosezyDatabase
+    internal lateinit var database: DosezyDatabase
 
     companion object {
         private const val TAG = "NotificationActionReceiver"
@@ -29,22 +30,29 @@ class NotificationActionReceiver : BroadcastReceiver() {
         database = DosezyDatabase.getInstance(context)
         val action = intent?.action
 
+        // Guard: Silence looping alarm audio, vibration, and WakeLock only when no AlarmActivity is active or swiped notification matches active alarm cohort
+        if (action == MedicineAlarmReceiver.ACTION_DISMISS_ALARM) {
+            val dismissedId = intent.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID)
+            val dismissedIds = (intent.getStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS)
+                ?: dismissedId?.let { arrayListOf(it) }
+                ?: arrayListOf()).filter { it.isNotEmpty() }.distinct()
+            if (!AlarmActivity.hasActiveAlarm() || dismissedIds.isEmpty() || AlarmActivity.stopActiveAlarmIfMatches(dismissedIds)) {
+                AlarmAudioPlayer.stop()
+                if (dismissedIds.isEmpty()) {
+                    AlarmActivity.stopActiveAlarm()
+                }
+            }
+            return
+        }
+
         // Guard: Handle ADHD intake countdown safeguard notification interactions (#104)
         when (action) {
             IntakeSafeguardManager.ACTION_INTAKE_CONFIRM -> {
-                // Guard: goAsync() returns null in unit tests and can throw if receiver lifecycle expired; guard against NPE
-                val pendingResult = try { goAsync() } catch (_: Exception) { null }
-                CoroutineScope(Dispatchers.IO).launch {
+                runAsyncWithWakeLock(context, "Dosezy:NotifActionConfirmWakeLock") {
+                    IntakeSafeguardManager.confirmIntake(context, database)
                     try {
-                        IntakeSafeguardManager.confirmIntake(context, database)
-                        try {
-                            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
-                        } catch (_: Exception) {}
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Error handling intake confirmation", e)
-                    } finally {
-                        pendingResult?.finish()
-                    }
+                        com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgetsImmediate(context)
+                    } catch (_: Exception) {}
                 }
                 return
             }
@@ -53,9 +61,11 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 return
             }
             IntakeSafeguardManager.ACTION_INTAKE_CANCEL -> {
-                // Guard: Hold goAsync() to prevent process termination before reminder notification is restored (#BUG-SAFEGUARD-CANCEL-RESTORE)
+                // Guard: Hold PARTIAL_WAKE_LOCK across goAsync() until reminder notification is restored (#BUG-SAFEGUARD-CANCEL-RESTORE)
                 val pendingResult = try { goAsync() } catch (_: Exception) { null }
+                val wakeLock = acquireTimedWakeLock(context, "Dosezy:NotifActionCancelWakeLock")
                 IntakeSafeguardManager.cancelCountdown(context, restoreReminderIfPending = true) {
+                    releaseWakeLock(wakeLock)
                     pendingResult?.finish()
                 }
                 return
@@ -67,21 +77,52 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val allIds = (entryIds ?: if (entryId != null) listOf(entryId) else emptyList()).filter { it.isNotEmpty() }.distinct()
 
         if (allIds.isNotEmpty()) {
-            // Guard: goAsync() returns null in unit tests and can throw if receiver lifecycle expired; guard against NPE
-            val pendingResult = try { goAsync() } catch (_: Exception) { null }
-            CoroutineScope(Dispatchers.IO).launch {
-                try {
-                    handleAction(context, action, allIds, entryId ?: allIds.first(), intent)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error handling notification action", e)
-                } finally {
-                    pendingResult?.finish()
-                }
+            runAsyncWithWakeLock(context, "Dosezy:NotifActionWakeLock") {
+                handleAction(context, action, allIds, entryId ?: allIds.first(), intent)
             }
         }
     }
 
-    private suspend fun handleAction(
+    private fun acquireTimedWakeLock(context: Context, tag: String, timeoutMs: Long = 15_000L): PowerManager.WakeLock? {
+        return try {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, tag)?.apply {
+                acquire(timeoutMs)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun releaseWakeLock(wakeLock: PowerManager.WakeLock?) {
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock.release()
+            }
+        } catch (_: Exception) {}
+    }
+
+    private inline fun runAsyncWithWakeLock(
+        context: Context,
+        tag: String,
+        crossinline block: suspend () -> Unit
+    ) {
+        // Guard: Hold PARTIAL_WAKE_LOCK around goAsync() Room/alarm IO so lock-screen notification taps finish before CPU Doze suspension
+        val pendingResult = try { goAsync() } catch (_: Exception) { null }
+        val wakeLock = acquireTimedWakeLock(context, tag)
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                block()
+            } catch (e: Exception) {
+                Log.e(TAG, "Error handling notification action", e)
+            } finally {
+                releaseWakeLock(wakeLock)
+                pendingResult?.finish()
+            }
+        }
+    }
+
+    internal suspend fun handleAction(
         context: Context,
         action: String?,
         allIds: List<String>,
@@ -108,20 +149,44 @@ class NotificationActionReceiver : BroadcastReceiver() {
             val existingSet = targetIds.toSet()
             for (sibling in slotEntries) {
                 if (sibling.entryId !in existingSet) {
-                    targetIds.add(sibling.entryId)
+                    // Guard: Skip earlier-today pending entries for archived medicines so notification actions never take/deduct archived meds
+                    val med = database.medicineDao().getMedicineByIdDirect(sibling.medicineId)
+                    if (med != null && !med.isArchived) {
+                        targetIds.add(sibling.entryId)
+                    }
                 }
             }
         }
-        // Guard: Filter targetIds strictly to primaryEntry profile to prevent cross-profile notification hijacking and pollution (#BUG-RECEIVER-PROFILE-ISOLATION)
+        // Guard: Filter targetIds strictly to primaryEntry profile and actionable non-archived PENDING/MISSED entries (#BUG-RECEIVER-PROFILE-ISOLATION)
         val targetUserId = firstEntry?.userId
-        val userEntries = if (targetUserId != null) {
-            targetIds.mapNotNull { database.scheduleDao().getScheduleEntryById(it) }
-                .filter { it.userId == targetUserId }
+        val resolvedEntries = targetIds.distinct().mapNotNull { database.scheduleDao().getScheduleEntryById(it) }
+        val finalAllIds = if (resolvedEntries.isNotEmpty()) {
+            resolvedEntries
+                .filter { targetUserId == null || it.userId == targetUserId }
+                .filter { entry ->
+                    val isPendingOrMissed = entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING ||
+                        entry.status == com.example.dosezy.data.model.MedicationStatus.MISSED
+                    if (!isPendingOrMissed) return@filter false
+                    val med = database.medicineDao().getMedicineByIdDirect(entry.medicineId)
+                    med != null && !med.isArchived
+                }
                 .map { it.entryId }
         } else {
-            targetIds
+            targetIds.distinct()
         }
-        val finalAllIds = userEntries.distinct()
+
+        // Cancel notification for both Taken and Snooze actions (and dismiss stale notifications when no actionable entries remain)
+        val notificationManager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        notificationManager.cancel(primaryEntryId.hashCode())
+        targetIds.forEach { id ->
+            notificationManager.cancel(id.hashCode())
+        }
+
+        if (resolvedEntries.isNotEmpty() && finalAllIds.isEmpty()) {
+            AlarmActivity.stopActiveAlarm()
+            return
+        }
 
         val alarmScheduler = AlarmScheduler(context)
         finalAllIds.forEach { id ->
@@ -134,14 +199,6 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 // Guard: Cancel active intake safeguard alarm for each entry to prevent orphaned re-alerts after snoozing (#104)
                 alarmScheduler.cancelIntakeSafeguardAlarm(id)
             }
-        }
-
-        // Cancel notification for both Taken and Snooze actions
-        val notificationManager =
-            context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
-        notificationManager.cancel(primaryEntryId.hashCode())
-        finalAllIds.forEach { id ->
-            notificationManager.cancel(id.hashCode())
         }
 
         when (action) {
@@ -161,13 +218,12 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     } else {
                         medicineNames.firstOrNull() ?: "Medicine"
                     }
-                    // Guard: Pass formatted scheduled time and composite names so safeguard notifications and expiry re-alerts display accurate time and all cohort medicines (#BUG-SAFEGUARD-COHORT-NAMES)
-                    val is24 = user.timeFormat == com.example.dosezy.data.model.TimeFormat.HOUR_24 ||
-                            android.text.format.DateFormat.is24HourFormat(context)
+                    // Guard: Respect TimeFormat.SYSTEM and explicit 12h/24h choices consistently via TimeFormatUtils (#BUG-NOTIFICATION-HOUR12)
+                    val is24 = com.example.dosezy.utils.TimeFormatUtils.is24Hour(user.timeFormat, context)
                     val timePattern = if (is24) "HH:mm" else "h:mm a"
                     // Guard: Derive locale from user's explicit profile language to ensure safeguard notification time matches profile locale (#BUG-NOTIF-LOCALE)
                     val targetLang = user.language
-                    val locale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang)
+                    val locale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLang, context)
                     val scheduledTimeStr = intent?.getStringExtra(MedicineAlarmReceiver.EXTRA_SCHEDULED_TIME)
                         ?.takeIf { it.isNotBlank() }
                         ?: firstEntry.scheduledDateTime.let { it.format(java.time.format.DateTimeFormatter.ofPattern(timePattern, locale)) }
@@ -221,7 +277,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         scheduleRepository.syncSlotNotificationAndAlarms(primaryEntryId, updatedFirstEntry, context)
                     } else {
                         try {
-                            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
+                            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgetsImmediate(context)
                         } catch (_: Exception) {}
                     }
                 }

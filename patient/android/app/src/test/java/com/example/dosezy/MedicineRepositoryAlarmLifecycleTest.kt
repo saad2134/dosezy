@@ -31,16 +31,22 @@ import java.time.ZoneOffset
 
 class MedicineRepositoryAlarmLifecycleTest {
 
-    @Test
-    fun updateMedicine_whenScheduleChanges_cancelsAlarmsBEFOREDeletingUntakenEntries() = runBlocking {
+    private fun createMockDatabase(medicineDao: MedicineDao, scheduleDao: ScheduleDao): DosezyDatabase {
         val database = mockk<DosezyDatabase>(relaxed = true)
-        val medicineDao = mockk<MedicineDao>(relaxed = true)
-        val scheduleDao = mockk<ScheduleDao>(relaxed = true)
-        val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
-        val context = mockk<Context>(relaxed = true)
-
         every { database.medicineDao() } returns medicineDao
         every { database.scheduleDao() } returns scheduleDao
+        // Guard: Return synchronous direct executor to allow Room's withTransaction to execute on mock database without hanging (#BUG-MOCK-TRANSACTION-EXECUTOR)
+        every { database.transactionExecutor } returns java.util.concurrent.Executor { it.run() }
+        return database
+    }
+
+    @Test
+    fun updateMedicine_whenScheduleChanges_cancelsAlarmsBEFOREDeletingUntakenEntries() = runBlocking {
+        val medicineDao = mockk<MedicineDao>(relaxed = true)
+        val scheduleDao = mockk<ScheduleDao>(relaxed = true)
+        val database = createMockDatabase(medicineDao, scheduleDao)
+        val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
+        val context = mockk<Context>(relaxed = true)
 
         val medId = "med_test_1"
         val userId = "user_test_1"
@@ -83,14 +89,11 @@ class MedicineRepositoryAlarmLifecycleTest {
 
     @Test
     fun updateMedicine_whenScheduleUnchanged_reschedulesWithoutDeletingEntries() = runBlocking {
-        val database = mockk<DosezyDatabase>(relaxed = true)
         val medicineDao = mockk<MedicineDao>(relaxed = true)
         val scheduleDao = mockk<ScheduleDao>(relaxed = true)
+        val database = createMockDatabase(medicineDao, scheduleDao)
         val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
         val context = mockk<Context>(relaxed = true)
-
-        every { database.medicineDao() } returns medicineDao
-        every { database.scheduleDao() } returns scheduleDao
 
         val medId = "med_test_2"
         val userId = "user_test_2"
@@ -128,14 +131,11 @@ class MedicineRepositoryAlarmLifecycleTest {
 
     @Test
     fun updateMedicine_whenScheduleChanges_clampsCutoffToStartOfToday_preventingDeletionOfYesterdayDoses() = runBlocking {
-        val database = mockk<DosezyDatabase>(relaxed = true)
         val medicineDao = mockk<MedicineDao>(relaxed = true)
         val scheduleDao = mockk<ScheduleDao>(relaxed = true)
+        val database = createMockDatabase(medicineDao, scheduleDao)
         val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
         val context = mockk<Context>(relaxed = true)
-
-        every { database.medicineDao() } returns medicineDao
-        every { database.scheduleDao() } returns scheduleDao
 
         val medId = "med_test_cutoff"
         val userId = "user_test_cutoff"
@@ -170,14 +170,11 @@ class MedicineRepositoryAlarmLifecycleTest {
 
     @Test
     fun updateMedicine_whenEffectiveDateTomorrow_deletesUntakenEntriesFromTomorrowStartAndGeneratesFromTomorrow() = runBlocking {
-        val database = mockk<DosezyDatabase>(relaxed = true)
         val medicineDao = mockk<MedicineDao>(relaxed = true)
         val scheduleDao = mockk<ScheduleDao>(relaxed = true)
+        val database = createMockDatabase(medicineDao, scheduleDao)
         val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
         val context = mockk<Context>(relaxed = true)
-
-        every { database.medicineDao() } returns medicineDao
-        every { database.scheduleDao() } returns scheduleDao
 
         val medId = "med_test_tomorrow"
         val userId = "user_test_tomorrow"
@@ -217,14 +214,11 @@ class MedicineRepositoryAlarmLifecycleTest {
 
     @Test
     fun updateMedicine_whenEffectiveDateToday_deletesUntakenEntriesFromStartOfToday() = runBlocking {
-        val database = mockk<DosezyDatabase>(relaxed = true)
         val medicineDao = mockk<MedicineDao>(relaxed = true)
         val scheduleDao = mockk<ScheduleDao>(relaxed = true)
+        val database = createMockDatabase(medicineDao, scheduleDao)
         val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
         val context = mockk<Context>(relaxed = true)
-
-        every { database.medicineDao() } returns medicineDao
-        every { database.scheduleDao() } returns scheduleDao
 
         val medId = "med_test_today"
         val userId = "user_test_today"
@@ -253,8 +247,190 @@ class MedicineRepositoryAlarmLifecycleTest {
         val repository = MedicineRepository(database, scheduleRepository, context)
         repository.updateMedicine(updatedMedicine, ScheduleEffectiveDate.TODAY)
 
-        val startOfTodayMillis = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        assertTrue("Cutoff timestamp for TODAY must delete untaken entries from start of today", cutoffSlot.captured == startOfTodayMillis)
+        val nowFloorMillis = java.time.LocalDateTime.now().minusMinutes(16).atZone(ZoneOffset.UTC).toInstant().toEpochMilli()
+        assertTrue(
+            "Cutoff timestamp for TODAY must preserve earlier MISSED/overdue doses via ~15m cutoff rather than deleting from 00:00",
+            cutoffSlot.captured >= nowFloorMillis
+        )
+    }
+
+    @Test
+    fun bug31_archiveAndDeleteMedicine_resyncsDueCohortSiblingNotifications() = runBlocking {
+        val medicineDao = mockk<MedicineDao>(relaxed = true)
+        val scheduleDao = mockk<ScheduleDao>(relaxed = true)
+        val database = createMockDatabase(medicineDao, scheduleDao)
+        val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
+        val context = mockk<Context>(relaxed = true)
+
+        val today = LocalDate.now()
+        val dueSlot = today.atTime(0, 1)
+        val med = Medicine(
+            medicineId = "med_cohort_victim",
+            userId = "user_cohort",
+            medicationName = "CohortVictim",
+            dosage = 1.0,
+            dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+            frequency = Frequency(pattern = FrequencyPattern.DAILY),
+            scheduledTimes = listOf(dueSlot.toLocalTime()),
+            startDate = today,
+            timesPerDay = 1
+        )
+        val dueEntry = ScheduleEntry(
+            entryId = "entry_due_slot",
+            userId = "user_cohort",
+            medicineId = med.medicineId,
+            scheduledDateTime = dueSlot,
+            status = com.example.dosezy.data.model.MedicationStatus.PENDING
+        )
+        coEvery { scheduleDao.getScheduleEntriesByMedicine(med.medicineId) } returns listOf(dueEntry)
+
+        val repository = MedicineRepository(database, scheduleRepository, context)
+        repository.archiveMedicine(med)
+        coVerify { scheduleRepository.resyncDueCohortNotificationsForSlots("user_cohort", listOf(dueSlot), context) }
+
+        repository.deleteMedicinePermanently(med)
+        coVerify(exactly = 2) { scheduleRepository.resyncDueCohortNotificationsForSlots("user_cohort", listOf(dueSlot), context) }
+    }
+
+    @Test
+    fun updateMedicine_tomorrow_scopesCancelFromTomorrowAndPreservesToday() = runBlocking {
+        val medicineDao = mockk<MedicineDao>(relaxed = true)
+        val scheduleDao = mockk<ScheduleDao>(relaxed = true)
+        val database = createMockDatabase(medicineDao, scheduleDao)
+        val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
+        val context = mockk<Context>(relaxed = true)
+
+        val medId = "med_tomorrow_scope"
+        val userId = "user_tomorrow_scope"
+        val oldMed = Medicine(
+            medicineId = medId,
+            userId = userId,
+            medicationName = "Metformin",
+            dosage = 500.0,
+            dosageUnit = com.example.dosezy.data.model.DosageUnit.MG,
+            frequency = Frequency(pattern = FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            startDate = LocalDate.now(),
+            timesPerDay = 1
+        )
+        val updatedMed = oldMed.copy(scheduledTimes = listOf(LocalTime.of(9, 0)))
+        coEvery { medicineDao.getMedicineByIdDirect(medId) } returns oldMed
+
+        val repository = MedicineRepository(database, scheduleRepository, context)
+        repository.updateMedicineWithAlarms(updatedMed, context, ScheduleEffectiveDate.TOMORROW)
+
+        val expectedTomorrowStart = LocalDate.now().plusDays(1).atStartOfDay()
+        coVerify(exactly = 1) {
+            scheduleRepository.cancelAlarmsForMedicine(medId, context, expectedTomorrowStart)
+        }
+        // 2-arg full cancelAlarmsForMedicine must NOT be invoked when TOMORROW is chosen
+        coVerify(exactly = 0) {
+            scheduleRepository.cancelAlarmsForMedicine(medId, context)
+        }
+    }
+
+    @Test
+    fun refillMedicineStock_readsFreshEntityAndAppliesRounding() = runBlocking {
+        val medicineDao = mockk<MedicineDao>(relaxed = true)
+        val scheduleDao = mockk<ScheduleDao>(relaxed = true)
+        val database = createMockDatabase(medicineDao, scheduleDao)
+        val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
+        val context = mockk<Context>(relaxed = true)
+
+        val medId = "med_refill_atomic"
+        val freshMed = Medicine(
+            medicineId = medId,
+            userId = "u_refill",
+            medicationName = "Solution",
+            dosage = 0.1,
+            dosageUnit = com.example.dosezy.data.model.DosageUnit.ML,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            currentStock = 0.1,
+            refillThreshold = 0.2
+        )
+        coEvery { medicineDao.getMedicineByIdDirect(medId) } returns freshMed
+
+        val updatedSlot = slot<Medicine>()
+        coEvery { medicineDao.updateMedicine(capture(updatedSlot)) } returns Unit
+
+        val repository = MedicineRepository(database, scheduleRepository, context)
+        val result = repository.refillMedicineStock(medId, 0.2)
+
+        assertTrue(result == 0.3)
+        assertTrue(updatedSlot.isCaptured && updatedSlot.captured.currentStock == 0.3)
+    }
+
+    @Test
+    fun updateMedicine_scheduleChanged_cancelsAlarmsBeforeAtomicDbUpdate() = runBlocking {
+        val medicineDao = mockk<MedicineDao>(relaxed = true)
+        val scheduleDao = mockk<ScheduleDao>(relaxed = true)
+        val database = createMockDatabase(medicineDao, scheduleDao)
+        val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
+        val context = mockk<Context>(relaxed = true)
+
+        val medId = "med_atomic_order"
+        val oldMed = Medicine(
+            medicineId = medId,
+            userId = "u_ord",
+            medicationName = "Metformin",
+            dosage = 500.0,
+            dosageUnit = com.example.dosezy.data.model.DosageUnit.MG,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            startDate = LocalDate.now()
+        )
+        val newMed = oldMed.copy(scheduledTimes = listOf(LocalTime.of(9, 0)))
+        coEvery { medicineDao.getMedicineByIdDirect(medId) } returns oldMed
+
+        val repository = MedicineRepository(database, scheduleRepository, context)
+        repository.updateMedicine(newMed, ScheduleEffectiveDate.TODAY)
+
+        coVerifyOrder {
+            scheduleRepository.cancelAlarmsForMedicine(medId, context)
+            medicineDao.updateMedicine(newMed)
+            scheduleDao.deleteUntakenScheduleEntriesFrom(medId, any())
+            scheduleDao.insertScheduleEntries(any())
+        }
+    }
+
+    @Test
+    fun updateMedicine_effectiveToday_preservesEarlierMissedAndOverduePendingSlotsViaCutoff() = runBlocking {
+        val medicineDao = mockk<MedicineDao>(relaxed = true)
+        val scheduleDao = mockk<ScheduleDao>(relaxed = true)
+        val database = createMockDatabase(medicineDao, scheduleDao)
+        val scheduleRepository = mockk<ScheduleRepository>(relaxed = true)
+        val context = mockk<Context>(relaxed = true)
+
+        val medId = "med_cutoff_check"
+        val now = java.time.LocalDateTime.now().withSecond(0).withNano(0)
+        val todayStart = java.time.LocalDate.now().atStartOfDay()
+        val oldMed = Medicine(
+            medicineId = medId,
+            userId = "u_cut",
+            medicationName = "Ibuprofen",
+            dosage = 200.0,
+            dosageUnit = com.example.dosezy.data.model.DosageUnit.MG,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            startDate = java.time.LocalDate.now()
+        )
+        coEvery { medicineDao.getMedicineByIdDirect(medId) } returns oldMed
+        val deletedCutoffSlot = slot<Long>()
+        coEvery { scheduleDao.deleteUntakenScheduleEntriesFrom(medId, capture(deletedCutoffSlot)) } returns Unit
+
+        val repository = MedicineRepository(database, scheduleRepository, context)
+        repository.updateMedicine(oldMed.copy(dosage = 400.0), ScheduleEffectiveDate.TODAY)
+
+        val expectedCutoffFloorMillis = now.minusMinutes(16).atZone(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val midnightMillis = todayStart.atZone(ZoneOffset.UTC).toInstant().toEpochMilli()
+        assertTrue(
+            "deleteUntakenScheduleEntriesFrom must use ~15m cutoff rather than midnight ($midnightMillis)",
+            deletedCutoffSlot.captured >= expectedCutoffFloorMillis
+        )
     }
 }
 

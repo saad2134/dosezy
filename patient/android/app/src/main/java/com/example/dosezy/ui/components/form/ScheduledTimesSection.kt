@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.utils.TimeFormatUtils
 import java.time.LocalTime
 import java.util.Locale
@@ -86,7 +87,7 @@ fun ScheduledTimesSection(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                        border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(44.dp)
@@ -117,6 +118,7 @@ fun ScheduledTimesSection(
             modifier = Modifier.padding(bottom = 6.dp)
         )
 
+        val context = androidx.compose.ui.platform.LocalContext.current
         scheduledTimesList.chunked(2).forEachIndexed { rowIndex, pair ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -124,7 +126,7 @@ fun ScheduledTimesSection(
             ) {
                 pair.forEachIndexed { colIndex, time ->
                     val itemIndex = rowIndex * 2 + colIndex
-                    val formatted = TimeFormatUtils.formatLocalTime(time, timeFormat)
+                    val formatted = TimeFormatUtils.formatLocalTime(time, timeFormat, context = context)
                     Surface(
                         modifier = Modifier
                             .weight(1f)
@@ -133,7 +135,7 @@ fun ScheduledTimesSection(
                                 onOpenTimePicker(itemIndex, time)
                             },
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                        border = dosezyStrongBorder(width = 1.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Row(
@@ -198,7 +200,7 @@ fun ScheduledTimesSection(
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+            border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(44.dp)

@@ -97,18 +97,51 @@ class AlarmRescheduleAndAudioPlaybackDeepDiveTest {
 
     @Test
     fun issue2_intakeSafeguard_handleCountdownExpired_doesNotReAlertIfEntryDeleted() = runBlocking {
-        val database = mockk<DosezyDatabase>(relaxed = true)
-        val scheduleDao = mockk<ScheduleDao>(relaxed = true)
-        coEvery { database.scheduleDao() } returns scheduleDao
+        val testDb = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(testDb)
+        try {
+            val testUser = User(
+                userId = "user_sg_deleted",
+                fullName = "Safeguard User",
+                age = 30,
+                gender = com.example.dosezy.data.model.Gender.MALE,
+                contactNumber = "+111222"
+            )
+            testDb.userDao().insertUser(testUser)
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            nm.cancelAll()
 
-        // When entry is deleted from SQLite, getScheduleEntryById returns null
-        coEvery { scheduleDao.getScheduleEntryById("deleted_entry_123") } returns null
+            var completed = false
+            // Entry deleted (does not exist) and non-blank userId supplied: must NOT trigger phantom re-alert
+            IntakeSafeguardManager.handleCountdownExpired(
+                context = context,
+                entryId = "deleted_entry_123",
+                medicineName = "Deleted Med",
+                entryIds = listOf("deleted_entry_123"),
+                medicineNames = listOf("Deleted Med"),
+                scheduledTime = "08:00 AM",
+                userId = testUser.userId,
+                onComplete = { completed = true }
+            )
 
-        val entry = scheduleDao.getScheduleEntryById("deleted_entry_123")
-        // Guard check: must evaluate to false when entry is null
-        val isStillPending = entry != null && (entry.status == MedicationStatus.PENDING || entry.status == MedicationStatus.MISSED)
-
-        assertFalse("Deleted entry must never be evaluated as pending for re-alerts", isStillPending)
+            val deadline = System.currentTimeMillis() + 3000
+            while (!completed && System.currentTimeMillis() < deadline) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                Thread.sleep(20)
+            }
+            assertTrue(completed)
+            assertEquals(
+                "Deleted entry must never trigger a phantom re-alert notification even with userId",
+                0,
+                nm.activeNotifications.count { it.id == "deleted_entry_123".hashCode() }
+            )
+            assertFalse(AlarmAudioPlayer.isPlaying())
+        } finally {
+            DosezyDatabase.setInstance(null)
+            testDb.close()
+        }
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -292,7 +325,123 @@ class AlarmRescheduleAndAudioPlaybackDeepDiveTest {
 
             // Sibling entry2 remains pending, so slot alarm must NOT be cancelled, and grouped alarm must be re-armed
             verify(exactly = 0) { schedulerSpy.cancelSlotAlarm(testUser.userId, now) }
-            verify(atLeast = 1) { schedulerSpy.scheduleGroupedMedicineAlarm(now, match { it.size == 1 && it.first().entryId == entry2.entryId }, listOf("Metformin"), any()) }
+            verify(atLeast = 1) {
+                schedulerSpy.scheduleGroupedMedicineAlarm(
+                    now,
+                    match { it.size == 1 && it.first().entryId == entry2.entryId },
+                    listOf("Metformin"),
+                    any(),
+                    any(),
+                    any()
+                )
+            }
+        } finally {
+            DosezyDatabase.setInstance(null)
+            testDb.close()
+        }
+    }
+
+    // Guard: Verify cancelAlarm with rearmSiblings = false cancels the PendingIntent directly without invoking blocking sibling DB lookups or rearming grouped alarms (#BUG-CANCEL-REARM-BYPASS)
+    @Test
+    fun cancelAlarm_withRearmSiblingsFalse_bypassesSiblingRearming() = runBlocking {
+        val testDb = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(testDb)
+
+        try {
+            val testUser = User(
+                userId = "user_rearm_bypass",
+                fullName = "Bypass Test",
+                age = 40,
+                gender = com.example.dosezy.data.model.Gender.MALE,
+                contactNumber = "+111222333"
+            )
+            val now = LocalDateTime.now().plusHours(2).withSecond(0).withNano(0)
+            val med = Medicine(
+                medicineId = "med_bypass",
+                userId = testUser.userId,
+                medicationName = "Aspirin",
+                dosage = 100.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.MG,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(now.toLocalTime())
+            )
+            val entry = ScheduleEntry(entryId = "entry_bypass", userId = testUser.userId, medicineId = med.medicineId, scheduledDateTime = now, status = MedicationStatus.PENDING)
+
+            testDb.userDao().insertUser(testUser)
+            testDb.medicineDao().insertMedicine(med)
+            testDb.scheduleDao().insertScheduleEntry(entry)
+
+            val schedulerSpy = spyk(AlarmScheduler(context))
+            schedulerSpy.cancelAlarm(entry, rearmSiblings = false)
+
+            // When rearmSiblings = false, no grouped alarm rescheduling and no slot cancellation should occur
+            verify(exactly = 0) { schedulerSpy.scheduleGroupedMedicineAlarm(any(), any(), any(), any(), any(), any()) }
+            verify(exactly = 0) { schedulerSpy.cancelSlotAlarm(any(), any()) }
+        } finally {
+            DosezyDatabase.setInstance(null)
+            testDb.close()
+        }
+    }
+
+    @Test
+    fun cancelAlarm_excludesArchivedAndPrnSiblings_andPropagatesUser24hFormat() = runBlocking {
+        val testDb = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(testDb)
+
+        try {
+            val testUser = User(
+                userId = "user_rearm_24h",
+                fullName = "24h Profile",
+                age = 50,
+                gender = com.example.dosezy.data.model.Gender.FEMALE,
+                contactNumber = "+111",
+                timeFormat = com.example.dosezy.data.model.TimeFormat.HOUR_24,
+                language = com.example.dosezy.data.model.Language.SPANISH
+            )
+            val slot = LocalDateTime.now().plusHours(2).withSecond(0).withNano(0)
+            val activeMed = Medicine(
+                medicineId = "med_active_sib",
+                userId = testUser.userId,
+                medicationName = "ActiveSib",
+                dosage = 5.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.MG,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(slot.toLocalTime())
+            )
+            val archivedMed = activeMed.copy(
+                medicineId = "med_arch_sib",
+                medicationName = "ArchivedSib",
+                isArchived = true
+            )
+            val entryCancel = ScheduleEntry("e_cancel", testUser.userId, activeMed.medicineId, slot, status = MedicationStatus.PENDING)
+            val entryActive = ScheduleEntry("e_active_sib", testUser.userId, activeMed.medicineId, slot, status = MedicationStatus.PENDING)
+            val entryArchived = ScheduleEntry("e_arch_sib", testUser.userId, archivedMed.medicineId, slot, status = MedicationStatus.PENDING)
+            val entryPrn = ScheduleEntry("PRN_123", testUser.userId, activeMed.medicineId, slot, status = MedicationStatus.PENDING)
+
+            testDb.userDao().insertUser(testUser)
+            testDb.medicineDao().insertMedicine(activeMed)
+            testDb.medicineDao().insertMedicine(archivedMed)
+            testDb.scheduleDao().insertScheduleEntries(listOf(entryCancel, entryActive, entryArchived, entryPrn))
+
+            val schedulerSpy = spyk(AlarmScheduler(context))
+            schedulerSpy.cancelAlarm(entryCancel)
+
+            verify(exactly = 1) {
+                schedulerSpy.scheduleGroupedMedicineAlarm(
+                    scheduledDateTime = slot,
+                    entries = match { it.size == 1 && it.first().entryId == "e_active_sib" },
+                    medicineNames = listOf("ActiveSib"),
+                    timeFormat = com.example.dosezy.data.model.TimeFormat.HOUR_24,
+                    userLanguage = com.example.dosezy.data.model.Language.SPANISH,
+                    isAlarmOverride = null
+                )
+            }
         } finally {
             DosezyDatabase.setInstance(null)
             testDb.close()

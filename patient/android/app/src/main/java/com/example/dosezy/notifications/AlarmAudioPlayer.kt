@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -25,6 +26,13 @@ object AlarmAudioPlayer {
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var autoSilenceJob: Job? = null
+    private var audioManager: android.media.AudioManager? = null
+    private var audioFocusRequest: android.media.AudioFocusRequest? = null
+    private var activeSound: AlarmSound? = null
+    private var activeCustomPath: String? = null
+    // Guard: Monotonic playback generation prevents stale Main-thread autoSilenceJob or OnCompletionListener callbacks from stopping a newly started session
+    @Volatile
+    private var playbackGeneration: Long = 0L
     private val scope = CoroutineScope(Dispatchers.Main)
 
     @Synchronized
@@ -41,20 +49,61 @@ object AlarmAudioPlayer {
         customPath: String? = null,
         autoSilenceSeconds: Int = 0
     ) {
-        if (isPlaying()) {
+        val normalizedCustomPath = customPath?.removePrefix("file://")
+        // Guard: Switch audio stream when an incoming overlapping alarm targets a different sound or custom track
+        val isDifferentSource = activeSound != null && (
+            sound != activeSound ||
+            (sound == AlarmSound.CUSTOM && normalizedCustomPath != activeCustomPath)
+        )
+        if (isPlaying() && !isDifferentSource) {
             Log.d(TAG, "Alarm sound is already playing, refreshing auto-silence timeout if needed")
+            val sessionGeneration = ++playbackGeneration
             if (autoSilenceSeconds > 0) {
+                // Guard: Re-acquire WakeLock and upgrade single-play players to looping without OnCompletionListener so timed overlapping alarms are not cut short
+                try {
+                    wakeLock?.let { if (it.isHeld) it.release() }
+                    val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                    wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Dosezy:AlarmAudioWakeLock")?.apply {
+                        acquire(((autoSilenceSeconds + 30) * 1000L).coerceAtLeast(30_000L))
+                    }
+                } catch (_: Exception) {}
+                try {
+                    mediaPlayer?.let { player ->
+                        if (!player.isLooping) {
+                            player.isLooping = true
+                            player.setOnCompletionListener(null)
+                        }
+                    }
+                } catch (_: Exception) {}
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    try {
+                        ringtone?.let { rt ->
+                            if (!rt.isLooping) {
+                                rt.isLooping = true
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
                 autoSilenceJob?.cancel()
                 autoSilenceJob = scope.launch {
                     delay(autoSilenceSeconds * 1000L)
-                    Log.d(TAG, "Auto-silencing alarm after $autoSilenceSeconds seconds")
-                    stop()
-                    AlarmActivity.stopActiveAlarm()
+                    if (isActive) {
+                        Log.d(TAG, "Auto-silencing alarm after $autoSilenceSeconds seconds")
+                        // Guard: Stop audio/vibration only if this timeout still matches the active playback session
+                        stopIfGenerationMatches(sessionGeneration)
+                    }
                 }
             } else if (autoSilenceSeconds == 0) {
-                // Guard: Upgrade player to continuous looping and detach single-play completion listener so incoming continuous alarm is not prematurely terminated
+                // Guard: Upgrade player to continuous looping, detach single-play listener, and extend WakeLock to 10 minutes
                 autoSilenceJob?.cancel()
                 autoSilenceJob = null
+                try {
+                    wakeLock?.let { if (it.isHeld) it.release() }
+                    val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                    wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Dosezy:AlarmAudioWakeLock")?.apply {
+                        acquire(10 * 60 * 1000L)
+                    }
+                } catch (_: Exception) {}
                 try {
                     mediaPlayer?.let { player ->
                         if (!player.isLooping) {
@@ -74,23 +123,47 @@ object AlarmAudioPlayer {
                     } catch (_: Exception) {}
                 }
             } else if (autoSilenceSeconds == -1) {
+                // Guard: Configure single-play mode on active players if incoming alarm specifies single play (-1)
+                try {
+                    mediaPlayer?.let { player ->
+                        if (player.isLooping) {
+                            player.isLooping = false
+                            player.setOnCompletionListener { stopIfGenerationMatches(sessionGeneration) }
+                        }
+                    }
+                } catch (_: Exception) {}
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    try {
+                        ringtone?.let { rt ->
+                            if (rt.isLooping) {
+                                rt.isLooping = false
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
                 // Guard: Refresh single-play timeout watchdog if incoming alarm specifies single play
                 autoSilenceJob?.cancel()
                 autoSilenceJob = scope.launch {
                     var elapsed = 0L
-                    while (isPlaying() && elapsed < 30_000L) {
+                    while (isActive && isPlaying() && elapsed < 30_000L) {
                         delay(500L)
                         elapsed += 500L
                     }
-                    Log.d(TAG, "Single-play alarm completed or timed out after $elapsed ms")
-                    stop()
-                    AlarmActivity.stopActiveAlarm()
+                    if (isActive) {
+                        Log.d(TAG, "Single-play alarm completed or timed out after $elapsed ms")
+                        // Guard: Stop audio/vibration only if this watchdog still owns the active playback generation
+                        stopIfGenerationMatches(sessionGeneration)
+                    }
                 }
             }
             return
         }
 
         stop()
+
+        val sessionGeneration = ++playbackGeneration
+        activeSound = sound
+        activeCustomPath = normalizedCustomPath
 
         val shouldLoop = autoSilenceSeconds != -1
 
@@ -110,12 +183,41 @@ object AlarmAudioPlayer {
 
         startVibration(context, repeat = shouldLoop)
 
+        // Guard: Request transient audio focus so external media (e.g. music/podcasts) pauses or ducks during alarm audio (#BUG-AUDIO-FOCUS)
+        try {
+            val am = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+            audioManager = am
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val playbackAttributes = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                val focusReq = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(playbackAttributes)
+                    .setOnAudioFocusChangeListener { /* Alarms ignore external focus changes */ }
+                    .build()
+                audioFocusRequest = focusReq
+                am?.requestAudioFocus(focusReq)
+            } else {
+                @Suppress("DEPRECATION")
+                am?.requestAudioFocus(
+                    null,
+                    android.media.AudioManager.STREAM_ALARM,
+                    android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+                )
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error requesting audio focus for alarm", e)
+        }
+
         var playbackStarted = false
 
         // 1. Try Custom Sound if configured
-        if (sound == AlarmSound.CUSTOM && !customPath.isNullOrEmpty() && File(customPath).exists()) {
+        // Guard: Strip file:// prefix so File(cleanPath).exists() accurately validates custom alarm sounds and prevents silent fallback (#BUG-AUDIO-FILE-URI)
+        val cleanCustomPath = customPath?.removePrefix("file://")
+        if (sound == AlarmSound.CUSTOM && !cleanCustomPath.isNullOrEmpty() && File(cleanCustomPath).exists()) {
             try {
-                Log.d(TAG, "Attempting custom alarm sound from: $customPath")
+                Log.d(TAG, "Attempting custom alarm sound from: $cleanCustomPath")
                 mediaPlayer = MediaPlayer().apply {
                     setAudioAttributes(
                         AudioAttributes.Builder()
@@ -123,13 +225,12 @@ object AlarmAudioPlayer {
                             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                             .build()
                     )
-                    setDataSource(customPath)
+                    setDataSource(cleanCustomPath)
                     isLooping = shouldLoop
                     if (!shouldLoop) {
                         setOnCompletionListener {
                             Log.d(TAG, "Single-play custom audio finished")
-                            stop()
-                            AlarmActivity.stopActiveAlarm()
+                            stopIfGenerationMatches(sessionGeneration)
                         }
                     }
                     prepare()
@@ -145,9 +246,10 @@ object AlarmAudioPlayer {
 
         // 2. Try Raw Resource Sound if configured
         if (!playbackStarted && sound.rawResId != null) {
+            var afd: android.content.res.AssetFileDescriptor? = null
             try {
                 Log.d(TAG, "Attempting raw resource alarm sound: ${sound.name}")
-                val afd = context.resources.openRawResourceFd(sound.rawResId)
+                afd = context.resources.openRawResourceFd(sound.rawResId)
                 if (afd != null) {
                     mediaPlayer = MediaPlayer().apply {
                         setAudioAttributes(
@@ -161,21 +263,21 @@ object AlarmAudioPlayer {
                         if (!shouldLoop) {
                             setOnCompletionListener {
                                 Log.d(TAG, "Single-play raw audio finished")
-                                stop()
-                                AlarmActivity.stopActiveAlarm()
+                                stopIfGenerationMatches(sessionGeneration)
                             }
                         }
                         prepare()
                         start()
                     }
-                    // Guard: Close AssetFileDescriptor only AFTER prepare() to prevent Bad file descriptor status=0x1 failure in MediaPlayer native layer
-                    try { afd.close() } catch (_: Exception) {}
                     playbackStarted = true
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Raw resource playback failed, falling back to default alarm", e)
                 try { mediaPlayer?.release() } catch (_: Exception) {}
                 mediaPlayer = null
+            } finally {
+                // Guard: Always close AssetFileDescriptor in finally even if prepare() throws to prevent native FD leaks
+                try { afd?.close() } catch (_: Exception) {}
             }
         }
 
@@ -199,8 +301,7 @@ object AlarmAudioPlayer {
                         if (!shouldLoop) {
                             setOnCompletionListener {
                                 Log.d(TAG, "Single-play fallback ringtone finished")
-                                stop()
-                                AlarmActivity.stopActiveAlarm()
+                                stopIfGenerationMatches(sessionGeneration)
                             }
                         }
                         prepare()
@@ -235,21 +336,25 @@ object AlarmAudioPlayer {
             autoSilenceJob?.cancel()
             autoSilenceJob = scope.launch {
                 var elapsed = 0L
-                while (isPlaying() && elapsed < 30_000L) {
+                while (isActive && isPlaying() && elapsed < 30_000L) {
                     delay(500L)
                     elapsed += 500L
                 }
-                Log.d(TAG, "Single-play alarm completed or timed out after $elapsed ms")
-                stop()
-                AlarmActivity.stopActiveAlarm()
+                if (isActive) {
+                    Log.d(TAG, "Single-play alarm completed or timed out after $elapsed ms")
+                    // Guard: Stop audio/vibration only if generation still matches active session
+                    stopIfGenerationMatches(sessionGeneration)
+                }
             }
         } else if (autoSilenceSeconds > 0) {
             autoSilenceJob?.cancel()
             autoSilenceJob = scope.launch {
                 delay(autoSilenceSeconds * 1000L)
-                Log.d(TAG, "Auto-silencing alarm after $autoSilenceSeconds seconds")
-                stop()
-                AlarmActivity.stopActiveAlarm()
+                if (isActive) {
+                    Log.d(TAG, "Auto-silencing alarm after $autoSilenceSeconds seconds")
+                    // Guard: Stop audio/vibration only if generation still matches active session
+                    stopIfGenerationMatches(sessionGeneration)
+                }
             }
         }
     }
@@ -266,17 +371,18 @@ object AlarmAudioPlayer {
             }
             val pattern = longArrayOf(0, 1000, 1000)
             val repeatIndex = if (repeat) 0 else -1
+            // Guard: Specify USAGE_ALARM AudioAttributes across all API 24+ devices so DND mode does not suppress medication alarm vibrations on Android 7.0/7.1
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val audioAttributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
                 // Guard: vibrate(VibrationEffect, AudioAttributes) deprecated in API 33+ but required for API 26-32 alarm audio attributes
                 @Suppress("DEPRECATION")
                 vibrator?.vibrate(android.os.VibrationEffect.createWaveform(pattern, repeatIndex), audioAttributes)
             } else {
                 @Suppress("DEPRECATION")
-                vibrator?.vibrate(pattern, repeatIndex)
+                vibrator?.vibrate(pattern, repeatIndex, audioAttributes)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error starting vibration", e)
@@ -284,9 +390,19 @@ object AlarmAudioPlayer {
     }
 
     @Synchronized
+    internal fun stopIfGenerationMatches(expectedGeneration: Long) {
+        if (playbackGeneration == expectedGeneration) {
+            stop()
+        }
+    }
+
+    @Synchronized
     fun stop() {
+        playbackGeneration++
         autoSilenceJob?.cancel()
         autoSilenceJob = null
+        activeSound = null
+        activeCustomPath = null
 
         // Guard: Catch and release MediaPlayer independently so an IllegalStateException during isPlaying or stop does not leak native mediaserver decoders
         mediaPlayer?.let { player ->
@@ -299,10 +415,9 @@ object AlarmAudioPlayer {
         }
         mediaPlayer = null
 
+        // Guard: Call stop() unconditionally on fallback Ringtone to prevent stranded playback if isPlaying returns false or throws during lockscreen transitions (#BUG-ALARM-SCREAMING-LOCKSCREEN)
         try {
-            ringtone?.let {
-                if (it.isPlaying) it.stop()
-            }
+            ringtone?.stop()
         } catch (_: Exception) {}
         ringtone = null
 
@@ -317,5 +432,19 @@ object AlarmAudioPlayer {
             }
         } catch (_: Exception) {}
         wakeLock = null
+
+        // Guard: Abandon audio focus on stop so external media players can resume playback
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                audioFocusRequest?.let { focusReq ->
+                    audioManager?.abandonAudioFocusRequest(focusReq)
+                }
+                audioFocusRequest = null
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager?.abandonAudioFocus(null)
+            }
+        } catch (_: Exception) {}
+        audioManager = null
     }
 }

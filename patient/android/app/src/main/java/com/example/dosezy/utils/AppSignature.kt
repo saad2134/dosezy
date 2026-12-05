@@ -30,5 +30,19 @@ object AppSignature {
     val authorEmail: String get() = String(EMAIL_BYTES, Charsets.UTF_8)
     val githubRepoUrl: String get() = String(GITHUB_REPO_BYTES, Charsets.UTF_8)
     val githubProfileUrl: String get() = "https://github.com/$authorHandle"
+    val authorAvatarUrl: String get() = "https://github.com/$authorHandle.png"
     val copyrightNotice: String get() = "Copyright (c) 2026 $authorName <$authorEmail> (@$authorHandle)"
+
+    // Publishing partner attribution
+    private val PARTNER_NAME_BYTES = byteArrayOf(0x41, 0x74, 0x74, 0x65, 0x6E, 0x6F, 0x6D, 0x79) // "Attenomy"
+    private val PARTNER_HANDLE_BYTES = byteArrayOf(0x61, 0x74, 0x74, 0x65, 0x6E, 0x6F, 0x6D, 0x79) // "attenomy"
+    private val PARTNER_WEBSITE_BYTES = byteArrayOf(
+        0x68, 0x74, 0x74, 0x70, 0x73, 0x3A, 0x2F, 0x2F, 0x61, 0x74, 0x74, 0x65,
+        0x6E, 0x6F, 0x6D, 0x79, 0x2E, 0x63, 0x6F, 0x6D
+    ) // "https://attenomy.com"
+
+    val partnerName: String get() = String(PARTNER_NAME_BYTES, Charsets.UTF_8)
+    val partnerHandle: String get() = String(PARTNER_HANDLE_BYTES, Charsets.UTF_8)
+    val partnerWebsiteUrl: String get() = String(PARTNER_WEBSITE_BYTES, Charsets.UTF_8)
+    val partnerAvatarUrl: String get() = "https://github.com/$partnerHandle.png"
 }

@@ -48,14 +48,13 @@ class TakeCohortUseCase @Inject constructor(
         val alarmScheduler = AlarmScheduler(context)
         val nowStr = customTakenAt.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
-        // Cancel alarms and notifications upfront for all cohort entries
+        // Guard: Cancel alarms upfront; defer notification cancellation to syncSlotNotificationAndAlarms so partial cohort takes update in place without dropping remaining siblings
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
         entryIds.forEach { id ->
             alarmScheduler.cancelNagging(id)
             alarmScheduler.cancelSnooze(id)
             // Guard: Cancel active intake safeguard alarm for each entry to prevent orphaned re-alerts after taking dose (#104)
             alarmScheduler.cancelIntakeSafeguardAlarm(id)
-            notificationManager?.cancel(id.hashCode())
         }
 
         // Guard: Reconcile active ADHD intake countdown notification if confirmed entries match active countdown to prevent dropping remaining pending medications (#BUG-SAFEGUARD-PARTIAL-COHORT)
@@ -80,6 +79,8 @@ class TakeCohortUseCase @Inject constructor(
             // Guard: Pass context with syncSlotNotification = false so stock deduction triggers refill alert while intermediate slot synchronization is deferred
             scheduleRepository.recordDoseTaken(id, status, nowStr, context, notes, syncSlotNotification = false)
         }
+        // Guard: Stop active alarm audio and AlarmActivity after batch take (runs under NonCancellable so slot sync finishes reliably)
+        com.example.dosezy.notifications.AlarmActivity.stopActiveAlarm()
 
         // Guard: Coordinate slot notification sync and widget updates across each distinct user and time slot (#BUG-MULTI-SLOT-COHORT, #BUG-MULTIUSER-COHORT)
         val entries = entryIds.mapNotNull { database.scheduleDao().getScheduleEntryById(it) }
@@ -95,9 +96,14 @@ class TakeCohortUseCase @Inject constructor(
                 scheduleRepository.syncSlotNotificationAndAlarms(anchorEntry.entryId, anchorEntry, context)
             } else {
                 try {
-                    DosezyAppWidgetProvider.updateAppWidgets(context)
+                    DosezyAppWidgetProvider.updateAppWidgetsImmediate(context)
                 } catch (_: Exception) {}
             }
+        }
+        // Guard: Cancel only missing/unresolvable IDs AFTER slot sync so partial cohort takes never wipe sibling notifications prematurely (#BUG-PARTIAL-COHORT-NOTIF)
+        val foundIds = entries.map { it.entryId }.toSet()
+        entryIds.filterNot { it in foundIds }.forEach { missingId ->
+            notificationManager?.cancel(missingId.hashCode())
         }
     }
 }

@@ -9,8 +9,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.ReminderType
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 /**
  * Card: Reminder Style Card (Alarm vs Notification) (#111)
@@ -51,7 +54,7 @@ fun MedicineReminderStyleCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+        border = dosezyStrongBorder()
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -99,20 +102,20 @@ fun MedicineReminderStyleCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 3 Segmented options: Profile Default, Alarm, Notification
-            val options = listOf(
-                Triple(
-                    null as ReminderType?,
-                    stringResource(
-                        R.string.reminder_type_default,
-                        if (profileDefaultType == ReminderType.ALARM) {
-                            stringResource(R.string.reminder_type_alarm)
-                        } else {
-                            stringResource(R.string.reminder_type_notification)
-                        }
-                    ),
-                    Icons.Default.Tune
+            // Profile Default on top row, Alarm and Notification split into 2 side-by-side columns below
+            val defaultOption = Triple(
+                null as ReminderType?,
+                stringResource(
+                    R.string.reminder_type_default,
+                    if (profileDefaultType == ReminderType.ALARM) {
+                        stringResource(R.string.reminder_type_alarm)
+                    } else {
+                        stringResource(R.string.reminder_type_notification)
+                    }
                 ),
+                Icons.Default.Tune
+            )
+            val splitOptions = listOf(
                 Triple(
                     ReminderType.ALARM as ReminderType?,
                     stringResource(R.string.reminder_type_alarm),
@@ -125,71 +128,101 @@ fun MedicineReminderStyleCard(
                 )
             )
 
+            @Composable
+            fun ReminderStyleOptionCard(
+                type: ReminderType?,
+                label: String,
+                icon: androidx.compose.ui.graphics.vector.ImageVector,
+                modifier: Modifier = Modifier
+            ) {
+                val isSelected = selectedReminderType == type
+                // Guard: Invert selected/unselected style to match Border OFF primary fill & Border ON strong stroke parity across form cards
+                val containerColor = if (isSelected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.surface
+                }
+                val contentColor = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                val borderStroke = if (isSelected) {
+                    null
+                } else {
+                    dosezyStrongBorder(width = 1.dp)
+                }
+
+                Surface(
+                    modifier = modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onReminderTypeChange(type) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = containerColor,
+                    border = borderStroke
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = contentColor
+                            )
+                            val subtitle = when (type) {
+                                ReminderType.ALARM -> stringResource(R.string.reminder_type_alarm_desc)
+                                ReminderType.NOTIFICATION -> stringResource(R.string.reminder_type_notification_desc)
+                                null -> null
+                            }
+                            if (subtitle != null) {
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = contentColor.copy(alpha = 0.8f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                options.forEach { (type, label, icon) ->
-                    val isSelected = selectedReminderType == type
-                    val containerColor = if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    }
-                    val contentColor = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                    val borderColor = if (isSelected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
-                    }
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onReminderTypeChange(type) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = containerColor,
-                        border = BorderStroke(1.dp, borderColor)
-                    ) {
-                        Row(
+                ReminderStyleOptionCard(
+                    type = defaultOption.first,
+                    label = defaultOption.second,
+                    icon = defaultOption.third,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    splitOptions.forEach { (type, label, icon) ->
+                        ReminderStyleOptionCard(
+                            type = type,
+                            label = label,
+                            icon = icon,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = contentColor,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = contentColor
-                                )
-                                val subtitle = when (type) {
-                                    ReminderType.ALARM -> stringResource(R.string.reminder_type_alarm_desc)
-                                    ReminderType.NOTIFICATION -> stringResource(R.string.reminder_type_notification_desc)
-                                    null -> null
-                                }
-                                if (subtitle != null) {
-                                    Text(
-                                        text = subtitle,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = contentColor.copy(alpha = 0.8f)
-                                    )
-                                }
-                            }
-                        }
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
                     }
                 }
             }

@@ -30,18 +30,24 @@ object SoundUtils {
 
     fun saveCustomAudio(context: Context, uri: Uri): Pair<File?, String> {
         val fileName = getFileName(context, uri)
+        var targetFile: File? = null
         return try {
+            // Guard: Fail fast when ContentResolver cannot open the URI so a missing/revoked audio file never returns a non-existent path
+            val input = context.contentResolver.openInputStream(uri) ?: return Pair(null, fileName)
             val customSoundsDir = File(context.filesDir, "custom_sounds").apply { mkdirs() }
-            val extension = if (fileName.contains('.')) fileName.substringAfterLast('.') else "mp3"
-            val targetFile = File(customSoundsDir, "custom_alarm_${System.currentTimeMillis()}.$extension")
+            // Guard: Sanitize file extension to alphanumeric only (max 5 chars) to prevent path traversal or malformed files in internal storage
+            val rawExt = if (fileName.contains('.')) fileName.substringAfterLast('.') else "mp3"
+            val extension = rawExt.filter { it.isLetterOrDigit() }.take(5).ifEmpty { "mp3" }
+            targetFile = File(customSoundsDir, "custom_alarm_${System.currentTimeMillis()}.$extension")
 
-            context.contentResolver.openInputStream(uri)?.use { input ->
+            input.use { stream ->
                 FileOutputStream(targetFile).use { output ->
-                    input.copyTo(output)
+                    stream.copyTo(output)
                 }
             }
             Pair(targetFile, fileName)
         } catch (e: Exception) {
+            try { targetFile?.delete() } catch (_: Exception) {}
             Log.e(TAG, "Failed to copy custom audio file to app storage", e)
             Pair(null, fileName)
         }

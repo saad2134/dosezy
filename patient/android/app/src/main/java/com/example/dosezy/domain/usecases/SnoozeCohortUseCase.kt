@@ -42,9 +42,10 @@ class SnoozeCohortUseCase @Inject constructor(
         if (entryIds.isEmpty()) return@withContext
         val alarmScheduler = AlarmScheduler(context)
 
-        // Cancel nagging reminders and active safeguard alarms upfront
+        // Cancel snooze, nagging reminders, and active safeguard alarms upfront to prevent orphaned duplicate PendingIntents after undo/transfer
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
         entryIds.forEach { id ->
+            alarmScheduler.cancelSnooze(id)
             alarmScheduler.cancelNagging(id)
             // Guard: Cancel active intake safeguard alarm for each entry to prevent orphaned re-alerts during snooze interval (#104)
             alarmScheduler.cancelIntakeSafeguardAlarm(id)
@@ -59,9 +60,26 @@ class SnoozeCohortUseCase @Inject constructor(
             }
         } catch (_: Exception) {}
 
-        // Guard: Partition snooze scheduling by user profile so each patient receives an isolated snooze alarm matching their time format and preferences (#BUG-SNOOZE-MULTIUSER-PARTITION)
-        val entries = entryIds.mapNotNull { database.scheduleDao().getScheduleEntryById(it) }
-        val entriesByUser = entries.groupBy { it.userId }
+        // Guard: Allow snoozing both PENDING and overdue MISSED active doses (partitioned by profile) so user snoozes after missedAfterMinutes are not dropped (#BUG-SNOOZE-MISSED-DROP)
+        val rawEntries = entryIds.mapNotNull { database.scheduleDao().getScheduleEntryById(it) }
+        val pendingEntries = if (rawEntries.isNotEmpty()) {
+            rawEntries.filter { entry ->
+                val isActionable = entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING ||
+                    entry.status == com.example.dosezy.data.model.MedicationStatus.MISSED
+                if (!isActionable) return@filter false
+                val med = database.medicineDao().getMedicineByIdDirect(entry.medicineId)
+                med != null && !med.isArchived
+            }
+        } else {
+            emptyList()
+        }
+
+        if (rawEntries.isNotEmpty() && pendingEntries.isEmpty()) {
+            Log.d(TAG, "All snooze target entries are already resolved or archived; skipping snooze")
+            return@withContext
+        }
+
+        val entriesByUser = pendingEntries.groupBy { it.userId }
 
         if (entriesByUser.isNotEmpty()) {
             entriesByUser.forEach { (userId, userEntries) ->
@@ -104,9 +122,9 @@ class SnoozeCohortUseCase @Inject constructor(
                 userId = resolvedUser?.userId
             )
         }
-        // Guard: Refresh app widgets to reflect updated snooze status immediately
+        // Guard: Refresh app widgets synchronously within suspending call so goAsync() receivers flush updates before process sleep
         try {
-            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
+            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgetsImmediate(context)
         } catch (_: Exception) {}
         Log.d(TAG, "Scheduled snooze for ${entryIds.size} medicines (explicit: $explicitSnoozeMinutes)")
     }

@@ -73,6 +73,24 @@ class AlarmAudioPlayerAnd24HourFormatTest {
     }
 
     @Test
+    fun issue1_alarmAudioPlayer_stop_unconditionallyStopsRingtoneEvenWhenIsPlayingReturnsFalse() {
+        val field = AlarmAudioPlayer::class.java.getDeclaredField("ringtone")
+        field.isAccessible = true
+
+        val mockRingtone = mockk<android.media.Ringtone>(relaxed = true)
+        every { mockRingtone.isPlaying } returns false
+
+        field.set(AlarmAudioPlayer, mockRingtone)
+
+        // Must call stop() unconditionally on fallback Ringtone to prevent screaming alarm after unlock
+        AlarmAudioPlayer.stop()
+
+        verify(exactly = 1) { mockRingtone.stop() }
+        assertNull("ringtone field must be cleared to null after stop()", field.get(AlarmAudioPlayer))
+        assertFalse(AlarmAudioPlayer.isPlaying())
+    }
+
+    @Test
     fun issue1_alarmAudioPlayer_stop_safelyReleasesPlayerWhenStopThrowsIllegalStateException() {
         val field = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer")
         field.isAccessible = true
@@ -355,6 +373,142 @@ class AlarmAudioPlayerAnd24HourFormatTest {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
                 assertTrue("Fallback Ringtone must be upgraded to isLooping = true", looping)
             }
+        } finally {
+            AlarmAudioPlayer.stop()
+        }
+    }
+
+    @Test
+    fun alarmAudioPlayer_playAndStop_managesAudioFocusCorrectly() {
+        // Guard: Verify that play() acquires audio focus and stop() releases audio focus (#BUG-AUDIO-FOCUS)
+        try {
+            AlarmAudioPlayer.play(context, com.example.dosezy.data.model.AlarmSound.SYSTEM_DEFAULT, autoSilenceSeconds = 5)
+
+            val amField = AlarmAudioPlayer::class.java.getDeclaredField("audioManager")
+            amField.isAccessible = true
+            val am = amField.get(AlarmAudioPlayer) as? android.media.AudioManager
+            assertNotNull("AudioManager must be initialized during play()", am)
+
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                val reqField = AlarmAudioPlayer::class.java.getDeclaredField("audioFocusRequest")
+                reqField.isAccessible = true
+                val req = reqField.get(AlarmAudioPlayer)
+                assertNotNull("AudioFocusRequest must be created on Android O+", req)
+            }
+        } finally {
+            AlarmAudioPlayer.stop()
+
+            val amField = AlarmAudioPlayer::class.java.getDeclaredField("audioManager")
+            amField.isAccessible = true
+            assertNull("audioManager must be null after stop()", amField.get(AlarmAudioPlayer))
+
+            val reqField = AlarmAudioPlayer::class.java.getDeclaredField("audioFocusRequest")
+            reqField.isAccessible = true
+            assertNull("audioFocusRequest must be null after stop()", reqField.get(AlarmAudioPlayer))
+        }
+    }
+
+    @Test
+    fun alarmAudioPlayer_timedAutoSilence_stopsAudioWithoutFinishingAlarmActivity() {
+        val controller = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java)
+        val activity = controller.get()
+        val instanceField = AlarmActivity::class.java.getDeclaredField("activeInstance")
+        instanceField.isAccessible = true
+        instanceField.set(null, java.lang.ref.WeakReference(activity))
+
+        val mpField = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer")
+        mpField.isAccessible = true
+        val mockPlayer = mockk<MediaPlayer>(relaxed = true)
+        every { mockPlayer.isPlaying } returns true
+        mpField.set(AlarmAudioPlayer, mockPlayer)
+
+        try {
+            // Re-entrant play with 1s autoSilenceSeconds schedules the auto-silence coroutine cleanly on Dispatchers.Main
+            AlarmAudioPlayer.play(context, com.example.dosezy.data.model.AlarmSound.SYSTEM_DEFAULT, autoSilenceSeconds = 1)
+            assertFalse("AlarmActivity must not finish immediately on play", activity.isFinishing)
+
+            // Advance Robolectric main looper past the 1s delay so Dispatchers.Main auto-silence coroutine executes deterministically
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(1100L, java.util.concurrent.TimeUnit.MILLISECONDS)
+            assertFalse("Audio must silence after 1 second", AlarmAudioPlayer.isPlaying())
+            assertFalse("Auto-silence must keep AlarmActivity open for user dose confirmation", activity.isFinishing)
+        } finally {
+            AlarmAudioPlayer.stop()
+            instanceField.set(null, null)
+            activity.finish()
+        }
+    }
+
+    @Test
+    fun alarmAudioPlayer_refreshSinglePlayWithTimedDuration_enablesLoopingAndDetachesListener() {
+        val mpField = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer")
+        mpField.isAccessible = true
+        val mockPlayer = mockk<MediaPlayer>(relaxed = true)
+        every { mockPlayer.isPlaying } returns true
+        every { mockPlayer.isLooping } returns false
+        mpField.set(AlarmAudioPlayer, mockPlayer)
+
+        try {
+            AlarmAudioPlayer.play(context, com.example.dosezy.data.model.AlarmSound.SYSTEM_DEFAULT, autoSilenceSeconds = 30)
+            io.mockk.verify { mockPlayer.isLooping = true }
+            io.mockk.verify { mockPlayer.setOnCompletionListener(null) }
+        } finally {
+            AlarmAudioPlayer.stop()
+        }
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(sdk = [24])
+    fun startVibration_onApi24_passesAlarmAudioAttributesToLegacyVibrate() {
+        val vibrator = mockk<android.os.Vibrator>(relaxed = true)
+        val spyContext = mockk<Context>(relaxed = true)
+        every { spyContext.getSystemService(Context.VIBRATOR_SERVICE) } returns vibrator
+
+        try {
+            AlarmAudioPlayer.startVibration(spyContext, repeat = true)
+            val attrsSlot = io.mockk.slot<android.media.AudioAttributes>()
+            io.mockk.verify { vibrator.vibrate(any<LongArray>(), eq(0), capture(attrsSlot)) }
+            assertEquals(android.media.AudioAttributes.USAGE_ALARM, attrsSlot.captured.usage)
+        } finally {
+            AlarmAudioPlayer.stop()
+        }
+    }
+
+    @Test
+    fun alarmAudioPlayer_overlappingDifferentSound_stopsPriorPlayerAndSwitchesSource() {
+        val mpField = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer").apply { isAccessible = true }
+        val soundField = AlarmAudioPlayer::class.java.getDeclaredField("activeSound").apply { isAccessible = true }
+        val mockPlayer = mockk<MediaPlayer>(relaxed = true)
+        every { mockPlayer.isPlaying } returns true
+        mpField.set(AlarmAudioPlayer, mockPlayer)
+        soundField.set(AlarmAudioPlayer, com.example.dosezy.data.model.AlarmSound.BRISK_PULSE)
+
+        try {
+            AlarmAudioPlayer.play(
+                context = context,
+                sound = com.example.dosezy.data.model.AlarmSound.GENTLE_CHIME,
+                autoSilenceSeconds = 0
+            )
+            io.mockk.verify { mockPlayer.stop() }
+            assertEquals(com.example.dosezy.data.model.AlarmSound.GENTLE_CHIME, soundField.get(AlarmAudioPlayer))
+        } finally {
+            AlarmAudioPlayer.stop()
+        }
+    }
+
+    @Test
+    fun alarmAudioPlayer_staleGenerationStopIfMatches_doesNotStopNewerSession() {
+        val mpField = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer").apply { isAccessible = true }
+        val genField = AlarmAudioPlayer::class.java.getDeclaredField("playbackGeneration").apply { isAccessible = true }
+        val staleGen = genField.getLong(AlarmAudioPlayer)
+        val newerPlayer = mockk<MediaPlayer>(relaxed = true)
+        every { newerPlayer.isPlaying } returns true
+        mpField.set(AlarmAudioPlayer, newerPlayer)
+        genField.setLong(AlarmAudioPlayer, staleGen + 1L)
+
+        try {
+            AlarmAudioPlayer.stopIfGenerationMatches(staleGen)
+            assertTrue("Stale generation stop callback must not stop a newer playback session", AlarmAudioPlayer.isPlaying())
+            io.mockk.verify(exactly = 0) { newerPlayer.release() }
         } finally {
             AlarmAudioPlayer.stop()
         }

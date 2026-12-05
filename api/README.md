@@ -69,7 +69,7 @@ npx @openapitools/openapi-generator-cli generate \
 
 | Domain Entity | Room DB Model (`com.example.dosezy.data.model`) | Generated Network DTO (`com.example.dosezy.network.models`) | Match Status |
 | :--- | :--- | :--- | :--- |
-| **User** | `userId`, `fullName`, `age`, `gender`, `contactNumber`, `profilePicPath`, `isCurrentUser`, `theme`, `timeFormat`, `language`, `considerLateAfter`, `considerMissedAfter`, `snoozeDuration`, `allergies`, `medicalConditions`, `naggingRemindersEnabled`, `naggingIntervalMinutes`, `naggingMaxRepeats`, `alarmSound`, `customAlarmSoundPath`, `customAlarmSoundTitle`, `alarmDurationSeconds`, `allowDoseSkipping`, `allowCustomDoseTime`, `hideAddMedicineNavButton`, `allowDoseUndo`, `allowDoseNotes`, `promptDoseNotes`, `slideActionsEnabled`, `timelineModeEnabled`, `thickerCalendarDayHighlight`, `intakeSafeguardEnabled`, `intakeCountdownSeconds`, `lockscreenDetailsEnabled`, `customSnoozePopupEnabled`, `reminderType` | `userId`, `fullName`, `age`, `gender`, `contactNumber`, `profilePicPath`, `isCurrentUser`, `theme`, `timeFormat`, `language`, `considerLateAfter`, `considerMissedAfter`, `snoozeDuration`, `allergies`, `medicalConditions`, `naggingRemindersEnabled`, `naggingIntervalMinutes`, `naggingMaxRepeats`, `alarmSound`, `customAlarmSoundPath`, `customAlarmSoundTitle`, `alarmDurationSeconds`, `allowDoseSkipping`, `allowCustomDoseTime`, `hideAddMedicineNavButton`, `allowDoseUndo`, `allowDoseNotes`, `promptDoseNotes`, `slideActionsEnabled`, `timelineModeEnabled`, `thickerCalendarDayHighlight`, `intakeSafeguardEnabled`, `intakeCountdownSeconds`, `lockscreenDetailsEnabled`, `customSnoozePopupEnabled`, `reminderType` | **100% Match** |
+| **User** | `userId`, `fullName`, `age`, `gender`, `contactNumber`, `profilePicPath`, `isCurrentUser`, `theme`, `timeFormat`, `language`, `considerLateAfter`, `considerMissedAfter`, `snoozeDuration`, `allergies`, `medicalConditions`, `naggingRemindersEnabled`, `naggingIntervalMinutes`, `naggingMaxRepeats`, `alarmSound`, `customAlarmSoundPath`, `customAlarmSoundTitle`, `alarmDurationSeconds`, `allowDoseSkipping`, `allowCustomDoseTime`, `hideAddMedicineNavButton`, `allowDoseUndo`, `allowDoseNotes`, `promptDoseNotes`, `slideActionsEnabled`, `timelineModeEnabled`, `thickerCalendarDayHighlight`, `intakeSafeguardEnabled`, `intakeCountdownSeconds`, `lockscreenDetailsEnabled`, `customSnoozePopupEnabled`, `reminderType`, `slotRollupEnabled` | `userId`, `fullName`, `age`, `gender`, `contactNumber`, `profilePicPath`, `isCurrentUser`, `theme`, `timeFormat`, `language`, `considerLateAfter`, `considerMissedAfter`, `snoozeDuration`, `allergies`, `medicalConditions`, `naggingRemindersEnabled`, `naggingIntervalMinutes`, `naggingMaxRepeats`, `alarmSound`, `customAlarmSoundPath`, `customAlarmSoundTitle`, `alarmDurationSeconds`, `allowDoseSkipping`, `allowCustomDoseTime`, `hideAddMedicineNavButton`, `allowDoseUndo`, `allowDoseNotes`, `promptDoseNotes`, `slideActionsEnabled`, `timelineModeEnabled`, `thickerCalendarDayHighlight`, `intakeSafeguardEnabled`, `intakeCountdownSeconds`, `lockscreenDetailsEnabled`, `customSnoozePopupEnabled`, `reminderType`, `slotRollupEnabled` | **100% Match** |
 | **Medicine** | `medicineId`, `userId`, `medicationName`, `dosage`, `dosageUnit`, `timesPerDay`, `frequency`, `scheduledTimes`, `imageUri`, `pillShape`, `pillColor`, `startDate`, `endDate`, `durationDays`, `isArchived`, `notes`, `currentStock`, `refillThreshold`, `autoDeductOnTake`, `customDosages`, `reminderType` | `medicineId`, `userId`, `medicationName`, `dosage`, `dosageUnit`, `timesPerDay`, `frequency`, `scheduledTimes`, `imageUri`, `pillShape`, `pillColor`, `startDate`, `endDate`, `durationDays`, `isArchived`, `notes`, `currentStock`, `refillThreshold`, `autoDeductOnTake`, `customDosages`, `reminderType` | **100% Match** |
 | **ScheduleEntry** | `entryId`, `userId`, `medicineId`, `scheduledDateTime`, `status`, `takenAt`, `skipReason`, `dosage`, `doseNotes` | `entryId`, `userId`, `medicineId`, `scheduledDateTime`, `status`, `takenAt`, `skipReason`, `dosage`, `doseNotes` | **100% Match** |
 
@@ -135,7 +135,8 @@ fun User.toNetworkDto(): com.example.dosezy.network.models.User {
         intakeCountdownSeconds = this.intakeCountdownSeconds,
         lockscreenDetailsEnabled = this.lockscreenDetailsEnabled,
         customSnoozePopupEnabled = this.customSnoozePopupEnabled,
-        reminderType = com.example.dosezy.network.models.ReminderType.valueOf(this.reminderType.name)
+        reminderType = com.example.dosezy.network.models.ReminderType.valueOf(this.reminderType.name),
+        slotRollupEnabled = this.slotRollupEnabled
     )
 }
 
@@ -150,7 +151,7 @@ fun com.example.dosezy.network.models.User.toRoomEntity(): User {
         profilePicPath = this.profilePicPath,
         isCurrentUser = this.isCurrentUser ?: false,
         theme = this.theme?.let { Theme.valueOf(it.name) } ?: Theme.SYSTEM,
-        timeFormat = this.timeFormat?.let { TimeFormat.valueOf(it.name) } ?: TimeFormat.HOUR_12,
+        timeFormat = this.timeFormat?.let { TimeFormat.valueOf(it.name) } ?: TimeFormat.SYSTEM,
         language = this.language?.let { Language.valueOf(it.name) } ?: Language.SYSTEM,
         considerLateAfter = this.considerLateAfter ?: 180,
         considerMissedAfter = this.considerMissedAfter ?: 360,
@@ -177,7 +178,8 @@ fun com.example.dosezy.network.models.User.toRoomEntity(): User {
         intakeCountdownSeconds = this.intakeCountdownSeconds ?: 120,
         lockscreenDetailsEnabled = this.lockscreenDetailsEnabled ?: true,
         customSnoozePopupEnabled = this.customSnoozePopupEnabled ?: false,
-        reminderType = this.reminderType?.let { ReminderType.valueOf(it.name) } ?: ReminderType.ALARM
+        reminderType = this.reminderType?.let { ReminderType.valueOf(it.name) } ?: ReminderType.ALARM,
+        slotRollupEnabled = this.slotRollupEnabled ?: false
     )
 }
 
@@ -194,7 +196,12 @@ fun Frequency.toNetworkDto(): com.example.dosezy.network.models.Frequency {
         selectedDaysOfMonth = this.selectedDaysOfMonth,
         intervalHours = this.intervalHours,
         intervalDays = this.intervalDays,
-        intervalWeeks = this.intervalWeeks
+        intervalWeeks = this.intervalWeeks,
+        isRollingInterval = this.isRollingInterval,
+        cycleActiveDays = this.cycleActiveDays,
+        cycleRestDays = this.cycleRestDays,
+        asNeededIntervalHours = this.asNeededIntervalHours,
+        asNeededNotifyEligible = this.asNeededNotifyEligible
     )
 }
 
@@ -208,7 +215,12 @@ fun com.example.dosezy.network.models.Frequency.toRoomEntity(): Frequency {
         selectedDaysOfMonth = this.selectedDaysOfMonth,
         intervalHours = this.intervalHours,
         intervalDays = this.intervalDays,
-        intervalWeeks = this.intervalWeeks
+        intervalWeeks = this.intervalWeeks,
+        isRollingInterval = this.isRollingInterval ?: false,
+        cycleActiveDays = this.cycleActiveDays,
+        cycleRestDays = this.cycleRestDays,
+        asNeededIntervalHours = this.asNeededIntervalHours,
+        asNeededNotifyEligible = this.asNeededNotifyEligible ?: true
     )
 }
 

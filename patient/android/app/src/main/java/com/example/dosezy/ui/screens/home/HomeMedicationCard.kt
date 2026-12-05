@@ -8,11 +8,14 @@ package com.example.dosezy.ui.screens.home
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,24 +25,29 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.ScheduleWithMedicine
 import com.example.dosezy.data.model.User
+import com.example.dosezy.data.model.getLocalizedDosageDisplay
+import com.example.dosezy.ui.components.EqualHeightTrailingRow
+import com.example.dosezy.ui.components.MedicationNoteChip
 import com.example.dosezy.ui.screens.MedicineImage
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.utils.TimeCalculationUtils
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeMedicationCard(
     scheduleWithMedicine: ScheduleWithMedicine,
@@ -49,7 +57,8 @@ fun HomeMedicationCard(
     onMarkAsLate: (String) -> Unit,
     onUndo: (String) -> Unit = {},
     onSkip: (String) -> Unit = {},
-    onEditNote: (String) -> Unit = {}
+    onEditNote: (String) -> Unit = {},
+    onOpenActionDialog: (String) -> Unit = {}
 ) {
     val entry = scheduleWithMedicine.scheduleEntry
     val medicine = scheduleWithMedicine.medicine
@@ -102,205 +111,237 @@ fun HomeMedicationCard(
         else -> MaterialTheme.colorScheme.onPrimary
     }
 
-    // Guard: Allow users to take missed doses directly regardless of allowDoseUndo setting to prevent unclickable states (#105)
+    // Guard: Allow users to take missed doses directly regardless of allowDoseUndo setting, and allow tapping Taken/Skipped when either undo or dose notes is enabled (#105)
     val enabled = when {
-        isTaken || isSkipped -> currentUser?.allowDoseUndo == true
+        isTaken || isSkipped -> (currentUser?.allowDoseUndo == true) || (currentUser?.allowDoseNotes == true)
         isMissed -> true
         else -> true
     }
+
+    val showSkipButton = currentUser?.allowDoseSkipping == true && !isTaken && !isSkipped
+    val formattedDoseNote = com.example.dosezy.utils.DosageFormatUtils.formatDoseNoteForDisplay(entry.doseNotes)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 4.dp
+        shadowElevation = 4.dp,
+        border = dosezyStrongBorder()
     ) {
-        Row(
+        EqualHeightTrailingRow(
+            trailingWidth = 120.dp,
+            trailingSpacing = 16.dp,
+            minRowHeight = if (showSkipButton) 90.dp else 48.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Medicine icon with pill visual support
-            MedicineImage(
-                imageUri = medicine?.imageUri,
-                pillShape = medicine?.pillShape,
-                pillColor = medicine?.pillColor,
-                modifier = Modifier.size(64.dp)
-            )
-
-            Spacer(modifier = Modifier.width(16.dp))
-
-            // Medication info
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                // 1. Name
-                Text(
-                    text = medicine?.medicationName ?: "Unknown Medicine",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                // 2. Qty / Dosage
-                Text(
-                    text = medicine?.getDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage) ?: "Unknown dosage",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                // 3. Note
-                if (!medicine?.notes.isNullOrBlank()) {
-                    Text(
-                        text = "📝 ${medicine?.notes}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFF59E0B),
-                        maxLines = 2
-                    )
-                }
-
-                // 3b. Skip reason if skipped
-                if (isSkipped && !entry.skipReason.isNullOrBlank()) {
-                    Text(
-                        text = "⏭️ ${stringResource(R.string.home_action_skipped)}: ${entry.skipReason}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2
-                    )
-                }
-
-                // 3c. Dose note if taken
-                if (isTaken) {
-                    if (!entry.doseNotes.isNullOrBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .then(
-                                    if (currentUser?.allowDoseNotes == true) {
-                                        Modifier.clickable { onEditNote(entry.entryId) }
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .padding(vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "💬 " + stringResource(R.string.home_dose_note_label, entry.doseNotes),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 2
-                            )
-                        }
-                    } else if (currentUser?.allowDoseNotes == true) {
-                        TextButton(
-                            onClick = { onEditNote(entry.entryId) },
-                            modifier = Modifier.height(24.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                        ) {
-                            Text(
-                                text = "💬 " + stringResource(R.string.btn_add_note),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                        }
-                    }
-                }
-
-                // 4. Refill warning / stock badge
-                medicine?.currentStock?.let { stock ->
-                    val isLow = medicine.refillThreshold != null && stock <= medicine.refillThreshold
-                    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-                    val containerBg = if (isLow) {
-                        if (isDark) Color(0xFF3F1313) else Color(0xFFFEE2E2)
-                    } else {
-                        if (isDark) Color(0xFF0F2D14) else Color(0xFFD1FAE5)
-                    }
-                    val contentColor = if (isLow) {
-                        if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
-                    } else {
-                        if (isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)
-                    }
-                    Surface(
-                        color = containerBg,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.padding(top = 2.dp)
-                    ) {
-                        val stockFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(stock)
-                        Text(
-                            text = if (isLow) {
-                                stringResource(R.string.med_stock_refill_warning_badge, stockFmt)
-                            } else {
-                                stringResource(R.string.med_stock_badge, stockFmt)
-                            },
-                            color = contentColor,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.width(16.dp))
-
-            // Action button area
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Button(
-                    onClick = {
-                        when {
-                            isTaken || isSkipped -> {
-                                if (currentUser?.allowDoseUndo == true) {
-                                    onUndo(entry.entryId)
-                                }
-                            }
-                            isMissed -> {
-                                // Guard: Route missed doses to onMarkAsTaken rather than onUndo to prevent infinite loop where dynamic check immediately re-marks missed (#105)
-                                onMarkAsTaken(entry.entryId)
-                            }
-                            isLate -> onMarkAsLate(entry.entryId)
-                            else -> onMarkAsTaken(entry.entryId)
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = buttonColor,
-                        contentColor = textColor,
-                        disabledContainerColor = buttonColor.copy(alpha = 0.5f),
-                        disabledContentColor = textColor.copy(alpha = 0.5f)
-                    ),
-                    enabled = enabled,
-                    modifier = Modifier
-                        .height(44.dp)
-                        .width(120.dp)
+            mainContent = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = buttonText,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
+                    // Medicine icon with pill visual support
+                    MedicineImage(
+                        imageUri = medicine?.imageUri,
+                        pillShape = medicine?.pillShape,
+                        pillColor = medicine?.pillColor,
+                        modifier = Modifier.size(64.dp)
                     )
-                }
 
-                // Guard: Allow clinically skipping missed doses as well as pending doses (#105)
-                if (currentUser?.allowDoseSkipping == true && !isTaken && !isSkipped) {
-                    TextButton(
-                        onClick = { onSkip(entry.entryId) },
-                        modifier = Modifier.height(28.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    Spacer(modifier = Modifier.width(16.dp))
+
+                    // Medication info
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
+                        // 1. Name & medicine note alongside with wrapping
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = medicine?.medicationName ?: stringResource(R.string.unknown_medicine),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
+                            if (!medicine?.notes.isNullOrBlank()) {
+                                MedicationNoteChip(
+                                    note = medicine?.notes,
+                                    maxLines = 2,
+                                    modifier = Modifier.align(Alignment.CenterVertically)
+                                )
+                            }
+                        }
+
+                        // 2. Qty / Dosage
                         Text(
-                            text = stringResource(R.string.home_action_skip),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.outline
+                            text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage)
+                                ?: stringResource(R.string.unknown_dosage),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
+                        // 3. Refill warning / stock badge
+                        medicine?.currentStock?.let { stock ->
+                            val doseAmount = medicine.getStockDeductionAmount(entry.scheduledDateTime.toLocalTime(), entry.dosage)
+                            val threshold = medicine.refillThreshold
+                            // Guard: Trigger low-stock warning if stock is at or below refill threshold, lower than required dose, or depleted (#144)
+                            val isLow = (threshold != null && stock <= threshold) || stock < doseAmount || stock <= 0.0
+                            val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                            val containerBg = if (isLow) {
+                                if (isDark) Color(0xFF3F1313) else Color(0xFFFEE2E2)
+                            } else {
+                                if (isDark) Color(0xFF0F2D14) else Color(0xFFD1FAE5)
+                            }
+                            val contentColor = if (isLow) {
+                                if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
+                            } else {
+                                if (isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)
+                            }
+                            val badgeBorderColor = if (isLow) Color(0xFFEF4444) else Color(0xFF10B981)
+                            Surface(
+                                color = containerBg,
+                                shape = RoundedCornerShape(8.dp),
+                                border = dosezyStrongBorder(color = badgeBorderColor, width = 1.dp),
+                                modifier = Modifier.padding(top = 2.dp)
+                            ) {
+                                val stockFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(stock)
+                                Text(
+                                    text = if (isLow) {
+                                        stringResource(R.string.med_stock_refill_warning_badge, stockFmt)
+                                    } else {
+                                        stringResource(R.string.med_stock_badge, stockFmt)
+                                    },
+                                    color = contentColor,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            trailingContent = {
+                // Action button area: Take/Taken/Skipped takes full height (or 50-50 with Skip) and displays skip reason or dose note inside
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .width(120.dp)
+                        .fillMaxHeight()
+                ) {
+                    Button(
+                        onClick = {
+                            when {
+                                isTaken || isSkipped -> {
+                                    val allowUndo = currentUser?.allowDoseUndo == true
+                                    val allowNotes = currentUser?.allowDoseNotes == true
+                                    when {
+                                        allowUndo && allowNotes -> onOpenActionDialog(entry.entryId)
+                                        allowNotes -> onEditNote(entry.entryId)
+                                        allowUndo -> onUndo(entry.entryId)
+                                    }
+                                }
+                                isMissed -> {
+                                    // Guard: Route missed doses to onMarkAsTaken rather than onUndo to prevent infinite loop where dynamic check immediately re-marks missed (#105)
+                                    onMarkAsTaken(entry.entryId)
+                                }
+                                isLate -> onMarkAsLate(entry.entryId)
+                                else -> onMarkAsTaken(entry.entryId)
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = buttonColor,
+                            contentColor = textColor,
+                            disabledContainerColor = buttonColor.copy(alpha = 0.5f),
+                            disabledContentColor = textColor.copy(alpha = 0.5f)
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        border = dosezyStrongBorder(color = MaterialTheme.colorScheme.onSurface),
+                        enabled = enabled,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .heightIn(min = 42.dp)
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = buttonText,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
+                            )
+                            if (isSkipped && !entry.skipReason.isNullOrBlank()) {
+                                Text(
+                                    text = "⏭️ ${entry.skipReason}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    color = textColor.copy(alpha = 0.9f),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
+                            if (!formattedDoseNote.isNullOrBlank()) {
+                                Text(
+                                    text = "💬 $formattedDoseNote",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    color = textColor.copy(alpha = 0.9f),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Guard: Allow clinically skipping missed doses as well as pending doses (#105); share 50-50 height with Take button
+                    if (showSkipButton) {
+                        Button(
+                            onClick = { onSkip(entry.entryId) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                            border = dosezyStrongBorder(),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .heightIn(min = 42.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.home_action_skip),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
             }
-        }
+        )
     }
 }

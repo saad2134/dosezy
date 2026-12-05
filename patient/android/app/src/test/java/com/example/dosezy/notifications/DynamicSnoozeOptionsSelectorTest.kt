@@ -416,4 +416,34 @@ class DynamicSnoozeOptionsSelectorTest {
         )
         assertNull("User B entry must not be hijacked by User A notification snooze action", pendingIntentB)
     }
+
+    @Test
+    fun testResolveSlideDelta_accountsForRtlLayoutDirection() {
+        // LTR: Take (slideToLeft = false) requires positive right drag
+        assertEquals(20f, com.example.dosezy.notifications.components.resolveSlideDelta(20f, slideToLeft = false, isRtl = false))
+        // LTR: Snooze (slideToLeft = true) requires negative left drag
+        assertEquals(20f, com.example.dosezy.notifications.components.resolveSlideDelta(-20f, slideToLeft = true, isRtl = false))
+        // RTL (Arabic): Take starts on right and drags physically left (-20f)
+        assertEquals(20f, com.example.dosezy.notifications.components.resolveSlideDelta(-20f, slideToLeft = false, isRtl = true))
+        // RTL (Arabic): Snooze starts on left and drags physically right (+20f)
+        assertEquals(20f, com.example.dosezy.notifications.components.resolveSlideDelta(20f, slideToLeft = true, isRtl = true))
+    }
+
+    @Test
+    fun testCancelSnooze_duplicateMedicineNamesPreservesRemainingNameOnTransfer() {
+        val prefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        val scheduler = AlarmScheduler(context)
+        scheduler.scheduleGroupedSnooze(
+            entryIds = listOf("dup_1", "dup_2"),
+            minutes = 15,
+            medicineNames = listOf("Aspirin", "Aspirin")
+        )
+
+        scheduler.cancelSnooze("dup_1")
+
+        val transferredNames = prefs.getString("snooze_group_names_dup_2", null)
+        assertEquals("Aspirin", transferredNames)
+    }
 }

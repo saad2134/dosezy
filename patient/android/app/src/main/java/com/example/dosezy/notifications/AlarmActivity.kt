@@ -47,6 +47,40 @@ class AlarmActivity : ComponentActivity() {
     companion object {
         private var activeInstance: WeakReference<AlarmActivity>? = null
 
+        // Guard: Prioritize recipient user's persisted profile theme over app_prefs so multi-profile alarms honor profile dark/light mode
+        internal fun resolveAlarmDarkTheme(
+            userTheme: Theme?,
+            spTheme: String?,
+            systemIsDark: Boolean
+        ): Boolean {
+            val effectiveTheme = userTheme ?: when (spTheme) {
+                "dark" -> Theme.DARK
+                "light" -> Theme.LIGHT
+                else -> Theme.SYSTEM
+            }
+            return when (effectiveTheme) {
+                Theme.DARK -> true
+                Theme.LIGHT -> false
+                Theme.SYSTEM -> systemIsDark
+            }
+        }
+
+        fun hasActiveAlarm(): Boolean {
+            val activity = activeInstance?.get() ?: return false
+            return !activity.isFinishing && !activity.isDestroyed
+        }
+
+        fun stopActiveAlarmIfMatches(dismissedEntryIds: Collection<String>): Boolean {
+            val activity = activeInstance?.get() ?: return false
+            if (dismissedEntryIds.isEmpty()) return false
+            val activeIds = activity.activeEntryIdsState.value
+            if (activeIds.isEmpty() || activeIds.any { it in dismissedEntryIds }) {
+                stopActiveAlarm()
+                return true
+            }
+            return false
+        }
+
         fun stopActiveAlarm() {
             try {
                 AlarmAudioPlayer.stop()
@@ -68,20 +102,45 @@ class AlarmActivity : ComponentActivity() {
     private val activeScheduledTimeState = mutableStateOf("")
     private val activeSnoozeMinutesState = mutableStateOf(10)
     private val activeUserIdState = mutableStateOf<String?>(null)
+    // Guard: Keep re-alert flag in Compose state so onNewIntent updates the warning badge even when entry IDs are identical
+    private val isIntakeReAlertState = mutableStateOf(false)
 
     private val isKeyguardLockedState = mutableStateOf(false)
+    // Guard: Incremented whenever keyguard unlock is cancelled/errored so SlideToConfirmButton unlocks and springs back (#BUG-SLIDE-UNLOCK-CANCEL)
+    private val unlockResetCounterState = mutableStateOf(0)
+    // Guard: Defer API 24-25 unlock actions until OS keyguard is actually dismissed (#BUG-KEYGUARD-API24)
+    private var pendingUnlockAction: (() -> Unit)? = null
+    private var awaitingLegacyUnlock: Boolean = false
+    private var legacyUnlockFocusLost: Boolean = false
+
+    internal fun resetLegacyUnlockState() {
+        // Guard: Clear deferred API 24-25 unlock callback from prior alarm before checkKeyguardState() runs (#BUG-NEWINTENT-LEGACY-UNLOCK)
+        pendingUnlockAction = null
+        awaitingLegacyUnlock = false
+        legacyUnlockFocusLost = false
+        unlockResetCounterState.value += 1
+    }
 
     private fun checkKeyguardState() {
         val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        isKeyguardLockedState.value = keyguardManager?.isKeyguardLocked == true
+        val locked = keyguardManager?.isKeyguardLocked == true
+        isKeyguardLockedState.value = locked
+        if (!locked) {
+            awaitingLegacyUnlock = false
+            legacyUnlockFocusLost = false
+            pendingUnlockAction?.let { action ->
+                pendingUnlockAction = null
+                action.invoke()
+            }
+        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && awaitingLegacyUnlock && legacyUnlockFocusLost) {
+            // Guard: API 24-25 unlock prompt was cancelled while still locked; clear deferred action and restore lockscreen flags
+            cancelLegacyUnlockPrompt()
+        }
     }
 
-    private fun isLockscreenPrivacyActive(): Boolean {
-        val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-        val defaultPref = prefs.getBoolean("lockscreen_details_enabled", true)
-        val intentPref = intent?.getBooleanExtra("allow_lockscreen_details", defaultPref) ?: defaultPref
-        val userPref = alarmViewModel.uiState.value.user?.lockscreenDetailsEnabled ?: intentPref
-        return !userPref
+    private fun cancelLegacyUnlockPrompt() {
+        resetLegacyUnlockState()
+        setupWindowFlags()
     }
 
     fun requestDeviceUnlock(onSuccess: (() -> Unit)? = null) {
@@ -93,25 +152,51 @@ class AlarmActivity : ComponentActivity() {
                     isKeyguardLockedState.value = false
                     onSuccess?.invoke()
                 }
-            })
+
+                override fun onDismissCancelled() {
+                    super.onDismissCancelled()
+                    unlockResetCounterState.value += 1
+                    checkKeyguardState()
+                }
+
+                override fun onDismissError() {
+                    super.onDismissError()
+                    unlockResetCounterState.value += 1
+                    checkKeyguardState()
+                }
+            }) ?: run {
+                isKeyguardLockedState.value = false
+                onSuccess?.invoke()
+            }
         } else {
-            // Guard: Android 7.0/7.1 (API 24/25) lacks requestDismissKeyguard; apply FLAG_DISMISS_KEYGUARD and update state directly (#BUG-KEYGUARD-API24)
+            // Guard: On Android 7.0/7.1 (API 24-25), only invoke callback immediately if keyguard is unlocked; otherwise defer until onResume/onWindowFocusChanged verifies unlock
             @Suppress("DEPRECATION")
             window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
-            isKeyguardLockedState.value = false
-            onSuccess?.invoke()
+            if (keyguardManager?.isKeyguardLocked == true) {
+                pendingUnlockAction = onSuccess
+                awaitingLegacyUnlock = true
+                legacyUnlockFocusLost = false
+                @Suppress("DEPRECATION")
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+            } else {
+                isKeyguardLockedState.value = false
+                onSuccess?.invoke()
+            }
         }
     }
 
     override fun applyOverrideConfiguration(overrideConfiguration: Configuration?) {
         if (overrideConfiguration != null) {
             val savedLanguage = LocaleHelper.getSavedLanguage(this)
-            val targetLocale = LocaleHelper.getLocale(savedLanguage)
-            overrideConfiguration.setLocale(targetLocale)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                overrideConfiguration.setLocales(LocaleList(targetLocale))
+            // Guard: Skip overriding configuration for Language.SYSTEM so Android 13+ system configuration passes through untouched
+            if (savedLanguage != com.example.dosezy.data.model.Language.SYSTEM) {
+                val targetLocale = LocaleHelper.getLocale(savedLanguage, this)
+                overrideConfiguration.setLocale(targetLocale)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    overrideConfiguration.setLocales(LocaleList(targetLocale))
+                }
+                overrideConfiguration.setLayoutDirection(targetLocale)
             }
-            overrideConfiguration.setLayoutDirection(targetLocale)
         }
         super.applyOverrideConfiguration(overrideConfiguration)
     }
@@ -119,6 +204,8 @@ class AlarmActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // Guard: Reset stale API 24-25 pending unlock state before checkKeyguardState() evaluates lock status (#BUG-NEWINTENT-LEGACY-UNLOCK)
+        resetLegacyUnlockState()
         checkKeyguardState()
         setupWindowFlags()
 
@@ -137,6 +224,8 @@ class AlarmActivity : ComponentActivity() {
         val targetIds = if (isSameUser) {
             (activeEntryIdsState.value + incomingIds).distinct()
         } else {
+            // Guard: Immediately clear prior user state when cross-profile alarm arrives so PHI lockscreen mask stays active until new profile loads
+            alarmViewModel.resetForIncomingUser()
             incomingIds
         }
 
@@ -144,6 +233,7 @@ class AlarmActivity : ComponentActivity() {
         activeMedicineNameState.value = newMedName
         activeScheduledTimeState.value = newSchedTime
         activeSnoozeMinutesState.value = newSnoozeMinutes
+        isIntakeReAlertState.value = intent.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_INTAKE_REALERT, false)
         if (newUserId != null) {
             activeUserIdState.value = newUserId
         }
@@ -160,8 +250,21 @@ class AlarmActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && awaitingLegacyUnlock) {
+            legacyUnlockFocusLost = true
+        }
         if (hasFocus) {
             checkKeyguardState()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && awaitingLegacyUnlock) {
+            val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            if (keyguardManager?.isKeyguardLocked == true) {
+                cancelLegacyUnlockPrompt()
+            }
         }
     }
 
@@ -190,6 +293,7 @@ class AlarmActivity : ComponentActivity() {
         activeScheduledTimeState.value = initialScheduledTime
         activeSnoozeMinutesState.value = initialSnoozeMinutes
         activeUserIdState.value = initialUserId
+        isIntakeReAlertState.value = intent.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_INTAKE_REALERT, false)
 
         // Start playback and load medication cohort via ViewModel
         alarmViewModel.startPlaybackIfNeeded(entryId)
@@ -207,28 +311,27 @@ class AlarmActivity : ComponentActivity() {
             val lockscreenDetailsAllowed = user?.lockscreenDetailsEnabled
                 ?: intent.getBooleanExtra("allow_lockscreen_details", prefs.getBoolean("lockscreen_details_enabled", true))
             val isDetailsMasked = !lockscreenDetailsAllowed && isKeyguardLocked
+            val unlockResetCounter by unlockResetCounterState
 
             val systemIsDark = isSystemInDarkTheme()
-            val isDark = when (spTheme) {
-                "dark" -> true
-                "light" -> false
-                else -> when (user?.theme) {
-                    Theme.DARK -> true
-                    Theme.LIGHT -> false
-                    else -> systemIsDark
-                }
-            }
+            val isDark = resolveAlarmDarkTheme(
+                userTheme = user?.theme,
+                spTheme = spTheme,
+                systemIsDark = systemIsDark
+            )
 
             val currentLang = user?.language ?: LocaleHelper.getSavedLanguage(context)
-            val currentLocale = LocaleHelper.getLocale(currentLang)
+            val currentLocale = LocaleHelper.getLocale(currentLang, context)
             val isRtl = currentLocale.language == "ar"
             val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
             val localizedContext = remember(currentLang) {
                 LocaleHelper.updateContextLocale(context, currentLang)
             }
-            val localizedConfig = remember(currentLang) {
-                val config = Configuration(context.resources.configuration)
+            // Guard: Key on LocalConfiguration.current so orientation/resize changes propagate screenWidthDp to DosezyTheme (#BUG-CONFIG-FREEZE)
+            val baseConfig = LocalConfiguration.current
+            val localizedConfig = remember(currentLang, baseConfig) {
+                val config = Configuration(baseConfig)
                 config.setLocale(currentLocale)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     config.setLocales(LocaleList(currentLocale))
@@ -241,6 +344,7 @@ class AlarmActivity : ComponentActivity() {
             val currentMedName by activeMedicineNameState
             val currentSchedTime by activeScheduledTimeState
             val currentSnoozeMinutes by activeSnoozeMinutesState
+            val currentIsIntakeReAlert by isIntakeReAlertState
 
             val dismissAction: () -> Unit = {
                 val allTargetIds = (currentEntryIds + uiState.medicinesList.map { it.first.entryId }).filter { it.isNotEmpty() }.distinct()
@@ -256,12 +360,53 @@ class AlarmActivity : ComponentActivity() {
                 finish()
             }
 
+            val submitLock = remember(currentEntryIds, unlockResetCounter) { java.util.concurrent.atomic.AtomicBoolean(false) }
+            val unlockPendingLock = remember(currentEntryIds, unlockResetCounter) { java.util.concurrent.atomic.AtomicBoolean(false) }
+            var isActionSubmitting by remember(currentEntryIds, unlockResetCounter) { mutableStateOf(false) }
+
+            val executeTakeAction: () -> Unit = {
+                // Guard: Enforce single terminal action submission per alarm cohort so double-taps/Back cannot race (#BUG-ALARM-DOUBLE-SUBMIT)
+                if (submitLock.compareAndSet(false, true)) {
+                    isActionSubmitting = true
+                    // Guard: Silence alarm audio immediately upon take confirmation and resolve IntakeSafeguard via ViewModel so rapid taps before loadCohort cannot bypass ADHD safeguard (#BUG-ALARM-SCREAMING-LOCKSCREEN)
+                    stopAlarm()
+                    val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
+                    alarmViewModel.confirmTakeWithSafeguardOrComplete(
+                        entryIds = allTargetIds,
+                        fallbackMedName = currentMedName,
+                        scheduledTime = currentSchedTime,
+                        isIntakeReAlert = currentIsIntakeReAlert,
+                        onComplete = dismissAction
+                    )
+                }
+            }
+
+            val handleTakeAction: () -> Unit = {
+                if (!submitLock.get()) {
+                    if (isDetailsMasked) {
+                        // Guard: Silence alarm audio immediately when user initiates take on locked screen, then prompt for biometric/PIN unlock and execute intake on success (#BUG-ALARM-SCREAMING-LOCKSCREEN)
+                        if (unlockPendingLock.compareAndSet(false, true)) {
+                            stopAlarm()
+                            requestDeviceUnlock(onSuccess = {
+                                unlockPendingLock.set(false)
+                                executeTakeAction()
+                            })
+                        }
+                    } else {
+                        executeTakeAction()
+                    }
+                }
+            }
+
             CompositionLocalProvider(
                 LocalLayoutDirection provides layoutDirection,
                 LocalContext provides localizedContext,
                 LocalConfiguration provides localizedConfig
             ) {
-                DosezyTheme(darkTheme = isDark) {
+                DosezyTheme(
+                    darkTheme = isDark,
+                    strongBorders = user?.thickerCalendarDayHighlight == true
+                ) {
                     AlarmScreenContent(
                         initialMedicineName = currentMedName,
                         initialScheduledTime = currentSchedTime,
@@ -271,54 +416,42 @@ class AlarmActivity : ComponentActivity() {
                         isLoaded = uiState.isLoaded,
                         isDarkTheme = isDark,
                         isDetailsMasked = isDetailsMasked,
-                        isIntakeReAlert = intent?.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_INTAKE_REALERT, false) ?: false,
-                        onUnlockRequest = { requestDeviceUnlock() },
-                        onTakeAction = {
-                            val isIntakeReAlert = intent?.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_INTAKE_REALERT, false) ?: false
-                            // Guard: Ensure cohort medication entry IDs are scoped strictly to active user's medicines list to prevent multi-profile contamination (#115, #BUG-ALARM-ISOLATE)
-                            val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
-                            if (user?.intakeSafeguardEnabled == true && !isIntakeReAlert) {
-                                // Guard: Start intake countdown timer for ADHD support on alarm dismissal (#104, #BUG-SAFEGUARD-COHORT-NAMES)
-                                val medNames = uiState.medicinesList.map { it.second.medicationName }.ifEmpty { listOf(currentMedName) }
-                                val compositeMedName = if (medNames.size > 1) medNames.joinToString(", ") else currentMedName
-                                IntakeSafeguardManager.startCountdown(
-                                    context = applicationContext,
-                                    entryId = allTargetIds.firstOrNull() ?: "",
-                                    entryIds = allTargetIds,
-                                    medicineName = compositeMedName,
-                                    medicineNames = medNames,
-                                    scheduledTime = currentSchedTime,
-                                    durationSeconds = user.intakeCountdownSeconds,
-                                    userId = user.userId
-                                )
-                                dismissAction()
-                            } else {
-                                alarmViewModel.takeCohort(allTargetIds) {
+                        isIntakeReAlert = currentIsIntakeReAlert,
+                        slideResetTrigger = unlockResetCounter,
+                        actionsEnabled = !isActionSubmitting,
+                        onUnlockRequest = { callback -> requestDeviceUnlock(callback) },
+                        onTakeAction = handleTakeAction,
+                        // Guard: Support dynamic snooze duration chosen directly on alarm screen (#103)
+                        onSnoozeAction = { minutes ->
+                            if (submitLock.compareAndSet(false, true)) {
+                                isActionSubmitting = true
+                                // Guard: Stop alarm audio immediately on snooze to prevent sound continuing during IO write
+                                stopAlarm()
+                                try {
+                                    // Guard: Use localizedContext so snooze confirmation toast renders in the active alarm recipient's language (#BUG-ALARM-SNOOZE-TOAST-LOCALE)
+                                    Toast.makeText(
+                                        context,
+                                        localizedContext.getString(R.string.alarm_snoozed_toast, minutes),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                } catch (_: Exception) {}
+                                // Guard: Scope snooze cohort strictly to active user's medicines list to prevent multi-profile contamination (#BUG-ALARM-ISOLATE)
+                                val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
+                                alarmViewModel.snoozeCohort(allTargetIds, minutes, currentMedName) {
                                     dismissAction()
                                 }
                             }
                         },
-                        // Guard: Support dynamic snooze duration chosen directly on alarm screen (#103)
-                        onSnoozeAction = { minutes ->
-                            try {
-                                // Guard: Use localizedContext so snooze confirmation toast renders in the active alarm recipient's language (#BUG-ALARM-SNOOZE-TOAST-LOCALE)
-                                Toast.makeText(
-                                    context,
-                                    localizedContext.getString(R.string.alarm_snoozed_toast, minutes),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            } catch (_: Exception) {}
-                            // Guard: Scope snooze cohort strictly to active user's medicines list to prevent multi-profile contamination (#BUG-ALARM-ISOLATE)
-                            val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
-                            alarmViewModel.snoozeCohort(allTargetIds, minutes, currentMedName) {
-                                dismissAction()
-                            }
-                        },
                         onSkipAction = { reason ->
-                            // Guard: Scope skip cohort strictly to active user's medicines list to prevent multi-profile contamination (#BUG-ALARM-ISOLATE)
-                            val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
-                            alarmViewModel.skipCohort(allTargetIds, reason) {
-                                dismissAction()
+                            if (submitLock.compareAndSet(false, true)) {
+                                isActionSubmitting = true
+                                // Guard: Stop alarm audio immediately on skip to prevent sound continuing during IO write
+                                stopAlarm()
+                                // Guard: Scope skip cohort strictly to active user's medicines list to prevent multi-profile contamination (#BUG-ALARM-ISOLATE)
+                                val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
+                                alarmViewModel.skipCohort(allTargetIds, reason) {
+                                    dismissAction()
+                                }
                             }
                         }
                     )
@@ -328,18 +461,10 @@ class AlarmActivity : ComponentActivity() {
     }
 
     private fun setupWindowFlags() {
-        val lockscreenPrivacy = isLockscreenPrivacyActive()
-        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        val isLocked = keyguardManager?.isKeyguardLocked == true
-
+        // Guard: Display activity over lockscreen and turn display on without dismissing keyguard prematurely (#BUG-ALARM-SCREAMING-LOCKSCREEN)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
-            // Guard: Safe-cast KeyguardManager to prevent NullPointerException or TypeCastException crash on headless or custom OEM builds
-            // Guard: Keep keyguard locked when user has disabled lockscreen details to prevent premature PHI exposure
-            if (!lockscreenPrivacy || !isLocked) {
-                keyguardManager?.requestDismissKeyguard(this, null)
-            }
         }
         @Suppress("DEPRECATION")
         window.apply {
@@ -349,15 +474,13 @@ class AlarmActivity : ComponentActivity() {
                         WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
                         WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WHILE_SCREEN_ON
             )
-            if (!lockscreenPrivacy || !isLocked) {
-                addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
-            } else {
-                clearFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
-            }
+            // Guard: Never add FLAG_DISMISS_KEYGUARD in window setup; keyguard must stay secured until user explicitly authenticates (#BUG-ALARM-SCREAMING-LOCKSCREEN)
+            clearFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
         }
     }
 
     fun stopAlarm() {
+        runCatching { alarmViewModel.cancelPendingPlayback() }
         AlarmAudioPlayer.stop()
     }
 

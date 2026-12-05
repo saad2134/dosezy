@@ -33,6 +33,7 @@ import com.example.dosezy.R
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import java.time.LocalTime
 
 /**
@@ -74,13 +75,24 @@ fun MedicineTimingsAndDosagesCard(
     dosageErrorMessage: String? = null,
     invalidTimeSlotKeys: Set<String> = emptySet(),
     isFrequencyError: Boolean = false,
-    frequencyErrorMessage: String? = null
+    frequencyErrorMessage: String? = null,
+    isRollingInterval: Boolean = false,
+    onRollingIntervalChange: (Boolean) -> Unit = {},
+    cycleActiveDaysText: String = "21",
+    onCycleActiveDaysChange: (String) -> Unit = {},
+    cycleRestDaysText: String = "7",
+    onCycleRestDaysChange: (String) -> Unit = {},
+    asNeededIntervalHoursText: String = "",
+    onAsNeededIntervalHoursChange: (String) -> Unit = {},
+    asNeededNotifyEligible: Boolean = true,
+    onAsNeededNotifyEligibleChange: (Boolean) -> Unit = {},
+    showSingleDosageRow: Boolean = true
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+        border = dosezyStrongBorder()
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             // Header
@@ -117,7 +129,18 @@ fun MedicineTimingsAndDosagesCard(
                 selectedDaysOfWeek = selectedDaysOfWeek,
                 onDaysOfWeekChange = onDaysOfWeekChange,
                 selectedDaysOfMonth = selectedDaysOfMonth,
-                onDaysOfMonthChange = onDaysOfMonthChange
+                onDaysOfMonthChange = onDaysOfMonthChange,
+                isFrequencyError = isFrequencyError,
+                isRollingInterval = isRollingInterval,
+                onRollingIntervalChange = onRollingIntervalChange,
+                cycleActiveDaysText = cycleActiveDaysText,
+                onCycleActiveDaysChange = onCycleActiveDaysChange,
+                cycleRestDaysText = cycleRestDaysText,
+                onCycleRestDaysChange = onCycleRestDaysChange,
+                asNeededIntervalHoursText = asNeededIntervalHoursText,
+                onAsNeededIntervalHoursChange = onAsNeededIntervalHoursChange,
+                asNeededNotifyEligible = asNeededNotifyEligible,
+                onAsNeededNotifyEligibleChange = onAsNeededNotifyEligibleChange
             )
 
             if (isFrequencyError && !frequencyErrorMessage.isNullOrBlank()) {
@@ -159,7 +182,8 @@ fun MedicineTimingsAndDosagesCard(
                 timeFormat = timeFormat,
                 isDosageError = isDosageError,
                 dosageErrorMessage = dosageErrorMessage,
-                invalidTimeSlotKeys = invalidTimeSlotKeys
+                invalidTimeSlotKeys = invalidTimeSlotKeys,
+                showSingleDosageRow = showSingleDosageRow
             )
         }
     }

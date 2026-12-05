@@ -59,17 +59,36 @@ class NewUserViewModel @Inject constructor(
         onResult: (ZipInspectionResult) -> Unit
     ) {
         viewModelScope.launch {
+            // Guard: Delete previous unpacked backup tempDir before inspecting a new archive so cacheDir does not leak PHI
+            val previousTempDir = _inspectionResult.value?.tempDir
+            _inspectionResult.value = null
             _isImporting.value = true
             _loadingMessage.value = inspectingMessage
             val result = withContext(Dispatchers.IO) {
+                try { previousTempDir?.deleteRecursively() } catch (_: Exception) {}
                 backupManager.inspectBackupZip(uri)
             }
             _isImporting.value = false
             _loadingMessage.value = null
             if (result.success && result.profiles.isNotEmpty()) {
                 _inspectionResult.value = result
+            } else {
+                withContext(Dispatchers.IO) {
+                    try { result.tempDir?.deleteRecursively() } catch (_: Exception) {}
+                }
             }
             onResult(result)
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        // Guard: Delete unpacked backup directory when ViewModel is cleared to prevent stranded health data in cacheDir
+        val strayTempDir = _inspectionResult.value?.tempDir
+        if (strayTempDir != null) {
+            Thread {
+                try { strayTempDir.deleteRecursively() } catch (_: Exception) {}
+            }.start()
         }
     }
 
@@ -83,18 +102,20 @@ class NewUserViewModel @Inject constructor(
         viewModelScope.launch {
             _isImporting.value = true
             _loadingMessage.value = restoringMessage
-            val result = withContext(Dispatchers.IO) {
-                backupManager.executeSelectiveRestore(tempDir, decisions)
+            // Guard: Execute multi-profile restore under NonCancellable so committing the first profile cannot abort alarms/prefs/additional profiles if NewUserScreen leaves composition
+            val (result, targetUser) = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                val res = backupManager.executeSelectiveRestore(tempDir, decisions)
+                val target = if (res.success) {
+                    val users = userRepository.getAllUsersList()
+                    // Guard: Prefer newly restored primaryRestoredUserId so CREATE_NEW imports from create_profile activate the imported profile rather than staying on an existing user
+                    res.primaryRestoredUserId?.let { id -> users.find { it.userId == id } }
+                        ?: users.find { it.isCurrentUser }
+                        ?: users.firstOrNull()
+                } else null
+                Pair(res, target)
             }
             _isImporting.value = false
             _loadingMessage.value = null
-
-            val targetUser = if (result.success) {
-                withContext(Dispatchers.IO) {
-                    val users = userRepository.getAllUsersList()
-                    users.find { it.isCurrentUser } ?: users.firstOrNull()
-                }
-            } else null
 
             onComplete(result.success, result.message, targetUser)
         }

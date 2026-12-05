@@ -1,18 +1,22 @@
 package com.example.dosezy.ui.subscreens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -20,8 +24,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -30,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -46,15 +53,18 @@ import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.PillShape
 import com.example.dosezy.data.model.ReminderType
 import com.example.dosezy.data.model.normalizeArabicDigits
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.ui.components.GridTimePickerDialog
 import com.example.dosezy.ui.components.MedicineCourseDurationCard
+import com.example.dosezy.ui.components.MedicineDosageCard
+import com.example.dosezy.ui.components.form.MedicineFormStepProgress
 import com.example.dosezy.ui.components.MedicineIdentificationCard
 import com.example.dosezy.ui.components.MedicineNotesCard
 import com.example.dosezy.ui.components.MedicineReminderStyleCard
 import com.example.dosezy.ui.components.MedicineStockInventoryCard
 import com.example.dosezy.ui.components.MedicineTimingsAndDosagesCard
 import com.example.dosezy.ui.components.TopBar
-import com.example.dosezy.ui.components.isMedicineFormValid
+import com.example.dosezy.ui.components.popBackStackSafe
 import com.example.dosezy.ui.components.validateMedicineForm
 import com.example.dosezy.ui.viewmodels.MedicineViewModel
 import com.example.dosezy.ui.viewmodels.UserViewModel
@@ -67,7 +77,8 @@ import java.util.UUID
 @Composable
 fun AddMedScreen(
     navController: NavController,
-    medicineViewModel: MedicineViewModel = hiltViewModel(),
+    // Guard: Scope MedicineViewModel to hosting Activity so popBackStack() never cancels addMedicine() mid-transaction (#BUG-ADDMED-SCOPE)
+    medicineViewModel: MedicineViewModel = com.example.dosezy.utils.sharedMedicineViewModel(),
     userViewModel: UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
 ) {
     val currentUser by userViewModel.currentUser.collectAsState()
@@ -78,36 +89,67 @@ fun AddMedScreen(
         LocalTime.of(now.hour, 0).plusHours(1)
     }
 
-    var selectedTime by remember { mutableStateOf(defaultInitialTime) }
-    var medicationName by remember { mutableStateOf("") }
-    var dosage by remember { mutableStateOf("") }
-    var selectedDosageUnit by remember { mutableStateOf(DosageUnit.MG) }
-    var selectedFrequency by remember { mutableStateOf(FrequencyPattern.DAILY) }
-    var medicineImagePath by remember { mutableStateOf<String?>(null) }
+    // Guard: Persist all multi-step wizard fields across Activity recreation / camera process death (#BUG-FORM-STATE-LOSS)
+    var selectedTime by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.LocalTimeSaver) { mutableStateOf(defaultInitialTime) }
+    var medicationName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var dosage by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var selectedDosageUnit by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(DosageUnit.MG)) { mutableStateOf(DosageUnit.MG) }
+    var selectedFrequency by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(FrequencyPattern.DAILY)) { mutableStateOf(FrequencyPattern.DAILY) }
+    var medicineImagePath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val createdDraftImages = androidx.compose.runtime.saveable.rememberSaveable(saver = com.example.dosezy.utils.FormStateSavers.StringSnapshotListSaver) { androidx.compose.runtime.mutableStateListOf<String>() }
+    var isSaved by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            // Guard: Skip cleanup across Activity configuration changes so saved photo drafts survive recreation (#BUG-FORM-STATE-LOSS)
+            if (com.example.dosezy.utils.findActivityOrNull(context)?.isChangingConfigurations == true) return@onDispose
+            val keepPath = if (isSaved) medicineImagePath else null
+            createdDraftImages.forEach { draft ->
+                if (draft != keepPath) {
+                    com.example.dosezy.ui.components.deleteOldImage(context, draft)
+                }
+            }
+        }
+    }
     var showTimePicker by remember { mutableStateOf(false) }
     var editingTimeIndex by remember { mutableStateOf<Int?>(null) }
-    var selectedDaysOfWeek by remember { mutableStateOf(listOf<Int>()) }
-    var selectedDaysOfMonth by remember { mutableStateOf(listOf<Int>()) }
+    var selectedDaysOfWeek by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver) { mutableStateOf(listOf<Int>()) }
+    var selectedDaysOfMonth by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver) { mutableStateOf(listOf<Int>()) }
 
     // Multi-Dose Presets & Stock Inventory State
-    var selectedDosePreset by remember { mutableStateOf("1x") }
-    var scheduledTimesList by remember { mutableStateOf(listOf(defaultInitialTime)) }
-    var hasDifferentDosages by remember { mutableStateOf(false) }
-    var perTimeDosages by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var currentStockText by remember { mutableStateOf("") }
-    var refillThresholdText by remember { mutableStateOf("") }
+    var selectedDosePreset by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("1x") }
+    var scheduledTimesList by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.LocalTimeListSaver) { mutableStateOf(listOf(defaultInitialTime)) }
+    var hasDifferentDosages by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var perTimeDosages by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.StringMapSaver) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var currentStockText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var refillThresholdText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
     // Pill Visual, Notes, Course Duration & Interval
-    var selectedPillShape by remember { mutableStateOf(PillShape.ROUND) }
-    var selectedPillColor by remember { mutableStateOf("#1193D4") }
-    var doctorNotes by remember { mutableStateOf("") }
-    var isFiniteCourse by remember { mutableStateOf(false) }
-    var selectedStartDate by remember { mutableStateOf(LocalDate.now()) }
-    var durationDaysText by remember { mutableStateOf("") }
-    var intervalHoursText by remember { mutableStateOf("4") }
-    var intervalDaysText by remember { mutableStateOf("2") }
-    var intervalWeeksText by remember { mutableStateOf("2") }
-    var selectedReminderType by remember { mutableStateOf<ReminderType?>(null) }
+    var selectedPillShape by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(PillShape.ROUND)) { mutableStateOf(PillShape.ROUND) }
+    var selectedPillColor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("#1193D4") }
+    var doctorNotes by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var isFiniteCourse by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var selectedStartDate by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.LocalDateSaver) { mutableStateOf(LocalDate.now()) }
+    var durationDaysText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var intervalHoursText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("4") }
+    var intervalDaysText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("2") }
+    var intervalWeeksText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("2") }
+    var isRollingInterval by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var cycleActiveDaysText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("21") }
+    var cycleRestDaysText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("7") }
+    var asNeededIntervalHoursText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var asNeededNotifyEligible by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
+    var selectedReminderType by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.nullableEnumSaver<ReminderType>()) { mutableStateOf<ReminderType?>(null) }
+
+    // Multi-Step Form Wizard State (#145, F13)
+    var currentStep by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(1) }
+    var maxStepUnlocked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(1) }
+    var isSubmitting by remember { mutableStateOf(false) }
+
+    // Guard: Intercept system back gestures to step backward through the form wizard before popping back stack (#145)
+    BackHandler(enabled = currentStep > 1) {
+        currentStep -= 1
+    }
 
     var showValidationErrors by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
@@ -115,6 +157,92 @@ fun AddMedScreen(
 
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val validation = validateMedicineForm(
+        medicationName = medicationName,
+        dosage = dosage,
+        hasDifferentDosages = hasDifferentDosages,
+        scheduledTimesList = scheduledTimesList,
+        perTimeDosages = perTimeDosages,
+        selectedFrequency = selectedFrequency,
+        selectedDaysOfWeek = selectedDaysOfWeek,
+        selectedDaysOfMonth = selectedDaysOfMonth,
+        intervalWeeksText = intervalWeeksText,
+        isFiniteCourse = isFiniteCourse,
+        durationDaysText = durationDaysText,
+        cycleActiveDaysText = cycleActiveDaysText,
+        cycleRestDaysText = cycleRestDaysText,
+        intervalHoursText = intervalHoursText,
+        intervalDaysText = intervalDaysText
+    )
+    val isFormValid = validation.isValid
+    // Guard: Validate stages individually to prevent invalid stage skipping and auto-route on submit (#145)
+    val isStep1Valid = validation.isNameValid && (dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true)
+    val hasSlotErrors = hasDifferentDosages && scheduledTimesList.size > 1 && validation.invalidTimeSlotKeys.isNotEmpty()
+    val isStep2Valid = validation.isFrequencyValid && validation.isFiniteDurationValid && !hasSlotErrors
+
+    // Guard: Max step unlocked is dynamically constrained by stage validity (#145)
+    val effectiveMaxStepUnlocked = when {
+        !isStep1Valid -> 1
+        !isStep2Valid -> minOf(maxStepUnlocked, 2)
+        else -> maxStepUnlocked
+    }
+
+    val canNavigateToStep: (Int) -> Boolean = { targetStep ->
+        if (targetStep <= currentStep) {
+            true
+        } else {
+            if (targetStep >= 2 && !isStep1Valid) {
+                showValidationErrors = true
+                currentStep = 1
+                coroutineScope.launch {
+                    scrollState.scrollTo(0)
+                    snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                }
+                false
+            } else if (targetStep >= 3 && !isStep2Valid) {
+                showValidationErrors = true
+                currentStep = 2
+                coroutineScope.launch {
+                    scrollState.scrollTo(0)
+                    snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                }
+                false
+            } else {
+                true
+            }
+        }
+    }
+    val isNameError = showValidationErrors && !validation.isNameValid
+    val nameErrorMessage = if (isNameError) stringResource(R.string.form_error_med_name_required) else null
+
+    val isBaseDosageValid = dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true
+    // Guard: Only highlight Step 1 base dosage field from Step 1 base validation so Step 2 per-time errors never bleed into Step 1
+    val isDosageError = showValidationErrors && !isBaseDosageValid
+    val dosageErrorMessage = when {
+        !isDosageError -> null
+        dosage.isBlank() && (!hasDifferentDosages || scheduledTimesList.size <= 1) -> stringResource(R.string.form_error_dosage_required)
+        else -> stringResource(R.string.form_error_dosage_invalid)
+    }
+
+    val isFrequencyError = showValidationErrors && !validation.isFrequencyValid
+    val frequencyErrorMessage = if (isFrequencyError) {
+        when (selectedFrequency) {
+            FrequencyPattern.EVERY_X_HOURS -> stringResource(R.string.form_error_interval_hours)
+            FrequencyPattern.EVERY_X_DAYS -> stringResource(R.string.form_error_interval_days)
+            // Guard: Distinguish empty days vs invalid week interval (< 1) in CUSTOM mode so user receives actionable guidance
+            FrequencyPattern.CUSTOM -> if (selectedDaysOfWeek.isEmpty()) {
+                stringResource(R.string.form_error_select_days)
+            } else {
+                stringResource(R.string.form_error_interval_weeks)
+            }
+            FrequencyPattern.CYCLICAL -> stringResource(R.string.form_error_cycle_days)
+            else -> stringResource(R.string.form_error_select_days)
+        }
+    } else null
+
+    val isDurationError = showValidationErrors && !validation.isFiniteDurationValid
+    val durationErrorMessage = if (isDurationError) stringResource(R.string.form_error_course_duration) else null
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -125,261 +253,388 @@ fun AddMedScreen(
                 currentUser = currentUser,
                 title = stringResource(R.string.form_add_medicine),
                 showBackButton = true,
-                showNotificationStatus = false
+                showNotificationStatus = false,
+                onBackClick = {
+                    if (currentStep > 1) {
+                        currentStep -= 1
+                    } else {
+                        // Guard: Ignore rapid double-taps after navigation leaves RESUMED so wizard back button cannot pop Home
+                        navController.popBackStackSafe()
+                    }
+                }
             )
+        },
+        bottomBar = {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // Guard: Use union of navigationBars and ime so the bar sits flush on keyboard without stacking navBar height
+                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 8.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (currentStep > 1) {
+                        OutlinedButton(
+                            onClick = {
+                                currentStep -= 1
+                                coroutineScope.launch { scrollState.scrollTo(0) }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            border = dosezyStrongBorder(),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        ) {
+                            Text(
+                                stringResource(R.string.btn_back),
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    if (currentStep < 3) {
+                        Button(
+                            onClick = {
+                                if (canNavigateToStep(currentStep + 1)) {
+                                    currentStep += 1
+                                    maxStepUnlocked = maxOf(maxStepUnlocked, currentStep)
+                                    coroutineScope.launch { scrollState.scrollTo(0) }
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(if (currentStep > 1) 1.5f else 1f)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            )
+                        ) {
+                            Text(
+                                stringResource(R.string.btn_next),
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                if (isSubmitting) return@Button
+                                if (!isFormValid) {
+                                    showValidationErrors = true
+                                    // Guard: Automatically route user back to the first invalid stage on submit (#145)
+                                    val firstInvalidStep = when {
+                                        !isStep1Valid -> 1
+                                        !isStep2Valid -> 2
+                                        else -> 1
+                                    }
+                                    currentStep = firstInvalidStep
+                                    coroutineScope.launch {
+                                        scrollState.scrollTo(0)
+                                        snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                                    }
+                                    return@Button
+                                }
+                                val targetUserId = currentUser?.userId?.takeIf { it.isNotBlank() } ?: return@Button
+                                isSubmitting = true
+
+                                // Guard: Ignore hidden stale perTimeDosages when frequency is AS_NEEDED so PRN uses Step 1 dosage
+                                val baseDose = if (selectedFrequency != FrequencyPattern.AS_NEEDED && hasDifferentDosages && scheduledTimesList.size > 1) {
+                                    val firstKey = scheduledTimesList.firstOrNull()?.let { String.format(java.util.Locale.US, "%02d:%02d", it.hour, it.minute) }
+                                    (firstKey?.let { perTimeDosages[it] })?.normalizeArabicDigits()?.toDoubleOrNull() ?: (dosage.normalizeArabicDigits().toDoubleOrNull() ?: 0.0)
+                                } else {
+                                    dosage.normalizeArabicDigits().toDoubleOrNull() ?: 0.0
+                                }
+                                val finalCustomDosages: Map<String, Double>? = if (hasDifferentDosages && scheduledTimesList.size > 1) {
+                                    val map = mutableMapOf<String, Double>()
+                                    scheduledTimesList.forEach { t ->
+                                        val key = String.format(java.util.Locale.US, "%02d:%02d", t.hour, t.minute)
+                                        val entered = perTimeDosages[key]?.normalizeArabicDigits()?.toDoubleOrNull()
+                                            ?: (if (dosage.isNotBlank()) dosage.normalizeArabicDigits().toDoubleOrNull() else null)
+                                            ?: baseDose
+                                        map[key] = entered
+                                    }
+                                    if (map.isNotEmpty()) map else null
+                                } else null
+
+                                val durationDaysInt = durationDaysText.normalizeArabicDigits().toIntOrNull()
+                                val calcEndDate = if (isFiniteCourse && durationDaysInt != null && durationDaysInt > 0) {
+                                    selectedStartDate.plusDays((durationDaysInt - 1).toLong().coerceAtLeast(0L))
+                                } else null
+
+                                val newMedicine = Medicine(
+                                    medicineId = UUID.randomUUID().toString(),
+                                    userId = targetUserId,
+                                    medicationName = medicationName.trim(),
+                                    dosage = baseDose,
+                                    dosageUnit = selectedDosageUnit,
+                                    timesPerDay = if (selectedFrequency == FrequencyPattern.AS_NEEDED) 0 else scheduledTimesList.size,
+                                    frequency = com.example.dosezy.data.model.Frequency(
+                                        pattern = selectedFrequency,
+                                        daysPerWeek = if (selectedFrequency == FrequencyPattern.WEEKLY || selectedFrequency == FrequencyPattern.CUSTOM) selectedDaysOfWeek.size else null,
+                                        daysPerMonth = if (selectedFrequency == FrequencyPattern.MONTHLY) selectedDaysOfMonth.size else null,
+                                        selectedDaysOfWeek = if (selectedFrequency == FrequencyPattern.WEEKLY || selectedFrequency == FrequencyPattern.CUSTOM) selectedDaysOfWeek else null,
+                                        selectedDaysOfMonth = if (selectedFrequency == FrequencyPattern.MONTHLY) selectedDaysOfMonth else null,
+                                        intervalHours = if (selectedFrequency == FrequencyPattern.EVERY_X_HOURS) intervalHoursText.normalizeArabicDigits().toIntOrNull() else null,
+                                        intervalDays = if (selectedFrequency == FrequencyPattern.EVERY_X_DAYS) intervalDaysText.normalizeArabicDigits().toIntOrNull() else null,
+                                        intervalWeeks = if (selectedFrequency == FrequencyPattern.CUSTOM) (intervalWeeksText.normalizeArabicDigits().toIntOrNull() ?: 1).coerceAtLeast(1) else null,
+                                        isRollingInterval = isRollingInterval && (selectedFrequency == FrequencyPattern.DAILY || selectedFrequency == FrequencyPattern.EVERY_X_HOURS || selectedFrequency == FrequencyPattern.EVERY_X_DAYS),
+                                        cycleActiveDays = if (selectedFrequency == FrequencyPattern.CYCLICAL) (cycleActiveDaysText.normalizeArabicDigits().toIntOrNull() ?: 21).coerceAtLeast(1) else null,
+                                        cycleRestDays = if (selectedFrequency == FrequencyPattern.CYCLICAL) (cycleRestDaysText.normalizeArabicDigits().toIntOrNull() ?: 7).coerceAtLeast(0) else null,
+                                        asNeededIntervalHours = if (selectedFrequency == FrequencyPattern.AS_NEEDED) asNeededIntervalHoursText.normalizeArabicDigits().toIntOrNull() else null,
+                                        asNeededNotifyEligible = if (selectedFrequency == FrequencyPattern.AS_NEEDED) asNeededNotifyEligible else true
+                                    ),
+                                    scheduledTimes = if (selectedFrequency == FrequencyPattern.AS_NEEDED) emptyList() else scheduledTimesList,
+                                    imageUri = medicineImagePath,
+                                    currentStock = currentStockText.normalizeArabicDigits().toDoubleOrNull(),
+                                    refillThreshold = refillThresholdText.normalizeArabicDigits().toDoubleOrNull(),
+                                    autoDeductOnTake = true,
+                                    notes = com.example.dosezy.utils.DosageFormatUtils.normalizeNoteCapitalization(doctorNotes),
+                                    pillShape = selectedPillShape,
+                                    pillColor = selectedPillColor,
+                                    startDate = selectedStartDate,
+                                    endDate = calcEndDate,
+                                    durationDays = if (isFiniteCourse && durationDaysInt != null && durationDaysInt > 0) durationDaysInt else null,
+                                    customDosages = if (selectedFrequency == FrequencyPattern.AS_NEEDED) null else finalCustomDosages,
+                                    reminderType = selectedReminderType
+                                )
+                                isSaved = true
+                                // Guard: Await persistence completion and check RESUMED lifecycle before popping to prevent duplicate submits or cancelled writes (#BUG-ADDMED-SCOPE)
+                                medicineViewModel.addMedicine(
+                                    newMedicine,
+                                    onError = {
+                                        isSubmitting = false
+                                        isSaved = false
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                                        }
+                                    },
+                                    onComplete = {
+                                        navController.previousBackStackEntry?.savedStateHandle?.set("snackbar_message", context.getString(R.string.medication_added_success))
+                                        if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
+                                            navController.popBackStack()
+                                        }
+                                    }
+                                )
+                            },
+                            enabled = !isSubmitting && !currentUser?.userId.isNullOrBlank(),
+                            modifier = Modifier
+                                .weight(if (currentStep > 1) 1.5f else 1f)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.6f)
+                            )
+                        ) {
+                            Text(
+                                stringResource(R.string.form_add_medicine),
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                            )
+                        }
+                    }
+                }
+            }
         },
         content = { paddingValues ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .imePadding()
-                    .clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        focusManager.clearFocus()
-                    }
-                    .verticalScroll(scrollState)
-                    .padding(16.dp)
                     .background(MaterialTheme.colorScheme.background)
             ) {
-                val validation = validateMedicineForm(
-                    medicationName = medicationName,
-                    dosage = dosage,
-                    hasDifferentDosages = hasDifferentDosages,
-                    scheduledTimesList = scheduledTimesList,
-                    perTimeDosages = perTimeDosages,
-                    selectedFrequency = selectedFrequency,
-                    selectedDaysOfWeek = selectedDaysOfWeek,
-                    selectedDaysOfMonth = selectedDaysOfMonth,
-                    intervalWeeksText = intervalWeeksText,
-                    isFiniteCourse = isFiniteCourse,
-                    durationDaysText = durationDaysText
-                )
-                val isFormValid = validation.isValid
-                val isNameError = showValidationErrors && !validation.isNameValid
-                val nameErrorMessage = if (isNameError) stringResource(R.string.form_error_med_name_required) else null
-
-                val isDosageError = showValidationErrors && !validation.isDosageValid
-                val dosageErrorMessage = when {
-                    !isDosageError -> null
-                    dosage.isBlank() && (!hasDifferentDosages || scheduledTimesList.size <= 1) -> stringResource(R.string.form_error_dosage_required)
-                    else -> stringResource(R.string.form_error_dosage_invalid)
-                }
-
-                val isFrequencyError = showValidationErrors && !validation.isFrequencyValid
-                val frequencyErrorMessage = if (isFrequencyError) stringResource(R.string.form_error_select_days) else null
-
-                val isDurationError = showValidationErrors && !validation.isFiniteDurationValid
-                val durationErrorMessage = if (isDurationError) stringResource(R.string.form_error_course_duration) else null
-
-                // --- Card 1: Medicine & Identification Card ---
-                MedicineIdentificationCard(
-                    medicineImagePath = medicineImagePath,
-                    selectedPillShape = selectedPillShape,
-                    selectedPillColor = selectedPillColor,
-                    medicationName = medicationName,
-                    onImageSelected = { path -> medicineImagePath = path },
-                    onVisualSelected = { shape, color ->
-                        selectedPillShape = shape
-                        selectedPillColor = color
-                    },
-                    onMedicationNameChange = { medicationName = it },
-                    isNameError = isNameError,
-                    nameErrorMessage = nameErrorMessage
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // --- Card 2: Timings & Dosages Card ---
-                MedicineTimingsAndDosagesCard(
-                    selectedFrequency = selectedFrequency,
-                    onFrequencyChange = { selectedFrequency = it },
-                    intervalHoursText = intervalHoursText,
-                    onIntervalHoursChange = { intervalHoursText = it },
-                    intervalDaysText = intervalDaysText,
-                    onIntervalDaysChange = { intervalDaysText = it },
-                    intervalWeeksText = intervalWeeksText,
-                    onIntervalWeeksChange = { intervalWeeksText = it },
-                    selectedDaysOfWeek = selectedDaysOfWeek,
-                    onDaysOfWeekChange = { selectedDaysOfWeek = it },
-                    selectedDaysOfMonth = selectedDaysOfMonth,
-                    onDaysOfMonthChange = { selectedDaysOfMonth = it },
-                    scheduledTimesList = scheduledTimesList,
-                    onScheduledTimesChange = { scheduledTimesList = it },
-                    selectedDosePreset = selectedDosePreset,
-                    onDosePresetChange = { selectedDosePreset = it },
-                    hasDifferentDosages = hasDifferentDosages,
-                    onHasDifferentDosagesChange = { hasDifferentDosages = it },
-                    perTimeDosages = perTimeDosages,
-                    onPerTimeDosagesChange = { perTimeDosages = it },
-                    dosage = dosage,
-                    onDosageChange = { dosage = it },
-                    selectedDosageUnit = selectedDosageUnit,
-                    onDosageUnitChange = { selectedDosageUnit = it },
-                    timeFormat = currentUser?.timeFormat ?: com.example.dosezy.data.model.TimeFormat.HOUR_12,
-                    defaultInitialTime = defaultInitialTime,
-                    onOpenTimePicker = { index, time ->
-                        editingTimeIndex = index
-                        selectedTime = time
-                        showTimePicker = true
-                    },
-                    isDosageError = isDosageError,
-                    dosageErrorMessage = dosageErrorMessage,
-                    invalidTimeSlotKeys = validation.invalidTimeSlotKeys,
-                    isFrequencyError = isFrequencyError,
-                    frequencyErrorMessage = frequencyErrorMessage
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // --- Card 3: Course Duration Card ---
-                val durationDaysInt = durationDaysText.normalizeArabicDigits().toIntOrNull()
-                val calcStartDate = selectedStartDate
-                // Guard: Calculate finite course end date only when duration is positive to avoid creating invalid zero-day or negative courses
-                val calcEndDate = if (isFiniteCourse && durationDaysInt != null && durationDaysInt > 0) {
-                    selectedStartDate.plusDays((durationDaysInt - 1).toLong().coerceAtLeast(0L))
-                } else null
-
-                MedicineCourseDurationCard(
-                    isFiniteCourse = isFiniteCourse,
-                    onIsFiniteCourseChange = { isFiniteCourse = it },
-                    selectedStartDate = selectedStartDate,
-                    onStartDateChange = { selectedStartDate = it },
-                    durationDaysText = durationDaysText,
-                    onDurationDaysChange = { durationDaysText = it },
-                    calculatedEndDate = calcEndDate,
-                    isDurationError = isDurationError,
-                    durationErrorMessage = durationErrorMessage
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // --- Card 4: Inventory & Stock Tracking Card ---
-                MedicineStockInventoryCard(
-                    currentStockText = currentStockText,
-                    onCurrentStockChange = { currentStockText = it },
-                    refillThresholdText = refillThresholdText,
-                    onRefillThresholdChange = { refillThresholdText = it }
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // --- Card 5: Doctor / Pharmacist Notes Card ---
-                MedicineNotesCard(
-                    doctorNotes = doctorNotes,
-                    onDoctorNotesChange = { doctorNotes = it }
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // --- Card 6: Reminder Style Card (Alarm vs Notification) (#111) ---
-                MedicineReminderStyleCard(
-                    selectedReminderType = selectedReminderType,
-                    onReminderTypeChange = { selectedReminderType = it },
-                    profileDefaultType = currentUser?.reminderType ?: ReminderType.ALARM
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Button(
-                    onClick = {
-                        if (!isFormValid) {
-                            showValidationErrors = true
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
-                            }
-                            coroutineScope.launch {
-                                when {
-                                    !validation.isNameValid -> scrollState.animateScrollTo(0)
-                                    !validation.isDosageValid || !validation.isFrequencyValid -> scrollState.animateScrollTo(280)
-                                    !validation.isFiniteDurationValid -> scrollState.animateScrollTo(680)
-                                }
-                            }
-                            return@Button
+                // Pinned Step Progress Header
+                MedicineFormStepProgress(
+                    currentStep = currentStep,
+                    onStepClick = { step ->
+                        if (canNavigateToStep(step)) {
+                            currentStep = step
+                            coroutineScope.launch { scrollState.scrollTo(0) }
                         }
-                        // Guard: Abort save if target active user is null or blank to prevent SQLiteConstraintException foreign key crash
-                        val targetUserId = currentUser?.userId?.takeIf { it.isNotBlank() } ?: return@Button
-
-                        val baseDose = if (hasDifferentDosages && scheduledTimesList.size > 1) {
-                            val firstKey = scheduledTimesList.firstOrNull()?.let { String.format(java.util.Locale.US, "%02d:%02d", it.hour, it.minute) }
-                            (firstKey?.let { perTimeDosages[it] })?.normalizeArabicDigits()?.toDoubleOrNull() ?: (dosage.normalizeArabicDigits().toDoubleOrNull() ?: 0.0)
-                        } else {
-                            dosage.normalizeArabicDigits().toDoubleOrNull() ?: 0.0
-                        }
-                        val finalCustomDosages: Map<String, Double>? = if (hasDifferentDosages && scheduledTimesList.size > 1) {
-                            val map = mutableMapOf<String, Double>()
-                            scheduledTimesList.forEach { t ->
-                                val key = String.format(java.util.Locale.US, "%02d:%02d", t.hour, t.minute)
-                                val entered = perTimeDosages[key]?.normalizeArabicDigits()?.toDoubleOrNull()
-                                    ?: (if (dosage.isNotBlank()) dosage.normalizeArabicDigits().toDoubleOrNull() else null)
-                                    ?: baseDose
-                                map[key] = entered
-                            }
-                            if (map.isNotEmpty()) map else null
-                        } else null
-
-                        val newMedicine = Medicine(
-                            medicineId = UUID.randomUUID().toString(),
-                            userId = targetUserId,
-                            medicationName = medicationName.trim(),
-                            dosage = baseDose,
-                            dosageUnit = selectedDosageUnit,
-                            timesPerDay = if (selectedFrequency == FrequencyPattern.AS_NEEDED) 0 else scheduledTimesList.size,
-                            frequency = com.example.dosezy.data.model.Frequency(
-                                pattern = selectedFrequency,
-                                daysPerWeek = if (selectedFrequency == FrequencyPattern.WEEKLY || selectedFrequency == FrequencyPattern.CUSTOM) selectedDaysOfWeek.size else null,
-                                daysPerMonth = if (selectedFrequency == FrequencyPattern.MONTHLY) selectedDaysOfMonth.size else null,
-                                selectedDaysOfWeek = if (selectedFrequency == FrequencyPattern.WEEKLY || selectedFrequency == FrequencyPattern.CUSTOM) selectedDaysOfWeek else null,
-                                selectedDaysOfMonth = if (selectedFrequency == FrequencyPattern.MONTHLY) selectedDaysOfMonth else null,
-                                intervalHours = if (selectedFrequency == FrequencyPattern.EVERY_X_HOURS) intervalHoursText.normalizeArabicDigits().toIntOrNull() else null,
-                                intervalDays = if (selectedFrequency == FrequencyPattern.EVERY_X_DAYS) intervalDaysText.normalizeArabicDigits().toIntOrNull() else null,
-                                intervalWeeks = if (selectedFrequency == FrequencyPattern.CUSTOM) (intervalWeeksText.normalizeArabicDigits().toIntOrNull() ?: 1).coerceAtLeast(1) else null
-                            ),
-                            scheduledTimes = if (selectedFrequency == FrequencyPattern.AS_NEEDED) emptyList() else scheduledTimesList,
-                            imageUri = medicineImagePath,
-                            currentStock = currentStockText.normalizeArabicDigits().toDoubleOrNull(),
-                            refillThreshold = refillThresholdText.normalizeArabicDigits().toDoubleOrNull(),
-                            autoDeductOnTake = true,
-                            notes = doctorNotes.trim().ifBlank { null },
-                            pillShape = selectedPillShape,
-                            pillColor = selectedPillColor,
-                            startDate = calcStartDate,
-                            endDate = calcEndDate,
-                            // Guard: Assign durationDays only when finite course and duration is positive to avoid invalid zero-day courses
-                            durationDays = if (isFiniteCourse && durationDaysInt != null && durationDaysInt > 0) durationDaysInt else null,
-                            // Guard: Clear customDosages if frequency is AS_NEEDED to prevent leaking orphaned scheduled custom dosages into PRN doses and reports
-                            customDosages = if (selectedFrequency == FrequencyPattern.AS_NEEDED) null else finalCustomDosages,
-                            reminderType = selectedReminderType
-                        )
-                        medicineViewModel.addMedicine(newMedicine)
-                        navController.previousBackStackEntry?.savedStateHandle?.set("snackbar_message", context.getString(R.string.medication_added_success))
-                        navController.popBackStack()
                     },
-                    enabled = !currentUser?.userId.isNullOrBlank(),
+                    maxStepUnlocked = effectiveMaxStepUnlocked,
+                    isStepValid = { step ->
+                        when (step) {
+                            1 -> isStep1Valid
+                            2 -> isStep2Valid
+                            else -> true
+                        }
+                    }
+                )
+
+                // Guard: Do not add .imePadding() here. Scaffold bottomBar already consumes keyboard insets in paddingValues; duplicate imePadding squashes viewport and ejects input fields off-screen.
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF2084E4),
-                        contentColor = Color.White,
-                        disabledContainerColor = Color(0xFF2084E4).copy(alpha = 0.35f),
-                        disabledContentColor = Color.White.copy(alpha = 0.6f)
-                    )
+                        .weight(1f)
+                        .clickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            focusManager.clearFocus()
+                        }
+                        .verticalScroll(scrollState)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    Text(
-                        stringResource(R.string.form_add_medicine),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
-                    )
-                }
+                    when (currentStep) {
+                        1 -> {
+                            // --- Step 1: What are you taking? ---
+                            MedicineIdentificationCard(
+                                medicineImagePath = medicineImagePath,
+                                selectedPillShape = selectedPillShape,
+                                selectedPillColor = selectedPillColor,
+                                medicationName = medicationName,
+                                onImageSelected = { path ->
+                                    // Guard: Delete prior uncommitted drafts when picking a replacement or clearing image across wizard steps
+                                    createdDraftImages.filter { it != path }.forEach { draft ->
+                                        com.example.dosezy.ui.components.deleteOldImage(context, draft)
+                                    }
+                                    createdDraftImages.removeAll { it != path }
+                                    medicineImagePath = path
+                                },
+                                onVisualSelected = { shape, color ->
+                                    selectedPillShape = shape
+                                    selectedPillColor = color
+                                },
+                                onMedicationNameChange = { medicationName = it },
+                                isNameError = isNameError,
+                                nameErrorMessage = nameErrorMessage,
+                                onDraftImageCreated = { draftPath -> createdDraftImages.add(draftPath) }
+                            )
 
-                Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-                Spacer(modifier = Modifier.height(32.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            MedicineDosageCard(
+                                dosage = dosage,
+                                onDosageChange = { dosage = it },
+                                selectedDosageUnit = selectedDosageUnit,
+                                onDosageUnitChange = { selectedDosageUnit = it },
+                                isDosageError = isDosageError,
+                                dosageErrorMessage = dosageErrorMessage
+                            )
+                        }
+                        2 -> {
+                            // --- Step 2: When are you taking it? ---
+                            MedicineTimingsAndDosagesCard(
+                                selectedFrequency = selectedFrequency,
+                                onFrequencyChange = { selectedFrequency = it },
+                                intervalHoursText = intervalHoursText,
+                                onIntervalHoursChange = { intervalHoursText = it },
+                                intervalDaysText = intervalDaysText,
+                                onIntervalDaysChange = { intervalDaysText = it },
+                                intervalWeeksText = intervalWeeksText,
+                                onIntervalWeeksChange = { intervalWeeksText = it },
+                                selectedDaysOfWeek = selectedDaysOfWeek,
+                                onDaysOfWeekChange = { selectedDaysOfWeek = it },
+                                selectedDaysOfMonth = selectedDaysOfMonth,
+                                onDaysOfMonthChange = { selectedDaysOfMonth = it },
+                                scheduledTimesList = scheduledTimesList,
+                                onScheduledTimesChange = { scheduledTimesList = it },
+                                selectedDosePreset = selectedDosePreset,
+                                onDosePresetChange = { selectedDosePreset = it },
+                                hasDifferentDosages = hasDifferentDosages,
+                                onHasDifferentDosagesChange = { hasDifferentDosages = it },
+                                perTimeDosages = perTimeDosages,
+                                onPerTimeDosagesChange = { perTimeDosages = it },
+                                dosage = dosage,
+                                onDosageChange = { dosage = it },
+                                selectedDosageUnit = selectedDosageUnit,
+                                onDosageUnitChange = { selectedDosageUnit = it },
+                                timeFormat = com.example.dosezy.utils.TimeFormatUtils.resolve(currentUser?.timeFormat, context),
+                                defaultInitialTime = defaultInitialTime,
+                                onOpenTimePicker = { index, time ->
+                                    editingTimeIndex = index
+                                    selectedTime = time
+                                    showTimePicker = true
+                                },
+                                isDosageError = isDosageError,
+                                dosageErrorMessage = dosageErrorMessage,
+                                invalidTimeSlotKeys = validation.invalidTimeSlotKeys,
+                                isFrequencyError = isFrequencyError,
+                                frequencyErrorMessage = frequencyErrorMessage,
+                                isRollingInterval = isRollingInterval,
+                                onRollingIntervalChange = { isRollingInterval = it },
+                                cycleActiveDaysText = cycleActiveDaysText,
+                                onCycleActiveDaysChange = { cycleActiveDaysText = it },
+                                cycleRestDaysText = cycleRestDaysText,
+                                onCycleRestDaysChange = { cycleRestDaysText = it },
+                                asNeededIntervalHoursText = asNeededIntervalHoursText,
+                                onAsNeededIntervalHoursChange = { asNeededIntervalHoursText = it },
+                                asNeededNotifyEligible = asNeededNotifyEligible,
+                                onAsNeededNotifyEligibleChange = { asNeededNotifyEligible = it },
+                                showSingleDosageRow = false
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            val durationDaysInt = durationDaysText.normalizeArabicDigits().toIntOrNull()
+                            // Guard: Calculate finite course end date only when duration is positive to avoid creating invalid zero-day or negative courses
+                            val calcEndDate = if (isFiniteCourse && durationDaysInt != null && durationDaysInt > 0) {
+                                selectedStartDate.plusDays((durationDaysInt - 1).toLong().coerceAtLeast(0L))
+                            } else null
+
+                            MedicineCourseDurationCard(
+                                isFiniteCourse = isFiniteCourse,
+                                onIsFiniteCourseChange = { isFiniteCourse = it },
+                                selectedStartDate = selectedStartDate,
+                                onStartDateChange = { selectedStartDate = it },
+                                durationDaysText = durationDaysText,
+                                onDurationDaysChange = { durationDaysText = it },
+                                calculatedEndDate = calcEndDate,
+                                isDurationError = isDurationError,
+                                durationErrorMessage = durationErrorMessage
+                            )
+                        }
+                        3 -> {
+                            // --- Step 3: Extras (Stock, Notes, Reminders) ---
+                            MedicineStockInventoryCard(
+                                currentStockText = currentStockText,
+                                onCurrentStockChange = { currentStockText = it },
+                                refillThresholdText = refillThresholdText,
+                                onRefillThresholdChange = { refillThresholdText = it }
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            MedicineNotesCard(
+                                doctorNotes = doctorNotes,
+                                onDoctorNotesChange = { doctorNotes = it }
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            MedicineReminderStyleCard(
+                                selectedReminderType = selectedReminderType,
+                                onReminderTypeChange = { selectedReminderType = it },
+                                profileDefaultType = currentUser?.reminderType ?: ReminderType.ALARM
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
             }
         }
     )
@@ -388,7 +643,7 @@ fun AddMedScreen(
     if (showTimePicker) {
         GridTimePickerDialog(
             initialTime = selectedTime,
-            timeFormat = currentUser?.timeFormat ?: com.example.dosezy.data.model.TimeFormat.HOUR_12,
+            timeFormat = com.example.dosezy.utils.TimeFormatUtils.resolve(currentUser?.timeFormat, context),
             onTimeSelected = { time ->
                 val cleanTime = time.withSecond(0).withNano(0)
                 selectedTime = cleanTime

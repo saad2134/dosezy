@@ -27,6 +27,7 @@ import com.example.dosezy.data.repository.MedicineRepository
 import com.example.dosezy.data.repository.ScheduleRepository
 import com.example.dosezy.data.repository.UserRepository
 import com.example.dosezy.notifications.IntakeSafeguardManager
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -973,12 +974,14 @@ class IntakeSafeguardManagerLifecycleTest {
         val prefs = context.getSharedPreferences("dosezy_intake_safeguard", Context.MODE_PRIVATE)
         assertEquals(testUser.userId, prefs.getString("user_id", null))
 
-        // Verify notification intent contains switch_to_user_id
+        // Verify notification intent contains switch_to_user_id and routes to home with target metadata (#137)
         val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
         val statusBarNotif = nManager.activeNotifications.firstOrNull { it.id == IntakeSafeguardManager.INTAKE_NOTIFICATION_BASE_ID }
         assertNotNull("Intake notification must be posted", statusBarNotif)
         val shadowPi = org.robolectric.Shadows.shadowOf(statusBarNotif!!.notification.contentIntent)
-        assertEquals("schedule", shadowPi.savedIntent.getStringExtra("fragment"))
+        assertEquals("home", shadowPi.savedIntent.getStringExtra("fragment"))
+        assertEquals(state.entryId, shadowPi.savedIntent.getStringExtra("target_entry_id"))
+        assertEquals(state.scheduledTime, shadowPi.savedIntent.getStringExtra("target_time"))
         assertEquals(testUser.userId, shadowPi.savedIntent.getStringExtra("switch_to_user_id"))
 
         // Cleanup
@@ -1730,6 +1733,530 @@ class IntakeSafeguardManagerLifecycleTest {
 
         IntakeSafeguardManager.cancelCountdown(context)
         assertNull(IntakeSafeguardManager.getPersistedState(context))
+    }
+
+    @Test
+    fun testStartCountdown_clampsNonPositiveDurationToSafeBounds() {
+        // Guard: Verify startCountdown clamps non-positive durationSeconds to at least 10s to prevent immediate re-alert (#BUG-SAFEGUARD-DURATION-BOUNDS)
+        val state = IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "entry_duration_clamp",
+            entryIds = listOf("entry_duration_clamp"),
+            medicineName = "Clamped Med",
+            medicineNames = listOf("Clamped Med"),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 0,
+            userId = "user_clamp"
+        )
+        assertEquals("Duration <= 0 must be clamped to 10s", 10, state.totalDurationSeconds)
+        assertTrue("Target timestamp must be at least 10 seconds ahead of start", state.targetTimestamp >= state.startTimestamp + 10000L)
+    }
+
+    @Test
+    fun bug8_9_handleCountdownExpired_deduplicatesWithin10s_andPreemptionRestoresPriorNotification() = runBlocking {
+        MedicineAlarmReceiver.createNotificationChannels(context)
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancelAll()
+
+        // 1. Preemption restores prior countdown reminder notification (#9)
+        val med2 = testMedicine.copy(medicineId = "med_safeguard_2", medicationName = "Metformin")
+        database.medicineDao().insertMedicine(med2)
+        val priorEntry = ScheduleEntry(
+            entryId = "entry_prior_preempted",
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = LocalDateTime.now().minusMinutes(5),
+            status = MedicationStatus.PENDING
+        )
+        val newEntry = ScheduleEntry(
+            entryId = "entry_new_preempting",
+            userId = testUser.userId,
+            medicineId = med2.medicineId,
+            scheduledDateTime = LocalDateTime.now().minusMinutes(2),
+            status = MedicationStatus.PENDING
+        )
+        database.scheduleDao().insertScheduleEntries(listOf(priorEntry, newEntry))
+
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = priorEntry.entryId,
+            entryIds = listOf(priorEntry.entryId),
+            medicineName = testMedicine.medicationName,
+            medicineNames = listOf(testMedicine.medicationName),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 60,
+            userId = testUser.userId
+        )
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = newEntry.entryId,
+            entryIds = listOf(newEntry.entryId),
+            medicineName = med2.medicationName,
+            medicineNames = listOf(med2.medicationName),
+            scheduledTime = "09:00 AM",
+            durationSeconds = 60,
+            userId = testUser.userId
+        )
+
+        val deadline = System.currentTimeMillis() + 3000L
+        while (nm.activeNotifications.none { it.id == priorEntry.entryId.hashCode() } && System.currentTimeMillis() < deadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        assertNotNull(
+            "Preempted countdown must restore prior pending reminder notification instead of dropping it",
+            nm.activeNotifications.firstOrNull { it.id == priorEntry.entryId.hashCode() }
+        )
+
+        IntakeSafeguardManager.cancelCountdown(context)
+        nm.cancelAll()
+
+        // 2. handleCountdownExpired deduplicates rapid duplicate trigger within 10s (#8)
+        var firstDone = false
+        IntakeSafeguardManager.handleCountdownExpired(
+            context = context,
+            entryId = newEntry.entryId,
+            medicineName = med2.medicationName,
+            entryIds = listOf(newEntry.entryId),
+            medicineNames = listOf(med2.medicationName),
+            scheduledTime = "09:00 AM",
+            userId = testUser.userId,
+            onComplete = { firstDone = true }
+        )
+        val expDeadline = System.currentTimeMillis() + 3000L
+        while (!firstDone && System.currentTimeMillis() < expDeadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        assertTrue(firstDone)
+        nm.cancelAll()
+
+        var secondDone = false
+        IntakeSafeguardManager.handleCountdownExpired(
+            context = context,
+            entryId = newEntry.entryId,
+            medicineName = med2.medicationName,
+            entryIds = listOf(newEntry.entryId),
+            medicineNames = listOf(med2.medicationName),
+            scheduledTime = "09:00 AM",
+            userId = testUser.userId,
+            onComplete = { secondDone = true }
+        )
+        assertTrue("Duplicate expiration within 10s must immediately complete without reposting notification", secondDone)
+        assertNull(
+            "Deduplicated expiration must not repost notification after clear",
+            nm.activeNotifications.firstOrNull { it.id == newEntry.entryId.hashCode() }
+        )
+    }
+
+    @Test
+    fun bug25b_restorePendingReminders_skipsFutureSameDayDosesWithoutPostingShadeNotification() = runBlocking {
+        MedicineAlarmReceiver.createNotificationChannels(context)
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancelAll()
+
+        val futureEntry = ScheduleEntry(
+            entryId = "entry_future_safeguard_restore",
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = LocalDateTime.now().plusHours(2),
+            status = MedicationStatus.PENDING
+        )
+        database.scheduleDao().insertScheduleEntry(futureEntry)
+
+        val state = IntakeSafeguardManager.IntakeCountdownState(
+            entryId = futureEntry.entryId,
+            entryIds = listOf(futureEntry.entryId),
+            medicineName = testMedicine.medicationName,
+            medicineNames = listOf(testMedicine.medicationName),
+            scheduledTime = "10:00 PM",
+            startTimestamp = System.currentTimeMillis(),
+            targetTimestamp = System.currentTimeMillis() + 60_000L,
+            totalDurationSeconds = 60,
+            userId = testUser.userId
+        )
+
+        IntakeSafeguardManager.restorePendingReminders(context, state)
+        assertNull(
+            "Cancelling safeguard for future dose today must NOT post an immediate overdue reminder notification",
+            nm.activeNotifications.firstOrNull { it.id == futureEntry.entryId.hashCode() }
+        )
+    }
+
+    @Test
+    fun reconcileCountdown_samePrimaryId_updatesAlarmManagerExtrasAndIgnoresStaleExpiration() = runBlocking {
+        IntakeSafeguardManager.cancelCountdown(context)
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancelAll()
+
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "e1",
+            entryIds = listOf("e1", "e2"),
+            medicineName = "Med1, Med2",
+            medicineNames = listOf("Med1", "Med2"),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 120,
+            userId = testUser.userId
+        )
+
+        // Resolve only secondary entry e2 while primary e1 stays the same
+        IntakeSafeguardManager.reconcileCountdown(context, listOf("e2"))
+
+        val am = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val matchingAlarm = org.robolectric.Shadows.shadowOf(am).scheduledAlarms.lastOrNull { scheduled ->
+            org.robolectric.Shadows.shadowOf(scheduled.operation).savedIntent.action ==
+                MedicineAlarmReceiver.ACTION_INTAKE_SAFEGUARD_EXPIRED
+        }
+        assertNotNull("Safeguard alarm must remain scheduled for primary e1", matchingAlarm)
+        val extrasIds = org.robolectric.Shadows.shadowOf(matchingAlarm!!.operation).savedIntent
+            .getStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS)
+        assertEquals("AlarmManager PendingIntent extras must drop resolved e2 even when primary stays e1", arrayListOf("e1"), extrasIds)
+
+        // A newer countdown for e_new preempts the active state; stale expiration for e1 must NOT clear e_new
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "e_new",
+            entryIds = listOf("e_new"),
+            medicineName = "NewMed",
+            medicineNames = listOf("NewMed"),
+            scheduledTime = "09:00 AM",
+            durationSeconds = 120,
+            userId = testUser.userId
+        )
+        var done = false
+        IntakeSafeguardManager.handleCountdownExpired(
+            context = context,
+            entryId = "e1",
+            medicineName = "Med1",
+            entryIds = listOf("e1"),
+            medicineNames = listOf("Med1"),
+            scheduledTime = "08:00 AM",
+            userId = testUser.userId,
+            onComplete = { done = true }
+        )
+        assertTrue(done)
+        assertEquals(
+            "Stale expiration for e1 must not wipe active countdown e_new",
+            "e_new",
+            IntakeSafeguardManager.activeCountdown.value?.entryId
+        )
+        assertNotNull(
+            "Stale expiration for e1 must not dismiss newer safeguard notification",
+            nm.activeNotifications.firstOrNull { it.id == 900000 }
+        )
+        IntakeSafeguardManager.cancelCountdown(context)
+    }
+
+    @Test
+    fun initialize_forceExpiredExecutionWithin5s_triggersAndDuplicateNamesReconcileCleanly() = runBlocking {
+        // 1. Reconcile countdown with duplicate drug names + distinct drug preserves 1:1 removal alignment
+        val m1 = testMedicine.copy(medicineId = "med_dup_a", medicationName = "Aspirin")
+        val m2 = testMedicine.copy(medicineId = "med_dup_b", medicationName = "Aspirin")
+        val m3 = testMedicine.copy(medicineId = "med_dist_c", medicationName = "Vitamin D")
+        database.medicineDao().insertMedicine(m1)
+        database.medicineDao().insertMedicine(m2)
+        database.medicineDao().insertMedicine(m3)
+
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "dup_e1",
+            entryIds = listOf("dup_e1", "dup_e2", "dup_e3"),
+            medicineName = "Aspirin, Vitamin D",
+            medicineNames = listOf("Aspirin", "Aspirin", "Vitamin D"),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 120,
+            userId = testUser.userId
+        )
+        val started = IntakeSafeguardManager.activeCountdown.value!!
+        assertEquals(3, started.medicineNames.size)
+
+        IntakeSafeguardManager.reconcileCountdown(context, listOf("dup_e3"))
+        val afterResolve = IntakeSafeguardManager.activeCountdown.value!!
+        assertEquals(listOf("dup_e1", "dup_e2"), afterResolve.entryIds)
+        assertEquals(listOf("Aspirin", "Aspirin"), afterResolve.medicineNames)
+        assertEquals("Aspirin", afterResolve.medicineName)
+
+        // 2. initialize(..., forceExpiredExecution = true) inside [0, 5s) fires expired handler instead of stranding
+        val stateNearTarget = afterResolve.copy(targetTimestamp = System.currentTimeMillis() - 1000L)
+        val prefs = context.getSharedPreferences("dosezy_intake_safeguard", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("entry_id", stateNearTarget.entryId)
+            .putString("entry_ids", stateNearTarget.entryIds.joinToString(","))
+            .putString("med_name", stateNearTarget.medicineName)
+            .putString("med_names", stateNearTarget.medicineNames.joinToString("|||"))
+            .putString("scheduled_time", stateNearTarget.scheduledTime)
+            .putLong("start_time", stateNearTarget.startTimestamp)
+            .putLong("target_time", stateNearTarget.targetTimestamp)
+            .putInt("duration_sec", stateNearTarget.totalDurationSeconds)
+            .putString("user_id", stateNearTarget.userId)
+            .commit()
+
+        IntakeSafeguardManager.initialize(context, forceExpiredExecution = true)
+        val clearDeadline = System.currentTimeMillis() + 2000L
+        while (IntakeSafeguardManager.activeCountdown.value != null && System.currentTimeMillis() < clearDeadline) {
+            Thread.sleep(20)
+        }
+        assertNull("forceExpiredExecution = true must clear expired countdown even within 5s grace window", IntakeSafeguardManager.activeCountdown.value)
+        IntakeSafeguardManager.cancelCountdown(context)
+    }
+
+    @Test
+    fun startCountdown_sameSlotPreemption_doesNotReArmNaggingOverNewCountdownEntry() = runBlocking {
+        val nagUser = testUser.copy(naggingRemindersEnabled = true, naggingIntervalMinutes = 10)
+        database.userDao().updateUser(nagUser)
+
+        val med2 = testMedicine.copy(medicineId = "med_slot_preempt_2", medicationName = "Atorvastatin")
+        database.medicineDao().insertMedicine(med2)
+
+        val slotTime = LocalDateTime.now().minusMinutes(5)
+        val e1 = ScheduleEntry("slot_e1", nagUser.userId, testMedicine.medicineId, slotTime, status = MedicationStatus.PENDING)
+        val e2 = ScheduleEntry("slot_e2", nagUser.userId, med2.medicineId, slotTime, status = MedicationStatus.PENDING)
+        database.scheduleDao().insertScheduleEntries(listOf(e1, e2))
+
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = e1.entryId,
+            entryIds = listOf(e1.entryId),
+            medicineName = testMedicine.medicationName,
+            medicineNames = listOf(testMedicine.medicationName),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 120,
+            userId = nagUser.userId
+        )
+        // Preempt same-slot countdown with sibling e2
+        val e2State = IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = e2.entryId,
+            entryIds = listOf(e2.entryId),
+            medicineName = med2.medicationName,
+            medicineNames = listOf(med2.medicationName),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 120,
+            userId = nagUser.userId
+        )
+        // Synchronously invoke restorePendingReminders as launched by startCountdown to verify e2 exclusion deterministically
+        IntakeSafeguardManager.restorePendingReminders(context, e2State.copy(entryId = e1.entryId, entryIds = listOf(e1.entryId)), setOf(e2.entryId))
+
+        val coordPrefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+        assertNull(
+            "Preempting with same-slot sibling e2 must never re-arm nagging on buffered e2",
+            coordPrefs.getString("nagging_member_${e2.entryId}", null)
+        )
+        IntakeSafeguardManager.cancelCountdown(context)
+    }
+
+    @Test
+    fun initialize_withinFiveSecondSlackWindow_populatesActiveCountdownForUi() {
+        val now = System.currentTimeMillis()
+        val prefs = context.getSharedPreferences("dosezy_intake_safeguard", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("entry_id", "slack_e1")
+            .putString("entry_ids", "slack_e1")
+            .putString("med_name", "Adderall")
+            .putString("med_names", "Adderall")
+            .putString("scheduled_time", "08:00 AM")
+            .putLong("start_time", now - 60_000L)
+            .putLong("target_time", now - 1_500L) // Expired 1.5s ago (< 5s slack window)
+            .putInt("duration_sec", 60)
+            .putString("user_id", testUser.userId)
+            .commit()
+
+        IntakeSafeguardManager.initialize(context, forceExpiredExecution = false)
+
+        val restored = IntakeSafeguardManager.activeCountdown.value
+        assertNotNull("Sub-5s slack initialize() must still populate activeCountdown for HomeScreen UI", restored)
+        assertEquals("slack_e1", restored?.entryId)
+        IntakeSafeguardManager.cancelCountdown(context)
+    }
+
+    @Test
+    fun restorePendingReminders_skipsArchivedPrimaryAndRestoresActiveSibling() = runBlocking {
+        val nagUser = testUser.copy(naggingRemindersEnabled = true, naggingIntervalMinutes = 10)
+        database.userDao().updateUser(nagUser)
+
+        val archivedMed = testMedicine.copy(medicineId = "med_arch_primary", medicationName = "ArchivedMed", isArchived = true)
+        val activeMed = testMedicine.copy(medicineId = "med_active_sibling", medicationName = "ActiveSiblingMed", isArchived = false)
+        database.medicineDao().insertMedicine(archivedMed)
+        database.medicineDao().insertMedicine(activeMed)
+
+        val archivedPastTime = LocalDateTime.now().plusHours(2) // Would trigger early return if checked as primary
+        val activeDueTime = LocalDateTime.now().minusMinutes(5)
+        val eArch = ScheduleEntry("e_arch_pri", nagUser.userId, archivedMed.medicineId, archivedPastTime, status = MedicationStatus.PENDING)
+        val eAct = ScheduleEntry("e_act_sib", nagUser.userId, activeMed.medicineId, activeDueTime, status = MedicationStatus.PENDING)
+        database.scheduleDao().insertScheduleEntries(listOf(eArch, eAct))
+
+        val state = IntakeSafeguardManager.IntakeCountdownState(
+            entryId = eArch.entryId,
+            entryIds = listOf(eArch.entryId, eAct.entryId),
+            medicineName = "ArchivedMed, ActiveSiblingMed",
+            medicineNames = listOf("ArchivedMed", "ActiveSiblingMed"),
+            scheduledTime = "08:00 AM",
+            startTimestamp = System.currentTimeMillis(),
+            targetTimestamp = System.currentTimeMillis() + 60_000L,
+            totalDurationSeconds = 60,
+            userId = nagUser.userId
+        )
+
+        IntakeSafeguardManager.restorePendingReminders(context, state)
+
+        val coordPrefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+        assertNotNull(
+            "Active sibling must have nagging alarm restored even when primary archived entry has future timestamp",
+            coordPrefs.getString("nagging_member_${eAct.entryId}", null)
+        )
+    }
+
+    @Test
+    fun confirmIntake_runsInsideNonCancellableWhenCallerJobCancelsMidFlight() = runBlocking {
+        val entry = ScheduleEntry(
+            entryId = "e_noncancel_confirm",
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = LocalDateTime.now().minusMinutes(5),
+            status = MedicationStatus.PENDING,
+            dosage = 1.0
+        )
+        database.scheduleDao().insertScheduleEntry(entry)
+
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = entry.entryId,
+            entryIds = listOf(entry.entryId),
+            medicineName = testMedicine.medicationName,
+            medicineNames = listOf(testMedicine.medicationName),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 60,
+            userId = testUser.userId
+        )
+
+        val job = kotlinx.coroutines.Job()
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default + job)
+        // Guard: Start UNDISPATCHED so confirmIntake enters withContext(NonCancellable) before parent job.cancel() fires
+        val exec = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            IntakeSafeguardManager.confirmIntake(context, database)
+        }
+        job.cancel()
+        exec.join()
+
+        val updated = database.scheduleDao().getScheduleEntryById(entry.entryId)
+        assertTrue(
+            "confirmIntake must finish persisting dose taken under NonCancellable even if caller scope cancels",
+            updated?.status == MedicationStatus.TAKEN_ON_TIME || updated?.status == MedicationStatus.TAKEN_LATE
+        )
+    }
+
+    @Test
+    fun notificationActionReceiver_ignoresAlreadyTakenAndArchivedEntries() = runBlocking {
+        val takenMed = testMedicine.copy(medicineId = "med_rx_taken", medicationName = "AlreadyTakenMed")
+        val archMed = testMedicine.copy(medicineId = "med_rx_arch", medicationName = "ArchivedRxMed", isArchived = true)
+        database.medicineDao().insertMedicine(takenMed)
+        database.medicineDao().insertMedicine(archMed)
+
+        val eTaken = ScheduleEntry("e_rx_taken", testUser.userId, takenMed.medicineId, LocalDateTime.now().minusMinutes(10), status = MedicationStatus.TAKEN_ON_TIME)
+        val eArch = ScheduleEntry("e_rx_arch", testUser.userId, archMed.medicineId, LocalDateTime.now().minusMinutes(10), status = MedicationStatus.PENDING)
+        database.scheduleDao().insertScheduleEntries(listOf(eTaken, eArch))
+
+        val receiver = NotificationActionReceiver()
+        receiver.database = database
+        receiver.handleAction(
+            context = context,
+            action = "SNOOZE_ACTION",
+            allIds = listOf(eTaken.entryId, eArch.entryId),
+            primaryEntryId = eTaken.entryId,
+            intent = Intent("SNOOZE_ACTION")
+        )
+
+        val coordPrefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+        assertNull("Already taken entry must not be re-snoozed by stale notification action", coordPrefs.getString("snooze_group_ids_${eTaken.entryId}", null))
+        assertNull("Archived medicine entry must not be snoozed by stale notification action", coordPrefs.getString("snooze_group_ids_${eArch.entryId}", null))
+    }
+
+    @Test
+    fun showIntakeNotification_oneMinuteApartEntries_useNonCollidingRequestCodes() {
+        val id1 = "safeguard_2026_12_02_08_00"
+        val id2 = "safeguard_2026_12_02_08_01"
+        assertEquals(id1.hashCode() + 1, id2.hashCode())
+
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = id1,
+            entryIds = listOf(id1),
+            medicineName = "MedA",
+            medicineNames = listOf("MedA"),
+            scheduledTime = "8:00 AM",
+            durationSeconds = 60,
+            userId = testUser.userId
+        )
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = id2,
+            entryIds = listOf(id2),
+            medicineName = "MedB",
+            medicineNames = listOf("MedB"),
+            scheduledTime = "8:01 AM",
+            durationSeconds = 60,
+            userId = testUser.userId
+        )
+
+        val confirmCode2 = "${id2}_safeguard_confirm".hashCode()
+        val extendCode1 = "${id1}_safeguard_extend".hashCode()
+        assertTrue(
+            "Safeguard button requestCodes for 1-minute-apart entries must not collide",
+            confirmCode2 != extendCode1
+        )
+        val pi1Extend = android.app.PendingIntent.getBroadcast(
+            context,
+            extendCode1,
+            Intent(context, NotificationActionReceiver::class.java).apply {
+                action = IntakeSafeguardManager.ACTION_INTAKE_EXTEND
+            },
+            android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val pi2Confirm = android.app.PendingIntent.getBroadcast(
+            context,
+            confirmCode2,
+            Intent(context, NotificationActionReceiver::class.java).apply {
+                action = IntakeSafeguardManager.ACTION_INTAKE_CONFIRM
+            },
+            android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        assertNotNull(pi1Extend)
+        assertNotNull(pi2Confirm)
+        assertEquals(id1, org.robolectric.Shadows.shadowOf(pi1Extend).savedIntent.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID))
+        assertEquals(id2, org.robolectric.Shadows.shadowOf(pi2Confirm).savedIntent.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID))
+        IntakeSafeguardManager.cancelCountdown(context)
+    }
+
+    @Test
+    fun extendCountdown_whenTargetAlreadyExpiredInPast_schedulesFutureTrigger() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        IntakeSafeguardManager.cancelCountdown(context)
+
+        val now = System.currentTimeMillis()
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "e_expired_ext",
+            entryIds = arrayListOf("e_expired_ext"),
+            medicineName = "Ritalin",
+            medicineNames = arrayListOf("Ritalin"),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 120,
+            userId = "u_ext"
+        )
+        // Simulate Doze-delayed expiry where targetTimestamp is already 2 minutes in the past
+        val stateFlowField = IntakeSafeguardManager::class.java.getDeclaredField("_activeCountdown").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val stateFlow = stateFlowField.get(IntakeSafeguardManager) as kotlinx.coroutines.flow.MutableStateFlow<IntakeSafeguardManager.IntakeCountdownState?>
+        stateFlow.value = stateFlow.value!!.copy(targetTimestamp = now - 120_000L)
+
+        val extended = IntakeSafeguardManager.extendCountdown(context, additionalSeconds = 60)
+        assertNotNull(extended)
+        assertTrue(
+            "Extending an already-expired safeguard countdown must schedule at least additionalSeconds into the future",
+            extended!!.targetTimestamp >= System.currentTimeMillis() + 50_000L
+        )
+        IntakeSafeguardManager.cancelCountdown(context)
     }
 }
 

@@ -7,6 +7,7 @@ package com.example.dosezy.ui.screens.home
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.PriorityHigh
 import androidx.compose.material.icons.filled.RemoveCircleOutline
@@ -45,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.ScheduleWithMedicine
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.data.model.User
 import com.example.dosezy.utils.TimeCalculationUtils
 
@@ -54,11 +58,15 @@ fun HomeTimelineView(
     groupedEntries: List<Pair<String, List<ScheduleWithMedicine>>>,
     currentDateTime: java.time.LocalDateTime,
     currentUser: User?,
+    isCollapsible: Boolean = false,
+    collapsedSlots: Set<String> = emptySet(),
+    onToggleCollapse: ((String) -> Unit)? = null,
     onMarkAsTaken: (String) -> Unit,
     onMarkAsLate: (String) -> Unit,
     onUndo: (String) -> Unit = {},
     onSkip: (String) -> Unit = {},
     onEditNote: (String) -> Unit = {},
+    onOpenActionDialog: (String) -> Unit = {},
     onMarkAllTaken: ((List<ScheduleWithMedicine>) -> Unit)? = null
 ) {
     val lateAfter = currentUser?.lateAfterMinutes ?: 180
@@ -67,6 +75,9 @@ fun HomeTimelineView(
     Column(modifier = Modifier.fillMaxWidth()) {
         groupedEntries.forEachIndexed { index, (time, entries) ->
             val isLast = index == groupedEntries.lastIndex
+
+            // Guard: Support collapsible time slots on timeline view (#156)
+            val isCollapsed = isCollapsible && time in collapsedSlots
 
             // Guard: Differentiate taken vs skipped slot states so skipping a dose does not falsely report "All medications taken" with green checkmarks
             val allTaken = entries.all {
@@ -176,29 +187,55 @@ fun HomeTimelineView(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 // Right Content: Time header + badge + cards
+                val bottomPadding = if (isLast) 8.dp else (if (isCollapsed) 16.dp else 24.dp)
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(bottom = if (isLast) 8.dp else 24.dp)
+                        .padding(bottom = bottomPadding)
                 ) {
+                    // Time Header Row: Clickable to toggle collapse when slot rollup is enabled (#156)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (isCollapsible) {
+                                    Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { onToggleCollapse?.invoke(time) }
+                                        .padding(vertical = 2.dp)
+                                } else Modifier
+                            )
+                            .padding(bottom = 8.dp)
                     ) {
-                        Text(
-                            text = time,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 20.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = time,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 20.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (isCollapsible) {
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = if (isCollapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
+                                    contentDescription = if (isCollapsed) stringResource(R.string.home_slot_expand) else stringResource(R.string.home_slot_collapse),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
 
+                        // Guard: Squircle badge frame for relative time and status note to the right of the time header (#158, Rule 12)
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = nodeColor.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, nodeColor.copy(alpha = 0.35f))
+                            border = dosezyStrongBorder(color = nodeColor, width = 1.dp)
                         ) {
                             Text(
                                 text = badgeText,
@@ -209,51 +246,56 @@ fun HomeTimelineView(
                         }
                     }
 
-                    // Guard: Show Take All button only when 2 or more pending/missed medications share the slot (#102)
-                    if (pendingEntries.size >= 2 && onMarkAllTaken != null) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 8.dp),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            FilledTonalButton(
-                                onClick = { onMarkAllTaken(pendingEntries) },
-                                shape = RoundedCornerShape(20.dp),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                modifier = Modifier.height(32.dp)
+                    // Guard: Hide medication cards and bulk actions when timeline slot is collapsed (#156)
+                    if (!isCollapsed) {
+                        // Guard: Show Take All button only when 2 or more pending/missed medications share the slot (#102)
+                        if (pendingEntries.size >= 2 && onMarkAllTaken != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                horizontalArrangement = Arrangement.End
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.DoneAll,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = stringResource(R.string.take_all_count, pendingEntries.size),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                FilledTonalButton(
+                                    onClick = { onMarkAllTaken(pendingEntries) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary),
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                    modifier = Modifier.height(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.DoneAll,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = stringResource(R.string.take_all_count, pendingEntries.size),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    entries.forEach { entry ->
-                        HomeMedicationCard(
-                            scheduleWithMedicine = entry,
-                            currentDateTime = currentDateTime,
-                            currentUser = currentUser,
-                            onMarkAsTaken = onMarkAsTaken,
-                            onMarkAsLate = onMarkAsLate,
-                            onUndo = onUndo,
-                            onSkip = onSkip,
-                            onEditNote = onEditNote
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        entries.forEach { entry ->
+                            HomeMedicationCard(
+                                scheduleWithMedicine = entry,
+                                currentDateTime = currentDateTime,
+                                currentUser = currentUser,
+                                onMarkAsTaken = onMarkAsTaken,
+                                onMarkAsLate = onMarkAsLate,
+                                onUndo = onUndo,
+                                onSkip = onSkip,
+                                onEditNote = onEditNote,
+                                onOpenActionDialog = onOpenActionDialog
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
                     }
                 }
             }

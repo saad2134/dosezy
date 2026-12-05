@@ -37,7 +37,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.Medicine
+import com.example.dosezy.data.model.getLocalizedDosageDisplay
+import com.example.dosezy.ui.components.MedicationNoteChip
 import com.example.dosezy.ui.screens.MedicineImage
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 fun LazyListScope.homePrnSection(
     prnMedicines: List<Medicine>,
@@ -55,7 +58,7 @@ fun LazyListScope.homePrnSection(
                 .clickable(onClick = onToggleExpand),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+            border = dosezyStrongBorder()
         ) {
             Row(
                 modifier = Modifier
@@ -102,7 +105,8 @@ fun LazyListScope.homePrnSection(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 3.dp
+                shadowElevation = 3.dp,
+                border = dosezyStrongBorder()
             ) {
                 Row(
                     modifier = Modifier
@@ -130,15 +134,22 @@ fun LazyListScope.homePrnSection(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = prnMed.getDosageDisplay(),
+                                text = prnMed.getLocalizedDosageDisplay(),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            if (!prnMed.notes.isNullOrBlank()) {
+                            if (prnMed.frequency.asNeededIntervalHours != null && prnMed.frequency.asNeededIntervalHours > 0) {
                                 Text(
-                                    text = "📝 ${prnMed.notes}",
+                                    text = stringResource(R.string.prn_min_interval_badge, prnMed.frequency.asNeededIntervalHours),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFF59E0B),
+                                    color = Color(0xFF1193D4),
+                                    maxLines = 1
+                                )
+                            }
+                            if (!prnMed.notes.isNullOrBlank()) {
+                                MedicationNoteChip(
+                                    note = prnMed.notes,
+                                    modifier = Modifier.padding(top = 2.dp),
                                     maxLines = 1
                                 )
                             }
@@ -147,6 +158,7 @@ fun LazyListScope.homePrnSection(
 
                     Button(
                         onClick = { onLogPrnDoseClick(prnMed) },
+                        border = dosezyStrongBorder(color = MaterialTheme.colorScheme.onSurface),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFF1193D4),
                             contentColor = Color.White

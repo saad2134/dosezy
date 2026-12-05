@@ -30,6 +30,8 @@ fun Context.findActivity(): ComponentActivity? {
     return null
 }
 
+fun findActivityOrNull(context: Context): ComponentActivity? = context.findActivity()
+
 /**
  * Scopes a Hilt ViewModel to the hosting Activity if available, falling back to NavBackStackEntry/LocalViewModelStoreOwner.
  */
