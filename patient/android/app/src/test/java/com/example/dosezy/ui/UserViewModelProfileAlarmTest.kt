@@ -1164,5 +1164,60 @@ class UserViewModelProfileAlarmTest {
         assertTrue("Missing target userId must invoke onUserNotFound callback", notFoundInvoked)
         assertEquals(testUser.userId, vm.currentUser.value?.userId)
     }
+
+    @Test
+    fun onboardingCompletion_popUpToGraphIdInclusive_clearsAllNewUserFramesFromBackStack() {
+        val navController = androidx.navigation.NavHostController(context)
+        val owner = object : androidx.lifecycle.LifecycleOwner {
+            private val registry = androidx.lifecycle.LifecycleRegistry(this).apply {
+                currentState = androidx.lifecycle.Lifecycle.State.RESUMED
+            }
+            override val lifecycle: androidx.lifecycle.Lifecycle get() = registry
+        }
+        navController.setLifecycleOwner(owner)
+        navController.setViewModelStore(androidx.lifecycle.ViewModelStore())
+        navController.navigatorProvider.addNavigator(androidx.navigation.compose.ComposeNavigator())
+
+        val composeNav = navController.navigatorProvider.getNavigator(androidx.navigation.compose.ComposeNavigator::class.java)
+        val homeDest = composeNav.createDestination().apply { route = "home" }
+        val newUserDest = composeNav.createDestination().apply {
+            route = "newuser/{frameNumber}"
+            addArgument(
+                "frameNumber",
+                androidx.navigation.NavArgument.Builder()
+                    .setType(androidx.navigation.NavType.StringType)
+                    .setDefaultValue("1")
+                    .build()
+            )
+        }
+        val graph = androidx.navigation.NavGraph(
+            navController.navigatorProvider.getNavigator(androidx.navigation.NavGraphNavigator::class.java)
+        ).apply {
+            addDestination(homeDest)
+            addDestination(newUserDest)
+            setStartDestination("newuser/1")
+        }
+        navController.graph = graph
+
+        navController.navigate("newuser/2")
+        navController.navigate("newuser/3")
+        assertTrue(navController.currentBackStack.value.any { it.destination.route == "newuser/{frameNumber}" })
+
+        // Verify parameterized destination template has currentDestination?.route == "newuser/{frameNumber}" (not literal "newuser/1")
+        assertEquals("newuser/{frameNumber}", navController.currentDestination?.route)
+
+        navController.graph.setStartDestination("home")
+        navController.navigate("home") {
+            popUpTo(navController.graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
+
+        assertEquals("home", navController.currentDestination?.route)
+        assertNull("Completing onboarding must pop all newuser frames so Home has no previous back stack entry", navController.previousBackStackEntry)
+        assertFalse(
+            "No newuser frame may remain on backStack after completing first profile",
+            navController.currentBackStack.value.any { it.destination.route == "newuser/{frameNumber}" }
+        )
+    }
 }
 

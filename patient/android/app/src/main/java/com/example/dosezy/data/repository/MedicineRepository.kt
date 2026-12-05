@@ -7,8 +7,10 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.room.withTransaction
 import com.example.dosezy.data.DosezyDatabase
+import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.ScheduleEffectiveDate
+import com.example.dosezy.data.model.ScheduleEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -114,17 +116,28 @@ class MedicineRepository @Inject constructor(
                     emptyList()
                 }
 
+                val preserveRollingAnchor = medicine.frequency.isRollingInterval &&
+                    oldMedicine.frequency.isRollingInterval &&
+                    oldMedicine.scheduledTimes == medicine.scheduledTimes
+
                 // Guard: When applying schedule change from TOMORROW, scope alarm cancellation to >= tomorrowStart so today's snoozes/nagging/safeguards remain intact
                 if (effectiveDate == ScheduleEffectiveDate.TOMORROW) {
                     scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context, tomorrowStart)
                     // Guard: Wrap medicine metadata update and schedule regeneration atomically in withTransaction (#BUG-ATOMIC-MED-UPDATE)
                     database.withTransaction {
                         database.medicineDao().updateMedicine(medicine)
+                        val existingEntries = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
                         val tomorrowEpochMillis = tomorrowStart.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
                         database.scheduleDao().deleteUntakenScheduleEntriesFrom(medicine.medicineId, tomorrowEpochMillis)
 
-                        // Generate new schedule entries starting from tomorrow for 30 days
-                        val newEntries = medicine.generateScheduleEntries(LocalDate.now().plusDays(1), 30)
+                        // Guard: Preserve takenAt-anchored rolling schedule when editing non-anchor fields across tomorrow boundary (#BUG-ROLLING-EDIT-RESET)
+                        val newEntries = generateUpdatedScheduleEntries(
+                            medicine = medicine,
+                            windowStart = tomorrowStart,
+                            fallbackStartDate = today.plusDays(1),
+                            existingEntries = existingEntries,
+                            preserveRollingAnchor = preserveRollingAnchor
+                        )
                         database.scheduleDao().insertScheduleEntries(newEntries)
                     }
                 } else {
@@ -133,7 +146,7 @@ class MedicineRepository @Inject constructor(
                     // Guard: Wrap medicine metadata update and schedule regeneration atomically in withTransaction (#BUG-ATOMIC-MED-UPDATE)
                     database.withTransaction {
                         database.medicineDao().updateMedicine(medicine)
-                        regenerateTodaySchedulePreservingHistory(medicine)
+                        regenerateTodaySchedulePreservingHistory(medicine, preserveRollingAnchor = preserveRollingAnchor)
                     }
                 }
 
@@ -167,7 +180,10 @@ class MedicineRepository @Inject constructor(
      * earlier-today MISSED records and overdue (< now - 15m) PENDING slots that remain active.
      */
     @RequiresApi(Build.VERSION_CODES.O)
-    private suspend fun regenerateTodaySchedulePreservingHistory(medicine: Medicine) {
+    private suspend fun regenerateTodaySchedulePreservingHistory(
+        medicine: Medicine,
+        preserveRollingAnchor: Boolean = false
+    ) {
         val now = LocalDateTime.now()
         val today = now.toLocalDate()
         // Guard: Keep earlier-today MISSED history and overdue (< cutoff) PENDING slots because generateScheduleEntries skips < now - 15m
@@ -184,7 +200,7 @@ class MedicineRepository @Inject constructor(
 
         existingEntries
             .filter {
-                it.status == com.example.dosezy.data.model.MedicationStatus.PENDING &&
+                it.status == MedicationStatus.PENDING &&
                     it.scheduledDateTime.toLocalDate() == today &&
                     it.scheduledDateTime.isBefore(cutoff)
             }
@@ -202,8 +218,53 @@ class MedicineRepository @Inject constructor(
                 }
             }
 
-        val newEntries = medicine.generateScheduleEntries(today, 30)
+        val newEntries = generateUpdatedScheduleEntries(
+            medicine = medicine,
+            windowStart = cutoff,
+            fallbackStartDate = today,
+            existingEntries = existingEntries,
+            preserveRollingAnchor = preserveRollingAnchor
+        )
         database.scheduleDao().insertScheduleEntries(newEntries)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun generateUpdatedScheduleEntries(
+        medicine: Medicine,
+        windowStart: LocalDateTime,
+        fallbackStartDate: LocalDate,
+        existingEntries: List<ScheduleEntry>,
+        preserveRollingAnchor: Boolean
+    ): List<ScheduleEntry> {
+        if (preserveRollingAnchor) {
+            // Guard: Re-project rolling doses from latest taken dose timestamp instead of resetting to static scheduledTimes when cadence anchor did not change (#BUG-ROLLING-EDIT-RESET)
+            val latestTaken = existingEntries
+                .filter {
+                    !it.entryId.startsWith("PRN_") &&
+                        (it.status == MedicationStatus.TAKEN_ON_TIME || it.status == MedicationStatus.TAKEN_LATE)
+                }
+                .maxByOrNull { it.takenAt ?: it.scheduledDateTime }
+            val intervalMinutes = com.example.dosezy.domain.ScheduleRecurrenceEngine.getRollingIntervalMinutes(medicine)
+            if (latestTaken != null && intervalMinutes != null && intervalMinutes > 0) {
+                var anchor = (latestTaken.takenAt ?: latestTaken.scheduledDateTime)
+                    .plusMinutes(intervalMinutes)
+                    .withSecond(0)
+                    .withNano(0)
+                val startBoundary = medicine.startDate?.atStartOfDay()
+                val effectiveWindowStart = if (startBoundary != null && startBoundary.isAfter(windowStart)) startBoundary else windowStart
+                if (anchor.isBefore(effectiveWindowStart)) {
+                    val diffMinutes = java.time.Duration.between(anchor, effectiveWindowStart).toMinutes()
+                    val steps = (diffMinutes + intervalMinutes - 1) / intervalMinutes
+                    anchor = anchor.plusMinutes(steps * intervalMinutes)
+                }
+                return com.example.dosezy.domain.ScheduleRecurrenceEngine.generateRollingScheduleEntries(
+                    medicine = medicine,
+                    anchorDateTime = anchor,
+                    daysCount = 30
+                )
+            }
+        }
+        return medicine.generateScheduleEntries(fallbackStartDate, 30)
     }
 
     /**

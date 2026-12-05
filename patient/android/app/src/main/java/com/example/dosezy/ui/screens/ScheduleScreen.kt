@@ -113,9 +113,9 @@ fun ScheduleScreen(navController: NavController) {
         val medName = swm.medicine?.medicationName ?: ""
         val isPast = swm.scheduleEntry.scheduledDateTime.toLocalDate().isBefore(LocalDate.now())
 
-        // Guard: Attach [Logged retrospectively] audit tag to historical doses for medical report transparency (#109)
+        // Guard: Attach canonical [Logged retrospectively] audit tag so UI strippers, note editors, and undo work uniformly in every locale (#109, #BUG-RETRO-TAG-LOCALE)
         val effectiveNote = if (isPast) {
-            val tag = context.getString(R.string.dose_retrospective_tag)
+            val tag = com.example.dosezy.utils.DosageFormatUtils.CANONICAL_RETROSPECTIVE_TAG
             if (!userNote.isNullOrBlank()) "$userNote | $tag" else tag
         } else {
             userNote

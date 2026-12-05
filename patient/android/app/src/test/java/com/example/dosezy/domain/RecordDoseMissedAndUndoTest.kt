@@ -1405,4 +1405,108 @@ class RecordDoseMissedAndUndoTest {
             assertEquals("Overdue active PENDING slot should reflect updated dosage", 2.0, overdueAfter!!.dosage ?: 0.0, 0.001)
         }
     }
+
+    @Test
+    fun updateDoseNotes_preservesRetrospectiveAndPartialTags_andUndoStripsLegacyLocalizedTags() = runBlocking {
+        val entryId = "e_retro_note_preserve"
+        db.scheduleDao().insertScheduleEntry(
+            ScheduleEntry(
+                entryId = entryId,
+                userId = testUser.userId,
+                medicineId = testMedicine.medicineId,
+                scheduledDateTime = LocalDateTime.now().minusDays(1),
+                status = MedicationStatus.TAKEN_ON_TIME,
+                takenAt = LocalDateTime.now().minusDays(1),
+                dosage = 1.0,
+                doseNotes = "Took half pill | [Partial Stock: Took 1.0 of 2.0] | [Logged retrospectively]"
+            )
+        )
+
+        scheduleRepository.updateDoseNotes(entryId, "Updated user clinical note")
+        val afterUpdate = db.scheduleDao().getScheduleEntryById(entryId)?.doseNotes ?: ""
+        assertTrue("Edited clinical note must remain", afterUpdate.contains("Updated user clinical note"))
+        assertTrue("Partial stock tag must be preserved", afterUpdate.contains("[Partial Stock: Took 1.0 of 2.0]"))
+        assertTrue("Retrospective audit tag must be preserved", afterUpdate.contains("[Logged retrospectively]"))
+
+        // Also verify undoDoseTaken strips legacy localized retrospective tags (#BUG-RETRO-TAG-LOCALE)
+        val localizedEntryId = "e_retro_note_localized_undo"
+        db.scheduleDao().insertScheduleEntry(
+            ScheduleEntry(
+                entryId = localizedEntryId,
+                userId = testUser.userId,
+                medicineId = testMedicine.medicineId,
+                scheduledDateTime = LocalDateTime.now().minusDays(2),
+                status = MedicationStatus.TAKEN_ON_TIME,
+                takenAt = LocalDateTime.now().minusDays(2),
+                dosage = 1.0,
+                doseNotes = "Dinner dose | [Nachträglich erfasst]"
+            )
+        )
+        scheduleRepository.undoDoseTaken(localizedEntryId, context = context)
+        val afterUndo = db.scheduleDao().getScheduleEntryById(localizedEntryId)
+        assertEquals(MedicationStatus.PENDING, afterUndo?.status)
+        assertEquals("Dinner dose", afterUndo?.doseNotes)
+    }
+
+    @Test
+    fun updateMedicine_rollingIntervalNonCadenceEdit_preservesTakenAtAnchoredChain() = runBlocking {
+        val rollingMed = testMedicine.copy(
+            medicineId = "med_rolling_edit_preserve",
+            dosage = 1.0,
+            frequency = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 8, isRollingInterval = true),
+            timesPerDay = 1,
+            scheduledTimes = listOf(LocalTime.of(8, 0))
+        )
+        db.medicineDao().insertMedicine(rollingMed)
+
+        val now = LocalDateTime.now().withSecond(0).withNano(0)
+        val takenAt = now.minusHours(1)
+        val expectedNextToday = takenAt.plusHours(8)
+        val takenEntry = ScheduleEntry(
+            entryId = "e_roll_edit_taken",
+            userId = testUser.userId,
+            medicineId = rollingMed.medicineId,
+            scheduledDateTime = takenAt,
+            status = MedicationStatus.TAKEN_ON_TIME,
+            takenAt = takenAt,
+            dosage = 1.0
+        )
+        val nextPending = ScheduleEntry(
+            entryId = "e_roll_edit_next",
+            userId = testUser.userId,
+            medicineId = rollingMed.medicineId,
+            scheduledDateTime = expectedNextToday,
+            status = MedicationStatus.PENDING,
+            dosage = 1.0
+        )
+        db.scheduleDao().insertScheduleEntries(listOf(takenEntry, nextPending))
+
+        // 1. Edit dosage effective TODAY without changing scheduledTimes: dynamic chain from takenAt must be preserved
+        medicineRepository.updateMedicine(rollingMed.copy(dosage = 2.0), com.example.dosezy.data.model.ScheduleEffectiveDate.TODAY)
+        val pendingAfterTodayEdit = db.scheduleDao().getScheduleEntriesByMedicine(rollingMed.medicineId)
+            .filter { it.status == MedicationStatus.PENDING }
+        assertTrue(
+            "TODAY edit of dosage must preserve rolling dose anchored at $expectedNextToday instead of resetting to 08:00 grid",
+            pendingAfterTodayEdit.any { it.scheduledDateTime == expectedNextToday && it.dosage == 2.0 }
+        )
+
+        // 2. Edit endDate effective TOMORROW without changing scheduledTimes: tomorrow+ rolling chain must stay anchored on takenAt
+        val newEndDate = java.time.LocalDate.now().plusDays(10)
+        medicineRepository.updateMedicine(
+            rollingMed.copy(dosage = 2.0, endDate = newEndDate),
+            com.example.dosezy.data.model.ScheduleEffectiveDate.TOMORROW
+        )
+        val tomorrowStart = java.time.LocalDate.now().plusDays(1).atStartOfDay()
+        val pendingTomorrowOnward = db.scheduleDao().getScheduleEntriesByMedicine(rollingMed.medicineId)
+            .filter { it.status == MedicationStatus.PENDING && !it.scheduledDateTime.isBefore(tomorrowStart) }
+            .sortedBy { it.scheduledDateTime }
+        assertTrue("Tomorrow-onward rolling entries must exist", pendingTomorrowOnward.isNotEmpty())
+        val firstTomorrowSlot = pendingTomorrowOnward.first().scheduledDateTime
+        val diffFromTakenMinutes = java.time.Duration.between(takenAt, firstTomorrowSlot).toMinutes()
+        assertEquals(
+            "Tomorrow-onward rolling slot ($firstTomorrowSlot) must remain an exact 8h multiple from takenAt ($takenAt)",
+            0L,
+            diffFromTakenMinutes % 480L
+        )
+    }
 }

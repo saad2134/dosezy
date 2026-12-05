@@ -1273,6 +1273,42 @@ class TakeAllCohortFunctionalityTest {
         assertEquals(MedicationStatus.SKIPPED, database.scheduleDao().getScheduleEntryById(e1.entryId)?.status)
         assertEquals(MedicationStatus.PENDING, database.scheduleDao().getScheduleEntryById(e2.entryId)?.status)
     }
+
+    @Test
+    fun snoozeCohortUseCase_allowsOverdueMissedDosesWithoutDroppingAlarm() = runBlocking {
+        val med = Medicine(
+            medicineId = "med_snooze_missed",
+            userId = testUser.userId,
+            medicationName = "MissedSnoozeMed",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0))
+        )
+        database.medicineDao().insertMedicine(med)
+        val overdueMissedEntry = ScheduleEntry(
+            entryId = "e_snz_missed",
+            userId = testUser.userId,
+            medicineId = med.medicineId,
+            scheduledDateTime = LocalDateTime.now().minusHours(7),
+            status = MedicationStatus.MISSED
+        )
+        database.scheduleDao().insertScheduleEntry(overdueMissedEntry)
+
+        val snoozeCohortUseCase = SnoozeCohortUseCase(database, context)
+        snoozeCohortUseCase.invoke(
+            entryIds = listOf(overdueMissedEntry.entryId),
+            explicitSnoozeMinutes = 10,
+            fallbackMedicineName = med.medicationName,
+            medicineNames = listOf(med.medicationName),
+            user = testUser
+        )
+
+        val prefs = context.getSharedPreferences(com.example.dosezy.notifications.AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+        assertEquals(overdueMissedEntry.entryId, prefs.getString("snooze_group_ids_${overdueMissedEntry.entryId}", null))
+        assertEquals(overdueMissedEntry.entryId, prefs.getString("snooze_member_${overdueMissedEntry.entryId}", null))
+    }
 }
 
 

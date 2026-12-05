@@ -150,6 +150,9 @@ class DosageFormatUtilsTest {
         every { context.getString(R.string.unit_capsules) } returns "capsules"
         every { context.getString(R.string.unit_spray) } returns "spray"
         every { context.getString(R.string.unit_sprays) } returns "sprays"
+        every { context.getString(R.string.unit_drop) } returns "drop"
+        every { context.getString(R.string.unit_drops) } returns "drops"
+        every { context.getString(R.string.unit_ml) } returns "mL"
 
         // Guard: Verify chemical strength units return "units" instead of displaying "mg", "mcg", or "mEq" for inventory stock (#129)
         assertEquals("units", DosageFormatUtils.formatStockUnit(context, DosageUnit.MG, PillShape.ROUND, 10.0))
@@ -162,9 +165,10 @@ class DosageFormatUtilsTest {
         assertEquals("capsule", DosageFormatUtils.formatStockUnit(context, DosageUnit.CAPSULE, PillShape.CAPSULE, 1.0))
         assertEquals("capsules", DosageFormatUtils.formatStockUnit(context, DosageUnit.CAPSULE, PillShape.CAPSULE, 12.0))
 
-        // Bottle formulations return bottle/bottles for drops, while metered sprays return spray/sprays matching deduction counts
-        assertEquals("bottle", DosageFormatUtils.formatStockUnit(context, DosageUnit.DROP, PillShape.DROPS, 1.0))
-        assertEquals("bottles", DosageFormatUtils.formatStockUnit(context, DosageUnit.DROP, PillShape.DROPS, 2.0))
+        // Drop and liquid stock units match getStockDeductionAmount() ("drop"/"drops", "mL") while pharmacy order units still use bottles (#BUG-DROPS-STOCK-UNIT)
+        assertEquals("drop", DosageFormatUtils.formatStockUnit(context, DosageUnit.DROP, PillShape.DROPS, 1.0))
+        assertEquals("drops", DosageFormatUtils.formatStockUnit(context, DosageUnit.DROP, PillShape.DROPS, 20.0))
+        assertEquals("mL", DosageFormatUtils.formatStockUnit(context, DosageUnit.ML, PillShape.DROPS, 15.0))
         assertEquals("spray", DosageFormatUtils.formatStockUnit(context, DosageUnit.SPRAY, PillShape.SPRAY, 1.0))
         assertEquals("sprays", DosageFormatUtils.formatStockUnit(context, DosageUnit.SPRAY, PillShape.SPRAY, 3.0))
     }
@@ -179,6 +183,9 @@ class DosageFormatUtilsTest {
         every { context.getString(R.string.unit_tablets) } returns "tablets"
         every { context.getString(R.string.unit_spray) } returns "spray"
         every { context.getString(R.string.unit_sprays) } returns "sprays"
+        every { context.getString(R.string.unit_drop) } returns "drop"
+        every { context.getString(R.string.unit_drops) } returns "drops"
+        every { context.getString(R.string.unit_ml) } returns "mL"
 
         // Guard: Verify order unit maps chemical strengths to units, drops to bottles, sprays to sprays, and discrete countable units pluralize (#129)
         assertEquals("units", DosageFormatUtils.formatOrderUnit(context, DosageUnit.MG, PillShape.ROUND, 60))
@@ -247,5 +254,29 @@ class DosageFormatUtilsTest {
         assertEquals("", DosageFormatUtils.extractUserNote("[Logged retrospectively]"))
         assertEquals("", DosageFormatUtils.extractUserNote(null))
         assertEquals("", DosageFormatUtils.extractUserNote(""))
+    }
+
+    @Test
+    fun testFormatAndExtractNote_stripsCanonicalAndAllLocalizedLegacyRetrospectiveTags() {
+        val localizedTags = listOf(
+            DosageFormatUtils.CANONICAL_RETROSPECTIVE_TAG,
+            "[تم التسجيل بأثر رجعي]",
+            "[রেট্রোস্পেক্টিভভাবে নথিভুক্ত]",
+            "[Nachträglich erfasst]",
+            "[Registrado retrospectivamente]",
+            "[Enregistré rétrospectivement]",
+            "[पूर्वव्यापी रूप से दर्ज]",
+            "[Registrato retroattivamente]",
+            "[遡及記録済み]",
+            "[Зарегистрировано задним числом]",
+            "[事后补录]"
+        )
+
+        localizedTags.forEach { tag ->
+            assertEquals("Pure audit tag '$tag' must format to null", null, DosageFormatUtils.formatDoseNoteForDisplay(tag))
+            assertEquals("Combined audit tag '$tag' must strip cleanly for display", "With dinner", DosageFormatUtils.formatDoseNoteForDisplay("with dinner | $tag"))
+            assertEquals("Editor extraction must strip '$tag'", "With dinner", DosageFormatUtils.extractUserNote("With dinner | $tag"))
+            assertEquals("Pure audit tag '$tag' must extract as empty string", "", DosageFormatUtils.extractUserNote(tag))
+        }
     }
 }

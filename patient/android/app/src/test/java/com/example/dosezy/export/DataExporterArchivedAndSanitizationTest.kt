@@ -246,14 +246,14 @@ class DataExporterArchivedAndSanitizationTest {
         assertTrue("Order must contain current stock in units", orderText.contains("Current stock: 10 units left"))
         assertFalse("Order must not display current stock in mg", orderText.contains("10 mg left"))
 
-        // Guard: Verify bottle formulation (DROPS) displays stock in bottles
+        // Guard: Verify drop formulation (DROPS) displays current stock in drops matching getStockDeductionAmount(), while refill order quantity uses bottle(s) (#BUG-DROPS-STOCK-UNIT)
         val medDrops = med.copy(
             medicineId = "med_order_drops",
             medicationName = "Latanoprost",
             dosage = 1.0,
             dosageUnit = DosageUnit.DROP,
             pillShape = com.example.dosezy.data.model.PillShape.DROPS,
-            currentStock = 2.0
+            currentStock = 20.0
         )
         val orderTextDrops = exporter.generateConsolidatedPharmacyOrderText(
             profilesWithMedicines = listOf(Pair(userEn, listOf(medDrops))),
@@ -261,7 +261,8 @@ class DataExporterArchivedAndSanitizationTest {
             includeStock = true,
             includeDosage = false
         )
-        assertTrue("Order must contain current stock in bottles", orderTextDrops.contains("Current stock: 2 bottles left"))
+        assertTrue("Order must contain current stock in drops", orderTextDrops.contains("Current stock: 20 drops left"))
+        assertTrue("Order refill quantity for drops must use bottle(s)", orderTextDrops.contains("bottle"))
 
         // Guard: Verify fractional discrete medication renders with vulgar fractions (½) rather than raw decimal string (0.5)
         val medFractional = med.copy(

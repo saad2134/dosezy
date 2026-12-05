@@ -262,6 +262,7 @@ class AlarmScheduler(private val context: Context) {
             putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAMES, ArrayList(medicineNames))
             // Guard: Pass formatted snooze time to avoid blank time extra and double reminder title in AlarmActivity
             putExtra(MedicineAlarmReceiver.EXTRA_SCHEDULED_TIME, snoozeTimeFormatted)
+            putExtra(MedicineAlarmReceiver.EXTRA_IS_SNOOZE_ALARM, true)
             // Guard: Propagate EXTRA_USER_ID in grouped snooze alarms for profile attribution during receiver fallback
             if (!targetUserId.isNullOrBlank()) {
                 putExtra(MedicineAlarmReceiver.EXTRA_USER_ID, targetUserId)
@@ -575,6 +576,7 @@ class AlarmScheduler(private val context: Context) {
                                 putExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAME, medNameSummary)
                                 putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAMES, ArrayList(currentNames))
                                 putExtra(MedicineAlarmReceiver.EXTRA_SCHEDULED_TIME, snoozeTimeFormatted)
+                                putExtra(MedicineAlarmReceiver.EXTRA_IS_SNOOZE_ALARM, true)
                                 // Guard: Propagate user ID in partial snooze cancellation so receiver fallback preserves profile attribution
                                 if (!savedUserId.isNullOrBlank()) {
                                     putExtra(MedicineAlarmReceiver.EXTRA_USER_ID, savedUserId)

@@ -94,13 +94,14 @@ fun NewUserScreen(
     var showExistingProfiles by remember { mutableStateOf(false) }
     var showImportSourceDialog by remember { mutableStateOf(false) }
 
-    // Guard: Return cleanly via popBackStack when creating a secondary profile so switch_profile is never duplicated (#BUG-ONBOARDING-BACK)
+    // Guard: Return cleanly via popBackStack when creating a secondary profile and clear the onboarding graph when existing users already exist
     BackHandler(enabled = currentFrame == 1 && (isCreatingNewProfile || users.isNotEmpty())) {
         if (isCreatingNewProfile) {
             navController.popBackStack()
         } else {
             navController.navigate("switch_profile") {
-                popUpTo("newuser/1") { inclusive = true }
+                popUpTo(navController.graph.id) { inclusive = true }
+                launchSingleTop = true
             }
         }
     }
@@ -151,7 +152,8 @@ fun NewUserScreen(
                         navController.popBackStack()
                     } else if (users.isNotEmpty()) {
                         navController.navigate("switch_profile") {
-                            popUpTo("newuser/1") { inclusive = true }
+                            popUpTo(navController.graph.id) { inclusive = true }
+                            launchSingleTop = true
                         }
                     } else {
                         navController.popBackStack()
@@ -189,8 +191,10 @@ fun NewUserScreen(
                                     if (isCreatingNewProfile) {
                                         navController.popBackStack("switch_profile", false)
                                     } else {
+                                        // Guard: Pop the entire graph root so newuser/{frameNumber} start entries without literal "1" args are always removed
                                         navController.navigate("home") {
-                                            popUpTo("newuser/1") { inclusive = true }
+                                            popUpTo(navController.graph.id) { inclusive = true }
+                                            launchSingleTop = true
                                         }
                                     }
                                 },
@@ -279,11 +283,17 @@ fun NewUserScreen(
                             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                             if (success && targetUser != null) {
                                 userViewModel.setCurrentUser(targetUser)
-                                // Guard: Pop back to root "home" when creating a new profile so SwitchProfile/Menu and duplicate HomeScreen are not stranded on the back stack
-                                val popTarget = if (isCreatingNewProfile) "home" else "newuser/1"
-                                navController.navigate("home") {
-                                    popUpTo(popTarget) { inclusive = true }
-                                    launchSingleTop = true
+                                // Guard: Pop to "home" when adding a secondary profile, or clear the graph root when completing initial onboarding
+                                if (isCreatingNewProfile) {
+                                    navController.navigate("home") {
+                                        popUpTo("home") { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                } else {
+                                    navController.navigate("home") {
+                                        popUpTo(navController.graph.id) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
                                 }
                             }
                         }

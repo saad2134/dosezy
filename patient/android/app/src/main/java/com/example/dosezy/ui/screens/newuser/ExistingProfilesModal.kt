@@ -96,7 +96,8 @@ fun ExistingProfilesModal(
                         onClick = {
                             onSelectUser(user)
                             navController.navigate("home") {
-                                popUpTo("newuser/1") { inclusive = true }
+                                popUpTo(navController.graph.id) { inclusive = true }
+                                launchSingleTop = true
                             }
                         },
                         modifier = Modifier

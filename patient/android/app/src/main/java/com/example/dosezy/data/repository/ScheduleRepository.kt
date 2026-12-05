@@ -805,10 +805,10 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             if (entryId.startsWith("PRN_")) {
                 database.scheduleDao().deleteScheduleEntry(entryId)
             } else {
-                // Guard: Strip automated partial stock tag and retrospective logging audit tags while preserving user-authored clinical notes (#BUG-04, #109, #123)
+                // Guard: Strip automated partial stock and retrospective audit tags (canonical and legacy localized) while preserving user clinical notes (#BUG-04, #109, #123)
                 val cleanedNotes = prev?.doseNotes
                     ?.replace(Regex("\\[Partial Stock: Took [0-9.]* of [0-9.]*\\]"), "")
-                    ?.replace(Regex("\\[Logged retrospectively\\]"), "")
+                    ?.let { com.example.dosezy.utils.DosageFormatUtils.stripRetrospectiveTags(it) }
                     ?.trim(' ', '|', '-')
                     ?.ifBlank { null }
                 database.scheduleDao().resetScheduleEntryToPendingWithNotes(entryId, cleanedNotes)
@@ -933,19 +933,19 @@ class ScheduleRepository(private val database: DosezyDatabase) {
     }
 
     suspend fun updateDoseNotes(entryId: String, notes: String?) {
-        // Guard: Preserve existing partial stock tag when updating clinical dose notes to protect stock reversal symmetry on undo (#123)
+        // Guard: Preserve existing partial stock and retrospective audit tags when editing clinical notes to keep undo stock reversal and audit history intact (#123, #BUG-RETRO-TAG-LOCALE)
         val existingEntry = database.scheduleDao().getScheduleEntryById(entryId)
-        val partialTag = existingEntry?.doseNotes?.let {
-            Regex("\\[Partial Stock: Took [0-9.]* of [0-9.]*\\]").find(it)?.value
-        }
-        val finalNotes = when {
-            partialTag != null && !notes.isNullOrBlank() -> {
-                val cleanUserNote = notes.replace(Regex("\\[Partial Stock: Took [0-9.]* of [0-9.]*\\]"), "").trim(' ', '|', '-')
-                if (cleanUserNote.isNotBlank()) "$cleanUserNote | $partialTag" else partialTag
-            }
-            partialTag != null -> partialTag
-            else -> notes
-        }
+        val partialRegex = Regex("\\[Partial Stock: Took [0-9.]* of [0-9.]*\\]")
+        val partialTag = existingEntry?.doseNotes?.let { partialRegex.find(it)?.value }
+        val retrospectiveTag = com.example.dosezy.utils.DosageFormatUtils.findRetrospectiveTag(existingEntry?.doseNotes)
+        val cleanUserNote = notes
+            ?.let { com.example.dosezy.utils.DosageFormatUtils.stripRetrospectiveTags(it) }
+            ?.replace(partialRegex, "")
+            ?.trim(' ', '|', '-')
+            ?.takeIf { it.isNotBlank() }
+        val finalNotes = (listOfNotNull(cleanUserNote) + listOfNotNull(partialTag, retrospectiveTag))
+            .joinToString(" | ")
+            .ifBlank { null }
         database.scheduleDao().updateDoseNotes(entryId, finalNotes)
     }
 

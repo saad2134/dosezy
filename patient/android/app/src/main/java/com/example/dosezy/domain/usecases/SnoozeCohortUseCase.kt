@@ -60,11 +60,13 @@ class SnoozeCohortUseCase @Inject constructor(
             }
         } catch (_: Exception) {}
 
-        // Guard: Partition snooze scheduling by user profile and filter resolved DB entries to PENDING active medications to avoid re-alerting taken or archived doses (#BUG-SNOOZE-MULTIUSER-PARTITION)
+        // Guard: Allow snoozing both PENDING and overdue MISSED active doses (partitioned by profile) so user snoozes after missedAfterMinutes are not dropped (#BUG-SNOOZE-MISSED-DROP)
         val rawEntries = entryIds.mapNotNull { database.scheduleDao().getScheduleEntryById(it) }
         val pendingEntries = if (rawEntries.isNotEmpty()) {
             rawEntries.filter { entry ->
-                if (entry.status != com.example.dosezy.data.model.MedicationStatus.PENDING) return@filter false
+                val isActionable = entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING ||
+                    entry.status == com.example.dosezy.data.model.MedicationStatus.MISSED
+                if (!isActionable) return@filter false
                 val med = database.medicineDao().getMedicineByIdDirect(entry.medicineId)
                 med != null && !med.isArchived
             }

@@ -533,4 +533,75 @@ class GroupedSnoozeAndNaggingTest {
         assertEquals("e1", prefs.getString("snooze_member_e1", null))
         assertEquals("e1", prefs.getString("snooze_member_e2", null))
     }
+
+    @Test
+    fun snoozeAlarm_forOverdueMissedDose_preservesExtraFlagAndRestoresPersistedSnooze() = kotlinx.coroutines.test.runTest {
+        val testDb = androidx.room.Room.inMemoryDatabaseBuilder(context, com.example.dosezy.data.DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        com.example.dosezy.data.DosezyDatabase.setInstance(testDb)
+        try {
+            val user = com.example.dosezy.data.model.User(
+                userId = "u_missed_snooze",
+                fullName = "Jordan",
+                age = 45,
+                gender = com.example.dosezy.data.model.Gender.DO_NOT_SPECIFY,
+                contactNumber = "+15550001111",
+                isCurrentUser = true
+            )
+            val med = com.example.dosezy.data.model.Medicine(
+                medicineId = "med_missed_snooze_rx",
+                userId = user.userId,
+                medicationName = "Lisinopril",
+                dosage = 10.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.MG,
+                timesPerDay = 1,
+                frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+                scheduledTimes = listOf(java.time.LocalTime.of(8, 0))
+            )
+            val missedEntry = ScheduleEntry(
+                entryId = "entry_missed_snooze_rx",
+                userId = user.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = LocalDateTime.now().minusHours(7),
+                status = MedicationStatus.MISSED
+            )
+            kotlinx.coroutines.runBlocking {
+                testDb.userDao().insertUser(user)
+                testDb.medicineDao().insertMedicine(med)
+                testDb.scheduleDao().insertScheduleEntry(missedEntry)
+            }
+
+            val scheduler = AlarmScheduler(context)
+            val futureTrigger = System.currentTimeMillis() + 600_000L
+            scheduler.scheduleGroupedSnooze(
+                entryIds = listOf(missedEntry.entryId),
+                minutes = 10,
+                medicineNames = listOf(med.medicationName),
+                explicitTriggerTime = futureTrigger,
+                timeFormat = user.timeFormat,
+                userId = user.userId
+            )
+
+            // 1. Verify persisted snooze for MISSED dose survives boot/time-change restoration (#BUG-SNOOZE-MISSED-DROP)
+            kotlinx.coroutines.runBlocking {
+                MedicineAlarmReceiver.restorePersistedSnoozeAndNaggingAlarms(context, testDb)
+            }
+            val prefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+            assertEquals(missedEntry.entryId, prefs.getString("snooze_group_ids_${missedEntry.entryId}", null))
+
+            // 2. Verify scheduled alarm intent carries EXTRA_IS_SNOOZE_ALARM = true
+            val am = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+            val nextAlarm = org.robolectric.Shadows.shadowOf(am).scheduledAlarms.lastOrNull()
+            assertNotNull("Snooze alarm must be scheduled", nextAlarm)
+            val alarmIntent = org.robolectric.Shadows.shadowOf(nextAlarm!!.operation).savedIntent
+            assertTrue(
+                "Scheduled snooze intent must set EXTRA_IS_SNOOZE_ALARM = true",
+                alarmIntent.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_SNOOZE_ALARM, false)
+            )
+        } finally {
+            com.example.dosezy.data.DosezyDatabase.setInstance(null)
+            testDb.close()
+        }
+    }
 }

@@ -102,16 +102,13 @@ object DosageFormatUtils {
      * When medication dosage is measured in chemical strength (MG, MCG, MEQ), inventory stock counts
      * discrete physical units (e.g. tablets/pills in the prescription bottle), so R.string.unit_units ("units")
      * is returned instead of displaying raw milligram strength as inventory stock.
-     * For drop formulations (DROP / PillShape.DROPS), returns bottle or bottles based on quantity.
-     * For SPRAY and discrete physical formulations (TABLET, CAPSULE, etc.), returns their respective localized names matching dose deduction counts.
+     * For drop formulations (DROP / PillShape.DROPS), ML, SPRAY, and discrete physical formulations (TABLET, CAPSULE, etc.),
+     * returns their respective localized unit names matching stock deduction counts.
      */
-    fun formatStockUnit(context: Context, unit: DosageUnit, shape: PillShape, quantity: Double = 1.0): String {
-        // Guard: Only DROP formulations track stock and refills by bottles; SPRAY tracks individual metered sprays matching getStockDeductionAmount (#BUG-SPRAY-UNIT)
-        val isBottle = unit == DosageUnit.DROP || (unit != DosageUnit.SPRAY && shape == PillShape.DROPS)
+    fun formatStockUnit(context: Context, unit: DosageUnit, @Suppress("UNUSED_PARAMETER") shape: PillShape, quantity: Double = 1.0): String {
+        // Guard: Keep stock display unit aligned with getStockDeductionAmount() so drops/mL stock is never mislabeled as bottles (#BUG-DROPS-STOCK-UNIT)
         // Guard: Use unit_units for chemical strength to prevent displaying stock as "30 mg" instead of "30 units" (#129)
-        return if (isBottle) {
-            if (quantity > 1.0) context.getString(R.string.unit_bottles) else context.getString(R.string.unit_bottle)
-        } else when (unit) {
+        return when (unit) {
             DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> {
                 context.getString(R.string.unit_units)
             }
@@ -123,12 +120,9 @@ object DosageFormatUtils {
      * Composable helper resolving the appropriate localized display unit for inventory stock quantities (#129).
      */
     @Composable
-    fun formatLocalizedStockUnit(unit: DosageUnit, shape: PillShape, quantity: Double = 1.0): String {
-        val isBottle = unit == DosageUnit.DROP || (unit != DosageUnit.SPRAY && shape == PillShape.DROPS)
-        // Guard: Use unit_units for chemical strength to prevent displaying stock as "30 mg" instead of "30 units" (#129)
-        return if (isBottle) {
-            if (quantity > 1.0) stringResource(R.string.unit_bottles) else stringResource(R.string.unit_bottle)
-        } else when (unit) {
+    fun formatLocalizedStockUnit(unit: DosageUnit, @Suppress("UNUSED_PARAMETER") shape: PillShape, quantity: Double = 1.0): String {
+        // Guard: Keep composable stock unit aligned with formatStockUnit and getStockDeductionAmount() (#BUG-DROPS-STOCK-UNIT)
+        return when (unit) {
             DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> {
                 stringResource(R.string.unit_units)
             }
@@ -226,20 +220,46 @@ object DosageFormatUtils {
         return trimmed.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
     }
 
+    // Guard: Canonical English audit token matches ScheduleRepository/regex strippers across all 12 app locales (#BUG-RETRO-TAG-LOCALE)
+    const val CANONICAL_RETROSPECTIVE_TAG = "[Logged retrospectively]"
+
+    private val PARTIAL_STOCK_REGEX = Regex("\\[Partial Stock: Took ([0-9]+(?:\\.[0-9]+)?) of ([0-9]+(?:\\.[0-9]+)?)\\]")
+
+    // Guard: Strip canonical [Logged retrospectively] plus all 11 historical localized translations saved by prior app versions (#BUG-RETRO-TAG-LOCALE)
+    private val RETROSPECTIVE_TAG_REGEX = Regex(
+        listOf(
+            CANONICAL_RETROSPECTIVE_TAG,
+            "[تم التسجيل بأثر رجعي]",
+            "[রেট্রোস্পেক্টিভভাবে নথিভুক্ত]",
+            "[Nachträglich erfasst]",
+            "[Registrado retrospectivamente]",
+            "[Enregistré rétrospectivement]",
+            "[पूर्वव्यापी रूप से दर्ज]",
+            "[Registrato retroattivamente]",
+            "[遡及記録済み]",
+            "[Зарегистрировано задним числом]",
+            "[事后补录]"
+        ).joinToString("|") { Regex.escape(it) }
+    )
+
+    fun findRetrospectiveTag(doseNotes: String?): String? =
+        doseNotes?.let { RETROSPECTIVE_TAG_REGEX.find(it)?.value }
+
+    fun stripRetrospectiveTags(doseNotes: String): String =
+        doseNotes.replace(RETROSPECTIVE_TAG_REGEX, "")
+
     /**
      * Formats dose notes for human-readable UI display.
      * Replaces automated bracketed tags such as "[Partial Stock: Took 2 of 5]" with clean phrasing ("Took 2 of 5"),
-     * strips internal audit tags such as "[Logged retrospectively]", and normalizes note capitalization (#F15).
+     * strips internal audit tags such as "[Logged retrospectively]" (including legacy localized tags), and normalizes note capitalization (#F15).
      */
     fun formatDoseNoteForDisplay(doseNotes: String?): String? {
         if (doseNotes.isNullOrBlank()) return null
 
-        val partialRegex = Regex("\\[Partial Stock: Took ([0-9]+(?:\\.[0-9]+)?) of ([0-9]+(?:\\.[0-9]+)?)\\]")
-        val partialMatch = partialRegex.find(doseNotes)
+        val partialMatch = PARTIAL_STOCK_REGEX.find(doseNotes)
 
-        val rawUserNotes = doseNotes
-            .replace(partialRegex, "")
-            .replace(Regex("\\[Logged retrospectively\\]"), "")
+        val rawUserNotes = stripRetrospectiveTags(doseNotes)
+            .replace(PARTIAL_STOCK_REGEX, "")
             .trim(' ', '|', '-')
             .ifBlank { null }
 
@@ -264,11 +284,8 @@ object DosageFormatUtils {
      */
     fun extractUserNote(doseNotes: String?): String {
         if (doseNotes.isNullOrBlank()) return ""
-        val partialRegex = Regex("\\[Partial Stock: Took [0-9.]* of [0-9.]*\\]")
-        val retrospectiveRegex = Regex("\\[Logged retrospectively\\]")
-        return doseNotes
-            .replace(partialRegex, "")
-            .replace(retrospectiveRegex, "")
+        return stripRetrospectiveTags(doseNotes)
+            .replace(PARTIAL_STOCK_REGEX, "")
             .trim(' ', '|', '-')
     }
 }

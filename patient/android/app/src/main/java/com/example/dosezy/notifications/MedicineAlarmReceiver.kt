@@ -51,6 +51,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
         const val ACTION_DISMISS_ALARM = "com.example.dosezy.DISMISS_ALARM"
         const val EXTRA_IS_INTAKE_REALERT = "is_intake_realert"
         const val EXTRA_SNOOZE_MINUTES = "extra_snooze_minutes"
+        const val EXTRA_IS_SNOOZE_ALARM = "is_snooze_alarm"
         const val EXTRA_USER_ID = "user_id"
 
         internal suspend fun rescheduleAllAlarmsGlobal(context: Context) {
@@ -94,8 +95,12 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     val validPairs = if (triggerTime > nowMillis && rawIds.isNotEmpty()) {
                         rawIds.mapNotNull { id ->
                             val entry = database.scheduleDao().getScheduleEntryById(id)
-                            if (entry != null && !entry.entryId.startsWith("PRN_") && entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING) {
-                                val med = database.medicineDao().getMedicineByIdDirect(entry.medicineId)
+                            // Guard: Preserve persisted snooze groups for overdue MISSED doses as well as PENDING doses (#BUG-SNOOZE-MISSED-DROP)
+                            val isActionable = entry != null && !entry.entryId.startsWith("PRN_") &&
+                                (entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING ||
+                                    entry.status == com.example.dosezy.data.model.MedicationStatus.MISSED)
+                            if (isActionable) {
+                                val med = database.medicineDao().getMedicineByIdDirect(entry!!.medicineId)
                                 if (med != null && !med.isArchived) Pair(entry, med) else null
                             } else null
                         }
@@ -154,8 +159,12 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     val validPairs = if (triggerTime > nowMillis && rawIds.isNotEmpty()) {
                         rawIds.mapNotNull { id ->
                             val entry = database.scheduleDao().getScheduleEntryById(id)
-                            if (entry != null && !entry.entryId.startsWith("PRN_") && entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING) {
-                                val med = database.medicineDao().getMedicineByIdDirect(entry.medicineId)
+                            // Guard: Preserve persisted snooze groups for overdue MISSED doses as well as PENDING doses (#BUG-SNOOZE-MISSED-DROP)
+                            val isActionable = entry != null && !entry.entryId.startsWith("PRN_") &&
+                                (entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING ||
+                                    entry.status == com.example.dosezy.data.model.MedicationStatus.MISSED)
+                            if (isActionable) {
+                                val med = database.medicineDao().getMedicineByIdDirect(entry!!.medicineId)
                                 if (med != null && !med.isArchived) Pair(entry, med) else null
                             } else null
                         }
@@ -514,6 +523,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
         val medicineNames = intent?.getStringArrayListExtra(EXTRA_MEDICINE_NAMES)
         val scheduledTime = intent?.getStringExtra(EXTRA_SCHEDULED_TIME)
         val naggingCount = intent?.getIntExtra(EXTRA_NAGGING_COUNT, 0) ?: 0
+        val isSnoozeAlarm = intent?.getBooleanExtra(EXTRA_IS_SNOOZE_ALARM, false) ?: false
         // Guard: Extract EXTRA_USER_ID so background catch fallback can resolve profile rather than default active user
         val intentUserId = intent?.getStringExtra(EXTRA_USER_ID)
 
@@ -534,9 +544,13 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     val allEntryIds = entryIds ?: listOf(entryId)
+                    // Guard: Allow overdue MISSED entries to ring when triggered by an explicit snooze alarm (#BUG-SNOOZE-MISSED-DROP)
                     val validPendingEntries = allEntryIds.mapNotNull { id ->
                         database.scheduleDao().getScheduleEntryById(id)
-                    }.filter { it.status == com.example.dosezy.data.model.MedicationStatus.PENDING }.toMutableList()
+                    }.filter { entry ->
+                        entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING ||
+                            (isSnoozeAlarm && entry.status == com.example.dosezy.data.model.MedicationStatus.MISSED)
+                    }.toMutableList()
 
                     if (validPendingEntries.isEmpty()) {
                         Log.d(TAG, "Ignoring alarm - no pending schedule entries found for entry IDs: $allEntryIds")
