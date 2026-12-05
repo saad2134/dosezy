@@ -56,7 +56,7 @@
 
 
 
-#### Coming Soon On
+<h4 align="center">Coming Soon On</h4> 
 
 <div align="center">
   <a href="#">
