@@ -24,32 +24,26 @@ jobs:
           echo "Target branch: ${{ github.base_ref }}"
           echo "Source branch: ${{ github.head_ref }}"
           echo "Actor: ${{ github.actor }}"
-          if [ "${{ github.head_ref }}" = "develop" ] || [ "${{ github.head_ref }}" = "website" ] || [ "${{ github.actor }}" = "dependabot[bot]" ]; then
-            echo "PR source verified successfully."
+          if [ "${{ github.head_ref }}" = "develop" ] || [ "${{ github.head_ref }}" = "website" ]; then
+            echo "PR source verified successfully ('${{ github.head_ref }}' -> '${{ github.base_ref }}')."
           else
-            case "${{ github.head_ref }}" in
-              dependabot/*)
-                echo "Dependabot automated branch verified successfully."
-                ;;
-              *)
-                echo "::error title=Invalid Target Branch::Pull requests targeting 'main' must originate from 'develop' (or dependabot). Current head branch is '${{ github.head_ref }}'. Please retarget this pull request to 'develop'."
-                exit 1
-                ;;
-            esac
+            echo "::error title=Invalid Source Branch::Pull requests targeting 'main' must originate strictly from 'develop' or 'website'. Current head branch is '${{ github.head_ref }}'. Please merge your changes into 'develop' or 'website' first."
+            exit 1
           fi
 
-      - name: Verify No Open PRs Target develop
-        if: github.head_ref == 'develop'
+      - name: Verify No Open PRs Target Source Branch
+        if: github.head_ref == 'develop' || github.head_ref == 'website'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          echo "Verifying that no open pull requests are pointed at 'develop'..."
-          OPEN_PRS=$(gh pr list --repo "$REPO" --base develop --state open --json number,title,headRefName --jq '.[] | "PR #\(.number) [\(.headRefName)]: \(.title)"')
+          SOURCE_BRANCH="${{ github.head_ref }}"
+          echo "Verifying that no open pull requests are pointed at '$SOURCE_BRANCH'..."
+          OPEN_PRS=$(gh pr list --repo "$REPO" --base "$SOURCE_BRANCH" --state open --json number,title,headRefName --jq '.[] | "PR #\(.number) [\(.headRefName)]: \(.title)"')
           if [ -n "$OPEN_PRS" ]; then
-            echo "::error title=Active PRs Target develop::Cannot merge develop into main while open pull requests are targeting develop. All develop-bound PRs must be merged or closed first."
-            echo "Pending pull requests targeting develop:"
+            echo "::error title=Active PRs Target $SOURCE_BRANCH::Cannot merge '$SOURCE_BRANCH' into 'main' while open pull requests are targeting '$SOURCE_BRANCH'. All $SOURCE_BRANCH-bound PRs must be merged or closed first."
+            echo "Pending pull requests targeting '$SOURCE_BRANCH':"
             echo "$OPEN_PRS"
             exit 1
           fi
-          echo "Verified: Zero open pull requests targeting develop."
+          echo "Verified: Zero open pull requests targeting '$SOURCE_BRANCH'."
