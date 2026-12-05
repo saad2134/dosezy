@@ -772,7 +772,7 @@
     <string name="medication_deleted_success">药物已成功删除</string>
     <string name="status_pending">待处理</string>
     <string name="pharmacy_order_title">药店补药清单</string>
-    <string name="pharmacy_order_desc">生成适用于微信、WhatsApp 或药房的药品补购清单</string>
+    <string name="pharmacy_order_desc">生成药品补购清单，通过电子邮件或聊天应用（微信、WhatsApp 等）发送给您的药师或药房</string>
     <string name="pharmacy_order_scope_low_stock">仅余量不足药品</string>
     <string name="pharmacy_order_scope_all">全部在服药品</string>
     <string name="pharmacy_order_days_format">%1$d 天</string>

@@ -752,7 +752,7 @@
     <string name="medication_deleted_success">ওষুধ সফলভাবে মুছে ফেলা হয়েছে</string>
     <string name="status_pending">বিচারাধীন</string>
     <string name="pharmacy_order_title">ফার্মেসি রিফিল অর্ডার</string>
-    <string name="pharmacy_order_desc">হোয়াটসঅ্যাপ বা ফার্মেসির জন্য ওষুধের অর্ডারের তালিকা তৈরি করুন</string>
+    <string name="pharmacy_order_desc">ইমেল বা চ্যাটের (হোয়াটসঅ্যাপ ইত্যাদি) মাধ্যমে আপনার ফার্মাসিস্ট বা ওষুধের দোকানে পাঠানোর জন্য একটি ওষুধের অর্ডার তালিকা তৈরি করুন</string>
     <string name="pharmacy_order_scope_low_stock">কেবল স্বল্প মজুত</string>
     <string name="pharmacy_order_scope_all">সকল সক্রিয় ওষুধ</string>
     <string name="pharmacy_order_days_format">%1$d দিন</string>

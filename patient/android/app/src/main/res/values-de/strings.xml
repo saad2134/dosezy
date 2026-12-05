@@ -756,7 +756,7 @@ Möchten Sie fortfahren?</string>
     <string name="medication_deleted_success">Medikament erfolgreich gelöscht</string>
     <string name="status_pending">Ausstehend</string>
     <string name="pharmacy_order_title">Apotheken-Nachbestellung</string>
-    <string name="pharmacy_order_desc">Medikamenten-Bestellliste für WhatsApp oder Ihre Apotheke erstellen</string>
+    <string name="pharmacy_order_desc">Bestellliste für Medikamente erstellen und per E-Mail oder Chat (WhatsApp usw.) an Ihre Apotheke oder Ihren Apotheker senden</string>
     <string name="pharmacy_order_scope_low_stock">Nur geringer Bestand</string>
     <string name="pharmacy_order_scope_all">Alle aktiven Medikamente</string>
     <string name="pharmacy_order_days_format">%1$d Tage</string>

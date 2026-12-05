@@ -756,7 +756,7 @@ Voulez-vous continuer ?</string>
     <string name="medication_deleted_success">Médicament supprimé avec succès</string>
     <string name="status_pending">En attente</string>
     <string name="pharmacy_order_title">Commande pharmacie</string>
-    <string name="pharmacy_order_desc">Générer une liste de médicaments pour WhatsApp ou votre pharmacien</string>
+    <string name="pharmacy_order_desc">Générer une liste de commande de médicaments à envoyer à votre pharmacien ou pharmacie par e-mail ou chat (WhatsApp, etc.)</string>
     <string name="pharmacy_order_scope_low_stock">Stock faible uniquement</string>
     <string name="pharmacy_order_scope_all">Tous les médicaments actifs</string>
     <string name="pharmacy_order_days_format">%1$d jours</string>

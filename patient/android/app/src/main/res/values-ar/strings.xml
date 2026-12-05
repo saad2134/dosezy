@@ -756,7 +756,7 @@
     <string name="medication_deleted_success">تم حذف الدواء بنجاح</string>
     <string name="status_pending">قيد الانتظار</string>
     <string name="pharmacy_order_title">طلب إعادة تعبئة الصيدلية</string>
-    <string name="pharmacy_order_desc">إنشاء قائمة طلب الأدوية لواتساب أو الصيدلي</string>
+    <string name="pharmacy_order_desc">إنشاء قائمة طلب الأدوية لإرسالها إلى الصيدلي أو متجر الأدوية عبر البريد الإلكتروني أو الدردشة (واتساب، إلخ)</string>
     <string name="pharmacy_order_scope_low_stock">المخزون المنخفض فقط</string>
     <string name="pharmacy_order_scope_all">جميع الأدوية النشطة</string>
     <string name="pharmacy_order_days_format">%1$d يومًا</string>

@@ -772,7 +772,7 @@
     <string name="medication_deleted_success">दवा सफलतापूर्वक हटा दी गई</string>
     <string name="status_pending">लंबित</string>
     <string name="pharmacy_order_title">फार्मेसी रीफ़िल ऑर्डर</string>
-    <string name="pharmacy_order_desc">व्हाट्सएप या मेडिकल स्टोर के लिए दवाओं के ऑर्डर की सूची बनाएं</string>
+    <string name="pharmacy_order_desc">ईमेल या चैट (व्हाट्सएप आदि) के माध्यम से अपने फार्मासिस्ट या केमिस्ट को भेजने के लिए दवा ऑर्डर सूची बनाएं</string>
     <string name="pharmacy_order_scope_low_stock">केवल कम स्टॉक वाली दवाएं</string>
     <string name="pharmacy_order_scope_all">सभी सक्रिय दवाएं</string>
     <string name="pharmacy_order_days_format">%1$d दिन</string>

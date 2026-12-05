@@ -789,7 +789,7 @@ Do you want to continue?</string>
     <string name="medication_deleted_success">Medication deleted successfully</string>
     <string name="status_pending">Pending</string>
     <string name="pharmacy_order_title">Pharmacy Refill Order</string>
-    <string name="pharmacy_order_desc">Generate a medicine order list for WhatsApp or your chemist</string>
+    <string name="pharmacy_order_desc">Generate a Medicine Order List to send to your Pharmacist or Chemist over email or chat (WhatsApp, etc.)</string>
     <string name="pharmacy_order_scope_low_stock">Low Stock Only</string>
     <string name="pharmacy_order_scope_all">All Active Medicines</string>
     <string name="pharmacy_order_days_format">%1$d Days</string>

@@ -756,7 +756,7 @@
     <string name="medication_deleted_success">お薬が正常に削除されました</string>
     <string name="status_pending">保留中</string>
     <string name="pharmacy_order_title">薬局への注文リスト</string>
-    <string name="pharmacy_order_desc">WhatsAppや薬局向けの医薬品注文リストを作成</string>
+    <string name="pharmacy_order_desc">メールやチャット（WhatsApp、LINEなど）で薬剤師や薬局へ送信する医薬品の注文リストを作成</string>
     <string name="pharmacy_order_scope_low_stock">残量少のみ</string>
     <string name="pharmacy_order_scope_all">すべての服用中の薬</string>
     <string name="pharmacy_order_days_format">%1$d 日分</string>

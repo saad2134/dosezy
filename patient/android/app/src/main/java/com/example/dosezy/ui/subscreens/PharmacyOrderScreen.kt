@@ -74,6 +74,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -394,7 +396,7 @@ fun PharmacyOrderScreen(
                     Spacer(modifier = Modifier.height(14.dp))
                 }
 
-                // Scope Filter (Low Stock vs All)
+                // Scope Filter (Low Stock vs All) - uses same pill surface style as Days of Supply but larger
                 Text(
                     text = stringResource(R.string.pharmacy_order_refill_filter),
                     style = MaterialTheme.typography.labelMedium,
@@ -406,41 +408,23 @@ fun PharmacyOrderScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilterChip(
+                    PharmacySegmentedOptionButton(
+                        text = "${stringResource(R.string.pharmacy_order_scope_low_stock)} (${lowStockMedicines.size})",
                         selected = onlyLowStock,
                         onClick = { onlyLowStock = true },
-                        shape = RoundedCornerShape(10.dp), // Squircle per Rule 12
-                        label = {
-                            Text(
-                                text = "${stringResource(R.string.pharmacy_order_scope_low_stock)} (${lowStockMedicines.size})",
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
+                        height = 46.dp,
+                        fontSize = 14.sp,
+                        horizontalPadding = 10.dp,
                         modifier = Modifier.weight(1f)
                     )
 
-                    FilterChip(
+                    PharmacySegmentedOptionButton(
+                        text = "${stringResource(R.string.pharmacy_order_scope_all)} (${activeMedicines.size})",
                         selected = !onlyLowStock,
                         onClick = { onlyLowStock = false },
-                        shape = RoundedCornerShape(10.dp), // Squircle per Rule 12
-                        label = {
-                            Text(
-                                text = "${stringResource(R.string.pharmacy_order_scope_all)} (${activeMedicines.size})",
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
+                        height = 46.dp,
+                        fontSize = 14.sp,
+                        horizontalPadding = 10.dp,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -463,63 +447,38 @@ fun PharmacyOrderScreen(
                 ) {
                     presetDays.forEach { days ->
                         val isSelected = !isCustomSelected && supplyDays == days
-                        Surface(
-                            shape = RoundedCornerShape(10.dp), // Squircle per Rule 12
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(38.dp)
-                                .clickable {
-                                    isCustomDays = false
-                                    supplyDays = days
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = stringResource(R.string.pharmacy_order_days_format_short, days),
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
+                        PharmacySegmentedOptionButton(
+                            text = stringResource(R.string.pharmacy_order_days_format_short, days),
+                            selected = isSelected,
+                            onClick = {
+                                isCustomDays = false
+                                supplyDays = days
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
 
                     // Custom supply days chip
-                    Surface(
-                        shape = RoundedCornerShape(10.dp), // Squircle per Rule 12
-                        color = if (isCustomSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier
-                            .weight(1.15f)
-                            .height(38.dp)
-                            .clickable {
-                                isCustomDays = true
-                                val parsed = customDaysInput.normalizeArabicDigits().filter { it.isDigit() }.toIntOrNull()
-                                if (parsed != null && parsed in 1..365) {
-                                    supplyDays = parsed
-                                } else {
-                                    customDaysInput = "28"
-                                    supplyDays = 28
-                                }
+                    PharmacySegmentedOptionButton(
+                        text = if (isCustomSelected && isCustomDaysValid && supplyDays !in presetDays) {
+                            stringResource(R.string.pharmacy_order_days_format_short, supplyDays)
+                        } else {
+                            stringResource(R.string.pharmacy_order_days_custom)
+                        },
+                        selected = isCustomSelected,
+                        onClick = {
+                            isCustomDays = true
+                            val parsed = customDaysInput.normalizeArabicDigits().filter { it.isDigit() }.toIntOrNull()
+                            if (parsed != null && parsed in 1..365) {
+                                supplyDays = parsed
+                            } else {
+                                customDaysInput = "28"
+                                supplyDays = 28
                             }
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
-                            Text(
-                                text = if (isCustomSelected && isCustomDaysValid && supplyDays !in presetDays) {
-                                    stringResource(R.string.pharmacy_order_days_format_short, supplyDays)
-                                } else {
-                                    stringResource(R.string.pharmacy_order_days_custom)
-                                },
-                                fontSize = 12.sp,
-                                fontWeight = if (isCustomSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isCustomSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                        },
+                        horizontalPadding = 4.dp,
+                        modifier = Modifier.weight(1.15f)
+                    )
                 }
 
                 if (isCustomSelected) {
@@ -1034,6 +993,45 @@ fun PharmacyOrderScreen(
                 Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 Spacer(modifier = Modifier.height(16.dp))
             }
+        }
+    }
+}
+
+/**
+ * Shared segmented pill option button matching Days of Supply geometry: filled primary when active,
+ * filled surfaceVariant with no outline (or strong border when Strong Borders is ON) when inactive.
+ */
+@Composable
+internal fun PharmacySegmentedOptionButton(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    height: Dp = 38.dp,
+    fontSize: TextUnit = 12.sp,
+    horizontalPadding: Dp = 6.dp
+) {
+    // Guard: Match Days of Supply off state (surfaceVariant fill without FilterChip outline unless Strong Borders is ON)
+    Surface(
+        shape = RoundedCornerShape(10.dp), // Squircle per Rule 12
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+        border = if (!selected) dosezyStrongBorder() else null,
+        modifier = modifier
+            .height(height)
+            .clickable(onClick = onClick)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = horizontalPadding)
+        ) {
+            Text(
+                text = text,
+                fontSize = fontSize,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

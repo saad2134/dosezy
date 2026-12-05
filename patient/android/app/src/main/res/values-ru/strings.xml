@@ -756,7 +756,7 @@
     <string name="medication_deleted_success">Лекарство успешно удалено</string>
     <string name="status_pending">В ожидании</string>
     <string name="pharmacy_order_title">Заказ в аптеку</string>
-    <string name="pharmacy_order_desc">Создать список лекарств для WhatsApp или аптеки</string>
+    <string name="pharmacy_order_desc">Создать список заказа лекарств для отправки фармацевту или в аптеку по электронной почте или в чате (WhatsApp и др.)</string>
     <string name="pharmacy_order_scope_low_stock">Только заканчивающиеся</string>
     <string name="pharmacy_order_scope_all">Все активные лекарства</string>
     <string name="pharmacy_order_days_format">%1$d дн.</string>

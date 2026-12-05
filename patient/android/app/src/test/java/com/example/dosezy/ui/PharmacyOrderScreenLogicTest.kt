@@ -5,25 +5,41 @@
 
 package com.example.dosezy.ui
 
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.test.core.app.ApplicationProvider
+import com.example.dosezy.R
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.Frequency
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.PillShape
 import com.example.dosezy.data.model.normalizeArabicDigits
+import com.example.dosezy.ui.subscreens.PharmacySegmentedOptionButton
+import com.example.dosezy.ui.theme.DosezyTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.time.LocalTime
 
 /**
  * Unit tests verifying PharmacyOrderScreen business logic, smart default filter behavior,
  * grayed-out button state conditions, and squircle frame geometry (#155, Rule 12).
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class PharmacyOrderScreenLogicTest {
 
     private fun createTestMed(
@@ -220,5 +236,51 @@ class PharmacyOrderScreenLogicTest {
             "PillShape.SPRAY with MG dosage must resolve as spray container",
             com.example.dosezy.utils.DosageFormatUtils.isSprayOrderContainer(DosageUnit.MG, PillShape.SPRAY)
         )
+    }
+
+    @Test
+    fun pharmacyOrderDesc_andRefillFilterSegmentedButtons_renderCleanly() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertEquals(
+            "Generate a Medicine Order List to send to your Pharmacist or Chemist over email or chat (WhatsApp, etc.)",
+            context.getString(R.string.pharmacy_order_desc)
+        )
+
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            activity.setContent {
+                DosezyTheme {
+                    Row {
+                        PharmacySegmentedOptionButton(
+                            text = "Low Stock Only (1)",
+                            selected = true,
+                            onClick = {},
+                            height = 46.dp,
+                            fontSize = 14.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        PharmacySegmentedOptionButton(
+                            text = "All Active Medicines (3)",
+                            selected = false,
+                            onClick = {},
+                            height = 46.dp,
+                            fontSize = 14.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            val decorView = activity.window.decorView
+            decorView.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(400, android.view.View.MeasureSpec.AT_MOST)
+            )
+            decorView.layout(0, 0, 1080, decorView.measuredHeight)
+            assertTrue(decorView.measuredHeight > 0)
+        } finally {
+            controller.destroy()
+        }
     }
 }

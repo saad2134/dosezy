@@ -76,6 +76,7 @@ import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.data.model.normalizeArabicDigits
+import com.example.dosezy.ui.subscreens.PharmacySegmentedOptionButton
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -367,37 +368,23 @@ fun PharmacyOrderDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilterChip(
+                    PharmacySegmentedOptionButton(
+                        text = "${stringResource(R.string.pharmacy_order_scope_low_stock)} (${lowStockMedicines.size})",
                         selected = onlyLowStock,
                         onClick = { onlyLowStock = true },
-                        label = {
-                            Text(
-                                text = "${stringResource(R.string.pharmacy_order_scope_low_stock)} (${lowStockMedicines.size})",
-                                fontSize = 12.sp,
-                                maxLines = 1
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
+                        height = 44.dp,
+                        fontSize = 13.sp,
+                        horizontalPadding = 8.dp,
                         modifier = Modifier.weight(1f)
                     )
 
-                    FilterChip(
+                    PharmacySegmentedOptionButton(
+                        text = "${stringResource(R.string.pharmacy_order_scope_all)} (${activeMedicines.size})",
                         selected = !onlyLowStock,
                         onClick = { onlyLowStock = false },
-                        label = {
-                            Text(
-                                text = "${stringResource(R.string.pharmacy_order_scope_all)} (${activeMedicines.size})",
-                                fontSize = 12.sp,
-                                maxLines = 1
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
+                        height = 44.dp,
+                        fontSize = 13.sp,
+                        horizontalPadding = 8.dp,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -420,63 +407,42 @@ fun PharmacyOrderDialog(
                 ) {
                     presetDays.forEach { days ->
                         val isSelected = !isCustomSelected && supplyDays == days
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(36.dp)
-                                .clickable {
-                                    isCustomDays = false
-                                    supplyDays = days
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = stringResource(R.string.pharmacy_order_days_format_short, days),
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
+                        PharmacySegmentedOptionButton(
+                            text = stringResource(R.string.pharmacy_order_days_format_short, days),
+                            selected = isSelected,
+                            onClick = {
+                                isCustomDays = false
+                                supplyDays = days
+                            },
+                            height = 36.dp,
+                            fontSize = 11.sp,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
 
                     // Guard: Custom supply days chip allows patient or caregiver to specify non-standard order durations (e.g. 7, 14, 21, 28 days) (#128)
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isCustomSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier
-                            .weight(1.15f)
-                            .height(36.dp)
-                            .clickable {
-                                isCustomDays = true
-                                val parsed = customDaysInput.normalizeArabicDigits().filter { it.isDigit() }.toIntOrNull()
-                                if (parsed != null && parsed in 1..365) {
-                                    supplyDays = parsed
-                                } else {
-                                    customDaysInput = "28"
-                                    supplyDays = 28
-                                }
+                    PharmacySegmentedOptionButton(
+                        text = if (isCustomSelected && isCustomDaysValid && supplyDays !in presetDays) {
+                            stringResource(R.string.pharmacy_order_days_format_short, supplyDays)
+                        } else {
+                            stringResource(R.string.pharmacy_order_days_custom)
+                        },
+                        selected = isCustomSelected,
+                        onClick = {
+                            isCustomDays = true
+                            val parsed = customDaysInput.normalizeArabicDigits().filter { it.isDigit() }.toIntOrNull()
+                            if (parsed != null && parsed in 1..365) {
+                                supplyDays = parsed
+                            } else {
+                                customDaysInput = "28"
+                                supplyDays = 28
                             }
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 2.dp)) {
-                            Text(
-                                text = if (isCustomSelected && isCustomDaysValid && supplyDays !in presetDays) {
-                                    stringResource(R.string.pharmacy_order_days_format_short, supplyDays)
-                                } else {
-                                    stringResource(R.string.pharmacy_order_days_custom)
-                                },
-                                fontSize = 11.sp,
-                                fontWeight = if (isCustomSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isCustomSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                        },
+                        height = 36.dp,
+                        fontSize = 11.sp,
+                        horizontalPadding = 2.dp,
+                        modifier = Modifier.weight(1.15f)
+                    )
                 }
 
                 if (isCustomSelected) {
