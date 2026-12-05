@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.PillShape
 import com.example.dosezy.ui.components.MedicinePhotoVisualPicker
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 /**
  * Card 1: Medicine Visual & Identification Card
@@ -49,13 +51,14 @@ fun MedicineIdentificationCard(
     onMedicationNameChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     isNameError: Boolean = false,
-    nameErrorMessage: String? = null
+    nameErrorMessage: String? = null,
+    onDraftImageCreated: ((String) -> Unit)? = null
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+        border = dosezyStrongBorder()
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -87,15 +90,8 @@ fun MedicineIdentificationCard(
                     pillShape = selectedPillShape,
                     pillColor = selectedPillColor,
                     onImageSelected = onImageSelected,
-                    onVisualSelected = onVisualSelected
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = if (medicineImagePath != null) stringResource(R.string.form_change_img) else stringResource(R.string.form_upload_img),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    onVisualSelected = onVisualSelected,
+                    onDraftImageCreated = onDraftImageCreated
                 )
             }
 
@@ -120,7 +116,7 @@ fun MedicineIdentificationCard(
                 } else null,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = if (isNameError) MaterialTheme.colorScheme.error else Color(0xFF1193D4),
-                    unfocusedBorderColor = if (isNameError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isNameError),
                     errorBorderColor = MaterialTheme.colorScheme.error,
                     focusedLabelColor = Color(0xFF1193D4),
                     unfocusedLabelColor = Color(0xFF6B7280),

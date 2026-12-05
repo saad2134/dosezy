@@ -24,10 +24,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
@@ -84,16 +86,38 @@ class AlarmViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(AlarmUiState())
     val uiState: StateFlow<AlarmUiState> = _uiState.asStateFlow()
 
+    private var loadCohortJob: Job? = null
+    private var playbackJob: Job? = null
+
+    fun cancelPendingPlayback() {
+        playbackJob?.cancel()
+        playbackJob = null
+    }
+
+    // Guard: Synchronously reset user/loading state and cancel prior load/playback jobs on cross-profile onNewIntent to prevent PHI race
+    fun resetForIncomingUser() {
+        loadCohortJob?.cancel()
+        loadCohortJob = null
+        cancelPendingPlayback()
+        _uiState.value = AlarmUiState(isLoaded = false, medicinesList = emptyList(), user = null)
+    }
+
     fun loadCohort(entryIds: List<String>) {
-        viewModelScope.launch(ioDispatcher) {
+        loadCohortJob?.cancel()
+        loadCohortJob = viewModelScope.launch(ioDispatcher) {
             val list = mutableListOf<Pair<ScheduleEntry, Medicine>>()
             var targetUser: User? = null
             val foundIds = mutableSetOf<String>()
+            var fallbackFirstEntry: ScheduleEntry? = null
             for (id in entryIds) {
                 val entry = database.scheduleDao().getScheduleEntryById(id)
-                if (entry != null && entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING) {
+                if (fallbackFirstEntry == null && entry != null) {
+                    fallbackFirstEntry = entry
+                }
+                // Guard: Accept both PENDING and MISSED non-archived entries so archived medicines never re-appear in alarm popup
+                if (entry != null && (entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING || entry.status == com.example.dosezy.data.model.MedicationStatus.MISSED)) {
                     val med = database.medicineDao().getMedicineByIdDirect(entry.medicineId)
-                    if (med != null) {
+                    if (med != null && !med.isArchived) {
                         list.add(Pair(entry, med))
                         foundIds.add(entry.entryId)
                         if (targetUser == null) {
@@ -101,6 +125,10 @@ class AlarmViewModel @Inject constructor(
                         }
                     }
                 }
+            }
+            // Guard: Resolve profile owner from fallbackFirstEntry before falling back to active currentUser (#BUG-ALARM-ISOLATE)
+            if (targetUser == null && fallbackFirstEntry != null) {
+                targetUser = database.userDao().getUserByIdDirect(fallbackFirstEntry.userId)
             }
             // Guard: Filter cohort list strictly to targetUser to isolate UI cards and prevent multi-profile cross-contamination (#BUG-MULTIUSER-ALARM-MERGE)
             val primaryUser = targetUser
@@ -110,8 +138,8 @@ class AlarmViewModel @Inject constructor(
                 list
             }
 
-            // Guard: Reconcile all pending sibling schedule entries in the same time slot to ensure 4+ medication cohorts are fully loaded (#115)
-            val firstEntry = filteredList.firstOrNull()?.first ?: entryIds.firstNotNullOfOrNull { database.scheduleDao().getScheduleEntryById(it) }
+            // Guard: Reconcile all pending/missed sibling schedule entries in the same time slot to ensure 4+ medication cohorts are fully loaded (#115)
+            val firstEntry = filteredList.firstOrNull()?.first ?: fallbackFirstEntry
             if (firstEntry != null) {
                 val slotMillis = firstEntry.scheduledDateTime.withSecond(0).withNano(0)
                     .atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -119,11 +147,16 @@ class AlarmViewModel @Inject constructor(
                     firstEntry.userId,
                     slotMillis,
                     slotMillis + 59999L
-                ).filter { it.status == com.example.dosezy.data.model.MedicationStatus.PENDING && !it.entryId.startsWith("PRN_") }
+                ).filter {
+                    (it.status == com.example.dosezy.data.model.MedicationStatus.PENDING ||
+                        it.status == com.example.dosezy.data.model.MedicationStatus.MISSED) &&
+                    !it.entryId.startsWith("PRN_")
+                }
                 for (sibling in slotEntries) {
                     if (sibling.entryId !in foundIds && sibling.userId == firstEntry.userId) {
                         val med = database.medicineDao().getMedicineByIdDirect(sibling.medicineId)
-                        if (med != null) {
+                        // Guard: Exclude archived sibling medicines from alarm cohort reconciliation (#BUG-ARCHIVED-COHORT)
+                        if (med != null && !med.isArchived) {
                             filteredList.add(Pair(sibling, med))
                             foundIds.add(sibling.entryId)
                         }
@@ -134,6 +167,7 @@ class AlarmViewModel @Inject constructor(
                 val users = database.userDao().getAllUsersDirect()
                 targetUser = users.find { it.isCurrentUser } ?: users.firstOrNull()
             }
+            if (!isActive) return@launch
             _uiState.value = AlarmUiState(
                 isLoaded = true,
                 medicinesList = filteredList,
@@ -144,7 +178,8 @@ class AlarmViewModel @Inject constructor(
 
     fun startPlaybackIfNeeded(entryId: String) {
         if (AlarmAudioPlayer.isPlaying()) return
-        viewModelScope.launch(ioDispatcher) {
+        playbackJob?.cancel()
+        playbackJob = viewModelScope.launch(ioDispatcher) {
             var targetSound: AlarmSound = AlarmSound.SYSTEM_DEFAULT
             var customSoundPath: String? = null
             var autoSilenceSeconds: Int? = null
@@ -173,12 +208,69 @@ class AlarmViewModel @Inject constructor(
                 }
             } catch (_: Exception) {}
 
+            // Guard: Do not start playback if stopAlarm() or a newer profile cancelled this pending lookup
+            if (!isActive) return@launch
             AlarmAudioPlayer.play(
                 context = context,
                 sound = targetSound,
                 customPath = customSoundPath,
                 autoSilenceSeconds = autoSilenceSeconds ?: 0
             )
+        }
+    }
+
+    // Guard: Resolve loaded user from Room before routing Take action so premature taps before loadCohort finishes cannot bypass IntakeSafeguardManager
+    fun confirmTakeWithSafeguardOrComplete(
+        entryIds: List<String>,
+        fallbackMedName: String,
+        scheduledTime: String,
+        isIntakeReAlert: Boolean,
+        onComplete: () -> Unit
+    ) {
+        viewModelScope.launch(ioDispatcher) {
+            val state = _uiState.value
+            val resolvedUser = state.user ?: run {
+                val firstEntry = entryIds.firstNotNullOfOrNull { database.scheduleDao().getScheduleEntryById(it) }
+                if (firstEntry != null) {
+                    database.userDao().getUserByIdDirect(firstEntry.userId)
+                } else {
+                    val users = database.userDao().getAllUsersDirect()
+                    users.find { it.isCurrentUser } ?: users.firstOrNull()
+                }
+            }
+            val targetUserId = resolvedUser?.userId
+            val userEntryIds = if (targetUserId != null) {
+                entryIds.filter { id -> database.scheduleDao().getScheduleEntryById(id)?.userId == targetUserId }
+            } else entryIds
+            val allTargetIds = (userEntryIds + state.medicinesList.map { it.first.entryId })
+                .filter { it.isNotEmpty() }.distinct()
+
+            if (resolvedUser?.intakeSafeguardEnabled == true && !isIntakeReAlert) {
+                val medNames = state.medicinesList.map { it.second.medicationName }.ifEmpty {
+                    allTargetIds.mapNotNull { id ->
+                        val e = database.scheduleDao().getScheduleEntryById(id)
+                        e?.let { database.medicineDao().getMedicineByIdDirect(it.medicineId)?.medicationName }
+                    }.ifEmpty { listOf(fallbackMedName) }
+                }
+                val compositeMedName = if (medNames.size > 1) medNames.joinToString(", ") else (medNames.firstOrNull() ?: fallbackMedName)
+                com.example.dosezy.notifications.IntakeSafeguardManager.startCountdown(
+                    context = context.applicationContext,
+                    entryId = allTargetIds.firstOrNull() ?: "",
+                    entryIds = allTargetIds,
+                    medicineName = compositeMedName,
+                    medicineNames = medNames,
+                    scheduledTime = scheduledTime,
+                    durationSeconds = resolvedUser.intakeCountdownSeconds,
+                    userId = resolvedUser.userId
+                )
+            } else {
+                withContext(NonCancellable) {
+                    takeCohortUseCase(allTargetIds, user = resolvedUser)
+                }
+            }
+            withContext(Dispatchers.Main) {
+                onComplete()
+            }
         }
     }
 

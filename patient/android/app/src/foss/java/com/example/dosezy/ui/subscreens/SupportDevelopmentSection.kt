@@ -332,11 +332,14 @@ private fun handleCryptoClick(
     scheme: String?
 ) {
     clipboardManager.setText(AnnotatedString(address))
-    Toast.makeText(
-        context,
-        context.getString(R.string.about_copied_to_clipboard, currencyDisplayName),
-        Toast.LENGTH_SHORT
-    ).show()
+    // Guard: Android 13+ (API 33+) shows its own system clipboard confirmation; suppress redundant Toast
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+        Toast.makeText(
+            context,
+            context.getString(R.string.about_copied_to_clipboard, currencyDisplayName),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
 
     if (!scheme.isNullOrBlank()) {
         try {

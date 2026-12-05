@@ -2,6 +2,7 @@ package com.example.dosezy.ui.subscreens
 
 import androidx.compose.material3.MaterialTheme
 import com.example.dosezy.R
+import com.example.dosezy.ui.components.mirrorInRtl
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.ArrowOutward
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Call
@@ -35,11 +37,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,22 +61,16 @@ fun HelpSupportScreen(navController: NavController) {
     val userViewModel: UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
     val currentUser by userViewModel.currentUser.collectAsState()
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            TopBar(
-                navController = navController,
-                currentUser = currentUser,
-                title = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.help_title),
-                showBackButton = true,
-                actions = {}
-            )
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopBar(
+            navController = navController,
+            currentUser = currentUser,
+            title = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.help_title),
+            showBackButton = true,
+            actions = {}
+        )
 
-            HelpSupportContent(navController)
-        }
-
-        CornerVersion()
+        HelpSupportContent(navController)
     }
 }
 
@@ -101,8 +100,9 @@ fun HelpSupportContent(navController: NavController) {
             title = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.help_faqs_title),
             description = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.help_faqs_desc),
             onClick = {
-                openUrl(context, "https://github.com/saad2134/dosezy/blob/main/resources/FAQs.md")
-            }
+                navController.navigate("faq")
+            },
+            isExternal = false
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -114,31 +114,8 @@ fun HelpSupportContent(navController: NavController) {
             description = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.help_user_manual_desc),
             onClick = {
                 openUrl(context, "https://github.com/saad2134/dosezy/blob/main/resources/UserManual.md")
-            }
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Medical Disclaimer Card (#FDA, #MDR)
-        SupportCard(
-            icon = Icons.Outlined.Info,
-            title = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.disclaimer_link_medical),
-            description = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.disclaimer_dialog_title),
-            onClick = {
-                openUrl(context, "https://dosezy.attenomy.com/disclaimer")
-            }
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Privacy Policy & Terms Card (#GDPR, #HIPAA)
-        SupportCard(
-            icon = Icons.Outlined.Info,
-            title = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.disclaimer_link_privacy),
-            description = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.disclaimer_link_terms),
-            onClick = {
-                openUrl(context, "https://dosezy.attenomy.com/privacy")
-            }
+            },
+            isExternal = true
         )
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -159,7 +136,8 @@ fun HelpSupportContent(navController: NavController) {
             description = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.help_email_support_desc),
             onClick = {
                 openEmail(context, "reach.saad@outlook.com", "Help & Support Request")
-            }
+            },
+            isExternal = true
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -171,36 +149,45 @@ fun HelpSupportContent(navController: NavController) {
             description = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.help_github_issues_desc),
             onClick = {
                 openUrl(context, "https://github.com/saad2134/dosezy/issues/new/choose")
-            }
+            },
+            isExternal = true
         )
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // About & Support Project Card
+        // About & Support Project Card (Opens in-app About screen: legal policies, developer bio, version)
         SupportCard(
             icon = Icons.Outlined.Info,
             title = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.about_title),
             description = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.about_tagline),
             onClick = {
                 navController.navigate("about")
-            }
+            },
+            isExternal = false
         )
 
-        // Add bottom padding for version info
+        // Guard: Render version info inside scrollable content instead of floating corner overlay so cards are never obscured on small screens
+        BottomVersion()
+
         Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
 @Composable
 fun CornerVersion() {
     val context = LocalContext.current
-    val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-    val versionName = packageInfo.versionName
+    val versionName = remember(context) {
+        runCatching {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: com.example.dosezy.BuildConfig.VERSION_NAME
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .navigationBarsPadding()
             .padding(16.dp)
     ) {
         Text(
@@ -216,9 +203,10 @@ fun CornerVersion() {
 @Composable
 fun BottomVersion() {
     val context = LocalContext.current
-    val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-    val versionName = packageInfo.versionName
-    val versionCode = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(packageInfo)
+    val packageInfo = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+    val versionName = packageInfo?.versionName ?: com.example.dosezy.BuildConfig.VERSION_NAME
+    val versionCode = packageInfo?.let { androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(it) }
+        ?: com.example.dosezy.BuildConfig.VERSION_CODE.toLong()
 
     Column(
         modifier = Modifier
@@ -227,13 +215,13 @@ fun BottomVersion() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Dosezy v$versionName",
+            text = stringResource(R.string.app_name),
             fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Medium
         )
         Text(
-            text = "Build $versionCode",
+            text = stringResource(R.string.about_version_build, versionName, versionCode.toInt()),
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -246,7 +234,8 @@ fun SupportCard(
     icon: ImageVector,
     title: String,
     description: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    isExternal: Boolean = true
 ) {
     Surface(
         modifier = Modifier
@@ -256,7 +245,8 @@ fun SupportCard(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier
@@ -267,7 +257,7 @@ fun SupportCard(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color(0xFF3B82F6),
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(48.dp)
             )
 
@@ -292,9 +282,12 @@ fun SupportCard(
             Spacer(modifier = Modifier.width(16.dp))
 
             Icon(
-                imageVector = Icons.Outlined.ArrowOutward,
-                contentDescription = "Open",
-                tint = Color(0xFF94A3B8)
+                imageVector = if (isExternal) Icons.Outlined.ArrowOutward else Icons.Default.ChevronRight,
+                contentDescription = if (isExternal) "Open link" else "Navigate",
+                tint = Color(0xFF94A3B8),
+                modifier = Modifier
+                    .size(if (isExternal) 20.dp else 24.dp)
+                    .mirrorInRtl()
             )
         }
     }

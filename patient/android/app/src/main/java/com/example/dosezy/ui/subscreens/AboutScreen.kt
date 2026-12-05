@@ -1,6 +1,7 @@
 package com.example.dosezy.ui.subscreens
 
 import android.content.Context
+import com.example.dosezy.ui.components.mirrorInRtl
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -26,6 +27,8 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.ContentCopy
@@ -36,9 +39,13 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.outlined.ArrowOutward
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.dosezy.utils.AppSignature
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -53,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -76,9 +84,14 @@ fun AboutScreen(navController: NavController) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
 
-    val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-    val versionName = packageInfo.versionName
-    val versionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
+    // Guard: Safely retrieve package info with compile-time fallback to prevent crashes on OEM skins or NameNotFoundException
+    val packageInfo = try {
+        context.packageManager.getPackageInfo(context.packageName, 0)
+    } catch (e: Exception) {
+        null
+    }
+    val versionName = packageInfo?.versionName ?: com.example.dosezy.BuildConfig.VERSION_NAME
+    val versionCode = packageInfo?.let { PackageInfoCompat.getLongVersionCode(it) } ?: com.example.dosezy.BuildConfig.VERSION_CODE.toLong()
 
 
     Column(
@@ -105,7 +118,8 @@ fun AboutScreen(navController: NavController) {
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 2.dp
+                shadowElevation = 2.dp,
+                border = dosezyStrongBorder()
             ) {
                 Column(
                     modifier = Modifier
@@ -117,7 +131,7 @@ fun AboutScreen(navController: NavController) {
                         modifier = Modifier
                             .size(72.dp)
                             .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xFF2084E4).copy(alpha = 0.12f)),
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
@@ -137,7 +151,7 @@ fun AboutScreen(navController: NavController) {
                     )
 
                     Text(
-                        text = stringResource(R.string.about_version_build, versionName ?: "2.5.13", versionCode),
+                        text = stringResource(R.string.about_version_build, versionName, versionCode),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -231,75 +245,179 @@ fun AboutScreen(navController: NavController) {
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
+            // Author and Lead Maintainer Card (Saad) - single row with handle below name and GitHub button on right
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 2.dp
+                shadowElevation = 2.dp,
+                border = dosezyStrongBorder()
             ) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp)
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                    // Developer avatar (Squircle frame per Rule 12)
+                    // Guard: AsyncImage fetches dynamic avatar with ETag conditional validation while local drawable serves as offline fallback
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(AppSignature.authorAvatarUrl)
+                            .crossfade(true)
+                            .placeholder(R.drawable.avatar_saad)
+                            .error(R.drawable.avatar_saad)
+                            .fallback(R.drawable.avatar_saad)
+                            .build(),
+                        contentDescription = AppSignature.authorName,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(14.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = AppSignature.authorName,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "@${AppSignature.authorHandle} | saad1inc",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(R.string.about_developer_role),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    Surface(
+                        onClick = { openUrl(context, AppSignature.githubProfileUrl) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp)
                     ) {
-                        // Developer avatar (Squircle frame)
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFF2084E4).copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Person,
+                                painter = painterResource(R.drawable.ic_github),
+                                contentDescription = stringResource(R.string.about_developer_github),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Icon(
+                                imageVector = Icons.Outlined.ArrowOutward,
                                 contentDescription = null,
-                                tint = Color(0xFF2084E4),
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(14.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = AppSignature.authorName,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = stringResource(R.string.about_developer_role),
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Medium
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .mirrorInRtl()
                             )
                         }
                     }
+                }
+            }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-                    Text(
-                        text = stringResource(R.string.about_developer_bio),
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 18.sp
+            // Publishing Partner Card (Attenomy) - single row with domain below name and Website button on right
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 2.dp,
+                border = dosezyStrongBorder()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Partner logo (Squircle frame per Rule 12)
+                    // Guard: AsyncImage fetches dynamic logo with ETag conditional validation while local drawable serves as offline fallback
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(AppSignature.partnerAvatarUrl)
+                            .crossfade(true)
+                            .placeholder(R.drawable.logo_attenomy)
+                            .error(R.drawable.logo_attenomy)
+                            .fallback(R.drawable.logo_attenomy)
+                            .build(),
+                        contentDescription = stringResource(R.string.about_partner_name),
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(14.dp)),
+                        contentScale = ContentScale.Crop
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
 
-                    AboutLinkCard(
-                        icon = Icons.Outlined.Star,
-                        iconTint = Color(0xFF2084E4),
-                        title = stringResource(R.string.about_developer_github),
-                        description = "@${AppSignature.authorHandle}",
-                        onClick = {
-                            openUrl(context, AppSignature.githubProfileUrl)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.about_partner_name),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "attenomy.com",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(R.string.about_partner_role),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    Surface(
+                        onClick = { openUrl(context, AppSignature.partnerWebsiteUrl) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Language,
+                                contentDescription = stringResource(R.string.about_partner_website),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Icon(
+                                imageVector = Icons.Outlined.ArrowOutward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .mirrorInRtl()
+                            )
                         }
-                    )
+                    }
                 }
             }
 
@@ -333,7 +451,7 @@ fun AboutScreen(navController: NavController) {
 
             // Legal & Policies Section (#FDA, #MDR, #HIPAA, #PlayStore)
             Text(
-                text = "Legal & Policies",
+                text = stringResource(R.string.about_legal_policies_title),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -344,7 +462,7 @@ fun AboutScreen(navController: NavController) {
                 icon = Icons.Default.Security,
                 iconTint = Color(0xFFF59E0B),
                 title = stringResource(R.string.disclaimer_link_medical),
-                description = "Non-clinical software utility disclaimer",
+                description = stringResource(R.string.about_legal_medical_desc),
                 onClick = {
                     openUrl(context, "https://dosezy.attenomy.com/disclaimer")
                 }
@@ -356,7 +474,7 @@ fun AboutScreen(navController: NavController) {
                 icon = Icons.Default.Security,
                 iconTint = Color(0xFF10B981),
                 title = stringResource(R.string.disclaimer_link_privacy),
-                description = "Data protection and privacy policy",
+                description = stringResource(R.string.about_legal_privacy_desc),
                 onClick = {
                     openUrl(context, "https://dosezy.attenomy.com/privacy")
                 }
@@ -368,7 +486,7 @@ fun AboutScreen(navController: NavController) {
                 icon = Icons.Default.Security,
                 iconTint = Color(0xFF0284C7),
                 title = stringResource(R.string.disclaimer_link_terms),
-                description = "Terms of service and software license",
+                description = stringResource(R.string.about_legal_terms_desc),
                 onClick = {
                     openUrl(context, "https://dosezy.attenomy.com/terms")
                 }
@@ -385,14 +503,20 @@ fun AboutScreen(navController: NavController) {
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
-            val isDark = isSystemInDarkTheme()
+            // Guard: Evaluate active Compose surface luminance for theme awareness; use dedicated light/dark drawables for X and TikTok
+            val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            val xIconRes = if (isDark) R.drawable.ic_brand_x else R.drawable.ic_brand_x_light
+            val xBrandColor = if (isDark) Color.White else Color(0xFF0F1419)
+            val tiktokIconRes = if (isDark) R.drawable.ic_brand_tiktok else R.drawable.ic_brand_tiktok_light
+            val tiktokBrandColor = if (isDark) Color.White else Color(0xFF010101)
+
             val socials = listOf(
-                SocialMediaItem("X (Twitter)", "@dosezyapp", "https://x.com/dosezyapp", if (isDark) Color.White else Color(0xFF14171A), R.drawable.ic_brand_x),
+                SocialMediaItem("X (Twitter)", "@dosezyapp", "https://x.com/dosezyapp", xBrandColor, xIconRes),
                 SocialMediaItem("YouTube", "@dosezyapp", "https://www.youtube.com/@dosezyapp", Color(0xFFFF0000), R.drawable.ic_brand_youtube),
                 SocialMediaItem("Reddit", "r/Dosezy", "https://www.reddit.com/r/Dosezy/", Color(0xFFFF4500), R.drawable.ic_brand_reddit),
                 SocialMediaItem("Facebook", "@dosezyapp", "https://www.facebook.com/dosezyapp", Color(0xFF1877F2), R.drawable.ic_brand_facebook),
                 SocialMediaItem("Instagram", "@dosezyapp", "https://www.instagram.com/dosezyapp", Color(0xFFE4405F), R.drawable.ic_brand_instagram),
-                SocialMediaItem("TikTok", "@dosezyapp", "https://www.tiktok.com/@dosezyapp", if (isDark) Color.White else Color(0xFF111827), R.drawable.ic_brand_tiktok)
+                SocialMediaItem("TikTok", "@dosezyapp", "https://www.tiktok.com/@dosezyapp", tiktokBrandColor, tiktokIconRes)
             )
 
             Column(
@@ -448,7 +572,8 @@ fun AboutLinkCard(
             .clickable { onClick() },
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier
@@ -495,7 +620,79 @@ fun AboutLinkCard(
                 imageVector = Icons.Outlined.ArrowOutward,
                 contentDescription = "Open Link",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier
+                    .size(20.dp)
+                    .mirrorInRtl()
+            )
+        }
+    }
+}
+
+@Composable
+fun AboutLinkCard(
+    painter: Painter,
+    iconTint: Color,
+    title: String,
+    description: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Link card icon (Squircle frame)
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconTint.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painter,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = description,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 17.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Icon(
+                imageVector = Icons.Outlined.ArrowOutward,
+                contentDescription = "Open Link",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier
+                    .size(20.dp)
+                    .mirrorInRtl()
             )
         }
     }
@@ -522,7 +719,8 @@ fun AboutFeatureItem(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 1.dp
+        shadowElevation = 1.dp,
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier
@@ -587,7 +785,8 @@ fun SocialMediaCard(
         modifier = modifier.clickable { onClick() },
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 1.5.dp
+        shadowElevation = 1.5.dp,
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier
@@ -635,7 +834,9 @@ fun SocialMediaCard(
                 imageVector = Icons.Outlined.ArrowOutward,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier
+                    .size(16.dp)
+                    .mirrorInRtl()
             )
         }
     }

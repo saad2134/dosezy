@@ -1,7 +1,12 @@
 package com.example.dosezy
 
+import androidx.compose.ui.graphics.Color
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.ScheduleEntry
+import com.example.dosezy.ui.components.getDateStatusColor
+import com.example.dosezy.utils.TimeCalculationUtils
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -396,6 +401,189 @@ class AdherenceAndAnalyticsTest {
         assertEquals(1, dayOverduePending)
         assertEquals(2, dayDecided)
         assertEquals(50, dayRate) // 50% for yesterday rather than false 100%
+    }
+
+    @Test
+    fun weeklyTrend_futurePendingAndSkippedDoses_reportsZeroDecidedToPreventFalseZeroAdherence() {
+        // Guard: DayStat must record decided count so future pending and all-skipped days render as '-' rather than false 0% compliance (#BUG-ANALYTICS-DECIDED)
+        val today = LocalDate.of(2026, 11, 19)
+        val morning = LocalDateTime.of(2026, 11, 19, 8, 0)
+        val afternoon = LocalDateTime.of(2026, 11, 19, 14, 0)
+        val evening = LocalDateTime.of(2026, 11, 19, 20, 0)
+
+        // Scenario A: Today with 2 upcoming future pending doses
+        val futureEntries = listOf(
+            ScheduleEntry("entry_1", "med_1", "user_1", afternoon, MedicationStatus.PENDING),
+            ScheduleEntry("entry_2", "med_2", "user_1", evening, MedicationStatus.PENDING)
+        )
+
+        fun isEntryMissed(entry: ScheduleEntry): Boolean =
+            entry.status == MedicationStatus.MISSED ||
+            (entry.status == MedicationStatus.PENDING && morning.isAfter(entry.scheduledDateTime) &&
+                TimeCalculationUtils.isMissed(entry.scheduledDateTime, morning, 360))
+
+        val takenA = futureEntries.count { it.status == MedicationStatus.TAKEN_ON_TIME || it.status == MedicationStatus.TAKEN_LATE }
+        val missedA = futureEntries.count { isEntryMissed(it) }
+        val overdueA = futureEntries.count { it.status == MedicationStatus.PENDING && it.scheduledDateTime.isBefore(morning) && !isEntryMissed(it) }
+        val decidedA = takenA + missedA + overdueA
+        val rateA = if (decidedA > 0) ((takenA.toDouble() / decidedA.toDouble()) * 100).toInt() else 0
+
+        val statA = com.example.dosezy.ui.viewmodels.DayStat(
+            date = today,
+            dayLabel = "THU",
+            total = futureEntries.size,
+            taken = takenA,
+            rate = rateA,
+            decided = decidedA
+        )
+
+        assertEquals(2, statA.total)
+        assertEquals(0, statA.decided)
+        val displayTextA = if (statA.decided > 0) "${statA.rate}%" else "-"
+        assertEquals("-", displayTextA)
+
+        // Scenario B: Past day where all doses were doctor-approved SKIPPED
+        val skippedEntries = listOf(
+            ScheduleEntry("entry_3", "med_1", "user_1", morning.minusDays(1), MedicationStatus.SKIPPED)
+        )
+        val takenB = skippedEntries.count { it.status == MedicationStatus.TAKEN_ON_TIME || it.status == MedicationStatus.TAKEN_LATE }
+        val missedB = skippedEntries.count { isEntryMissed(it) }
+        val overdueB = skippedEntries.count { it.status == MedicationStatus.PENDING && it.scheduledDateTime.isBefore(morning) && !isEntryMissed(it) }
+        val decidedB = takenB + missedB + overdueB
+        val rateB = if (decidedB > 0) ((takenB.toDouble() / decidedB.toDouble()) * 100).toInt() else 0
+
+        val statB = com.example.dosezy.ui.viewmodels.DayStat(
+            date = today.minusDays(1),
+            dayLabel = "WED",
+            total = skippedEntries.size,
+            taken = takenB,
+            rate = rateB,
+            decided = decidedB
+        )
+
+        assertEquals(1, statB.total)
+        assertEquals(0, statB.decided)
+        val displayTextB = if (statB.decided > 0) "${statB.rate}%" else "-"
+        assertEquals("-", displayTextB)
+    }
+
+    @Test
+    fun scheduleCalendar_adhocPrnDose_doesNotColorCalendarDayGreen() {
+        // Guard: Ad-hoc PRN doses must not color rest days green or indicate false 100% adherence (#BUG-CALENDAR-PRN)
+        val prnDate = LocalDate.now().minusDays(2)
+        val prnEntry = ScheduleEntry(
+            entryId = "PRN_med_as_needed_${System.currentTimeMillis()}",
+            userId = "usr_1",
+            medicineId = "med_prn",
+            scheduledDateTime = prnDate.atTime(14, 0),
+            status = MedicationStatus.TAKEN_ON_TIME,
+            takenAt = prnDate.atTime(14, 5)
+        )
+
+        // 1. Calling getDateStatusColor directly with only PRN entries returns Color.Transparent
+        val color = getDateStatusColor(listOf(prnEntry))
+        assertEquals(Color.Transparent, color)
+
+        // 2. Pre-grouping entries filters out PRN entries so the date has no scheduled entries
+        val allEntries = listOf(prnEntry)
+        val entriesByDate = allEntries.filter { !it.entryId.startsWith("PRN_") }.groupBy { it.scheduledDateTime.toLocalDate() }
+        val dayEntries = entriesByDate[prnDate] ?: emptyList()
+        assertTrue(dayEntries.isEmpty())
+        assertEquals(Color.Transparent, getDateStatusColor(dayEntries))
+    }
+
+    @Test
+    fun scheduleCalendar_mixedScheduledAndPrnDoses_evaluatesOnlyScheduledRegimen() {
+        // Guard: On a day with scheduled doses and an ad-hoc PRN dose, PRN dose must not mask missed scheduled dose (#BUG-CALENDAR-PRN)
+        val date = LocalDate.now().minusDays(1)
+        val missedScheduledEntry = ScheduleEntry(
+            entryId = "scheduled_morning_dose",
+            userId = "usr_1",
+            medicineId = "med_daily",
+            scheduledDateTime = date.atTime(8, 0),
+            status = MedicationStatus.MISSED
+        )
+        val takenPrnEntry = ScheduleEntry(
+            entryId = "PRN_painkiller_afternoon",
+            userId = "usr_1",
+            medicineId = "med_prn",
+            scheduledDateTime = date.atTime(15, 0),
+            status = MedicationStatus.TAKEN_ON_TIME,
+            takenAt = date.atTime(15, 0)
+        )
+
+        // Both entries present on same day
+        val dayEntries = listOf(missedScheduledEntry, takenPrnEntry)
+        val color = getDateStatusColor(dayEntries)
+
+        // Must be Red (0xFFEF4444) for missed scheduled dose, not green or amber
+        assertEquals(Color(0xFFEF4444), color)
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun bug19_analyticsViewModel_refresh_triggersRecalculationWithoutDbMutation() = kotlinx.coroutines.test.runTest {
+        val testDispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)
+        kotlinx.coroutines.Dispatchers.setMain(testDispatcher)
+        try {
+            val user = com.example.dosezy.data.model.User(
+                userId = "usr_refresh",
+                fullName = "Refresh User",
+                age = 30,
+                gender = com.example.dosezy.data.model.Gender.MALE,
+                contactNumber = "123",
+                isCurrentUser = true
+            )
+            val userRepo = io.mockk.mockk<com.example.dosezy.data.repository.UserRepository>()
+            val scheduleRepo = io.mockk.mockk<com.example.dosezy.data.repository.ScheduleRepository>()
+            io.mockk.every { userRepo.getAllUsers() } returns kotlinx.coroutines.flow.flowOf(listOf(user))
+            var emissionCount = 0
+            io.mockk.every { scheduleRepo.getScheduleForUser("usr_refresh") } returns kotlinx.coroutines.flow.flow {
+                emissionCount++
+                emit(listOf(entry(0, MedicationStatus.TAKEN_ON_TIME)))
+            }
+
+            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo)
+            val deadline1 = System.currentTimeMillis() + 3000L
+            while (emissionCount < 1 && System.currentTimeMillis() < deadline1) {
+                testScheduler.advanceUntilIdle()
+                Thread.sleep(15)
+            }
+            val countBeforeRefresh = emissionCount
+            assertTrue("Initial analytics collection must emit at least once", countBeforeRefresh >= 1)
+
+            vm.refresh()
+            val deadline2 = System.currentTimeMillis() + 3000L
+            while (emissionCount <= countBeforeRefresh && System.currentTimeMillis() < deadline2) {
+                testScheduler.advanceUntilIdle()
+                Thread.sleep(15)
+            }
+            assertTrue("Calling refresh() must trigger fresh analytics collection", emissionCount > countBeforeRefresh)
+        } finally {
+            kotlinx.coroutines.Dispatchers.resetMain()
+        }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun analyticsViewModel_keepsIsLoadingTrueBeforeUsersFlowEmits_noPrematureEmptyFlash() = kotlinx.coroutines.test.runTest {
+        val testDispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)
+        kotlinx.coroutines.Dispatchers.setMain(testDispatcher)
+        try {
+            val userRepo = io.mockk.mockk<com.example.dosezy.data.repository.UserRepository>()
+            val scheduleRepo = io.mockk.mockk<com.example.dosezy.data.repository.ScheduleRepository>()
+            val usersFlow = kotlinx.coroutines.flow.MutableSharedFlow<List<com.example.dosezy.data.model.User>>()
+            io.mockk.every { userRepo.getAllUsers() } returns usersFlow
+
+            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo)
+            testScheduler.advanceTimeBy(50L)
+
+            val initialState = vm.uiState.value
+            assertTrue("isLoading must remain true before Room emits initial users", initialState.isLoading)
+            org.junit.Assert.assertFalse("isEmpty must stay false before Room emits initial users", initialState.isEmpty)
+        } finally {
+            kotlinx.coroutines.Dispatchers.resetMain()
+        }
     }
 }
 

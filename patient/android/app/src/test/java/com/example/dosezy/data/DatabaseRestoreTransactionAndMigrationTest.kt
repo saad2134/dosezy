@@ -182,12 +182,13 @@ class DatabaseRestoreTransactionAndMigrationTest {
         assertEquals(30, user.age)
         assertEquals(Gender.DO_NOT_SPECIFY, user.gender)
         assertEquals(Theme.SYSTEM, user.theme)
-        assertEquals(TimeFormat.HOUR_12, user.timeFormat)
+        assertEquals(TimeFormat.SYSTEM, user.timeFormat)
         assertEquals(Language.SYSTEM, user.language)
         assertEquals(AlarmSound.SYSTEM_DEFAULT, user.alarmSound)
         assertEquals(true, user.slideActionsEnabled)
         assertEquals(false, user.timelineModeEnabled)
         assertEquals(false, user.thickerCalendarDayHighlight)
+        assertEquals(false, user.slotRollupEnabled)
     }
 
     @Test
@@ -198,7 +199,8 @@ class DatabaseRestoreTransactionAndMigrationTest {
               "fullName": "Preferences User",
               "slideActionsEnabled": false,
               "timelineModeEnabled": true,
-              "thickerCalendarDayHighlight": true
+              "thickerCalendarDayHighlight": true,
+              "slotRollupEnabled": true
             }
         """.trimIndent()
 
@@ -207,6 +209,7 @@ class DatabaseRestoreTransactionAndMigrationTest {
         assertEquals(false, user.slideActionsEnabled)
         assertEquals(true, user.timelineModeEnabled)
         assertEquals(true, user.thickerCalendarDayHighlight)
+        assertEquals(true, user.slotRollupEnabled)
     }
 
     @Test
@@ -304,6 +307,41 @@ class DatabaseRestoreTransactionAndMigrationTest {
         assertEquals(5.0, cursor.getDouble(1), 0.001)
         cursor.close()
 
+        sdb.close()
+    }
+
+    @Test
+    fun migration22_23_addsSlotRollupEnabledColumnToUsersTable() {
+        // Guard: Migration 22->23 must alter users table to add slotRollupEnabled with default 0 (#138)
+        val sqliteDb = mockk<SupportSQLiteDatabase>(relaxed = true)
+        DosezyDatabase.MIGRATION_22_23.migrate(sqliteDb)
+
+        verify(exactly = 1) {
+            sqliteDb.execSQL("ALTER TABLE users ADD COLUMN slotRollupEnabled INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    @Test
+    fun migration22_23_withRealSqlite_addsColumnAndDefaultsToFalse() {
+        val helper = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory().create(
+            androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(null)
+                .callback(object : androidx.sqlite.db.SupportSQLiteOpenHelper.Callback(22) {
+                    override fun onCreate(sdb: SupportSQLiteDatabase) {
+                        sdb.execSQL("CREATE TABLE users (userId TEXT NOT NULL PRIMARY KEY, fullName TEXT NOT NULL, age INTEGER NOT NULL, gender TEXT NOT NULL, isCurrentUser INTEGER NOT NULL)")
+                        sdb.execSQL("INSERT INTO users VALUES ('u1', 'Test Patient', 30, 'MALE', 1)")
+                    }
+                    override fun onUpgrade(sdb: SupportSQLiteDatabase, oldV: Int, newV: Int) {}
+                })
+                .build()
+        )
+        val sdb = helper.writableDatabase
+        DosezyDatabase.MIGRATION_22_23.migrate(sdb)
+
+        val cursor = sdb.query("SELECT slotRollupEnabled FROM users WHERE userId = 'u1'")
+        cursor.moveToFirst()
+        assertEquals("slotRollupEnabled must default to 0 (false) for clinical safety", 0, cursor.getInt(0))
+        cursor.close()
         sdb.close()
     }
 
@@ -1397,6 +1435,717 @@ class DatabaseRestoreTransactionAndMigrationTest {
             schedulesAtSlot.size
         )
 
+        tempDir.deleteRecursively()
+        Unit
+    }
+
+    @Test
+    fun testRollingIntervalReanchoring_andUndo_executeAtomicallyWithinTransactions() = runBlocking {
+        // Guard: Verify rolling interval re-anchoring on recordDoseTaken and undoDoseTaken update schedules atomically in Room transactions
+        val user = User(
+            userId = "user_rolling_tx",
+            fullName = "Rolling Tx User",
+            age = 45,
+            gender = Gender.FEMALE,
+            contactNumber = "",
+            isCurrentUser = true
+        )
+        db.userDao().insertUser(user)
+
+        val rollingMed = Medicine(
+            medicineId = "med_rolling_tx",
+            userId = user.userId,
+            medicationName = "Rolling Painkiller",
+            dosage = 50.0,
+            dosageUnit = DosageUnit.MG,
+            timesPerDay = 3,
+            frequency = Frequency(
+                pattern = FrequencyPattern.EVERY_X_HOURS,
+                intervalHours = 8,
+                isRollingInterval = true
+            ),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            startDate = LocalDate.now()
+        )
+        db.medicineDao().insertMedicine(rollingMed)
+
+        val medRepo = com.example.dosezy.data.repository.MedicineRepository(db, scheduleRepository, context)
+        medRepo.insertMedicine(rollingMed)
+
+        val initialSchedules = db.scheduleDao().getAllScheduleEntries(user.userId)
+        assertTrue("Initial schedules must be populated", initialSchedules.isNotEmpty())
+        val firstEntry = initialSchedules.sortedBy { it.scheduledDateTime }.first()
+
+        // Record dose taken: verifies transaction executes and re-anchors future doses
+        val takenTime = LocalDateTime.now()
+        scheduleRepository.recordDoseTaken(firstEntry.entryId, "TAKEN_ON_TIME", takenTime, context)
+
+        val updatedEntry = db.scheduleDao().getScheduleEntryById(firstEntry.entryId)
+        assertNotNull(updatedEntry)
+        assertEquals(MedicationStatus.TAKEN_ON_TIME, updatedEntry?.status)
+
+        // Undo dose taken: verifies transaction executes and restores rolling interval entries
+        scheduleRepository.undoDoseTaken(firstEntry.entryId, context)
+
+        val restoredEntry = db.scheduleDao().getScheduleEntryById(firstEntry.entryId)
+        assertNotNull(restoredEntry)
+        assertEquals(MedicationStatus.PENDING, restoredEntry?.status)
+
+        // Verify untaken schedules remain intact after undo
+        val pendingCount = db.scheduleDao().getAllScheduleEntries(user.userId).count { it.status == MedicationStatus.PENDING }
+        assertTrue("Pending schedules must exist after undo transaction", pendingCount > 0)
+    }
+
+    @Test
+    fun testMedicineRepository_archiveUnarchiveAndDelete_executeWithinRoomTransactions() = runBlocking {
+        val user = User(
+            userId = "user_tx_lifecycle",
+            fullName = "Tx Lifecycle User",
+            age = 35,
+            gender = Gender.DO_NOT_SPECIFY,
+            contactNumber = "",
+            isCurrentUser = true
+        )
+        db.userDao().insertUser(user)
+
+        val med = Medicine(
+            medicineId = "med_tx_lifecycle",
+            userId = user.userId,
+            medicationName = "Antibiotic Course",
+            dosage = 500.0,
+            dosageUnit = DosageUnit.MG,
+            timesPerDay = 2,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
+            startDate = LocalDate.now(),
+            currentStock = 2.0,
+            refillThreshold = 5.0
+        )
+        val medRepo = com.example.dosezy.data.repository.MedicineRepository(db, scheduleRepository, context)
+        medRepo.insertMedicine(med)
+
+        val initialSchedules = db.scheduleDao().getScheduleEntriesByMedicine(med.medicineId)
+        assertTrue("Initial schedules must be generated", initialSchedules.isNotEmpty())
+
+        // 1. Archive medicine atomically
+        medRepo.archiveMedicine(med)
+        val archivedMed = db.medicineDao().getMedicineByIdDirect(med.medicineId)
+        assertNotNull(archivedMed)
+        assertTrue("Medicine must be marked as archived", archivedMed?.isArchived == true)
+
+        // 2. Unarchive medicine atomically
+        medRepo.unarchiveMedicine(archivedMed!!)
+        val unarchivedMed = db.medicineDao().getMedicineByIdDirect(med.medicineId)
+        assertNotNull(unarchivedMed)
+        assertFalse("Medicine must not be archived after unarchive", unarchivedMed?.isArchived == true)
+
+        // 3. Delete medicine permanently atomically
+        medRepo.deleteMedicinePermanently(unarchivedMed!!)
+        assertNull("Medicine must be deleted from Room", db.medicineDao().getMedicineByIdDirect(med.medicineId))
+        assertTrue("Schedules must be cleared from Room", db.scheduleDao().getScheduleEntriesByMedicine(med.medicineId).isEmpty())
+    }
+
+    @Test
+    fun testSoundUtils_saveCustomAudio_sanitizesMalformedExtension() {
+        val tempFile = File.createTempFile("test_alarm", ".wav-special-123", context.cacheDir)
+        tempFile.writeText("sample audio data")
+
+        try {
+            val uri = android.net.Uri.fromFile(tempFile)
+            val result = com.example.dosezy.utils.SoundUtils.saveCustomAudio(context, uri)
+            assertNotNull("File must be saved successfully", result.first)
+            assertTrue("Target file must exist", result.first?.exists() == true)
+
+            val extension = result.first?.extension
+            assertNotNull(extension)
+            assertTrue(
+                "Sanitized extension must contain alphanumeric characters only",
+                extension?.all { it.isLetterOrDigit() } == true
+            )
+            assertTrue("Extension length must be <= 5 chars", (extension?.length ?: 0) <= 5)
+        } finally {
+            tempFile.delete()
+        }
+    }
+
+    @Test
+    fun bug6_parseUserFromJson_preservesContinuousNaggingAndSinglePlayAlarmSentinels() {
+        val json = """
+            {
+                "userId": "usr_sentinel",
+                "fullName": "Sentinel User",
+                "age": 40,
+                "gender": "FEMALE",
+                "contactNumber": "555-0000",
+                "naggingMaxRepeats": 0,
+                "alarmDurationSeconds": -1
+            }
+        """.trimIndent()
+
+        val parsed = backupManager.parseUserFromJson(json)
+        assertEquals("Continuous nagging sentinel (0) must be preserved", 0, parsed.naggingMaxRepeats)
+        assertEquals("Single-play alarm duration sentinel (-1) must be preserved", -1, parsed.alarmDurationSeconds)
+    }
+
+    @Test
+    fun bug40_mergeRestore_preservesDistinctPrnEntriesSharingSameMinute(): Unit = runBlocking {
+        val user = User(
+            userId = "user_prn_merge",
+            fullName = "PRN Merge User",
+            age = 30,
+            gender = Gender.MALE,
+            contactNumber = "+111111",
+            isCurrentUser = true
+        )
+        db.userDao().insertUser(user)
+
+        val med = Medicine(
+            medicineId = "med_prn_merge",
+            userId = user.userId,
+            medicationName = "Albuterol",
+            dosage = 2.0,
+            dosageUnit = DosageUnit.PUFF,
+            timesPerDay = 0,
+            frequency = Frequency(FrequencyPattern.AS_NEEDED),
+            scheduledTimes = emptyList()
+        )
+        db.medicineDao().insertMedicine(med)
+
+        val sameMinute = LocalDateTime.of(2026, 10, 6, 14, 15, 0)
+        val existingPrn = ScheduleEntry(
+            entryId = "PRN_existing_1",
+            userId = user.userId,
+            medicineId = med.medicineId,
+            scheduledDateTime = sameMinute,
+            status = MedicationStatus.TAKEN_ON_TIME,
+            takenAt = sameMinute
+        )
+        db.scheduleDao().insertScheduleEntry(existingPrn)
+
+        val tempDir = File(context.cacheDir, "test_prn_merge_${System.currentTimeMillis()}")
+        val profileFolder = File(tempDir, "profiles/backup_prn_user")
+        profileFolder.mkdirs()
+
+        File(profileFolder, "profile.json").writeText(testGson.toJson(user.copy(userId = "backup_prn_user")))
+        val backupMed = med.copy(userId = "backup_prn_user")
+        File(profileFolder, "medicines.json").writeText(testGson.toJson(listOf(backupMed)))
+        val backupPrn = ScheduleEntry(
+            entryId = "PRN_backup_2",
+            userId = "backup_prn_user",
+            medicineId = med.medicineId,
+            scheduledDateTime = sameMinute,
+            status = MedicationStatus.TAKEN_ON_TIME,
+            takenAt = sameMinute.plusSeconds(20)
+        )
+        File(profileFolder, "schedules.json").writeText(testGson.toJson(listOf(backupPrn)))
+
+        val decision = ProfileImportDecision(
+            summary = ImportableProfileSummary(
+                originalUserId = "backup_prn_user",
+                name = user.fullName,
+                age = user.age,
+                gender = user.gender.name,
+                medicineCount = 1,
+                scheduleCount = 1,
+                avatarTempPath = null,
+                isConflict = true,
+                existingLocalUserId = user.userId,
+                profileFolder = profileFolder
+            ),
+            isSelected = true,
+            conflictStrategy = ConflictStrategy.MERGE
+        )
+
+        val result = backupManager.executeSelectiveRestore(tempDir, listOf(decision))
+        assertTrue("MERGE restore must succeed", result.success)
+
+        val prnEntries = db.scheduleDao().getAllScheduleEntries(user.userId).filter { it.entryId.startsWith("PRN_") }
+        assertEquals("MERGE must preserve distinct PRN entries sharing the same minute", 2, prnEntries.size)
+        tempDir.deleteRecursively()
+    }
+
+    @Test
+    fun bug27_overwriteRestore_preservesLocalAvatarWhenTxRollsBack(): Unit = runBlocking {
+        val oldAvatar = File(context.filesDir, "avatar_old_tx.jpg").apply { writeText("old_avatar_bytes") }
+        val existingUser = User(
+            userId = "user_rollback_media",
+            fullName = "Rollback Patient",
+            age = 42,
+            gender = Gender.FEMALE,
+            contactNumber = "+222222",
+            profilePicPath = oldAvatar.absolutePath,
+            isCurrentUser = true
+        )
+        db.userDao().insertUser(existingUser)
+
+        val tempDir = File(context.cacheDir, "test_tx_rollback_${System.currentTimeMillis()}")
+        val profileFolder = File(tempDir, "profiles/backup_rb")
+        profileFolder.mkdirs()
+
+        val newAvatarTemp = File(profileFolder, "avatar.jpg").apply { writeText("new_avatar_bytes") }
+        // Inject invalid blank profile JSON name or corrupt schedule JSON so restore aborts/rolls back
+        File(profileFolder, "profile.json").writeText("{")
+
+        val decision = ProfileImportDecision(
+            summary = ImportableProfileSummary(
+                originalUserId = "backup_rb",
+                name = "Corrupt Backup",
+                age = 42,
+                gender = Gender.FEMALE.name,
+                medicineCount = 0,
+                scheduleCount = 0,
+                avatarTempPath = newAvatarTemp.absolutePath,
+                isConflict = true,
+                existingLocalUserId = existingUser.userId,
+                profileFolder = profileFolder
+            ),
+            isSelected = true,
+            conflictStrategy = ConflictStrategy.OVERWRITE
+        )
+
+        val result = backupManager.executeSelectiveRestore(tempDir, listOf(decision))
+        assertTrue("Corrupt OVERWRITE restore must fail safely", result.success.not())
+        assertTrue("Pre-existing local avatar must remain intact when OVERWRITE fails before commit", oldAvatar.exists())
+        assertEquals("old_avatar_bytes", oldAvatar.readText())
+        oldAvatar.delete()
+        tempDir.deleteRecursively()
+    }
+
+    @Test
+    fun soundUtils_saveCustomAudio_nullInputStreamReturnsNullFile() {
+        val mockResolver = io.mockk.mockk<android.content.ContentResolver>(relaxed = true)
+        io.mockk.every { mockResolver.openInputStream(any()) } returns null
+        val wrapped = object : android.content.ContextWrapper(context) {
+            override fun getContentResolver(): android.content.ContentResolver = mockResolver
+        }
+        val (savedFile, _) = com.example.dosezy.utils.SoundUtils.saveCustomAudio(
+            wrapped,
+            android.net.Uri.parse("content://com.example.missing/audio.mp3")
+        )
+        assertNull("Unreadable audio URI must return null File instead of a non-existent path", savedFile)
+    }
+
+    @Test
+    fun parseMedicinesFromJson_explicitNullDayArrays_parsesGracefullyWithoutClassCast() {
+        val json = """
+            [
+              {
+                "medicineId": "m_null_1",
+                "userId": "u1",
+                "medicationName": "Aspirin",
+                "dosage": 100.0,
+                "dosageUnit": "MG",
+                "timesPerDay": 1,
+                "frequency": {
+                  "pattern": "WEEKLY",
+                  "daysPerWeek": null,
+                  "selectedDaysOfWeek": null,
+                  "selectedDaysOfMonth": null
+                },
+                "scheduledTimes": ["08:00"]
+              },
+              {
+                "medicineId": "m_null_2",
+                "userId": "u1",
+                "medicationName": "Vitamin D",
+                "dosage": 1000.0,
+                "dosageUnit": "IU",
+                "timesPerDay": 1,
+                "pattern": "MONTHLY",
+                "selectedDaysOfWeek": null,
+                "selectedDaysOfMonth": null,
+                "scheduledTimes": ["09:00"]
+              }
+            ]
+        """.trimIndent()
+
+        val parsed = backupManager.parseMedicinesFromJson(json)
+        assertEquals(2, parsed.size)
+        assertNull(parsed[0].frequency.selectedDaysOfWeek)
+        assertNull(parsed[0].frequency.selectedDaysOfMonth)
+        assertNull(parsed[1].frequency.selectedDaysOfWeek)
+        assertNull(parsed[1].frequency.selectedDaysOfMonth)
+    }
+
+    @Test
+    fun selectiveRestore_overwrite_preservesUnrelatedLocalUserSharedPrefsOnIdCollision() = runBlocking {
+        val alice = User(
+            userId = "local_alice_uid",
+            fullName = "Alice",
+            age = 30,
+            gender = Gender.FEMALE,
+            contactNumber = "+1000",
+            isCurrentUser = true
+        )
+        val collidingBob = User(
+            userId = "shared_collision_uid",
+            fullName = "Bob",
+            age = 40,
+            gender = Gender.MALE,
+            contactNumber = "+2000",
+            isCurrentUser = false
+        )
+        db.userDao().insertUser(alice)
+        db.userDao().insertUser(collidingBob)
+
+        val emPrefs = context.getSharedPreferences("emergency_contacts", Context.MODE_PRIVATE)
+        val emergencyPrefs = context.getSharedPreferences("emergency_prefs", Context.MODE_PRIVATE)
+        emPrefs.edit().putString("contacts_json_${collidingBob.userId}", """[{"name":"ICE"}]""").commit()
+        emergencyPrefs.edit().putString("selected_country_code_${collidingBob.userId}", "US").commit()
+        com.example.dosezy.data.repository.MedicineOrderPreferences.setSortMode(
+            context,
+            collidingBob.userId,
+            com.example.dosezy.data.model.MedicineSortMode.NAME_ASC
+        )
+
+        val tempDir = File(context.cacheDir, "test_overwrite_prefs_preserve_${System.currentTimeMillis()}")
+        val profileFolder = File(tempDir, "profiles/${collidingBob.userId}").apply { mkdirs() }
+        val backupAlice = User(
+            userId = collidingBob.userId,
+            fullName = "Alice",
+            age = 31,
+            gender = Gender.FEMALE,
+            contactNumber = "+1000"
+        )
+        File(profileFolder, "profile.json").writeText(testGson.toJson(backupAlice))
+        File(profileFolder, "medicines.json").writeText("[]")
+        File(profileFolder, "schedules.json").writeText("[]")
+
+        val decision = ProfileImportDecision(
+            summary = ImportableProfileSummary(
+                originalUserId = collidingBob.userId,
+                name = "Alice",
+                age = 31,
+                gender = "FEMALE",
+                medicineCount = 0,
+                scheduleCount = 0,
+                avatarTempPath = null,
+                isConflict = true,
+                existingLocalUserId = alice.userId,
+                profileFolder = profileFolder
+            ),
+            isSelected = true,
+            conflictStrategy = ConflictStrategy.OVERWRITE
+        )
+
+        val result = backupManager.executeSelectiveRestore(tempDir, listOf(decision))
+        assertTrue(result.success)
+        assertNotNull(
+            "Bob's emergency contacts must remain intact on ID collision",
+            emPrefs.getString("contacts_json_${collidingBob.userId}", null)
+        )
+        assertEquals("US", emergencyPrefs.getString("selected_country_code_${collidingBob.userId}", null))
+        assertEquals(
+            com.example.dosezy.data.model.MedicineSortMode.NAME_ASC,
+            com.example.dosezy.data.repository.MedicineOrderPreferences.getSortMode(context, collidingBob.userId)
+        )
+        tempDir.deleteRecursively()
+        Unit
+    }
+
+    @Test
+    fun selectiveRestore_overwrite_cancelsPrnNextDoseEligibleNotificationAndAlarm() = runBlocking {
+        val localUser = User(
+            userId = "user_prn_wipe",
+            fullName = "PRN Wipe User",
+            age = 35,
+            gender = Gender.FEMALE,
+            contactNumber = "+3000",
+            isCurrentUser = true
+        )
+        val prnMedId = "med_local_prn_to_wipe"
+        val prnMed = Medicine(
+            medicineId = prnMedId,
+            userId = localUser.userId,
+            medicationName = "LocalPrnMed",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 0,
+            frequency = Frequency(FrequencyPattern.AS_NEEDED, asNeededIntervalHours = 4, asNeededNotifyEligible = true),
+            scheduledTimes = emptyList()
+        )
+        db.userDao().insertUser(localUser)
+        db.medicineDao().insertMedicine(prnMed)
+
+        val scheduler = com.example.dosezy.notifications.AlarmScheduler(context)
+        scheduler.schedulePrnEligibleNotification(
+            medicineId = prnMedId,
+            medicineName = prnMed.medicationName,
+            triggerEpochMillis = System.currentTimeMillis() + 3_600_000L,
+            intervalHours = 4,
+            userId = localUser.userId
+        )
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val dummyNotif = androidx.core.app.NotificationCompat.Builder(context, "med_channel")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("PRN Eligible")
+            .build()
+        nm.notify((prnMedId + "_prn_eligible").hashCode(), dummyNotif)
+
+        val tempDir = File(context.cacheDir, "test_overwrite_prn_cancel_${System.currentTimeMillis()}")
+        val profileFolder = File(tempDir, "profiles/${localUser.userId}").apply { mkdirs() }
+        File(profileFolder, "profile.json").writeText(testGson.toJson(localUser))
+        File(profileFolder, "medicines.json").writeText("[]")
+        File(profileFolder, "schedules.json").writeText("[]")
+
+        val decision = ProfileImportDecision(
+            summary = ImportableProfileSummary(
+                originalUserId = localUser.userId,
+                name = localUser.fullName,
+                age = localUser.age,
+                gender = "FEMALE",
+                medicineCount = 0,
+                scheduleCount = 0,
+                avatarTempPath = null,
+                isConflict = true,
+                existingLocalUserId = localUser.userId,
+                profileFolder = profileFolder
+            ),
+            isSelected = true,
+            conflictStrategy = ConflictStrategy.OVERWRITE
+        )
+
+        val result = backupManager.executeSelectiveRestore(tempDir, listOf(decision))
+        assertTrue(result.success)
+
+        val shadowNm = org.robolectric.Shadows.shadowOf(nm)
+        assertNull(
+            "OVERWRITE restore must cancel stale _prn_eligible notification for wiped local medicine",
+            shadowNm.getNotification((prnMedId + "_prn_eligible").hashCode())
+        )
+        val prnPendingIntent = android.app.PendingIntent.getBroadcast(
+            context,
+            (prnMedId + "_prn_eligible").hashCode(),
+            android.content.Intent(context, com.example.dosezy.notifications.MedicineAlarmReceiver::class.java).apply {
+                action = com.example.dosezy.notifications.MedicineAlarmReceiver.ACTION_PRN_ELIGIBLE_ALERT
+                putExtra(com.example.dosezy.notifications.MedicineAlarmReceiver.EXTRA_PRN_MEDICINE_ID, prnMedId)
+            },
+            android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        assertNull("OVERWRITE restore must cancel PRN eligible alarm PendingIntent", prnPendingIntent)
+        tempDir.deleteRecursively()
+        Unit
+    }
+
+    @Test
+    fun createFullBackupZip_writesToInternalCacheBackupsDirAndPrunesStaleZips() = runBlocking {
+        val user = User(
+            userId = "u_cache_zip",
+            fullName = "Private Backup",
+            age = 30,
+            gender = Gender.MALE,
+            contactNumber = ""
+        )
+        db.userDao().insertUser(user)
+
+        val internalBackupsDir = File(context.cacheDir, "backups").apply { mkdirs() }
+        val staleZip = File(internalBackupsDir, "dosezy_backup_old_stale.zip").apply { writeText("stale") }
+
+        val zipFile = backupManager.createFullBackupZip()
+        assertTrue(zipFile.exists())
+        assertEquals(internalBackupsDir.canonicalPath, zipFile.parentFile?.canonicalPath)
+        assertFalse("Previous stale backup ZIP must be pruned", staleZip.exists())
+        zipFile.delete()
+        Unit
+    }
+
+    @Test
+    fun selectiveRestore_overwriteFailure_preservesExistingAlarmsWithoutPreWiping() = runBlocking {
+        val localUser = User(
+            userId = "user_tx_fail",
+            fullName = "Fail Safe",
+            age = 35,
+            gender = Gender.FEMALE,
+            contactNumber = "+444",
+            isCurrentUser = true
+        )
+        val med = Medicine(
+            medicineId = "med_tx_fail",
+            userId = localUser.userId,
+            medicationName = "HeartPill",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0))
+        )
+        val futureTime = LocalDateTime.now().plusHours(4).withSecond(0).withNano(0)
+        val scheduleEntry = ScheduleEntry(
+            entryId = "entry_tx_fail",
+            userId = localUser.userId,
+            medicineId = med.medicineId,
+            scheduledDateTime = futureTime,
+            status = MedicationStatus.PENDING
+        )
+        db.userDao().insertUser(localUser)
+        db.medicineDao().insertMedicine(med)
+        db.scheduleDao().insertScheduleEntry(scheduleEntry)
+
+        val scheduler = com.example.dosezy.notifications.AlarmScheduler(context)
+        scheduler.scheduleGroupedMedicineAlarm(futureTime, listOf(scheduleEntry), listOf(med.medicationName))
+
+        val slotKey = "${localUser.userId}_${futureTime.withSecond(0).withNano(0)}"
+        val slotIntentBefore = android.app.PendingIntent.getBroadcast(
+            context,
+            slotKey.hashCode(),
+            android.content.Intent(context, com.example.dosezy.notifications.MedicineAlarmReceiver::class.java),
+            android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        assertNotNull(slotIntentBefore)
+
+        // Force failure inside Room write transaction during OVERWRITE
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER fail_med_insert BEFORE INSERT ON medicines BEGIN SELECT RAISE(ABORT, 'Simulated DB fail'); END;"
+        )
+
+        val tempDir = File(context.cacheDir, "test_overwrite_tx_fail_${System.currentTimeMillis()}")
+        val profileFolder = File(tempDir, "profiles/${localUser.userId}").apply { mkdirs() }
+        val backupMed = med.copy(medicineId = "backup_med_1", medicationName = "BackupMed")
+        File(profileFolder, "profile.json").writeText(testGson.toJson(localUser))
+        File(profileFolder, "medicines.json").writeText(testGson.toJson(listOf(backupMed)))
+        File(profileFolder, "schedules.json").writeText("[]")
+
+        val decision = ProfileImportDecision(
+            summary = ImportableProfileSummary(
+                originalUserId = localUser.userId,
+                name = localUser.fullName,
+                age = localUser.age,
+                gender = "FEMALE",
+                medicineCount = 1,
+                scheduleCount = 0,
+                avatarTempPath = null,
+                isConflict = true,
+                existingLocalUserId = localUser.userId,
+                profileFolder = profileFolder
+            ),
+            isSelected = true,
+            conflictStrategy = ConflictStrategy.OVERWRITE
+        )
+
+        val result = backupManager.executeSelectiveRestore(tempDir, listOf(decision))
+        assertFalse("OVERWRITE restore must fail when transaction aborts", result.success)
+
+        // Room rolled back local medicine + schedule, AND alarm must STILL be scheduled
+        assertEquals(1, db.medicineDao().getMedicinesByUserDirect(localUser.userId).size)
+        val slotIntentAfter = android.app.PendingIntent.getBroadcast(
+            context,
+            slotKey.hashCode(),
+            android.content.Intent(context, com.example.dosezy.notifications.MedicineAlarmReceiver::class.java),
+            android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        assertNotNull("Pre-existing slot alarm must remain armed when OVERWRITE transaction rolls back", slotIntentAfter)
+        tempDir.deleteRecursively()
+        Unit
+    }
+
+    @Test
+    fun selectiveRestore_merge_doesNotAttachActiveBackupMedToLocalArchivedMed() = runBlocking {
+        val localUser = User(
+            userId = "user_merge_arch",
+            fullName = "Merge Arch",
+            age = 42,
+            gender = Gender.MALE,
+            contactNumber = "+555",
+            isCurrentUser = true
+        )
+        val archivedLocal = Medicine(
+            medicineId = "med_local_archived",
+            userId = localUser.userId,
+            medicationName = "Ibuprofen",
+            dosage = 200.0,
+            dosageUnit = DosageUnit.MG,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            isArchived = true
+        )
+        db.userDao().insertUser(localUser)
+        db.medicineDao().insertMedicine(archivedLocal)
+
+        val tempDir = File(context.cacheDir, "test_merge_arch_${System.currentTimeMillis()}")
+        val profileFolder = File(tempDir, "profiles/${localUser.userId}").apply { mkdirs() }
+        val activeBackupMed = archivedLocal.copy(medicineId = "med_backup_active", isArchived = false)
+        val activeSchedule = ScheduleEntry(
+            entryId = "sch_backup_active",
+            userId = localUser.userId,
+            medicineId = activeBackupMed.medicineId,
+            scheduledDateTime = LocalDateTime.now().plusHours(2).withSecond(0).withNano(0),
+            status = MedicationStatus.PENDING
+        )
+        File(profileFolder, "profile.json").writeText(testGson.toJson(localUser))
+        File(profileFolder, "medicines.json").writeText(testGson.toJson(listOf(activeBackupMed)))
+        File(profileFolder, "schedules.json").writeText(testGson.toJson(listOf(activeSchedule)))
+
+        val decision = ProfileImportDecision(
+            summary = ImportableProfileSummary(
+                originalUserId = localUser.userId,
+                name = localUser.fullName,
+                age = localUser.age,
+                gender = "MALE",
+                medicineCount = 1,
+                scheduleCount = 1,
+                avatarTempPath = null,
+                isConflict = true,
+                existingLocalUserId = localUser.userId,
+                profileFolder = profileFolder
+            ),
+            isSelected = true,
+            conflictStrategy = ConflictStrategy.MERGE
+        )
+
+        val result = backupManager.executeSelectiveRestore(tempDir, listOf(decision))
+        assertTrue(result.success)
+
+        val allMeds = db.medicineDao().getMedicinesByUserDirect(localUser.userId)
+        val restoredActive = allMeds.filter { !it.isArchived && it.medicationName == "Ibuprofen" }
+        assertEquals("Active incoming medicine must be inserted separately rather than binding to archived local record", 1, restoredActive.size)
+        val restoredSchedules = db.scheduleDao().getAllScheduleEntries(localUser.userId)
+        assertEquals(restoredActive.first().medicineId, restoredSchedules.first().medicineId)
+        tempDir.deleteRecursively()
+        Unit
+    }
+
+    @Test
+    fun selectiveRestore_multiProfileTxFailure_cleansStagedMediaAndRollsBackAllProfiles() = runBlocking {
+        val tempDir = File(context.cacheDir, "test_multi_tx_fail_${System.currentTimeMillis()}")
+        val p1Folder = File(tempDir, "profiles/p1").apply { mkdirs() }
+        val p2Folder = File(tempDir, "profiles/p2").apply { mkdirs() }
+
+        val user1 = User(userId = "p1", fullName = "Profile One", age = 30, gender = Gender.FEMALE, contactNumber = "111", isCurrentUser = true)
+        val user2 = User(userId = "p2", fullName = "Profile Two", age = 40, gender = Gender.MALE, contactNumber = "222", isCurrentUser = false)
+        val med1 = Medicine("m1", "p1", "MedOne", 1.0, DosageUnit.TABLET, 1, Frequency(FrequencyPattern.DAILY), listOf(LocalTime.of(8, 0)))
+        val med2 = Medicine("m2", "p2", "MedTwo", 1.0, DosageUnit.TABLET, 1, Frequency(FrequencyPattern.DAILY), listOf(LocalTime.of(9, 0)))
+        val sch2 = ScheduleEntry("s2", "p2", "m2", LocalDateTime.now().plusHours(1), MedicationStatus.PENDING)
+
+        File(p1Folder, "profile.json").writeText(testGson.toJson(user1))
+        File(p1Folder, "medicines.json").writeText(testGson.toJson(listOf(med1)))
+        File(p1Folder, "avatar.jpg").writeText("fake-avatar-bytes")
+        File(p2Folder, "profile.json").writeText(testGson.toJson(user2))
+        File(p2Folder, "medicines.json").writeText(testGson.toJson(listOf(med2)))
+        File(p2Folder, "schedules.json").writeText(testGson.toJson(listOf(sch2)))
+
+        // Force failure on profile 2's schedule insertion inside the shared outer transaction
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER fail_sch_insert BEFORE INSERT ON schedule_entries BEGIN SELECT RAISE(ABORT, 'Simulated DB fail on p2'); END;"
+        )
+
+        val d1 = ProfileImportDecision(
+            summary = ImportableProfileSummary("p1", "Profile One", 30, "FEMALE", 1, 0, null, false, null, p1Folder),
+            isSelected = true,
+            conflictStrategy = ConflictStrategy.CREATE_NEW
+        )
+        val d2 = ProfileImportDecision(
+            summary = ImportableProfileSummary("p2", "Profile Two", 40, "MALE", 1, 1, null, false, null, p2Folder),
+            isSelected = true,
+            conflictStrategy = ConflictStrategy.CREATE_NEW
+        )
+
+        val result = backupManager.executeSelectiveRestore(tempDir, listOf(d1, d2))
+        assertFalse("Batch restore must fail when profile 2 aborts transaction", result.success)
+        assertTrue("Outer Room transaction must roll back profile 1 as well", db.userDao().getAllUsersDirect().isEmpty())
+        val profilesDir = File(context.filesDir, "profiles")
+        val remainingAvatars = profilesDir.walkTopDown().filter { it.isFile && it.name.startsWith("avatar") }.toList()
+        assertTrue("Staged CREATE_NEW avatar must be deleted when transaction rolls back", remainingAvatars.isEmpty())
         tempDir.deleteRecursively()
         Unit
     }

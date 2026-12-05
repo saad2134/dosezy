@@ -1,5 +1,8 @@
 package com.example.dosezy.ui.subscreens
 
+import androidx.activity.compose.BackHandler
+import com.example.dosezy.ui.components.mirrorInRtl
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,12 +27,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.LocalHospital
 import androidx.compose.material.icons.outlined.LocalPolice
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,6 +76,9 @@ import androidx.navigation.NavController
 import com.example.dosezy.ui.components.TopBar
 import com.example.dosezy.ui.viewmodels.UserViewModel
 import com.example.dosezy.data.model.normalizeArabicDigits
+import com.example.dosezy.data.model.getLocalizedName
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 data class CountryEmergency(
     val code: String,
@@ -86,25 +100,28 @@ val emergencyCountries = listOf(
     CountryEmergency("RU", "🇷🇺", R.string.country_russia, ambulance = "103", fire = "101", police = "102", universal = "112"),
     CountryEmergency("BR", "🇧🇷", R.string.country_brazil, ambulance = "192", fire = "193", police = "190"),
     CountryEmergency("BD", "🇧🇩", R.string.country_bangladesh, ambulance = "999", fire = "999", police = "999", universal = "999"),
-    CountryEmergency("AU", "🇦🇺", R.string.country_australia, ambulance = "000", fire = "000", police = "000", universal = "000")
+    CountryEmergency("AU", "🇦🇺", R.string.country_australia, ambulance = "000", fire = "000", police = "000", universal = "000"),
+    // Guard: Add New Zealand dedicated 111 emergency dispatch profile (#133)
+    CountryEmergency("NZ", "🇳🇿", R.string.country_new_zealand, ambulance = "111", fire = "111", police = "111", universal = "111")
 )
 
 fun detectDeviceEmergencyCountry(context: android.content.Context, userLanguage: com.example.dosezy.data.model.Language): CountryEmergency {
     // 1. Try Telephony Network or SIM Country ISO
     val tm = context.getSystemService(android.content.Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
     val telephonyIso = try {
-        val netIso = tm?.networkCountryIso?.uppercase()
-        val simIso = tm?.simCountryIso?.uppercase()
+        // Guard: Use Locale.ROOT so Turkish/Azerbaijani locales do not turn "in"/"it" into "İN"/"İT"
+        val netIso = tm?.networkCountryIso?.uppercase(java.util.Locale.ROOT)
+        val simIso = tm?.simCountryIso?.uppercase(java.util.Locale.ROOT)
         if (!netIso.isNullOrBlank()) netIso else if (!simIso.isNullOrBlank()) simIso else null
     } catch (_: Exception) { null }
 
     // 2. Try System Locale Country ISO
     val localeIso = try {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-            context.resources.configuration.locales[0]?.country?.uppercase()
+            context.resources.configuration.locales[0]?.country?.uppercase(java.util.Locale.ROOT)
         } else {
             @Suppress("DEPRECATION")
-            context.resources.configuration.locale?.country?.uppercase()
+            context.resources.configuration.locale?.country?.uppercase(java.util.Locale.ROOT)
         }
     } catch (_: Exception) { null }
 
@@ -138,8 +155,10 @@ internal fun matchEmergencyCountryByIso(iso: String): CountryEmergency? {
         // Guard: Map North and Central American 911 jurisdictions (e.g. Mexico MX) to US/CA 911 profile
         "US", "CA", "MX", "CR", "PA", "DO", "EC", "UY" -> emergencyCountries.find { it.code == "US" }
         "IN" -> emergencyCountries.find { it.code == "IN" }
-        // Guard: Map Oceania jurisdictions using 000/111 to AU profile
-        "AU", "NZ" -> emergencyCountries.find { it.code == "AU" }
+        // Guard: Map Australia to AU profile (000)
+        "AU" -> emergencyCountries.find { it.code == "AU" }
+        // Guard: Map New Zealand to dedicated 111 profile to prevent routing to Australia 000 (#133)
+        "NZ" -> emergencyCountries.find { it.code == "NZ" }
         "BD" -> emergencyCountries.find { it.code == "BD" }
         "BR" -> emergencyCountries.find { it.code == "BR" }
         "CN" -> emergencyCountries.find { it.code == "CN" }
@@ -184,12 +203,20 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
     // Persist emergency country selection in SharedPreferences
     val emergencyPrefs = remember { context.getSharedPreferences("emergency_prefs", android.content.Context.MODE_PRIVATE) }
     val userCountryKey = "selected_country_code_${currentUser?.userId ?: "default"}"
-    // Guard: Reactive state namespaced per profile prevents locale/recomposition from overriding user's chosen country
+    // Guard: Migrate legacy un-namespaced selected_country_code once per first profile without leaking active selections across family profiles
     var savedCountryCode by remember(currentUser?.userId) {
-        mutableStateOf(
-            emergencyPrefs.getString(userCountryKey, null)
-                ?: emergencyPrefs.getString("selected_country_code", null)
-        )
+        val currentId = currentUser?.userId
+        var code = emergencyPrefs.getString(userCountryKey, null)
+        if (currentId != null && code == null) {
+            val legacyCode = emergencyPrefs.getString("selected_country_code", null)
+            if (legacyCode != null) {
+                emergencyPrefs.edit().putString(userCountryKey, legacyCode).remove("selected_country_code").apply()
+                code = legacyCode
+            }
+        } else if (currentId == null && code == null) {
+            code = emergencyPrefs.getString("selected_country_code", null)
+        }
+        mutableStateOf(code)
     }
 
     val defaultCountry = remember(userLanguage, context, savedCountryCode) {
@@ -261,14 +288,21 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                 .padding(bottom = 16.dp),
             shape = RoundedCornerShape(14.dp),
             color = Color(0xFFEF4444).copy(alpha = 0.08f),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.25f))
+            border = dosezyStrongBorder(color = Color(0xFFEF4444))
         ) {
             Row(
                 modifier = Modifier.padding(14.dp),
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("⚠️", fontSize = 16.sp)
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = Color(0xFFEF4444),
+                    modifier = Modifier
+                        .padding(top = 1.dp)
+                        .size(20.dp)
+                )
                 Column {
                     Text(
                         text = stringResource(com.example.dosezy.R.string.emergency_dispatch_warning_title),
@@ -287,113 +321,276 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
             }
         }
 
-        // Patient Medical Alert & Emergency Profile Card
+        // Patient Medical Alert & Emergency Profile Card with smooth tree/branch hierarchy
         val user = currentUser
         if (user != null) {
+            val branchColor = Color(0xFFEF4444).copy(alpha = 0.45f)
+            val hasPhone = user.contactNumber.isNotBlank()
+            val hasAllergies = !user.allergies.isNullOrBlank()
+            val allergyAccent = if (hasAllergies) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
+            val hasConditions = !user.medicalConditions.isNullOrBlank()
+            val condAccent = if (hasConditions) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+
+            @Composable
+            fun TreeBranchRow(
+                isLast: Boolean,
+                onClick: (() -> Unit)? = null,
+                content: @Composable () -> Unit
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .drawBehind {
+                            val strokePx = 2.dp.toPx()
+                            val isRtl = layoutDirection == LayoutDirection.Rtl
+                            val trunkOffset = 19.dp.toPx()
+                            val branchLen = 15.dp.toPx()
+                            val trunkX = if (isRtl) size.width - trunkOffset else trunkOffset
+                            val branchEndX = if (isRtl) trunkX - branchLen else trunkX + branchLen
+                            val branchY = 29.dp.toPx().coerceAtMost(size.height * 0.65f)
+                            val radius = 8.dp.toPx()
+                            val dir = if (isRtl) -1f else 1f
+
+                            // Vertical trunk segment connecting header and subsequent branches cleanly
+                            val trunkPath = Path().apply {
+                                moveTo(trunkX, 0f)
+                                if (isLast) {
+                                    lineTo(trunkX, (branchY - radius).coerceAtLeast(0f))
+                                    quadraticBezierTo(
+                                        trunkX,
+                                        branchY,
+                                        trunkX + dir * radius,
+                                        branchY
+                                    )
+                                    lineTo(branchEndX, branchY)
+                                } else {
+                                    lineTo(trunkX, size.height)
+                                    moveTo(trunkX, (branchY - radius).coerceAtLeast(0f))
+                                    quadraticBezierTo(
+                                        trunkX,
+                                        branchY,
+                                        trunkX + dir * radius,
+                                        branchY
+                                    )
+                                    lineTo(branchEndX, branchY)
+                                }
+                            }
+                            drawPath(
+                                path = trunkPath,
+                                color = branchColor,
+                                style = Stroke(
+                                    width = strokePx,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                            )
+
+                            // Smooth directional arrow tip pointing toward row badge
+                            val tipSize = 4.dp.toPx()
+                            val arrowPath = Path().apply {
+                                moveTo(branchEndX - dir * tipSize, branchY - tipSize)
+                                lineTo(branchEndX, branchY)
+                                lineTo(branchEndX - dir * tipSize, branchY + tipSize)
+                            }
+                            drawPath(
+                                path = arrowPath,
+                                color = branchColor,
+                                style = Stroke(
+                                    width = strokePx,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                            )
+                        }
+                        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                        .padding(start = 38.dp, top = 12.dp, bottom = if (isLast) 2.dp else 4.dp),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    content()
+                }
+            }
+
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 16.dp),
                 shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.35f))
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp,
+                shadowElevation = 2.dp,
+                border = dosezyStrongBorder(color = Color(0xFFEF4444))
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Squircle emergency badge frame
+                        // Squircle emergency badge frame (trunk originates at horizontal center 19.dp)
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFFEF4444).copy(alpha = 0.15f)),
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(Color(0xFFEF4444).copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("🚨", fontSize = 18.sp)
+                            Icon(
+                                imageVector = Icons.Default.MedicalServices,
+                                contentDescription = null,
+                                tint = Color(0xFFEF4444),
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                         Text(
                             text = stringResource(com.example.dosezy.R.string.emergency_medical_profile),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "${user.fullName} (${user.age})",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        if (user.contactNumber.isNotBlank()) {
+                    }
+
+                    // Branch 1: Patient Name, Age & Gender
+                    TreeBranchRow(isLast = false) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = user.contactNumber,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.sp,
+                                text = user.fullName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(
+                                    com.example.dosezy.R.string.profile_age_gender_format,
+                                    user.age,
+                                    user.gender.getLocalizedName()
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Allergies
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Text(
-                            text = "${stringResource(com.example.dosezy.R.string.profile_allergies)}: ",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = Color(0xFFEF4444)
-                        )
-                        Text(
-                            text = if (!user.allergies.isNullOrBlank()) user.allergies else stringResource(com.example.dosezy.R.string.emergency_no_allergies),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (!user.allergies.isNullOrBlank()) FontWeight.SemiBold else FontWeight.Normal,
-                            fontSize = 16.sp,
-                            color = if (!user.allergies.isNullOrBlank()) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    // Branch 2: Patient Contact Phone (tappable + formatted with spacings)
+                    if (hasPhone) {
+                        TreeBranchRow(
+                            isLast = false,
+                            onClick = { openPhone(context, user.contactNumber) }
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFF10B981).copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Call,
+                                    contentDescription = null,
+                                    tint = Color(0xFF10B981),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(com.example.dosezy.R.string.profile_contact_number),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = formatEmergencyPhoneForDisplay(user.contactNumber, selectedCountry.code),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    // Branch 3: Allergies
+                    TreeBranchRow(isLast = false) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(allergyAccent.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = allergyAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(com.example.dosezy.R.string.profile_allergies),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (hasAllergies) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = if (hasAllergies) user.allergies!! else stringResource(com.example.dosezy.R.string.emergency_no_allergies),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (hasAllergies) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (hasAllergies) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
 
-                    // Medical Conditions
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Text(
-                            text = "${stringResource(com.example.dosezy.R.string.profile_medical_conditions)}: ",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = if (!user.medicalConditions.isNullOrBlank()) user.medicalConditions else stringResource(com.example.dosezy.R.string.emergency_no_conditions),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                    // Branch 4 (last): Medical Conditions
+                    TreeBranchRow(isLast = true) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(condAccent.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.LocalHospital,
+                                contentDescription = null,
+                                tint = condAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(com.example.dosezy.R.string.profile_medical_conditions),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (hasConditions) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = if (hasConditions) user.medicalConditions!! else stringResource(com.example.dosezy.R.string.emergency_no_conditions),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (hasConditions) FontWeight.Medium else FontWeight.Normal,
+                                color = if (hasConditions) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
+        }
+
+        // Guard: Intercept back navigation when country dropdown is expanded so back press closes menu instead of exiting screen (#BUG-EMERGENCY-BACK-DROPDOWN)
+        BackHandler(enabled = countryDropdownExpanded) {
+            countryDropdownExpanded = false
         }
 
         // Country Dropdown Picker (no redundant header - TopBar already shows title)
@@ -413,7 +610,7 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(),
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                     focusedTextColor = MaterialTheme.colorScheme.onSurface,
@@ -432,9 +629,9 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                         onClick = {
                             selectedCountry = country
                             savedCountryCode = country.code
-                            // Guard: Save namespaced preference, and only update global fallback for primary user to prevent secondary profiles from polluting default emergency country
+                            // Guard: Save only to active user's namespaced preference so switching profiles never leaks into new/other profiles
                             val editor = emergencyPrefs.edit().putString(userCountryKey, country.code)
-                            if (currentUser == null || currentUser.isCurrentUser) {
+                            if (currentUser == null) {
                                 editor.putString("selected_country_code", country.code)
                             }
                             editor.apply()
@@ -516,7 +713,8 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
             )
 
             androidx.compose.material3.TextButton(
-                onClick = { showAddContactDialog = true }
+                onClick = { showAddContactDialog = true },
+                enabled = currentUser != null
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
@@ -539,7 +737,8 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 0.dp,
-                shadowElevation = 1.dp
+                shadowElevation = 1.dp,
+                border = dosezyStrongBorder()
             ) {
                 Text(
                     text = stringResource(R.string.personal_contacts_empty),
@@ -559,7 +758,8 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp,
-                    shadowElevation = 2.dp
+                    shadowElevation = 2.dp,
+                    border = dosezyStrongBorder()
                 ) {
                     Row(
                         modifier = Modifier
@@ -582,17 +782,18 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = phone,
+                                text = formatEmergencyPhoneForDisplay(phone, selectedCountry.code),
                                 fontSize = 15.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        val removeContactBorder = dosezyStrongBorder(color = Color(0xFFEF4444), width = 1.dp)
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(Color(0xFFEF4444).copy(alpha = 0.12f))
-                                .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.28f), RoundedCornerShape(10.dp))
+                                .then(if (removeContactBorder != null) Modifier.border(removeContactBorder, RoundedCornerShape(10.dp)) else Modifier)
                                 .clickable { contactIndexToDelete = index },
                             contentAlignment = Alignment.Center
                         ) {
@@ -636,36 +837,48 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                         label = { Text(stringResource(R.string.personal_contacts_name_label)) },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         shape = RoundedCornerShape(12.dp),
-                        singleLine = true
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = if (isNameTouched && contactName.isBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isNameTouched && contactName.isBlank()),
+                            errorBorderColor = MaterialTheme.colorScheme.error
+                        )
                     )
+                    val hasDialableChar = contactPhone.normalizeArabicDigits().any { it in '0'..'9' || it in "*#+" }
                     OutlinedTextField(
                         value = contactPhone,
                         onValueChange = {
                             contactPhone = it
                             isPhoneTouched = true
                         },
-                        isError = isPhoneTouched && contactPhone.isBlank(),
+                        isError = isPhoneTouched && !hasDialableChar,
                         label = { Text(stringResource(R.string.personal_contacts_phone_label)) },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         shape = RoundedCornerShape(12.dp),
                         singleLine = true,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone
+                        ),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = if (isPhoneTouched && !hasDialableChar) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isPhoneTouched && !hasDialableChar),
+                            errorBorderColor = MaterialTheme.colorScheme.error
                         )
                     )
                 }
             },
             confirmButton = {
+                val hasDialableChar = contactPhone.normalizeArabicDigits().any { it in '0'..'9' || it in "*#+" }
                 androidx.compose.material3.TextButton(
                     onClick = {
-                        if (contactName.isNotBlank() && contactPhone.isNotBlank()) {
+                        if (contactName.isNotBlank() && hasDialableChar) {
                             // Guard: Normalize Arabic/Indic numerals when saving contact phone to maintain consistent ASCII digit representation
                             customContacts.add(Pair(contactName.trim(), contactPhone.normalizeArabicDigits().trim()))
                             saveContacts()
                             showAddContactDialog = false
                         }
                     },
-                    enabled = contactName.isNotBlank() && contactPhone.isNotBlank()
+                    enabled = contactName.isNotBlank() && hasDialableChar
                 ) { Text(stringResource(R.string.personal_contacts_save)) }
             },
             dismissButton = {
@@ -742,7 +955,8 @@ fun EmergencyCard(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier
@@ -783,7 +997,8 @@ fun EmergencyCard(
             Icon(
                 imageVector = Icons.Outlined.ChevronRight,
                 contentDescription = "Navigate",
-                tint = Color(0xFF94A3B8)
+                tint = Color(0xFF94A3B8),
+                modifier = Modifier.mirrorInRtl()
             )
         }
     }
@@ -806,7 +1021,8 @@ fun EmergencyServiceCard(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier
@@ -865,7 +1081,104 @@ internal fun createDialIntent(phoneNumber: String): android.content.Intent {
     }
 }
 
+/**
+ * Formats saved contact phone numbers with readable spacings for Emergency Screen display
+ * without mutating the underlying stored number or short emergency dispatch codes.
+ */
+internal fun formatEmergencyPhoneForDisplay(
+    rawPhone: String,
+    countryIso: String = ""
+): String {
+    val normalized = rawPhone.normalizeArabicDigits().trim()
+    if (normalized.isEmpty()) return ""
+    // Keep existing user-supplied spaces tidy rather than re-splitting manual groupings
+    if (normalized.contains(' ')) return normalized.replace(Regex("\\s+"), " ")
+    // Leave DTMF / USSD codes untouched
+    if (normalized.contains('*') || normalized.contains('#')) return normalized
+
+    val hasPlus = normalized.startsWith("+")
+    val digits = normalized.filter { it in '0'..'9' }
+    if (digits.length <= 5) return normalized
+
+    val compact = if (hasPlus) "+$digits" else digits
+    val effectiveIso = when (countryIso.uppercase(java.util.Locale.ROOT)) {
+        "", "EU" -> java.util.Locale.getDefault().country
+        else -> countryIso.uppercase(java.util.Locale.ROOT)
+    }
+
+    val platformFormatted = if (effectiveIso.length == 2) {
+        runCatching {
+            @Suppress("DEPRECATION")
+            android.telephony.PhoneNumberUtils.formatNumber(compact, effectiveIso)
+        }.getOrNull()
+    } else {
+        null
+    }
+
+    if (!platformFormatted.isNullOrBlank() && platformFormatted != compact) {
+        return platformFormatted
+            .replace(Regex("[()\\-]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
+    return formatDigitsWithSpacing(digits = digits, hasPlus = hasPlus)
+}
+
+private fun formatDigitsWithSpacing(digits: String, hasPlus: Boolean): String {
+    if (hasPlus && digits.length >= 7) {
+        val ccLen = when {
+            digits.startsWith("1") || digits.startsWith("7") -> 1
+            digits.length >= 12 && (
+                digits.startsWith("880") ||
+                    digits.startsWith("971") ||
+                    digits.startsWith("966") ||
+                    digits.startsWith("351")
+                ) -> 3
+            else -> 2
+        }.coerceAtMost(digits.length - 4)
+        val countryPart = "+${digits.substring(0, ccLen)}"
+        val nationalPart = formatDomesticDigitsWithSpacing(digits.substring(ccLen))
+        return "$countryPart $nationalPart"
+    }
+    return formatDomesticDigitsWithSpacing(digits)
+}
+
+private fun formatDomesticDigitsWithSpacing(digits: String): String {
+    val len = digits.length
+    if (len <= 4) return digits
+    if (len == 10) {
+        return "${digits.substring(0, 3)} ${digits.substring(3, 6)} ${digits.substring(6, 10)}"
+    }
+    if (len == 11) {
+        return if (digits.startsWith("1")) {
+            "${digits.substring(0, 1)} ${digits.substring(1, 4)} ${digits.substring(4, 7)} ${digits.substring(7, 11)}"
+        } else {
+            "${digits.substring(0, 4)} ${digits.substring(4, 7)} ${digits.substring(7, 11)}"
+        }
+    }
+    val groups = mutableListOf<String>()
+    var idx = 0
+    while (idx < len) {
+        val remaining = len - idx
+        val chunk = when {
+            remaining <= 4 -> remaining
+            remaining == 5 -> 2
+            else -> 3
+        }
+        groups.add(digits.substring(idx, idx + chunk))
+        idx += chunk
+    }
+    return groups.joinToString(" ")
+}
+
 private fun openPhone(context: android.content.Context, phoneNumber: String) {
+    // Guard: Reject phone strings without any dialable digit or DTMF char rather than launching an empty "tel:" dialer intent
+    val cleaned = phoneNumber.normalizeArabicDigits().replace(Regex("[^0-9+*#]"), "")
+    if (cleaned.isEmpty()) {
+        android.widget.Toast.makeText(context, context.getString(R.string.err_cannot_make_call), android.widget.Toast.LENGTH_SHORT).show()
+        return
+    }
     try {
         val intent = createDialIntent(phoneNumber)
         context.startActivity(intent)

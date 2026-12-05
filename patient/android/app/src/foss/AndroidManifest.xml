@@ -1,3 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Guard: Keep USE_EXACT_ALARM isolated to FOSS distribution; Play flavor uses SCHEDULE_EXACT_ALARM per Google Play policy -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 </manifest>

@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,14 +40,19 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.composed
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -55,6 +61,24 @@ import com.example.dosezy.data.model.User
 import com.example.dosezy.utils.NotificationUtils
 import kotlinx.coroutines.delay
 import java.io.File
+
+// Guard: Horizontally mirror directional icons (ArrowBack, ChevronRight, ArrowOutward) in RTL layouts since compose-bom 2023.10 lacks Icons.AutoMirrored
+fun Modifier.mirrorInRtl(): Modifier = composed {
+    if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
+        graphicsLayer { scaleX = -1f }
+    } else {
+        this
+    }
+}
+
+// Guard: Pop back stack only while the current destination is RESUMED and has a previous entry so rapid double-taps cannot pop multiple destinations
+fun NavController.popBackStackSafe() {
+    if (currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true &&
+        previousBackStackEntry != null
+    ) {
+        popBackStack()
+    }
+}
 
 @Composable
 fun TopBar(
@@ -109,14 +133,16 @@ fun TopBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
-                    onClick = { onBackClick?.invoke() ?: navController.popBackStack() },
+                    onClick = { onBackClick?.invoke() ?: navController.popBackStackSafe() },
                     modifier = Modifier.size(44.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.ArrowBack,
                         contentDescription = stringResource(R.string.btn_back),
                         tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier
+                            .size(24.dp)
+                            .mirrorInRtl()
                     )
                 }
 
@@ -318,16 +344,17 @@ private fun NotificationStatusButton(
         }
     }
 
-    val allPassed = remember(refreshCounter, refreshTrigger) {
-        NotificationUtils.areAllNotificationRequirementsMet(context)
+    val pendingCount = remember(refreshCounter, refreshTrigger) {
+        NotificationUtils.getPendingNotificationIssuesCount(context)
     }
+    val allPassed = pendingCount == 0
 
     val buttonColor = if (allPassed) Color(0xFF10B981) else Color(0xFFEF4444)
     val iconColor = Color.White
 
     Box(modifier = modifier) {
 
-        // Main button (background + icon)
+        // Main button (background + bell icon)
         Box(
             modifier = Modifier
                 .size(48.dp)
@@ -338,28 +365,44 @@ private fun NotificationStatusButton(
         ) {
             Icon(
                 imageVector = Icons.Default.Notifications,
-                contentDescription = "Notification Status",
+                contentDescription = if (allPassed) {
+                    stringResource(R.string.notif_status_group_all_good)
+                } else {
+                    stringResource(R.string.notif_status_group_needs_fixing) + ": $pendingCount"
+                },
                 tint = iconColor,
                 modifier = Modifier.size(24.dp)
             )
         }
 
-        // Status indicator ABOVE, overlayed on top-right
+        // Status indicator ABOVE, overlayed on top-right: Shows checkmark if all good, or count of pending issues (2, 3...) instead of ambiguous "x" (#F08)
         Box(
             modifier = Modifier
-                .size(20.dp)
+                .height(20.dp)
+                .defaultMinSize(minWidth = 20.dp)
                 .align(Alignment.TopEnd)           // Position relative to parent Box
                 .offset(x = 4.dp, y = (-4).dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.surface),
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 4.dp),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = if (allPassed) Icons.Default.Check else Icons.Default.Close,
-                contentDescription = if (allPassed) "All Good" else "Issues",
-                tint = buttonColor,
-                modifier = Modifier.size(12.dp)
-            )
+            if (allPassed) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = stringResource(R.string.notif_status_group_all_good),
+                    tint = buttonColor,
+                    modifier = Modifier.size(12.dp)
+                )
+            } else {
+                Text(
+                    text = pendingCount.toString(),
+                    color = buttonColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }

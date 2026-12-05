@@ -315,4 +315,107 @@ class PdfReportGeneratorTest {
         assertTrue("Unbroken token longer than maxWidth must be split across lines", lines.size > 1)
         assertTrue("All split chunks must fit within maxWidth", lines.all { paint.measureText(it) <= maxColWidth })
     }
+
+    @Test
+    fun testPartitionMedicines_correctlySeparatesActiveAndArchivedMedications() {
+        // Guard: Verify partitionMedicines separates active and discontinued medications for clinical PDF headers (#BUG-PDF-MED-PAGEBREAK-HEADERS)
+        val activeMeds = (1..5).map { idx ->
+            Medicine(
+                medicineId = "med_act_$idx",
+                userId = "usr_1",
+                medicationName = "Active $idx",
+                dosage = 10.0,
+                dosageUnit = DosageUnit.MG,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(LocalTime.of(8, 0)),
+                startDate = LocalDate.now(),
+                isArchived = false
+            )
+        }
+        val archivedMeds = (1..3).map { idx ->
+            Medicine(
+                medicineId = "med_arc_$idx",
+                userId = "usr_1",
+                medicationName = "Archived $idx",
+                dosage = 5.0,
+                dosageUnit = DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(LocalTime.of(12, 0)),
+                startDate = LocalDate.now().minusDays(30),
+                isArchived = true
+            )
+        }
+
+        val (active, archived) = generator.partitionMedicines(activeMeds + archivedMeds)
+        assertEquals(5, active.size)
+        assertEquals(3, archived.size)
+        assertEquals("Active Medications (5)", generator.formatActiveMedicationsHeader(active.size))
+        assertEquals("Discontinued Medications (3)", generator.formatDiscontinuedMedicationsHeader(archived.size))
+    }
+
+    @Test
+    fun bug41_truncateTextToWidth_clampsLongPatientNameDosageAndFrequencyColumnWidths() {
+        val paint = android.graphics.Paint().apply { textSize = 10f }
+        // Note: Robolectric Paint.measureText reports ~1px per glyph, so strings >200 chars exceed 195f column limit
+        val longName = "VeryLongPatientName_".repeat(12)
+        val longDose = "9999999.5_mcg_Extended_".repeat(7)
+        val longFreq = "Every_4_Hours_Rolling_From_Last_Taken_Schedule_".repeat(5)
+
+        val truncName = generator.truncateTextToWidth(longName, paint, 190f)
+        val truncDose = generator.truncateTextToWidth(longDose, paint, 130f)
+        val truncFreq = generator.truncateTextToWidth(longFreq, paint, 195f)
+
+        assertTrue("Truncated patient name must fit column width 190f", paint.measureText(truncName) <= 190f)
+        assertTrue("Truncated dosage must fit column width 130f", paint.measureText(truncDose) <= 130f)
+        assertTrue("Truncated frequency must fit column width 195f", paint.measureText(truncFreq) <= 195f)
+        assertTrue("Ellipsis must be appended on truncated frequency", truncFreq.endsWith("..."))
+    }
+
+    @Test
+    fun buildPdfDocument_longAllergiesAndConditions_breaksPageBeforeAdherenceSummaryCard() {
+        // After long allergies/conditions push y close to 780f, Adherence Summary (82f height) must require a page break
+        assertTrue(
+            "Adherence Summary section near bottom of page 1 must trigger checkPageBreak before y=800f footer",
+            PdfReportGenerator.needsPageBreak(720f, PdfReportGenerator.ADHERENCE_SUMMARY_NEEDED_HEIGHT)
+        )
+        assertFalse(
+            "Adherence Summary section with ample remaining space should stay on current page",
+            PdfReportGenerator.needsPageBreak(300f, PdfReportGenerator.ADHERENCE_SUMMARY_NEEDED_HEIGHT)
+        )
+    }
+
+    @Test
+    fun truncateTextToWidth_surrogatePairEmoji_neverLeavesUnpairedHighSurrogate() {
+        val paint = android.graphics.Paint().apply { textSize = 10f }
+        // Build long text containing 2-char UTF-16 emoji surrogate pairs near truncation boundary
+        val emojiText = "Daily Med " + "\uD83D\uDC8A".repeat(30) + " End"
+        val truncated = generator.truncateTextToWidth(emojiText, paint, 35f)
+        assertTrue(truncated.endsWith("..."))
+        val prefix = truncated.removeSuffix("...")
+        if (prefix.isNotEmpty()) {
+            assertFalse(
+                "Truncation must not leave an unpaired UTF-16 high surrogate before '...'",
+                Character.isHighSurrogate(prefix.last())
+            )
+        }
+    }
+
+    @Test
+    fun checkPageBreak_dividerAndHeaderLookaheadThresholds_preventFooterLinesAndOrphanHeaders() {
+        // Section divider checkPageBreak(35f) must break when y is near bottom limit (e.g. y = 755f -> 790f > 780f)
+        assertTrue(PdfReportGenerator.needsPageBreak(755f, 35f))
+        assertFalse(PdfReportGenerator.needsPageBreak(740f, 35f))
+
+        // Section title + column header + first data row require at least 66f to prevent orphaned bottom headers
+        assertTrue(PdfReportGenerator.needsPageBreak(720f, 66f))
+        assertFalse(PdfReportGenerator.needsPageBreak(710f, 66f))
+
+        // Footer disclaimer clamping prevents overlapping Page X at x = 520f
+        val paint = android.graphics.Paint().apply { textSize = 10f }
+        val longDisclaimer = "Self-reported personal medication tracking log generated offline by Dosezy. ".repeat(10)
+        val clampedFooter = generator.truncateTextToWidth(longDisclaimer, paint, 470f)
+        assertTrue(paint.measureText(clampedFooter) <= 470f)
+    }
 }

@@ -1,6 +1,7 @@
 package com.example.dosezy.ui.subscreens
 
 import androidx.compose.foundation.Image
+import com.example.dosezy.ui.components.mirrorInRtl
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,11 +36,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -103,6 +107,7 @@ fun SwitchProfileScreen(navController: NavController) {
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
 
+                    var isSelectingProfile by remember { mutableStateOf(false) }
                     if (users.isEmpty()) {
                         // Empty state
                         Column(
@@ -134,6 +139,10 @@ fun SwitchProfileScreen(navController: NavController) {
                                     user = user,
                                     isCurrentUser = user.userId == currentUser?.userId,
                                     onClick = {
+                                        // Guard: Ignore double-taps during exit animation to avoid popping twice (#BUG-DOUBLE-TAP-POP)
+                                        if (isSelectingProfile) return@ProfileListItem
+                                        if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) != true) return@ProfileListItem
+                                        isSelectingProfile = true
                                         if (user.userId != currentUser?.userId) {
                                             userViewModel.setCurrentUser(user)
                                         }
@@ -158,7 +167,8 @@ fun SwitchProfileScreen(navController: NavController) {
                             .height(56.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF2084E4)
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         )
                     ) {
                         Icon(
@@ -194,11 +204,12 @@ private fun ProfileListItem(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
         color = if (isCurrentUser) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = if (isCurrentUser) 2.dp else 0.dp
+        shadowElevation = if (isCurrentUser) 2.dp else 0.dp,
+        border = if (isCurrentUser) dosezyStrongBorder(color = MaterialTheme.colorScheme.primary) else dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier
@@ -208,6 +219,7 @@ private fun ProfileListItem(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Profile picture with fallback
@@ -239,17 +251,21 @@ private fun ProfileListItem(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = user.fullName,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                     Text(
                         text = "${stringResource(R.string.years_format, user.age)} • ${user.gender.getLocalizedName()}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                     if (isCurrentUser) {
                         Text(
@@ -265,7 +281,8 @@ private fun ProfileListItem(
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = "Select Profile",
-                tint = Color(0xFF9CA3AF)
+                tint = Color(0xFF9CA3AF),
+                modifier = Modifier.mirrorInRtl()
             )
         }
     }

@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.UnfoldLess
+import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.ViewTimeline
 import androidx.compose.material3.AlertDialog
@@ -33,7 +36,9 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -51,6 +57,7 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.dosezy.R
+import com.example.dosezy.data.model.getLocalizedDosageDisplay
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.Medicine
@@ -63,6 +70,7 @@ import com.example.dosezy.ui.components.DosezySnackbarHost
 import com.example.dosezy.ui.components.HomeSkeletonView
 import com.example.dosezy.ui.components.IntakeSafeguardBanner
 import com.example.dosezy.ui.components.RecordDoseTimeDialog
+import com.example.dosezy.ui.components.ScheduleActionDialog
 import com.example.dosezy.ui.components.SkipReasonDialog
 import com.example.dosezy.ui.components.TopBar
 import com.example.dosezy.ui.components.UndoConfirmationDialog
@@ -80,6 +88,9 @@ import com.example.dosezy.utils.DateUtils
 import com.example.dosezy.utils.LocaleHelper
 import com.example.dosezy.utils.TimeCalculationUtils
 import com.example.dosezy.utils.TimeFormatUtils
+import com.example.dosezy.utils.ReviewPreferences
+import com.example.dosezy.utils.ReviewPrompterImpl
+import com.example.dosezy.utils.findActivity
 import com.example.dosezy.utils.sharedMedicineViewModel
 import com.example.dosezy.utils.sharedScheduleViewModel
 import com.example.dosezy.utils.sharedUserViewModel
@@ -91,7 +102,11 @@ import java.time.LocalDateTime
 @Composable
 fun HomeScreen(
     navController: NavController,
-    shouldRefresh: Boolean = false
+    shouldRefresh: Boolean = false,
+    targetEntryId: String? = null,
+    targetTime: String? = null,
+    targetUserId: String? = null,
+    onTargetScrolled: (() -> Unit)? = null
 ) {
     val userViewModel: UserViewModel = sharedUserViewModel()
     val scheduleViewModel: ScheduleViewModel = sharedScheduleViewModel()
@@ -99,31 +114,79 @@ fun HomeScreen(
 
     val userMedicines by medicineViewModel.medicines.collectAsState()
     val currentUser by userViewModel.currentUser.collectAsState()
-    val todayEntries by scheduleViewModel.todayScheduleWithMedicine.collectAsState()
+    val rawTodayEntries by scheduleViewModel.todayScheduleWithMedicine.collectAsState()
     val isTodayLoading by scheduleViewModel.isTodayLoading.collectAsState()
+    val loadedTodayUserId by scheduleViewModel.loadedTodayUserId.collectAsState()
+    // Guard: Treat mismatched ScheduleViewModel user ID as loading so switching profiles never flashes previous profile's doses or drops target scroll
+    val isProfileSchedulePending = currentUser?.userId != null && loadedTodayUserId != currentUser?.userId
+    val effectiveIsTodayLoading = isTodayLoading || isProfileSchedulePending
+    // Guard: Filter ad-hoc PRN doses out of today's scheduled dose groups so PRN intake never creates phantom time slots or false "All Good" completion
+    val todayEntries = remember(rawTodayEntries, isProfileSchedulePending) {
+        if (isProfileSchedulePending) emptyList()
+        else rawTodayEntries.filter { !it.scheduleEntry.entryId.startsWith("PRN_") }
+    }
 
     val context = LocalContext.current
     val database = remember { DosezyDatabase.getInstance(context) }
     val activeIntake by IntakeSafeguardManager.activeCountdown.collectAsState()
+    // Guard: Restrict safeguard countdown banner to the currently active profile to prevent cross-profile PHI exposure and accidental mutation
+    val profileActiveIntake = remember(activeIntake, currentUser?.userId) {
+        val uid = currentUser?.userId
+        if (activeIntake != null && (activeIntake?.userId == null || uid == null || activeIntake?.userId == uid)) {
+            activeIntake
+        } else {
+            null
+        }
+    }
     val currentLang = currentUser?.language ?: LocaleHelper.getSavedLanguage(context)
-    val activeLocale = remember(currentLang) { LocaleHelper.getLocale(currentLang) }
-    // Get current day for subtitle
-    val dayOfWeek = remember(activeLocale) { DateUtils.getCurrentDayOfWeekLegacy(activeLocale) }
-
+    val activeLocale = remember(currentLang, context) { LocaleHelper.getLocale(currentLang, context) }
     // State for real-time updates
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
-    var isPrnExpanded by remember { mutableStateOf(false) }
-    var medToLogConfirm by remember { mutableStateOf<Medicine?>(null) }
-    var skippingEntryId by remember { mutableStateOf<String?>(null) }
-    var manualRecordEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var undoConfirmTarget by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var notePromptEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var noteEditEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var markAllConfirmSlot by remember { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
-    var markAllRecordTimeSlot by remember { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
-    var markAllNotePromptSlot by remember { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
+    // Guard: Key dayOfWeek on active date so TopBar updates immediately upon crossing midnight
+    val dayOfWeek = remember(activeLocale, currentTime.toLocalDate()) {
+        DateUtils.getCurrentDayOfWeekLegacy(activeLocale)
+    }
+
+    // Virtualized list state for smooth scrolling to alert target slot (#137)
+    val listState = rememberLazyListState()
+
+    // State for collapsible time slots ("Rollup", #138)
+    // Guard: Key collapsedSlots by active userId to prevent cross-profile collapse contamination from concealing doses on profile switch (#BUG-COLLAPSED-SLOTS-PROFILE)
+    var collapsedSlots by remember(currentUser?.userId) { mutableStateOf<Set<String>>(emptySet()) }
+    val isRollupEnabled = currentUser?.slotRollupEnabled == true
+    // Guard: Key dialog states and PRN section on active userId so profile switches never leak another patient's open dialog or log cross-profile PRN entries
+    val activeUserIdKey = currentUser?.userId
+    var isPrnExpanded by remember(activeUserIdKey) { mutableStateOf(false) }
+    var medToLogConfirm by remember(activeUserIdKey) { mutableStateOf<Medicine?>(null) }
+    var skippingEntryId by remember(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var manualRecordEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var undoConfirmTarget by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var notePromptEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var noteEditEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var actionDialogEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var markAllConfirmSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
+    var markAllRecordTimeSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
+    var markAllNotePromptSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    val reviewPrompter = remember(context) { ReviewPrompterImpl(context) }
+    var hasPromptedReviewSession by rememberSaveable { mutableStateOf(false) }
+
+    // Guard: Immediately refresh time and midnight date transition on ON_RESUME instead of waiting up to 60s
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, currentUser) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                currentTime = LocalDateTime.now()
+                scheduleViewModel.checkMidnightDateTransition()
+                currentUser?.let { user ->
+                    scheduleViewModel.autoMarkMissedMedications(user.userId, user.missedAfterMinutes)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Auto-refresh every minute for real-time updates and run immediately on load
     LaunchedEffect(currentUser) {
@@ -177,11 +240,32 @@ fun HomeScreen(
                 it.scheduleEntry.status == MedicationStatus.TAKEN_LATE
     }
 
+    // Guard: Present in-app review prompt on celebratory moments (all doses taken or 7/14-day adherence streak) (#146)
+    LaunchedEffect(allCompleted, hasTaken) {
+        if (allCompleted && hasTaken && !hasPromptedReviewSession) {
+            val activity = context.findActivity()
+            if (activity != null && ReviewPreferences.isEligibleForPrompt(context)) {
+                // Wait for celebratory banner animation to render and settle before prompting
+                kotlinx.coroutines.delay(1200L)
+                val streak = scheduleViewModel.getAdherenceStreak()
+                val triggerReason = if (ReviewPreferences.shouldCelebrateStreak(context, streak)) {
+                    val milestone = if (streak >= 14) 14 else 7
+                    ReviewPreferences.recordStreakCelebrated(context, streak)
+                    "streak_$milestone"
+                } else {
+                    "all_doses_taken"
+                }
+                hasPromptedReviewSession = true
+                reviewPrompter.maybePromptReview(activity, triggerReason)
+            }
+        }
+    }
+
     // Check if there are any medications
     val hasMedications = todayEntries.isNotEmpty()
 
     // Group entries by time and order intra-slot medicines according to user's custom or sorted medicine roster (#120)
-    val timeFormat = currentUser?.timeFormat ?: TimeFormat.HOUR_12
+    val timeFormat = TimeFormatUtils.resolve(currentUser?.timeFormat, context)
     val groupedEntries = remember(todayEntries, userMedicines, timeFormat, activeLocale) {
         val medOrderMap = userMedicines.mapIndexed { index, med -> med.medicineId to index }.toMap()
         todayEntries.groupBy { entry ->
@@ -196,6 +280,48 @@ fun HomeScreen(
             )
         }.toList().sortedBy { (_, entries) ->
             entries.firstOrNull()?.scheduleEntry?.scheduledDateTime
+        }
+    }
+
+    // Guard: Auto-scroll LazyColumn only after active user AND ScheduleViewModel loaded user match targetUserId (#BUG-HOME-TARGET-USER)
+    LaunchedEffect(targetEntryId, targetTime, targetUserId, currentUser?.userId, effectiveIsTodayLoading, groupedEntries) {
+        if (targetEntryId != null || targetTime != null) {
+            if ((targetUserId != null && currentUser?.userId != targetUserId) || isProfileSchedulePending) {
+                return@LaunchedEffect
+            }
+            if (groupedEntries.isNotEmpty()) {
+                val entryMatchIdx = if (targetEntryId != null) {
+                    groupedEntries.indexOfFirst { (_, entries) ->
+                        entries.any { it.scheduleEntry.entryId == targetEntryId }
+                    }
+                } else -1
+                val slotIndex = if (entryMatchIdx >= 0) {
+                    entryMatchIdx
+                } else if (targetTime != null) {
+                    groupedEntries.indexOfFirst { (time, _) ->
+                        time.equals(targetTime, ignoreCase = true)
+                    }
+                } else -1
+
+                if (slotIndex >= 0) {
+                    val targetTimeSlot = groupedEntries[slotIndex].first
+                    if (targetTimeSlot in collapsedSlots) {
+                        collapsedSlots = collapsedSlots - targetTimeSlot
+                    }
+                    val bannerOffset = if (allCompleted && hasTaken) 1 else 0
+                    val targetIndex = if (currentUser?.timelineModeEnabled == true) {
+                        bannerOffset
+                    } else {
+                        bannerOffset + slotIndex
+                    }
+                    listState.animateScrollToItem(targetIndex)
+                    onTargetScrolled?.invoke()
+                } else if (!effectiveIsTodayLoading) {
+                    onTargetScrolled?.invoke()
+                }
+            } else if (!effectiveIsTodayLoading) {
+                onTargetScrolled?.invoke()
+            }
         }
     }
 
@@ -236,8 +362,8 @@ fun HomeScreen(
     val startIntakeSafeguard: (String, ScheduleWithMedicine?, String?) -> Unit = { entryId, target, note ->
         // Guard: Start intake countdown timer with re-alert safeguard for ADHD support (#104, #BUG-SAFEGUARD-BYPASS)
         val medName = target?.medicine?.medicationName ?: context.getString(R.string.form_med_name)
-        val is24 = currentUser?.timeFormat == com.example.dosezy.data.model.TimeFormat.HOUR_24 ||
-            android.text.format.DateFormat.is24HourFormat(context)
+        // Guard: Respect explicit TimeFormat.HOUR_12 rather than falling back to OS 24h setting when user is known
+        val is24 = TimeFormatUtils.is24Hour(currentUser?.timeFormat, context)
         val timePattern = if (is24) "HH:mm" else "h:mm a"
         val scheduledTimeStr = target?.scheduleEntry?.scheduledDateTime?.format(
             java.time.format.DateTimeFormatter.ofPattern(timePattern, activeLocale)
@@ -324,6 +450,25 @@ fun HomeScreen(
                 subtitle = "($dayOfWeek)",
                 actions = {
                     if (hasMedications) {
+                        // Guard: Show Expand All / Collapse All button when slot rollup preference is enabled in either standard or timeline view (#138, #156)
+                        if (isRollupEnabled) {
+                            val allCollapsed = groupedEntries.isNotEmpty() && groupedEntries.all { it.first in collapsedSlots }
+                            IconButton(
+                                onClick = {
+                                    collapsedSlots = if (allCollapsed) {
+                                        emptySet()
+                                    } else {
+                                        groupedEntries.map { it.first }.toSet()
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = if (allCollapsed) Icons.Default.UnfoldMore else Icons.Default.UnfoldLess,
+                                    contentDescription = if (allCollapsed) stringResource(R.string.home_expand_all) else stringResource(R.string.home_collapse_all),
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
                         val isTimeline = currentUser?.timelineModeEnabled == true
                         IconButton(
                             onClick = {
@@ -342,12 +487,13 @@ fun HomeScreen(
                 }
             )
 
-            if (isTodayLoading && !hasMedications) {
+            if (effectiveIsTodayLoading && !hasMedications) {
                 HomeSkeletonView()
             } else {
                 // Main content with virtualized scrolling
                 // Guard: Virtualize home content with LazyColumn to eliminate massive initial layout measurement overhead on older devices
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
@@ -366,6 +512,15 @@ fun HomeScreen(
                                     groupedEntries = groupedEntries,
                                     currentDateTime = currentTime,
                                     currentUser = currentUser,
+                                    isCollapsible = isRollupEnabled,
+                                    collapsedSlots = collapsedSlots,
+                                    onToggleCollapse = { time ->
+                                        collapsedSlots = if (time in collapsedSlots) {
+                                            collapsedSlots - time
+                                        } else {
+                                            collapsedSlots + time
+                                        }
+                                    },
                                     onMarkAsTaken = handleMarkAsTaken,
                                     onMarkAsLate = handleMarkAsLate,
                                     onUndo = { entryId ->
@@ -378,6 +533,12 @@ fun HomeScreen(
                                         val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
                                         if (target != null) {
                                             noteEditEntry = target
+                                        }
+                                    },
+                                    onOpenActionDialog = { entryId ->
+                                        val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
+                                        if (target != null) {
+                                            actionDialogEntry = target
                                         }
                                     },
                                     onSkip = { entryId ->
@@ -399,6 +560,15 @@ fun HomeScreen(
                                         entries = entries,
                                         currentDateTime = currentTime,
                                         currentUser = currentUser,
+                                        isCollapsible = isRollupEnabled,
+                                        isCollapsed = isRollupEnabled && time in collapsedSlots,
+                                        onToggleCollapse = {
+                                            collapsedSlots = if (time in collapsedSlots) {
+                                                collapsedSlots - time
+                                            } else {
+                                                collapsedSlots + time
+                                            }
+                                        },
                                         onMarkAsTaken = handleMarkAsTaken,
                                         onMarkAsLate = handleMarkAsLate,
                                         onUndo = { entryId ->
@@ -411,6 +581,12 @@ fun HomeScreen(
                                             val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
                                             if (target != null) {
                                                 noteEditEntry = target
+                                            }
+                                        },
+                                        onOpenActionDialog = { entryId ->
+                                            val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
+                                            if (target != null) {
+                                                actionDialogEntry = target
                                             }
                                         },
                                         onSkip = { entryId ->
@@ -448,11 +624,12 @@ fun HomeScreen(
 
             // Guard: Render ADHD intake countdown safeguard banner at the bottom of HomeScreen above navigation (#104)
             IntakeSafeguardBanner(
-                state = activeIntake,
+                state = profileActiveIntake,
                 onConfirm = {
+                    val snapshot = profileActiveIntake ?: return@IntakeSafeguardBanner
                     coroutineScope.launch {
-                        val medName = activeIntake?.medicineName ?: ""
-                        val entryCount = activeIntake?.entryIds?.size ?: 1
+                        val medName = snapshot.medicineName
+                        val entryCount = snapshot.entryIds.size.coerceAtLeast(1)
                         IntakeSafeguardManager.confirmIntake(context, database)
                         if (entryCount > 1) {
                             // Guard: Display cohort take all success toast when multiple medicines in cohort are confirmed via safeguard (#BUG-SAFEGUARD-COHORT-NAMES)
@@ -469,16 +646,20 @@ fun HomeScreen(
                     }
                 },
                 onExtend = {
-                    IntakeSafeguardManager.extendCountdown(context, 60)
+                    if (profileActiveIntake != null) {
+                        IntakeSafeguardManager.extendCountdown(context, 60)
+                    }
                 },
                 onCancel = {
-                    // Guard: User explicitly cancelled countdown; restore reminder notification and nagging if still pending (#BUG-SAFEGUARD-CANCEL-RESTORE)
-                    IntakeSafeguardManager.cancelCountdown(context, restoreReminderIfPending = true)
-                    coroutineScope.launch {
-                        snackbarHostState.showSnackbar(
-                            message = context.getString(R.string.home_intake_cancelled),
-                            duration = SnackbarDuration.Short
-                        )
+                    if (profileActiveIntake != null) {
+                        // Guard: User explicitly cancelled countdown; restore reminder notification and nagging if still pending (#BUG-SAFEGUARD-CANCEL-RESTORE)
+                        IntakeSafeguardManager.cancelCountdown(context, restoreReminderIfPending = true)
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(
+                                message = context.getString(R.string.home_intake_cancelled),
+                                duration = SnackbarDuration.Short
+                            )
+                        }
                     }
                 }
             )
@@ -500,16 +681,18 @@ fun HomeScreen(
                     text = stringResource(
                         R.string.prn_confirm_log_msg,
                         med.medicationName,
-                        med.getDosageDisplay()
+                        med.getLocalizedDosageDisplay()
                     )
                 )
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        val medName = med.medicationName
-                        scheduleViewModel.logAsNeededDose(med)
+                        // Guard: Clear medToLogConfirm upfront so same-frame double-taps cannot log duplicate PRN doses
+                        val activeMed = medToLogConfirm ?: return@Button
                         medToLogConfirm = null
+                        val medName = activeMed.medicationName
+                        scheduleViewModel.logAsNeededDose(activeMed)
                         coroutineScope.launch {
                             snackbarHostState.showSnackbar(
                                 message = context.getString(R.string.prn_logged_success, medName),
@@ -528,6 +711,37 @@ fun HomeScreen(
                 ) {
                     Text(stringResource(android.R.string.cancel))
                 }
+            }
+        )
+    }
+
+    if (actionDialogEntry != null) {
+        val targetSwm = todayEntries.find {
+            it.scheduleEntry.entryId == actionDialogEntry!!.scheduleEntry.entryId
+        } ?: actionDialogEntry!!
+        ScheduleActionDialog(
+            scheduleWithMedicine = targetSwm,
+            currentUser = currentUser,
+            timeFormat = timeFormat,
+            targetLocale = activeLocale,
+            onTakeDose = {
+                actionDialogEntry = null
+                handleMarkAsTaken(targetSwm.scheduleEntry.entryId)
+            },
+            onSkipDose = {
+                actionDialogEntry = null
+                skippingEntryId = targetSwm.scheduleEntry.entryId
+            },
+            onEditNote = {
+                actionDialogEntry = null
+                noteEditEntry = targetSwm
+            },
+            onUndoDose = {
+                actionDialogEntry = null
+                undoConfirmTarget = targetSwm
+            },
+            onDismiss = {
+                actionDialogEntry = null
             }
         )
     }
@@ -567,7 +781,7 @@ fun HomeScreen(
         RecordDoseTimeDialog(
             entry = target.scheduleEntry,
             medicineName = target.medicine?.medicationName ?: "",
-            timeFormat = currentUser?.timeFormat ?: TimeFormat.HOUR_12,
+            timeFormat = timeFormat,
             allowDoseNotes = currentUser?.allowDoseNotes == true,
             onDismiss = { manualRecordEntry = null },
             onConfirm = { resolvedDateTime, note ->
@@ -649,7 +863,7 @@ fun HomeScreen(
         val entryId = target.scheduleEntry.entryId
         DoseNoteDialog(
             medicationName = medName,
-            initialNote = target.scheduleEntry.doseNotes ?: "",
+            initialNote = com.example.dosezy.utils.DosageFormatUtils.extractUserNote(target.scheduleEntry.doseNotes),
             isEditing = true,
             onConfirm = { newNote ->
                 noteEditEntry = null
@@ -757,7 +971,7 @@ fun HomeScreen(
         RecordDoseTimeDialog(
             entry = firstEntry,
             medicineName = compositeMedName,
-            timeFormat = currentUser?.timeFormat ?: TimeFormat.HOUR_12,
+            timeFormat = timeFormat,
             allowDoseNotes = currentUser?.allowDoseNotes == true,
             onDismiss = { markAllRecordTimeSlot = null },
             onConfirm = { resolvedDateTime, note ->

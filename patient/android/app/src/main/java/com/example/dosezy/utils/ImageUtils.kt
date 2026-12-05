@@ -54,25 +54,34 @@ object ImageUtils {
         maxDimension: Int = 1024,
         quality: Int = 85
     ): String {
+        // Guard: Buffer content URI once into a temp cache file so transient SAF streams are not opened 4 times and non-image streams are rejected cleanly
+        var tempInputFile: File? = null
+        var hasValidBounds = false
         try {
             destFile.parentFile?.mkdirs()
+            val cacheDir = context.cacheDir ?: destFile.parentFile
+            tempInputFile = File.createTempFile("img_src_", ".tmp", cacheDir)
+            val inputStream = context.contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("Cannot open input stream for $uri")
+            inputStream.use { input ->
+                tempInputFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
 
             // Step 1: Decode image bounds without allocating memory
             val boundsOptions = BitmapFactory.Options().apply {
                 inJustDecodeBounds = true
             }
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, boundsOptions)
-            }
+            BitmapFactory.decodeFile(tempInputFile.absolutePath, boundsOptions)
 
             val outWidth = boundsOptions.outWidth
             val outHeight = boundsOptions.outHeight
 
             if (outWidth <= 0 || outHeight <= 0) {
-                // Guard: Fallback to raw copy if dimensions cannot be determined to prevent data loss
-                copyRawStream(context, uri, destFile)
-                return destFile.absolutePath
+                throw IllegalArgumentException("Source stream does not contain a decodable image: $uri")
             }
+            hasValidBounds = true
 
             // Step 2: Compute inSampleSize
             val sampleSize = calculateInSampleSize(boundsOptions, maxDimension, maxDimension)
@@ -83,15 +92,11 @@ object ImageUtils {
             }
 
             // Step 3: Decode downsampled bitmap
-            val decodedBitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, decodeOptions)
-            } ?: run {
-                copyRawStream(context, uri, destFile)
-                return destFile.absolutePath
-            }
+            val decodedBitmap = BitmapFactory.decodeFile(tempInputFile.absolutePath, decodeOptions)
+                ?: throw IllegalStateException("Failed to decode image bitmap for $uri")
 
             // Step 4: Correct EXIF orientation for camera captures
-            val orientation = getExifOrientation(context, uri)
+            val orientation = getExifOrientation(tempInputFile)
             val orientedBitmap = applyExifOrientation(decodedBitmap, orientation)
 
             // Step 5: Final scale down if dimensions still exceed maxDimension
@@ -127,9 +132,15 @@ object ImageUtils {
             Log.d(TAG, "Downsampled image saved to: ${destFile.absolutePath} (${destFile.length()} bytes)")
             return destFile.absolutePath
         } catch (e: Exception) {
-            Log.w(TAG, "Downsampling failed, falling back to raw stream copy: ${e.message}")
-            copyRawStream(context, uri, destFile)
+            if (!hasValidBounds) {
+                throw e
+            }
+            Log.w(TAG, "Downsampling failed for valid image, falling back to temp copy: ${e.message}")
+            tempInputFile?.takeIf { it.exists() }?.copyTo(destFile, overwrite = true)
+                ?: copyRawStream(context, uri, destFile)
             return destFile.absolutePath
+        } finally {
+            try { tempInputFile?.delete() } catch (_: Exception) {}
         }
     }
 
@@ -143,19 +154,16 @@ object ImageUtils {
         }
     }
 
-    private fun getExifOrientation(context: Context, uri: Uri): Int {
+    private fun getExifOrientation(file: File): Int {
         return try {
-            // Guard: API 24+ ExifInterface(InputStream) reads orientation tags from content URIs
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                val exif = ExifInterface(stream)
-                exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-            } ?: ExifInterface.ORIENTATION_NORMAL
+            val exif = ExifInterface(file.absolutePath)
+            exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
         } catch (_: Throwable) {
             ExifInterface.ORIENTATION_NORMAL
         }
     }
 
-    private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+    internal fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
         val matrix = Matrix()
         when (orientation) {
             ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
@@ -163,6 +171,15 @@ object ImageUtils {
             ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
             ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
             ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            // Guard: Support diagonal EXIF transpose/transverse reflections across camera apps
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postRotate(270f)
+                matrix.postScale(-1f, 1f)
+            }
             else -> return bitmap
         }
         return try {

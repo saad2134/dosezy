@@ -156,12 +156,9 @@ fun CustomNavigationBar(
             ) {
                 IconButton(
                     onClick = {
+                        // Guard: Navigate to add_med as a transient destination without saveState/restoreState so Back always returns to active tab
                         navController.navigate(navItems[2].route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
                             launchSingleTop = true
-                            restoreState = true
                         }
                     },
                     modifier = Modifier
@@ -178,7 +175,7 @@ fun CustomNavigationBar(
                             }
                         )
                         .background(
-                            color = Color(0xFF2084E4),
+                            color = MaterialTheme.colorScheme.primary,
                             shape = RoundedCornerShape(16.dp) // Squircle shape
                         )
                 ) {
@@ -186,7 +183,7 @@ fun CustomNavigationBar(
                         imageVector = Icons.Default.Add,
                         contentDescription = "Add New Medicine",
                         modifier = Modifier.size(28.dp),
-                        tint = Color.White
+                        tint = MaterialTheme.colorScheme.onPrimary
                     )
                 }
             }
@@ -242,8 +239,8 @@ fun CustomNavItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val textColor = if (isSelected) Color(0xFF2084E4) else Color(0xFF9CA3AF)
-    val iconColor = if (isSelected) Color(0xFF2084E4) else Color(0xFF9CA3AF)
+    val textColor = if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFF9CA3AF)
+    val iconColor = if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFF9CA3AF)
 
     Box(
         modifier = modifier
@@ -334,7 +331,7 @@ fun CustomNavigationBarPreview() {
                                 clip = false
                             )
                             .background(
-                                color = Color(0xFF2084E4),
+                                color = MaterialTheme.colorScheme.primary,
                                 shape = RoundedCornerShape(16.dp)
                             )
                     ) {
@@ -418,7 +415,7 @@ fun CustomNavigationBarAllUnselectedPreview() {
                                 clip = false
                             )
                             .background(
-                                color = Color(0xFF2084E4),
+                                color = MaterialTheme.colorScheme.primary,
                                 shape = RoundedCornerShape(16.dp)
                             )
                     ) {
@@ -454,8 +451,8 @@ fun PreviewNavItem(
     isSelected: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val textColor = if (isSelected) Color(0xFF2084E4) else Color(0xFF9CA3AF)
-    val iconColor = if (isSelected) Color(0xFF2084E4) else Color(0xFF9CA3AF)
+    val textColor = if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFF9CA3AF)
+    val iconColor = if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFF9CA3AF)
 
     Box(
         modifier = modifier

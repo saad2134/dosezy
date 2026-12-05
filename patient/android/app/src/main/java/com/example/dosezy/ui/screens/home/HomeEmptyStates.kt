@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 @Composable
 fun AllGoodBanner() {
@@ -46,7 +47,7 @@ fun AllGoodBanner() {
             .padding(bottom = 8.dp),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+        border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary)
     ) {
         Row(
             modifier = Modifier
@@ -164,7 +165,7 @@ fun NoScheduledDosesToday() {
             .padding(vertical = 16.dp),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+        border = dosezyStrongBorder()
     ) {
         Column(
             modifier = Modifier

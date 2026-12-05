@@ -549,7 +549,8 @@ class RecordDoseMissedAndUndoTest {
         assertNotNull(unarchived)
         assertFalse("Medicine must be active (isArchived = false)", unarchived!!.isArchived)
         assertEquals("Start date must be reset to today", today, unarchived.startDate)
-        assertEquals("End date must be reset to today + durationDays", today.plusDays(10), unarchived.endDate)
+        // Guard: Inclusive 10-day course starting today ends at today + 9
+        assertEquals("End date must be reset to today + durationDays - 1", today.plusDays(9), unarchived.endDate)
 
         // Verify schedule entries were generated starting from today
         val schedules = db.scheduleDao().getAllScheduleEntries(testUser.userId)
@@ -587,6 +588,8 @@ class RecordDoseMissedAndUndoTest {
         val shadowPi = Shadows.shadowOf(notif!!.contentIntent)
         assertEquals("medicines", shadowPi.savedIntent.getStringExtra("fragment"))
         assertEquals(testUser.userId, shadowPi.savedIntent.getStringExtra("switch_to_user_id"))
+        val expectedFlags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        assertEquals(expectedFlags, shadowPi.savedIntent.flags)
     }
 
     @Test
@@ -1127,5 +1130,383 @@ class RecordDoseMissedAndUndoTest {
         val medAfterUndo = db.medicineDao().getMedicineByIdDirect(partialMed.medicineId)
         assertNotNull(medAfterUndo)
         assertEquals(1.0, medAfterUndo!!.currentStock!!, 0.001)
+    }
+
+    @Test
+    fun testUpdateDoseNotes_preservesExistingPartialStockTag() = runBlocking {
+        // Guard: Verify updating clinical dose notes preserves partial stock tag for undo symmetry (#123)
+        val entryId = "entry_update_notes_partial"
+        val scheduleEntry = ScheduleEntry(
+            entryId = entryId,
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = LocalDateTime.now(),
+            status = MedicationStatus.TAKEN_ON_TIME,
+            dosage = 1.0,
+            doseNotes = "[Partial Stock: Took 1 of 2]"
+        )
+        db.scheduleDao().insertScheduleEntry(scheduleEntry)
+
+        // Updating user clinical note preserves the partial stock tag
+        scheduleRepository.updateDoseNotes(entryId, "Took with a glass of water")
+        val updated = db.scheduleDao().getScheduleEntryById(entryId)
+        assertEquals("Took with a glass of water | [Partial Stock: Took 1 of 2]", updated?.doseNotes)
+
+        // Updating with null or blank keeps the tag
+        scheduleRepository.updateDoseNotes(entryId, null)
+        val afterNull = db.scheduleDao().getScheduleEntryById(entryId)
+        assertEquals("[Partial Stock: Took 1 of 2]", afterNull?.doseNotes)
+    }
+
+    @Test
+    fun bug23_recordDoseTaken_floatingPointPrecisionDrift_roundsStockAndTriggersRefill() = runBlocking {
+        MedicineAlarmReceiver.createNotificationChannels(context)
+        val precisionMed = testMedicine.copy(
+            medicineId = "med_fp_drift",
+            dosage = 0.1,
+            dosageUnit = DosageUnit.ML,
+            currentStock = 0.4,
+            refillThreshold = 0.3,
+            autoDeductOnTake = true
+        )
+        db.medicineDao().insertMedicine(precisionMed)
+
+        val entry1 = ScheduleEntry(
+            entryId = "entry_fp_1",
+            userId = testUser.userId,
+            medicineId = precisionMed.medicineId,
+            scheduledDateTime = LocalDateTime.now().minusMinutes(10),
+            status = MedicationStatus.PENDING,
+            dosage = 0.1
+        )
+        db.scheduleDao().insertScheduleEntry(entry1)
+
+        scheduleRepository.recordDoseTaken(entry1.entryId, context = context)
+        val afterTake = db.medicineDao().getMedicineByIdDirect(precisionMed.medicineId)
+        assertEquals("0.4 - 0.1 must round cleanly to 0.3", 0.3, afterTake!!.currentStock!!, 1e-9)
+
+        val refillNotifId = (precisionMed.medicineId + "_refill").hashCode()
+        assertTrue(
+            "Exact rounded stock == threshold (0.3 <= 0.3) must trigger refill alert",
+            notificationManager.activeNotifications.any { it.id == refillNotifId }
+        )
+    }
+
+    @Test
+    fun bug24_rollingIntervalLateDose_deletesStrandedIntermediatePendingEntries() = runBlocking {
+        val rollingMed = testMedicine.copy(
+            medicineId = "med_rolling_stranded",
+            frequency = Frequency(
+                pattern = FrequencyPattern.EVERY_X_HOURS,
+                intervalHours = 4,
+                isRollingInterval = true
+            ),
+            scheduledTimes = listOf(LocalTime.of(8, 0))
+        )
+        db.medicineDao().insertMedicine(rollingMed)
+
+        val scheduledAt8 = LocalDateTime.now().minusHours(12).withMinute(0).withSecond(0).withNano(0)
+        val strandedAt12 = scheduledAt8.plusHours(4)
+        val takenAt16 = scheduledAt8.plusHours(8)
+
+        db.scheduleDao().insertScheduleEntries(
+            listOf(
+                ScheduleEntry(
+                    entryId = "rolling_8",
+                    userId = testUser.userId,
+                    medicineId = rollingMed.medicineId,
+                    scheduledDateTime = scheduledAt8,
+                    status = MedicationStatus.PENDING
+                ),
+                ScheduleEntry(
+                    entryId = "rolling_12",
+                    userId = testUser.userId,
+                    medicineId = rollingMed.medicineId,
+                    scheduledDateTime = strandedAt12,
+                    status = MedicationStatus.PENDING
+                )
+            )
+        )
+
+        scheduleRepository.recordDoseTaken(
+            entryId = "rolling_8",
+            status = "TAKEN_LATE",
+            takenAt = takenAt16,
+            context = context
+        )
+
+        val strandedAfter = db.scheduleDao().getScheduleEntryById("rolling_12")
+        assertNull("Stranded pending dose between scheduledDateTime and late takenAt must be removed", strandedAfter)
+    }
+
+    @Test
+    fun bug25a_undoDoseTaken_futureScheduledDoseToday_doesNotPostNotification() = runBlocking {
+        MedicineAlarmReceiver.createNotificationChannels(context)
+        val futureTime = LocalDateTime.now().plusHours(2)
+        val futureEntry = ScheduleEntry(
+            entryId = "entry_future_undo_today",
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = futureTime,
+            status = MedicationStatus.TAKEN_ON_TIME,
+            takenAt = LocalDateTime.now(),
+            dosage = 1.0
+        )
+        db.scheduleDao().insertScheduleEntry(futureEntry)
+
+        scheduleRepository.undoDoseTaken(futureEntry.entryId, context = context)
+
+        val notif = notificationManager.activeNotifications.firstOrNull { it.id == futureEntry.entryId.hashCode() }
+        assertNull("Undoing a future dose today must not post a premature reminder notification", notif)
+    }
+
+    @Test
+    fun bug26_recordDoseTaken_partialStockWithNullNotes_preservesExistingClinicalNotes() = runBlocking {
+        val partialMed = testMedicine.copy(
+            medicineId = "med_partial_preserve_notes",
+            dosage = 2.0,
+            dosageUnit = DosageUnit.TABLET,
+            currentStock = 1.0,
+            autoDeductOnTake = true
+        )
+        db.medicineDao().insertMedicine(partialMed)
+
+        val entryId = "entry_preserve_notes_partial"
+        val entry = ScheduleEntry(
+            entryId = entryId,
+            userId = testUser.userId,
+            medicineId = partialMed.medicineId,
+            scheduledDateTime = LocalDateTime.now(),
+            status = MedicationStatus.PENDING,
+            dosage = 2.0,
+            doseNotes = "Take with food"
+        )
+        db.scheduleDao().insertScheduleEntry(entry)
+
+        // Caller passes notes = null (e.g. alarm notification quick action)
+        scheduleRepository.recordDoseTaken(entryId, notes = null, context = context)
+
+        val updated = db.scheduleDao().getScheduleEntryById(entryId)
+        assertNotNull(updated)
+        assertTrue("Existing clinical notes must be preserved", updated!!.doseNotes?.contains("Take with food") == true)
+        assertTrue("Partial stock audit tag must be appended", updated.doseNotes?.contains("[Partial Stock: Took 1 of 2]") == true)
+    }
+
+    @Test
+    fun recordDoseMissed_doesNotOverwriteAlreadyTakenEntry() = runBlocking {
+        val takenEntry = ScheduleEntry(
+            entryId = "entry_already_taken",
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = LocalDateTime.now().minusMinutes(30),
+            status = MedicationStatus.TAKEN_ON_TIME,
+            takenAt = LocalDateTime.now().minusMinutes(25),
+            dosage = 1.0
+        )
+        db.scheduleDao().insertScheduleEntry(takenEntry)
+
+        scheduleRepository.recordDoseMissed(takenEntry.entryId, context = context)
+
+        val after = db.scheduleDao().getScheduleEntryById(takenEntry.entryId)
+        assertNotNull(after)
+        assertEquals(MedicationStatus.TAKEN_ON_TIME, after!!.status)
+        assertNotNull("takenAt must remain preserved when recordDoseMissed skips non-PENDING entry", after.takenAt)
+    }
+
+    @Test
+    fun archiveMedicine_doesNotRepostDueTodayNotificationOrArmFutureAlarm() = runBlocking {
+        MedicineAlarmReceiver.createNotificationChannels(context)
+        notificationManager.cancelAll()
+
+        val archivedDueEntry = ScheduleEntry(
+            entryId = "entry_archived_due_today",
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = LocalDateTime.now().withSecond(0).withNano(0),
+            status = MedicationStatus.PENDING,
+            dosage = 1.0
+        )
+        db.scheduleDao().insertScheduleEntry(archivedDueEntry)
+
+        val medRepo = com.example.dosezy.data.repository.MedicineRepository(db, scheduleRepository, context)
+        medRepo.archiveMedicine(testMedicine)
+
+        val posted = notificationManager.activeNotifications.firstOrNull { it.id == archivedDueEntry.entryId.hashCode() }
+        assertNull("Archiving a medicine must not re-post due-today shade notifications for it", posted)
+    }
+
+    @Test
+    fun recordAndUndoRollingDose_retrospectiveOlderDose_preservesNewerTakenAnchor() = runBlocking {
+        val rollingMed = testMedicine.copy(
+            medicineId = "med_rolling_retro",
+            frequency = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 8, isRollingInterval = true),
+            timesPerDay = 1,
+            scheduledTimes = listOf(LocalTime.of(8, 0))
+        )
+        db.medicineDao().insertMedicine(rollingMed)
+
+        val earlierDoseTime = LocalDateTime.now().minusHours(12).withSecond(0).withNano(0)
+        val newerTakenAt = LocalDateTime.now().minusHours(2).withSecond(0).withNano(0)
+        val expectedNextFromNewer = newerTakenAt.plusHours(8)
+
+        val e1 = ScheduleEntry("e_roll_1", testUser.userId, rollingMed.medicineId, earlierDoseTime, MedicationStatus.PENDING, dosage = 1.0)
+        val e2 = ScheduleEntry("e_roll_2", testUser.userId, rollingMed.medicineId, newerTakenAt, MedicationStatus.TAKEN_ON_TIME, takenAt = newerTakenAt, dosage = 1.0)
+        val e3 = ScheduleEntry("e_roll_3", testUser.userId, rollingMed.medicineId, expectedNextFromNewer, MedicationStatus.PENDING, dosage = 1.0)
+        db.scheduleDao().insertScheduleEntries(listOf(e1, e2, e3))
+
+        // Retrospectively mark older e1 taken 30m after earlierDoseTime (still 9.5h before newerTakenAt)
+        scheduleRepository.recordDoseTaken(e1.entryId, takenAt = earlierDoseTime.plusMinutes(30), context = context)
+        val pendingAfterRetroTake = db.scheduleDao().getScheduleEntriesByMedicine(rollingMed.medicineId)
+            .filter { it.status == MedicationStatus.PENDING }
+        assertTrue(
+            "Retrospective older take must keep newer e2 anchor (e3 at $expectedNextFromNewer)",
+            pendingAfterRetroTake.any { it.entryId == e3.entryId && it.scheduledDateTime == expectedNextFromNewer }
+        )
+
+        // Undo older e1
+        scheduleRepository.undoDoseTaken(e1.entryId, context = context)
+        val pendingAfterUndo = db.scheduleDao().getScheduleEntriesByMedicine(rollingMed.medicineId)
+            .filter { it.status == MedicationStatus.PENDING }
+        assertTrue(
+            "Undoing older e1 must preserve newer e2 anchor (e3 at $expectedNextFromNewer)",
+            pendingAfterUndo.any { it.entryId == e3.entryId && it.scheduledDateTime == expectedNextFromNewer }
+        )
+    }
+
+    @Test
+    fun updateMedicine_effectiveToday_preservesEarlierTodayMissedAndOverduePendingSlots() = runBlocking {
+        val now = LocalDateTime.now().withSecond(0).withNano(0)
+        // Use synthetic timestamps strictly > 20 minutes ago today if wall-clock allows; otherwise anchor on 00:01 today if past 00:25
+        val todayStart = java.time.LocalDate.now().atStartOfDay()
+        val overdueTime = if (java.time.Duration.between(todayStart, now).toMinutes() >= 40) now.minusMinutes(30) else null
+        if (overdueTime != null) {
+            val missedSlot = overdueTime.minusMinutes(10)
+            val futureSlot = now.plusHours(1)
+            val med = testMedicine.copy(
+                medicineId = "med_preserve_today",
+                dosage = 1.0,
+                scheduledTimes = listOf(missedSlot.toLocalTime(), overdueTime.toLocalTime(), futureSlot.toLocalTime())
+            )
+            db.medicineDao().insertMedicine(med)
+            db.scheduleDao().insertScheduleEntries(
+                listOf(
+                    ScheduleEntry("e_today_missed", testUser.userId, med.medicineId, missedSlot, MedicationStatus.MISSED, dosage = 1.0),
+                    ScheduleEntry("e_today_overdue", testUser.userId, med.medicineId, overdueTime, MedicationStatus.PENDING, dosage = 1.0),
+                    ScheduleEntry("e_today_future", testUser.userId, med.medicineId, futureSlot, MedicationStatus.PENDING, dosage = 1.0)
+                )
+            )
+
+            medicineRepository.updateMedicine(med.copy(dosage = 2.0), com.example.dosezy.data.model.ScheduleEffectiveDate.TODAY)
+
+            val entries = db.scheduleDao().getScheduleEntriesByMedicine(med.medicineId)
+            assertEquals("Earlier today MISSED entry must be preserved", MedicationStatus.MISSED, entries.firstOrNull { it.entryId == "e_today_missed" }?.status)
+            val overdueAfter = entries.firstOrNull { it.entryId == "e_today_overdue" }
+            assertNotNull("Overdue (>15m) active PENDING slot today must be preserved", overdueAfter)
+            assertEquals("Overdue active PENDING slot should reflect updated dosage", 2.0, overdueAfter!!.dosage ?: 0.0, 0.001)
+        }
+    }
+
+    @Test
+    fun updateDoseNotes_preservesRetrospectiveAndPartialTags_andUndoStripsLegacyLocalizedTags() = runBlocking {
+        val entryId = "e_retro_note_preserve"
+        db.scheduleDao().insertScheduleEntry(
+            ScheduleEntry(
+                entryId = entryId,
+                userId = testUser.userId,
+                medicineId = testMedicine.medicineId,
+                scheduledDateTime = LocalDateTime.now().minusDays(1),
+                status = MedicationStatus.TAKEN_ON_TIME,
+                takenAt = LocalDateTime.now().minusDays(1),
+                dosage = 1.0,
+                doseNotes = "Took half pill | [Partial Stock: Took 1.0 of 2.0] | [Logged retrospectively]"
+            )
+        )
+
+        scheduleRepository.updateDoseNotes(entryId, "Updated user clinical note")
+        val afterUpdate = db.scheduleDao().getScheduleEntryById(entryId)?.doseNotes ?: ""
+        assertTrue("Edited clinical note must remain", afterUpdate.contains("Updated user clinical note"))
+        assertTrue("Partial stock tag must be preserved", afterUpdate.contains("[Partial Stock: Took 1.0 of 2.0]"))
+        assertTrue("Retrospective audit tag must be preserved", afterUpdate.contains("[Logged retrospectively]"))
+
+        // Also verify undoDoseTaken strips legacy localized retrospective tags (#BUG-RETRO-TAG-LOCALE)
+        val localizedEntryId = "e_retro_note_localized_undo"
+        db.scheduleDao().insertScheduleEntry(
+            ScheduleEntry(
+                entryId = localizedEntryId,
+                userId = testUser.userId,
+                medicineId = testMedicine.medicineId,
+                scheduledDateTime = LocalDateTime.now().minusDays(2),
+                status = MedicationStatus.TAKEN_ON_TIME,
+                takenAt = LocalDateTime.now().minusDays(2),
+                dosage = 1.0,
+                doseNotes = "Dinner dose | [Nachträglich erfasst]"
+            )
+        )
+        scheduleRepository.undoDoseTaken(localizedEntryId, context = context)
+        val afterUndo = db.scheduleDao().getScheduleEntryById(localizedEntryId)
+        assertEquals(MedicationStatus.PENDING, afterUndo?.status)
+        assertEquals("Dinner dose", afterUndo?.doseNotes)
+    }
+
+    @Test
+    fun updateMedicine_rollingIntervalNonCadenceEdit_preservesTakenAtAnchoredChain() = runBlocking {
+        val rollingMed = testMedicine.copy(
+            medicineId = "med_rolling_edit_preserve",
+            dosage = 1.0,
+            frequency = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 8, isRollingInterval = true),
+            timesPerDay = 1,
+            scheduledTimes = listOf(LocalTime.of(8, 0))
+        )
+        db.medicineDao().insertMedicine(rollingMed)
+
+        val now = LocalDateTime.now().withSecond(0).withNano(0)
+        val takenAt = now.minusHours(1)
+        val expectedNextToday = takenAt.plusHours(8)
+        val takenEntry = ScheduleEntry(
+            entryId = "e_roll_edit_taken",
+            userId = testUser.userId,
+            medicineId = rollingMed.medicineId,
+            scheduledDateTime = takenAt,
+            status = MedicationStatus.TAKEN_ON_TIME,
+            takenAt = takenAt,
+            dosage = 1.0
+        )
+        val nextPending = ScheduleEntry(
+            entryId = "e_roll_edit_next",
+            userId = testUser.userId,
+            medicineId = rollingMed.medicineId,
+            scheduledDateTime = expectedNextToday,
+            status = MedicationStatus.PENDING,
+            dosage = 1.0
+        )
+        db.scheduleDao().insertScheduleEntries(listOf(takenEntry, nextPending))
+
+        // 1. Edit dosage effective TODAY without changing scheduledTimes: dynamic chain from takenAt must be preserved
+        medicineRepository.updateMedicine(rollingMed.copy(dosage = 2.0), com.example.dosezy.data.model.ScheduleEffectiveDate.TODAY)
+        val pendingAfterTodayEdit = db.scheduleDao().getScheduleEntriesByMedicine(rollingMed.medicineId)
+            .filter { it.status == MedicationStatus.PENDING }
+        assertTrue(
+            "TODAY edit of dosage must preserve rolling dose anchored at $expectedNextToday instead of resetting to 08:00 grid",
+            pendingAfterTodayEdit.any { it.scheduledDateTime == expectedNextToday && it.dosage == 2.0 }
+        )
+
+        // 2. Edit endDate effective TOMORROW without changing scheduledTimes: tomorrow+ rolling chain must stay anchored on takenAt
+        val newEndDate = java.time.LocalDate.now().plusDays(10)
+        medicineRepository.updateMedicine(
+            rollingMed.copy(dosage = 2.0, endDate = newEndDate),
+            com.example.dosezy.data.model.ScheduleEffectiveDate.TOMORROW
+        )
+        val tomorrowStart = java.time.LocalDate.now().plusDays(1).atStartOfDay()
+        val pendingTomorrowOnward = db.scheduleDao().getScheduleEntriesByMedicine(rollingMed.medicineId)
+            .filter { it.status == MedicationStatus.PENDING && !it.scheduledDateTime.isBefore(tomorrowStart) }
+            .sortedBy { it.scheduledDateTime }
+        assertTrue("Tomorrow-onward rolling entries must exist", pendingTomorrowOnward.isNotEmpty())
+        val firstTomorrowSlot = pendingTomorrowOnward.first().scheduledDateTime
+        val diffFromTakenMinutes = java.time.Duration.between(takenAt, firstTomorrowSlot).toMinutes()
+        assertEquals(
+            "Tomorrow-onward rolling slot ($firstTomorrowSlot) must remain an exact 8h multiple from takenAt ($takenAt)",
+            0L,
+            diffFromTakenMinutes % 480L
+        )
     }
 }

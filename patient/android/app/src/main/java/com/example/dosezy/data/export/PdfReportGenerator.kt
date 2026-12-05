@@ -39,6 +39,14 @@ data class AdherenceSummary(
 
 class PdfReportGenerator(private val context: Context) {
 
+    internal companion object {
+        internal const val PAGE_BREAK_LIMIT_Y = 780f
+        internal const val ADHERENCE_SUMMARY_NEEDED_HEIGHT = 82f
+
+        internal fun needsPageBreak(currentY: Float, neededHeight: Float): Boolean =
+            currentY + neededHeight > PAGE_BREAK_LIMIT_Y
+    }
+
     internal fun isEntryMissed(
         entry: ScheduleEntry,
         evalNow: LocalDateTime,
@@ -198,7 +206,12 @@ class PdfReportGenerator(private val context: Context) {
         if (paint.measureText(text) <= maxWidth) return text
         var truncated = text
         while (truncated.isNotEmpty() && paint.measureText("$truncated...") > maxWidth) {
-            truncated = truncated.dropLast(1)
+            // Guard: Step back 2 chars when slicing low UTF-16 surrogate to prevent emitting unpaired surrogate replacement chars before "..."
+            truncated = if (Character.isLowSurrogate(truncated.last()) && truncated.length >= 2) {
+                truncated.dropLast(2)
+            } else {
+                truncated.dropLast(1)
+            }
         }
         return "$truncated..."
     }
@@ -241,8 +254,8 @@ class PdfReportGenerator(private val context: Context) {
 
         fun drawFooter(c: android.graphics.Canvas, pNum: Int) {
             c.drawLine(40f, 800f, 555f, 800f, linePaint)
-            // Guard: Non-clinical self-reported log disclaimer to prevent SaMD/MDR misclassification (#FDA, #MDR)
-            val footerText = context.getString(R.string.pdf_report_disclaimer_footer)
+            // Guard: Non-clinical self-reported log disclaimer to prevent SaMD/MDR misclassification (#FDA, #MDR); clamp width so verbose translations cannot overlap Page number
+            val footerText = truncateTextToWidth(context.getString(R.string.pdf_report_disclaimer_footer), subtitlePaint, 470f)
             c.drawText(footerText, 40f, 816f, subtitlePaint)
             c.drawText("Page $pNum", 520f, 816f, subtitlePaint)
         }
@@ -251,7 +264,7 @@ class PdfReportGenerator(private val context: Context) {
 
         // Guard: Support re-rendering table headers on page breaks to maintain column labels on multi-page reports (#BUG-PDF-MULTI-PAGE-HEADERS)
         fun checkPageBreak(neededHeight: Float, onNewPage: (() -> Unit)? = null) {
-            if (y + neededHeight > 780f) {
+            if (needsPageBreak(y, neededHeight)) {
                 drawFooter(canvas, pageNumber)
                 pdfDocument.finishPage(page)
                 pageNumber++
@@ -285,7 +298,8 @@ class PdfReportGenerator(private val context: Context) {
         // Patient Info
         canvas.drawText("Patient Profile", 40f, y, headerPaint)
         y += 15f
-        canvas.drawText("Name: ${user.fullName}", 40f, y, textPaint)
+        // Guard: Clamp patient name width so lengthy names never overlap Age column at 240f
+        canvas.drawText(truncateTextToWidth("Name: ${user.fullName}", textPaint, 190f), 40f, y, textPaint)
         canvas.drawText("Age: ${user.age}", 240f, y, textPaint)
         // Guard: Format gender with displayName to prevent drawing raw uppercase enum identifier (e.g. DO_NOT_SPECIFY) in patient medical report
         canvas.drawText("Gender: ${user.gender.displayName}", 360f, y, textPaint)
@@ -319,6 +333,8 @@ class PdfReportGenerator(private val context: Context) {
 
         val adherence = calculateAdherence(schedules, evalNow, evalToday, missedAfterHours)
 
+        // Guard: Check page break for full summary section (header + 46f card + padding) so long allergy/condition blocks never draw over the page footer
+        checkPageBreak(ADHERENCE_SUMMARY_NEEDED_HEIGHT)
         canvas.drawText("Adherence & Analytics Summary", 40f, y, headerPaint)
         y += 16f
 
@@ -353,27 +369,33 @@ class PdfReportGenerator(private val context: Context) {
         // Guard: Separate active vs discontinued/archived medications so doctors reading clinical reports are not misled into believing stopped drugs are currently active
         val (activeMeds, archivedMeds) = partitionMedicines(medicines)
 
-        checkPageBreak(50f)
+        val drawActiveMedHeaders: () -> Unit = {
+            subtitlePaint.isFakeBoldText = true
+            canvas.drawText("Medication", 40f, y, subtitlePaint)
+            canvas.drawText("Dosage", 220f, y, subtitlePaint)
+            canvas.drawText("Frequency", 360f, y, subtitlePaint)
+            y += 12f
+            canvas.drawLine(40f, y, 555f, y, linePaint)
+            y += 16f
+            subtitlePaint.isFakeBoldText = false
+        }
+
+        // Guard: Reserve 66f so section title, column header row, and first medication row stay together without orphaned bottom headers
+        checkPageBreak(66f)
         canvas.drawText(formatActiveMedicationsHeader(activeMeds.size), 40f, y, headerPaint)
         y += 18f
 
-        subtitlePaint.isFakeBoldText = true
-        canvas.drawText("Medication", 40f, y, subtitlePaint)
-        canvas.drawText("Dosage", 220f, y, subtitlePaint)
-        canvas.drawText("Frequency", 360f, y, subtitlePaint)
-        y += 12f
-        canvas.drawLine(40f, y, 555f, y, linePaint)
-        y += 16f
+        drawActiveMedHeaders()
 
-        subtitlePaint.isFakeBoldText = false
         activeMeds.forEach { med ->
-            checkPageBreak(20f)
+            // Guard: Re-draw table column headers on page break so multi-page active medication lists retain column definitions (#BUG-PDF-MED-PAGEBREAK-HEADERS)
+            checkPageBreak(20f, onNewPage = drawActiveMedHeaders)
             // Guard: Truncate lengthy medication names to prevent overlapping adjacent Dosage column at 220f
             val displayMed = truncateTextToWidth(med.medicationName, textPaint, 170f)
             canvas.drawText(displayMed, 40f, y, textPaint)
-            // Guard: Render standard pharmaceutical dosage format rather than raw decimal and uppercase enum name (#BUG-05)
-            canvas.drawText(med.getDosageDisplay(), 220f, y, textPaint)
-            val freqLabel = med.getFrequencyDisplay()
+            // Guard: Render standard pharmaceutical dosage format and clamp column widths to prevent adjacent column collisions or right-edge clipping
+            canvas.drawText(truncateTextToWidth(med.getDosageDisplay(), textPaint, 130f), 220f, y, textPaint)
+            val freqLabel = truncateTextToWidth(med.getFrequencyDisplay(), textPaint, 195f)
             canvas.drawText(freqLabel, 360f, y, textPaint)
             y += 16f
         }
@@ -383,41 +405,50 @@ class PdfReportGenerator(private val context: Context) {
         }
 
         if (archivedMeds.isNotEmpty()) {
+            // Guard: Check page break before drawing inter-section divider so divider lines never land inside the footer zone
+            checkPageBreak(35f)
             y += 10f
             canvas.drawLine(40f, y, 555f, y, linePaint)
             y += 20f
 
-            checkPageBreak(50f)
+            val drawArchivedMedHeaders: () -> Unit = {
+                subtitlePaint.isFakeBoldText = true
+                canvas.drawText("Medication", 40f, y, subtitlePaint)
+                canvas.drawText("Dosage", 220f, y, subtitlePaint)
+                canvas.drawText("Status", 360f, y, subtitlePaint)
+                y += 12f
+                canvas.drawLine(40f, y, 555f, y, linePaint)
+                y += 16f
+                subtitlePaint.isFakeBoldText = false
+            }
+
+            checkPageBreak(66f)
             canvas.drawText(formatDiscontinuedMedicationsHeader(archivedMeds.size), 40f, y, headerPaint)
             y += 18f
 
-            subtitlePaint.isFakeBoldText = true
-            canvas.drawText("Medication", 40f, y, subtitlePaint)
-            canvas.drawText("Dosage", 220f, y, subtitlePaint)
-            canvas.drawText("Status", 360f, y, subtitlePaint)
-            y += 12f
-            canvas.drawLine(40f, y, 555f, y, linePaint)
-            y += 16f
+            drawArchivedMedHeaders()
 
-            subtitlePaint.isFakeBoldText = false
             archivedMeds.forEach { med ->
-                checkPageBreak(20f)
+                // Guard: Re-draw table column headers on page break so multi-page discontinued medication lists retain column definitions (#BUG-PDF-MED-PAGEBREAK-HEADERS)
+                checkPageBreak(20f, onNewPage = drawArchivedMedHeaders)
                 // Guard: Truncate lengthy medication names to prevent overlapping adjacent Dosage column at 220f
                 val displayMed = truncateTextToWidth(med.medicationName, textPaint, 170f)
                 canvas.drawText(displayMed, 40f, y, textPaint)
-                // Guard: Render standard pharmaceutical dosage format rather than raw decimal and uppercase enum name (#BUG-05)
-                canvas.drawText(med.getDosageDisplay(), 220f, y, textPaint)
+                // Guard: Render standard pharmaceutical dosage format and clamp width to prevent collision with Status column at 360f
+                canvas.drawText(truncateTextToWidth(med.getDosageDisplay(), textPaint, 130f), 220f, y, textPaint)
                 canvas.drawText("Discontinued", 360f, y, textPaint)
                 y += 16f
             }
         }
 
+        // Guard: Check page break before drawing inter-section divider so divider lines never land inside the footer zone
+        checkPageBreak(35f)
         y += 10f
         canvas.drawLine(40f, y, 555f, y, linePaint)
         y += 25f
 
         // Schedule Logs Table
-        checkPageBreak(50f)
+        checkPageBreak(66f)
         val sortedSchedules = schedules.sortedByDescending { it.scheduledDateTime }
         val medMap = medicines.associateBy { it.medicineId }
         // Guard: Explicitly clarify entry count in dose history header when total schedules exceed the 150-item PDF page limit

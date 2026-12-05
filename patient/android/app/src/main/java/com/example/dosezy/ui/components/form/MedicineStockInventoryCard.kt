@@ -35,6 +35,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.normalizeArabicDigits
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 /**
  * Card 4: Inventory & Stock Tracking Card
@@ -51,7 +53,7 @@ fun MedicineStockInventoryCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+        border = dosezyStrongBorder()
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -111,7 +113,7 @@ fun MedicineStockInventoryCard(
                     modifier = Modifier.weight(1f).defaultMinSize(minHeight = 56.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF1193D4),
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                     )
                 )
                 OutlinedTextField(
@@ -130,7 +132,7 @@ fun MedicineStockInventoryCard(
                     modifier = Modifier.weight(1f).defaultMinSize(minHeight = 56.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF1193D4),
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                     )
                 )
             }

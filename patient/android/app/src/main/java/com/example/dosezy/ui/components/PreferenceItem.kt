@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 @Composable
 fun PreferenceItem(
@@ -47,7 +48,8 @@ fun PreferenceItem(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Row(
             modifier = Modifier
@@ -84,7 +86,9 @@ fun PreferenceItem(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = "More",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier
+                    .size(24.dp)
+                    .mirrorInRtl()
             )
         }
     }

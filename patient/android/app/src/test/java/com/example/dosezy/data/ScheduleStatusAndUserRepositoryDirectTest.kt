@@ -708,7 +708,470 @@ class ScheduleStatusAndUserRepositoryDirectTest {
         assertNotNull(refreshedEntry)
         assertTrue(refreshedEntry!!.doseNotes?.contains("[Partial Stock: Took 1 of 2]") == true)
     }
+
+    @Test
+    fun recordDoseTaken_rollingInterval_reanchorsFuturePendingEntries() = runBlocking {
+        // Guard: Verify taking a rolling interval dose late re-anchors future pending schedule entries to takenAt + interval (#119)
+        val user = sampleUser("user_rolling_test")
+        userDao.insertUser(user)
+
+        val rollingMed = sampleMedicine("med_rolling_1", user.userId, "Daily Rolling Med").copy(
+            frequency = Frequency(FrequencyPattern.DAILY, isRollingInterval = true),
+            timesPerDay = 1,
+            scheduledTimes = listOf(LocalTime.of(9, 0))
+        )
+        medicineDao.insertMedicine(rollingMed)
+
+        val scheduleRepository = com.example.dosezy.data.repository.ScheduleRepository(db)
+        val initialEntry1 = ScheduleEntry(
+            entryId = "rolling_entry_1",
+            userId = user.userId,
+            medicineId = rollingMed.medicineId,
+            scheduledDateTime = LocalDateTime.of(2026, 12, 1, 9, 0, 0),
+            status = MedicationStatus.PENDING,
+            dosage = 500.0
+        )
+        val initialEntry2 = ScheduleEntry(
+            entryId = "rolling_entry_2",
+            userId = user.userId,
+            medicineId = rollingMed.medicineId,
+            scheduledDateTime = LocalDateTime.of(2026, 12, 2, 9, 0, 0),
+            status = MedicationStatus.PENDING,
+            dosage = 500.0
+        )
+        scheduleDao.insertScheduleEntries(listOf(initialEntry1, initialEntry2))
+
+        val takenAt = LocalDateTime.of(2026, 12, 1, 14, 30, 0) // 5.5 hours late
+        scheduleRepository.recordDoseTaken(
+            entryId = initialEntry1.entryId,
+            status = "TAKEN_LATE",
+            takenAt = takenAt,
+            context = context
+        )
+
+        val updatedEntry1 = scheduleDao.getScheduleEntryById(initialEntry1.entryId)
+        assertNotNull(updatedEntry1)
+        assertEquals(MedicationStatus.TAKEN_LATE, updatedEntry1!!.status)
+
+        // Previous fixed tomorrow 09:00 entry should be removed
+        val deletedEntry2 = scheduleDao.getScheduleEntryById(initialEntry2.entryId)
+        assertNull("Old fixed future pending entry must be deleted on rolling re-anchor", deletedEntry2)
+
+        // New re-anchored entry must exist at takenAt + 24 hours (2026-12-02T14:30)
+        val allEntries = scheduleDao.getAllScheduleEntries(user.userId)
+        val nextEntry = allEntries.firstOrNull { it.entryId != initialEntry1.entryId }
+        assertNotNull("Re-anchored future entry must be inserted", nextEntry)
+        assertEquals(LocalDateTime.of(2026, 12, 2, 14, 30, 0), nextEntry!!.scheduledDateTime)
+        assertEquals(MedicationStatus.PENDING, nextEntry.status)
+    }
+
+    @Test
+    fun recordDosePending_rollingInterval_restoresBaselineScheduleOnUndo() = runBlocking {
+        // Guard: Verify undoing a taken rolling dose purges re-anchored entries and restores schedule from baseline time (#119)
+        val user = sampleUser("user_rolling_undo_test")
+        userDao.insertUser(user)
+
+        val rollingMed = sampleMedicine("med_rolling_undo_1", user.userId, "Daily Rolling Undo Med").copy(
+            frequency = Frequency(FrequencyPattern.DAILY, isRollingInterval = true),
+            timesPerDay = 1,
+            scheduledTimes = listOf(LocalTime.of(9, 0))
+        )
+        medicineDao.insertMedicine(rollingMed)
+
+        val scheduleRepository = com.example.dosezy.data.repository.ScheduleRepository(db)
+        val baselineTime = LocalDateTime.of(2026, 12, 1, 9, 0, 0)
+        val entry1 = ScheduleEntry(
+            entryId = "rolling_undo_entry_1",
+            userId = user.userId,
+            medicineId = rollingMed.medicineId,
+            scheduledDateTime = baselineTime,
+            status = MedicationStatus.PENDING,
+            dosage = 500.0
+        )
+        scheduleDao.insertScheduleEntry(entry1)
+
+        val takenAt = LocalDateTime.of(2026, 12, 1, 15, 0, 0) // 6 hours late
+        scheduleRepository.recordDoseTaken(
+            entryId = entry1.entryId,
+            status = "TAKEN_LATE",
+            takenAt = takenAt,
+            context = context
+        )
+
+        // Undo the taken dose
+        scheduleRepository.undoDoseTaken(entry1.entryId, context)
+
+        val revertedEntry1 = scheduleDao.getScheduleEntryById(entry1.entryId)
+        assertNotNull(revertedEntry1)
+        assertEquals(MedicationStatus.PENDING, revertedEntry1!!.status)
+        assertEquals(baselineTime, revertedEntry1.scheduledDateTime)
+
+        // Future pending entries should now be anchored to baseline 09:00 + 24h = 2026-12-02T09:00
+        val allEntries = scheduleDao.getAllScheduleEntries(user.userId)
+        val restoredNext = allEntries.firstOrNull { it.entryId != entry1.entryId }
+        assertNotNull("Restored baseline future entry must exist", restoredNext)
+        assertEquals(LocalDateTime.of(2026, 12, 2, 9, 0, 0), restoredNext!!.scheduledDateTime)
+    }
+
+    // Guard: Verify that taking a rolling dose with syncSlotNotification = false (batch mode in TakeCohortUseCase and NotificationActionReceiver) still re-anchors and reschedules future alarms (#119, #BUG-ROLLING-ALARM-BATCH)
+    @Test
+    fun recordDoseTaken_rollingInterval_reanchorsWhenSyncSlotNotificationFalse() = runBlocking {
+        val user = sampleUser("user_rolling_batch_test")
+        userDao.insertUser(user)
+
+        val rollingMed = sampleMedicine("med_rolling_batch", user.userId, "Hourly Rolling Med").copy(
+            frequency = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 4, isRollingInterval = true),
+            timesPerDay = 6,
+            scheduledTimes = listOf(LocalTime.of(8, 0))
+        )
+        medicineDao.insertMedicine(rollingMed)
+
+        val scheduleRepository = com.example.dosezy.data.repository.ScheduleRepository(db)
+        val initialEntry = ScheduleEntry(
+            entryId = "rolling_batch_entry_1",
+            userId = user.userId,
+            medicineId = rollingMed.medicineId,
+            scheduledDateTime = LocalDateTime.of(2026, 12, 1, 8, 0, 0),
+            status = MedicationStatus.PENDING,
+            dosage = 200.0
+        )
+        val futureEntry = ScheduleEntry(
+            entryId = "rolling_batch_entry_2",
+            userId = user.userId,
+            medicineId = rollingMed.medicineId,
+            scheduledDateTime = LocalDateTime.of(2026, 12, 1, 12, 0, 0),
+            status = MedicationStatus.PENDING,
+            dosage = 200.0
+        )
+        scheduleDao.insertScheduleEntries(listOf(initialEntry, futureEntry))
+
+        // Take dose at 09:30 AM with syncSlotNotification = false (standard TakeCohortUseCase / NotificationActionReceiver path)
+        val takenAt = LocalDateTime.of(2026, 12, 1, 9, 30, 0)
+        scheduleRepository.recordDoseTaken(
+            entryId = initialEntry.entryId,
+            status = "TAKEN_LATE",
+            takenAt = takenAt,
+            context = context,
+            notes = null,
+            syncSlotNotification = false
+        )
+
+        // 1. Initial entry is marked TAKEN_LATE
+        val updatedInitial = scheduleDao.getScheduleEntryById(initialEntry.entryId)
+        assertNotNull(updatedInitial)
+        assertEquals(MedicationStatus.TAKEN_LATE, updatedInitial!!.status)
+
+        // 2. Future fixed 12:00 entry is deleted
+        val deletedFuture = scheduleDao.getScheduleEntryById(futureEntry.entryId)
+        assertNull("Stale future pending entry must be purged", deletedFuture)
+
+        // 3. New re-anchored entry must exist at takenAt + 4 hours (09:30 + 4h = 13:30)
+        val allEntries = scheduleDao.getAllScheduleEntries(user.userId)
+        val nextRolling = allEntries.firstOrNull { it.entryId != initialEntry.entryId }
+        assertNotNull("Re-anchored future entry must be generated and inserted", nextRolling)
+        assertEquals(LocalDateTime.of(2026, 12, 1, 13, 30, 0), nextRolling!!.scheduledDateTime)
+        assertEquals(MedicationStatus.PENDING, nextRolling.status)
+    }
+
+    @Test
+    fun recordDoseTaken_lowStockRefillAlert_configuresSingleTopPendingIntent() = runBlocking {
+        // Guard: Verify refill notification pending intent configures FLAG_ACTIVITY_SINGLE_TOP with CLEAR_TOP to prevent destroying MainActivity on click (#BUG-REFILL-SINGLE-TOP)
+        val user = sampleUser("user_refill_intent_test")
+        userDao.insertUser(user)
+
+        val med = sampleMedicine("med_refill_intent", user.userId, "Test Refill Med").copy(
+            currentStock = 2.0,
+            dosage = 1.0,
+            refillThreshold = 2.0,
+            autoDeductOnTake = true
+        )
+        medicineDao.insertMedicine(med)
+
+        val entry = ScheduleEntry(
+            entryId = "entry_refill_intent",
+            userId = user.userId,
+            medicineId = med.medicineId,
+            scheduledDateTime = LocalDateTime.now(),
+            status = MedicationStatus.PENDING,
+            dosage = 1.0
+        )
+        scheduleDao.insertScheduleEntries(listOf(entry))
+
+        val scheduleRepository = com.example.dosezy.data.repository.ScheduleRepository(db)
+        scheduleRepository.recordDoseTaken(
+            entryId = entry.entryId,
+            status = "TAKEN_ON_TIME",
+            takenAt = LocalDateTime.now(),
+            context = context
+        )
+
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val shadowNm = org.robolectric.Shadows.shadowOf(notificationManager)
+        val notif = shadowNm.allNotifications.firstOrNull { it.channelId == MedicineAlarmReceiver.REFILL_CHANNEL_ID }
+        assertNotNull("Refill alert notification must be posted", notif)
+
+        val shadowPi = org.robolectric.Shadows.shadowOf(notif!!.contentIntent)
+        val targetIntent = shadowPi.savedIntent
+        assertNotNull("Target intent must be preserved", targetIntent)
+
+        val expectedFlags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        assertEquals(expectedFlags, targetIntent.flags)
+        assertEquals("medicines", targetIntent.getStringExtra("fragment"))
+        assertEquals(user.userId, targetIntent.getStringExtra("switch_to_user_id"))
+    }
+
+    @Test
+    fun calculateAdherenceStreak_evaluatesConsecutiveCompletedDays() = runBlocking {
+        val user = sampleUser("user_streak_test")
+        userDao.insertUser(user)
+
+        val med = sampleMedicine("med_streak_1", user.userId, "Daily Med")
+        medicineDao.insertMedicine(med)
+
+        val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+
+        // 0 entries -> streak is 0
+        assertEquals(0, scheduleRepo.calculateAdherenceStreak(user.userId))
+
+        // Create 7 consecutive days of completed doses (today through today - 6 days)
+        val today = LocalDate.now()
+        val entries = (0L..6L).map { dayOffset ->
+            val date = today.minusDays(dayOffset)
+            ScheduleEntry(
+                entryId = "streak_entry_$dayOffset",
+                userId = user.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = date.atTime(9, 0),
+                takenAt = date.atTime(9, 5),
+                status = MedicationStatus.TAKEN_ON_TIME,
+                dosage = 1.0
+            )
+        }
+        scheduleDao.insertScheduleEntries(entries)
+
+        // Should detect 7-day adherence streak (#146)
+        val streak = scheduleRepo.calculateAdherenceStreak(user.userId)
+        assertEquals(7, streak)
+    }
+
+    @Test
+    fun recordDoseTaken_and_undoDoseTaken_tracksReviewPreferencesCompletedDoses() = runBlocking {
+        val user = sampleUser("user_review_doses")
+        userDao.insertUser(user)
+
+        val med = sampleMedicine("med_review_1", user.userId, "Review Med")
+        medicineDao.insertMedicine(med)
+
+        val entry = ScheduleEntry(
+            entryId = "entry_review_1",
+            userId = user.userId,
+            medicineId = med.medicineId,
+            scheduledDateTime = LocalDateTime.now(),
+            status = MedicationStatus.PENDING,
+            dosage = 1.0
+        )
+        scheduleDao.insertScheduleEntries(listOf(entry))
+
+        context.getSharedPreferences(com.example.dosezy.utils.ReviewPreferences.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+
+        val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+        assertEquals(0, com.example.dosezy.utils.ReviewPreferences.getCompletedDoses(context))
+
+        scheduleRepo.recordDoseTaken(entry.entryId, "TAKEN_ON_TIME", LocalDateTime.now(), context)
+        assertEquals(1, com.example.dosezy.utils.ReviewPreferences.getCompletedDoses(context))
+
+        scheduleRepo.undoDoseTaken(entry.entryId, context)
+        assertEquals(0, com.example.dosezy.utils.ReviewPreferences.getCompletedDoses(context))
+    }
+
+    @Test
+    fun bug22_deleteUserAndPromoteNext_atomicallyDeletesAndPromotesActiveProfile() = runBlocking {
+        val u1 = sampleUser("user_tx_del_1").copy(isCurrentUser = true)
+        val u2 = sampleUser("user_tx_del_2").copy(isCurrentUser = false)
+        userDao.insertUser(u1)
+        userDao.insertUser(u2)
+
+        userRepository.deleteUserAndPromoteNext(u1, u2.userId)
+
+        val remaining = userRepository.getAllUsersList()
+        assertEquals(1, remaining.size)
+        assertEquals(u2.userId, remaining.first().userId)
+        assertTrue("Promoted profile must become current atomically", remaining.first().isCurrentUser)
+    }
+
+    @Test
+    fun recordDoseTaken_withDismissedNotification_doesNotRePostOrResetNaggingOnSibling() = runBlocking {
+        val user = sampleUser("user_dismissed_sync").copy(
+            naggingRemindersEnabled = true,
+            naggingIntervalMinutes = 10,
+            naggingMaxRepeats = 3
+        )
+        userDao.insertUser(user)
+
+        val med1 = sampleMedicine("med_sync_1", user.userId, "Metformin")
+        val med2 = sampleMedicine("med_sync_2", user.userId, "Lisinopril")
+        medicineDao.insertMedicine(med1)
+        medicineDao.insertMedicine(med2)
+
+        val slotTime = LocalDateTime.now().withSecond(0).withNano(0).minusMinutes(5)
+        val entry1 = sampleScheduleEntry("entry_sync_1", user.userId, med1.medicineId, slotTime)
+        val entry2 = sampleScheduleEntry("entry_sync_2", user.userId, med2.medicineId, slotTime)
+        scheduleDao.insertScheduleEntry(entry1)
+        scheduleDao.insertScheduleEntry(entry2)
+
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancelAll()
+
+        val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+        scheduleRepo.recordDoseTaken(
+            entryId = entry1.entryId,
+            status = "TAKEN_ON_TIME",
+            takenAt = LocalDateTime.now(),
+            context = context,
+            syncSlotNotification = true
+        )
+
+        assertEquals(
+            "Taking one dose after dismissing notification must NOT re-post sibling shade notification",
+            0,
+            nm.activeNotifications.count { it.id == entry2.entryId.hashCode() }
+        )
+
+        val coordPrefs = context.getSharedPreferences(com.example.dosezy.notifications.AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+        assertNull(
+            "Taking one dose must NOT arm fresh nagging count=1 on sibling",
+            coordPrefs.getString("nagging_group_ids_${entry2.entryId}", null)
+        )
+    }
+
+    @Test
+    fun recordDoseTaken_partialCohortResolution_preservesRemainingSiblingNaggingAlarm() = runBlocking {
+        val user = sampleUser("user_partial_nagging").copy(
+            naggingRemindersEnabled = true,
+            naggingIntervalMinutes = 10,
+            naggingMaxRepeats = 3
+        )
+        userDao.insertUser(user)
+
+        val med1 = sampleMedicine("med_nag_1", user.userId, "Aspirin")
+        val med2 = sampleMedicine("med_nag_2", user.userId, "Statin")
+        medicineDao.insertMedicine(med1)
+        medicineDao.insertMedicine(med2)
+
+        val slotTime = LocalDateTime.now().withSecond(0).withNano(0).minusMinutes(5)
+        val entry1 = sampleScheduleEntry("entry_nag_1", user.userId, med1.medicineId, slotTime)
+        val entry2 = sampleScheduleEntry("entry_nag_2", user.userId, med2.medicineId, slotTime)
+        scheduleDao.insertScheduleEntry(entry1)
+        scheduleDao.insertScheduleEntry(entry2)
+
+        // Arm grouped nagging across [entry1, entry2]
+        val alarmScheduler = com.example.dosezy.notifications.AlarmScheduler(context)
+        alarmScheduler.scheduleNaggingReminder(
+            entryId = entry1.entryId,
+            minutes = 10,
+            medicineName = "Aspirin, Statin",
+            naggingCount = 1,
+            entryIds = arrayListOf(entry1.entryId, entry2.entryId),
+            medicineNames = arrayListOf("Aspirin", "Statin"),
+            scheduledTime = "08:00 AM",
+            userId = user.userId
+        )
+
+        // Take only entry1 -> nagging ownership must transfer cleanly to entry2 and stay intact
+        val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+        scheduleRepo.recordDoseTaken(
+            entryId = entry1.entryId,
+            status = "TAKEN_ON_TIME",
+            takenAt = LocalDateTime.now(),
+            context = context,
+            syncSlotNotification = true
+        )
+
+        val coordPrefs = context.getSharedPreferences(com.example.dosezy.notifications.AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+        assertEquals(
+            "Remaining sibling nagging group must stay active on entry2 after taking entry1",
+            entry2.entryId,
+            coordPrefs.getString("nagging_group_ids_${entry2.entryId}", null)
+        )
+        assertEquals(entry2.entryId, coordPrefs.getString("nagging_member_${entry2.entryId}", null))
+    }
+
+    @Test
+    fun calculateAdherenceStreak_nonDailyRegimen_preservesStreakAcrossOffDays() = runBlocking {
+        val user = sampleUser("user_weekly_streak")
+        userDao.insertUser(user)
+
+        val weeklyMed = sampleMedicine("med_weekly_streak", user.userId, "Weekly Med")
+        medicineDao.insertMedicine(weeklyMed)
+
+        // Log 3 completed doses spaced every 3 days (days -6, -3, today), with unscheduled off-days in between
+        val today = LocalDate.now()
+        val entries = listOf(0L, 3L, 6L).map { offset ->
+            val date = today.minusDays(offset)
+            ScheduleEntry(
+                entryId = "weekly_streak_$offset",
+                userId = user.userId,
+                medicineId = weeklyMed.medicineId,
+                scheduledDateTime = date.atTime(9, 0),
+                takenAt = date.atTime(9, 5),
+                status = MedicationStatus.TAKEN_ON_TIME,
+                dosage = 1.0
+            )
+        }
+        scheduleDao.insertScheduleEntries(entries)
+
+        val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+        assertEquals(
+            "Unscheduled off-days must not reset adherence streak for non-daily medications",
+            3,
+            scheduleRepo.calculateAdherenceStreak(user.userId)
+        )
+    }
+
+    @Test
+    fun logAsNeededDose_retrospectivePastDose_skipsPastPrnEligibleAlarm() = runBlocking {
+        val user = sampleUser("user_retro_prn")
+        userDao.insertUser(user)
+
+        val prnMed = Medicine(
+            medicineId = "med_retro_prn",
+            userId = user.userId,
+            medicationName = "Retro PRN",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 0,
+            frequency = Frequency(FrequencyPattern.AS_NEEDED, asNeededIntervalHours = 4, asNeededNotifyEligible = true),
+            scheduledTimes = emptyList()
+        )
+        medicineDao.insertMedicine(prnMed)
+
+        val am = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val shadowAm = org.robolectric.Shadows.shadowOf(am)
+        val prnAlarmsBefore = shadowAm.scheduledAlarms.count { scheduled ->
+            org.robolectric.Shadows.shadowOf(scheduled.operation).savedIntent.action ==
+                com.example.dosezy.notifications.MedicineAlarmReceiver.ACTION_PRN_ELIGIBLE_ALERT
+        }
+
+        val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+        // Taken 8 hours ago with 4-hour interval -> eligible 4 hours ago (past)
+        scheduleRepo.logAsNeededDose(
+            userId = user.userId,
+            medicine = prnMed,
+            dateTime = LocalDateTime.now().minusHours(8),
+            context = context
+        )
+
+        val prnAlarmsAfter = shadowAm.scheduledAlarms.count { scheduled ->
+            org.robolectric.Shadows.shadowOf(scheduled.operation).savedIntent.action ==
+                com.example.dosezy.notifications.MedicineAlarmReceiver.ACTION_PRN_ELIGIBLE_ALERT
+        }
+        assertEquals("Retrospective PRN dose already past interval must not schedule past AlarmManager trigger", prnAlarmsBefore, prnAlarmsAfter)
+    }
 }
+
 
 
 

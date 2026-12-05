@@ -30,7 +30,8 @@ data class BackupResult(
     val profilesRestored: Int = 0,
     val medicinesRestored: Int = 0,
     val schedulesRestored: Int = 0,
-    val message: String = ""
+    val message: String = "",
+    val primaryRestoredUserId: String? = null
 )
 
 enum class ConflictStrategy {
@@ -102,7 +103,10 @@ class BackupRestoreManager(
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun createFullBackupZip(): File = withContext(Dispatchers.IO) {
         val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
-        val exportDir = context.getExternalFilesDir(null) ?: context.filesDir
+        // Guard: Store unencrypted patient backup ZIPs in private internal cache instead of shared external storage to prevent cleartext PHI exposure over USB MTP
+        val exportDir = File(context.cacheDir, "backups").apply { mkdirs() }
+        exportDir.listFiles { f -> f.isFile && f.name.startsWith("dosezy_backup_") && f.name.endsWith(".zip") }
+            ?.forEach { oldZip -> runCatching { oldZip.delete() } }
         val zipFile = File(exportDir, "dosezy_backup_v${com.example.dosezy.BuildConfig.VERSION_NAME}_$timestamp.zip")
 
         val users = database.userDao().getAllUsersDirect()
@@ -323,6 +327,8 @@ class BackupRestoreManager(
                 exportedAt = exportedAtStr,
                 profiles = summaries
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             e.printStackTrace()
             // Guard: Clean up temporary extraction folder on corrupt or interrupted backup inspection to prevent disk cache leakage
@@ -336,113 +342,121 @@ class BackupRestoreManager(
         tempDir: File,
         decisions: List<ProfileImportDecision>
     ): BackupResult = withContext(Dispatchers.IO) {
+        val allStagedNewFiles = mutableListOf<File>()
         try {
             var totalProfiles = 0
             var totalMedicines = 0
             var totalSchedules = 0
             var firstRestoredUserId: String? = null
+            val postCommitAlarmCancelOps = mutableListOf<() -> Unit>()
+            val postCommitFileCleanupOps = mutableListOf<() -> Unit>()
+            val postCommitRescheduleUserIds = linkedSetOf<String>()
+            val postCommitPrefsOps = mutableListOf<() -> Unit>()
 
-            for (decision in decisions) {
-                if (!decision.isSelected || decision.conflictStrategy == ConflictStrategy.SKIP) {
-                    continue
-                }
+            // Guard: Wrap all selected profiles' DB writes inside one atomic Room transaction; defer alarms, prefs, and old-asset deletion until commit (#BUG-MULTI-PROFILE-RESTORE-ATOMICITY)
+            database.withTransaction {
+                for (decision in decisions) {
+                    if (!decision.isSelected || decision.conflictStrategy == ConflictStrategy.SKIP) {
+                        continue
+                    }
 
-                val pDir = decision.summary.profileFolder
-                val profileJsonFile = File(pDir, "profile.json")
-                if (!profileJsonFile.exists()) continue
+                    val pDir = decision.summary.profileFolder
+                    val profileJsonFile = File(pDir, "profile.json")
+                    if (!profileJsonFile.exists()) continue
 
-                // Guard: Defensively parse profile JSON to prevent corrupted profile folder from crashing selective restore batch
-                val originalUser = try {
-                    parseUserFromJson(profileJsonFile.readText(Charsets.UTF_8))
-                } catch (_: Exception) {
-                    continue
-                }
-                val medicines = if (File(pDir, "medicines.json").exists()) {
-                    parseMedicinesFromJson(File(pDir, "medicines.json").readText(Charsets.UTF_8))
-                } else emptyList()
-                val schedules = if (File(pDir, "schedules.json").exists()) {
-                    parseSchedulesFromJson(File(pDir, "schedules.json").readText(Charsets.UTF_8))
-                } else emptyList()
+                    // Guard: Defensively parse profile JSON to prevent corrupted profile folder from crashing selective restore batch
+                    val originalUser = try {
+                        parseUserFromJson(profileJsonFile.readText(Charsets.UTF_8))
+                    } catch (_: Exception) {
+                        continue
+                    }
+                    val medicines = if (File(pDir, "medicines.json").exists()) {
+                        parseMedicinesFromJson(File(pDir, "medicines.json").readText(Charsets.UTF_8))
+                    } else emptyList()
+                    val schedules = if (File(pDir, "schedules.json").exists()) {
+                        parseSchedulesFromJson(File(pDir, "schedules.json").readText(Charsets.UTF_8))
+                    } else emptyList()
 
-                when (decision.conflictStrategy) {
-                    ConflictStrategy.CREATE_NEW -> {
-                        val newUserId = UUID.randomUUID().toString()
-                        val newName = if (decision.summary.isConflict) "${originalUser.fullName} (Imported)" else originalUser.fullName
+                    when (decision.conflictStrategy) {
+                        ConflictStrategy.CREATE_NEW -> {
+                            val newUserId = UUID.randomUUID().toString()
+                            val newName = if (decision.summary.isConflict) "${originalUser.fullName} (Imported)" else originalUser.fullName
 
-                        val avatarFile = File(pDir, "avatar.jpg")
-                        val finalPicPath = if (avatarFile.exists()) {
-                            val userAssetsDir = File(context.filesDir, "profiles/$newUserId")
-                            userAssetsDir.mkdirs()
-                            val targetAvatar = File(userAssetsDir, "avatar.jpg")
-                            avatarFile.copyTo(targetAvatar, overwrite = true)
-                            targetAvatar.absolutePath
-                        } else null
-
-                        val soundAssetFile = pDir.listFiles { f -> f.isFile && f.name.startsWith("custom_alarm.") }?.firstOrNull()
-                        // Guard: Unpack custom alarm sound into internal storage and update path, or fallback to SYSTEM_DEFAULT if asset is missing
-                        val finalSoundPath = if (soundAssetFile != null && soundAssetFile.exists()) {
-                            val soundDir = File(context.filesDir, "custom_sounds")
-                            soundDir.mkdirs()
-                            val ext = soundAssetFile.extension.ifEmpty { "mp3" }
-                            val targetSound = File(soundDir, "custom_alarm_${System.currentTimeMillis()}_${newUserId.take(8)}.$ext")
-                            soundAssetFile.copyTo(targetSound, overwrite = true)
-                            targetSound.absolutePath
-                        } else null
-
-                        val resolvedAlarmSound = if (finalSoundPath != null) {
-                            originalUser.alarmSound
-                        } else if (originalUser.alarmSound == AlarmSound.CUSTOM) {
-                            AlarmSound.SYSTEM_DEFAULT
-                        } else {
-                            originalUser.alarmSound
-                        }
-
-                        val existingUsers = database.userDao().getAllUsersDirect()
-                        // Guard: Promote first restored user if no existing local profile is currently active to prevent leaving app with 0 active users
-                        val shouldBeCurrent = existingUsers.none { it.isCurrentUser } && totalProfiles == 0
-                        val newUser = originalUser.copy(
-                            userId = newUserId,
-                            fullName = newName,
-                            profilePicPath = finalPicPath,
-                            customAlarmSoundPath = finalSoundPath,
-                            alarmSound = resolvedAlarmSound,
-                            isCurrentUser = shouldBeCurrent
-                        )
-
-                        val medIdMap = mutableMapOf<String, String>()
-                        val newMedicines = mutableListOf<Medicine>()
-                        for (med in medicines) {
-                            val newMedId = UUID.randomUUID().toString()
-                            medIdMap[med.medicineId] = newMedId
-
-                            val medAssetFile = File(pDir, "assets/${med.medicineId}.jpg")
-                            val finalImageUri = if (medAssetFile.exists()) {
-                                val medAssetsDir = File(context.filesDir, "medicines/$newMedId")
-                                medAssetsDir.mkdirs()
-                                val targetMedAsset = File(medAssetsDir, "image.jpg")
-                                medAssetFile.copyTo(targetMedAsset, overwrite = true)
-                                targetMedAsset.absolutePath
+                            val avatarFile = File(pDir, "avatar.jpg")
+                            val finalPicPath = if (avatarFile.exists()) {
+                                val userAssetsDir = File(context.filesDir, "profiles/$newUserId")
+                                userAssetsDir.mkdirs()
+                                val targetAvatar = File(userAssetsDir, "avatar.jpg")
+                                avatarFile.copyTo(targetAvatar, overwrite = true)
+                                allStagedNewFiles.add(targetAvatar)
+                                targetAvatar.absolutePath
                             } else null
 
-                            val newMed = med.copy(
-                                medicineId = newMedId,
-                                userId = newUserId,
-                                imageUri = finalImageUri
-                            )
-                            newMedicines.add(newMed)
-                        }
+                            val soundAssetFile = pDir.listFiles { f -> f.isFile && f.name.startsWith("custom_alarm.") }?.firstOrNull()
+                            // Guard: Unpack custom alarm sound into internal storage and update path, or fallback to SYSTEM_DEFAULT if asset is missing
+                            val finalSoundPath = if (soundAssetFile != null && soundAssetFile.exists()) {
+                                val soundDir = File(context.filesDir, "custom_sounds")
+                                soundDir.mkdirs()
+                                val ext = soundAssetFile.extension.ifEmpty { "mp3" }
+                                val targetSound = File(soundDir, "custom_alarm_${System.currentTimeMillis()}_${newUserId.take(8)}.$ext")
+                                soundAssetFile.copyTo(targetSound, overwrite = true)
+                                allStagedNewFiles.add(targetSound)
+                                targetSound.absolutePath
+                            } else null
 
-                        val newSchedules = schedules.mapNotNull { sch ->
-                            val newMedId = medIdMap[sch.medicineId] ?: return@mapNotNull null
-                            sch.copy(
-                                entryId = createRestoredEntryId(newMedId, sch.entryId, sch.scheduledDateTime),
-                                userId = newUserId,
-                                medicineId = newMedId
-                            )
-                        }
+                            val resolvedAlarmSound = if (finalSoundPath != null) {
+                                originalUser.alarmSound
+                            } else if (originalUser.alarmSound == AlarmSound.CUSTOM) {
+                                AlarmSound.SYSTEM_DEFAULT
+                            } else {
+                                originalUser.alarmSound
+                            }
 
-                        // Guard: Execute database inserts within an atomic Room transaction to ensure partial restore state cannot be persisted if an error occurs
-                        database.withTransaction {
+                            val existingUsers = database.userDao().getAllUsersDirect()
+                            // Guard: Promote first restored user if no existing local profile is currently active to prevent leaving app with 0 active users
+                            val shouldBeCurrent = existingUsers.none { it.isCurrentUser } && totalProfiles == 0
+                            val newUser = originalUser.copy(
+                                userId = newUserId,
+                                fullName = newName,
+                                profilePicPath = finalPicPath,
+                                customAlarmSoundPath = finalSoundPath,
+                                alarmSound = resolvedAlarmSound,
+                                isCurrentUser = shouldBeCurrent
+                            )
+
+                            val medIdMap = mutableMapOf<String, String>()
+                            val newMedicines = mutableListOf<Medicine>()
+                            for (med in medicines) {
+                                val newMedId = UUID.randomUUID().toString()
+                                medIdMap[med.medicineId] = newMedId
+
+                                val medAssetFile = File(pDir, "assets/${med.medicineId}.jpg")
+                                val finalImageUri = if (medAssetFile.exists()) {
+                                    val medAssetsDir = File(context.filesDir, "medicines/$newMedId")
+                                    medAssetsDir.mkdirs()
+                                    val targetMedAsset = File(medAssetsDir, "image.jpg")
+                                    medAssetFile.copyTo(targetMedAsset, overwrite = true)
+                                    allStagedNewFiles.add(targetMedAsset)
+                                    targetMedAsset.absolutePath
+                                } else null
+
+                                val newMed = med.copy(
+                                    medicineId = newMedId,
+                                    userId = newUserId,
+                                    imageUri = finalImageUri
+                                )
+                                newMedicines.add(newMed)
+                            }
+
+                            val newSchedules = schedules.mapNotNull { sch ->
+                                val newMedId = medIdMap[sch.medicineId] ?: return@mapNotNull null
+                                sch.copy(
+                                    entryId = createRestoredEntryId(newMedId, sch.entryId, sch.scheduledDateTime),
+                                    userId = newUserId,
+                                    medicineId = newMedId
+                                )
+                            }
+
                             database.userDao().insertUser(newUser)
                             for (med in newMedicines) {
                                 database.medicineDao().insertMedicine(med)
@@ -450,173 +464,128 @@ class BackupRestoreManager(
                             if (newSchedules.isNotEmpty()) {
                                 database.scheduleDao().insertScheduleEntries(newSchedules)
                             }
-                        }
 
-                        if (firstRestoredUserId == null) firstRestoredUserId = newUserId
-                        totalProfiles++
-                        totalMedicines += newMedicines.size
-                        totalSchedules += newSchedules.size
+                            if (firstRestoredUserId == null) firstRestoredUserId = newUserId
+                            totalProfiles++
+                            totalMedicines += newMedicines.size
+                            totalSchedules += newSchedules.size
+                            postCommitRescheduleUserIds.add(newUserId)
 
-                        scheduleRepository.reconcileLegacyScheduleEntries(newUserId, context)
-                        scheduleRepository.rescheduleAllAlarms(newUserId, context)
+                            postCommitPrefsOps.add {
+                                val emFile = File(pDir, "emergency_contacts.json")
+                                if (emFile.exists()) {
+                                    val emJson = emFile.readText(Charsets.UTF_8)
+                                    if (emJson.isNotBlank()) {
+                                        val emPrefs = context.getSharedPreferences("emergency_contacts", Context.MODE_PRIVATE)
+                                        emPrefs.edit().putString("contacts_json_$newUserId", emJson).apply()
+                                    }
+                                }
 
-                        val emFile = File(pDir, "emergency_contacts.json")
-                        if (emFile.exists()) {
-                            val emJson = emFile.readText(Charsets.UTF_8)
-                            if (emJson.isNotBlank()) {
-                                val emPrefs = context.getSharedPreferences("emergency_contacts", Context.MODE_PRIVATE)
-                                emPrefs.edit().putString("contacts_json_$newUserId", emJson).apply()
-                            }
-                        }
+                                // Guard: Restore per-profile emergency country selection for newly created profile
+                                val countryFile = File(pDir, "emergency_country.txt")
+                                if (countryFile.exists()) {
+                                    val cCode = countryFile.readText(Charsets.UTF_8).trim()
+                                    if (cCode.isNotBlank()) {
+                                        val emergencyPrefs = context.getSharedPreferences("emergency_prefs", Context.MODE_PRIVATE)
+                                        emergencyPrefs.edit().putString("selected_country_code_$newUserId", cCode).apply()
+                                    }
+                                }
 
-                        // Guard: Restore per-profile emergency country selection for newly created profile
-                        val countryFile = File(pDir, "emergency_country.txt")
-                        if (countryFile.exists()) {
-                            val cCode = countryFile.readText(Charsets.UTF_8).trim()
-                            if (cCode.isNotBlank()) {
-                                val emergencyPrefs = context.getSharedPreferences("emergency_prefs", Context.MODE_PRIVATE)
-                                emergencyPrefs.edit().putString("selected_country_code_$newUserId", cCode).apply()
-                            }
-                        }
-
-                        // Guard: Restore medicine sorting mode and remap custom order IDs for newly created profile (#BUG-RESTORE-CUSTOM-ORDER)
-                        val orderFile = File(pDir, "medicine_order.json")
-                        if (orderFile.exists()) {
-                            val orderJson = orderFile.readText(Charsets.UTF_8).trim()
-                            if (orderJson.isNotBlank()) {
-                                MedicineOrderPreferences.restoreUserOrderConfig(context, newUserId, orderJson, medIdMap)
-                            }
-                        }
-                    }
-
-                    ConflictStrategy.OVERWRITE -> {
-                        val targetUserId = decision.summary.existingLocalUserId ?: originalUser.userId
-
-                        // Cancel existing alarms before deleting records to prevent orphaned alarms
-                        try {
-                            val alarmScheduler = com.example.dosezy.notifications.AlarmScheduler(context)
-                            val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
-                            val existingSchedules = scheduleRepository.getSchedulesByUserSync(targetUserId)
-                            existingSchedules.forEach { entry ->
-                                // Guard: Pass entry directly to cancelAlarm to bypass sequential blocking DB lookups
-                                alarmScheduler.cancelAlarm(entry)
-                                alarmScheduler.cancelSnooze(entry.entryId)
-                                alarmScheduler.cancelNagging(entry.entryId)
-                                alarmScheduler.cancelSlotAlarm(entry.userId, entry.scheduledDateTime)
-                                // Guard: Cancel any active intake safeguard alarms for this entry to prevent orphaned re-alerts
-                                alarmScheduler.cancelIntakeSafeguardAlarm(entry.entryId)
-                                // Guard: Dismiss active reminder notifications from shade when overwriting profile
-                                notifManager?.cancel(entry.entryId.hashCode())
-                            }
-                            val existingLocalMedsBefore = database.medicineDao().getMedicinesByUserDirect(targetUserId)
-                            existingLocalMedsBefore.forEach { med ->
-                                notifManager?.cancel((med.medicineId + "_refill").hashCode())
-                            }
-                            // Guard: Dismiss active ADHD intake countdown notification if active countdown references overwritten profile
-                            val activeCountdown = com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
-                            if (activeCountdown != null && existingSchedules.any { it.entryId == activeCountdown.entryId || activeCountdown.entryIds.contains(it.entryId) }) {
-                                com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
-                            }
-                        } catch (_: Exception) {}
-
-                        val localUsers = database.userDao().getAllUsersDirect()
-                        val existingLocalUser = localUsers.firstOrNull { it.userId == targetUserId }
-                        // Guard: Preserve existing local user's active status, or promote only if no local profile is currently active and this is the first restored profile, preventing duplicate active users
-                        val shouldBeCurrent = existingLocalUser?.isCurrentUser ?: (localUsers.none { it.isCurrentUser } && totalProfiles == 0)
-                        val existingLocalMeds = database.medicineDao().getMedicinesByUserDirect(targetUserId)
-
-                        val avatarFile = File(pDir, "avatar.jpg")
-                        // Guard: If backup archive lacks an avatar asset, fall back to existing local user's avatar if valid, or null to prevent storing dead file paths from previous devices
-                        val finalPicPath = if (avatarFile.exists()) {
-                            val userAssetsDir = File(context.filesDir, "profiles/$targetUserId")
-                            userAssetsDir.mkdirs()
-                            val targetAvatar = File(userAssetsDir, "avatar.jpg")
-                            avatarFile.copyTo(targetAvatar, overwrite = true)
-                            targetAvatar.absolutePath
-                        } else existingLocalUser?.profilePicPath?.takeIf { File(it.removePrefix("file://")).exists() }
-
-                        val soundAssetFile = pDir.listFiles { f -> f.isFile && f.name.startsWith("custom_alarm.") }?.firstOrNull()
-                        // Guard: Unpack backup custom alarm sound or fall back to valid local sound, and delete overwritten old sound file
-                        val finalSoundPath = if (soundAssetFile != null && soundAssetFile.exists()) {
-                            val soundDir = File(context.filesDir, "custom_sounds")
-                            soundDir.mkdirs()
-                            val ext = soundAssetFile.extension.ifEmpty { "mp3" }
-                            val targetSound = File(soundDir, "custom_alarm_${System.currentTimeMillis()}_${targetUserId.take(8)}.$ext")
-                            soundAssetFile.copyTo(targetSound, overwrite = true)
-                            targetSound.absolutePath
-                        } else existingLocalUser?.customAlarmSoundPath?.takeIf { File(it.removePrefix("file://")).exists() }
-
-                        if (existingLocalUser?.customAlarmSoundPath != null && existingLocalUser.customAlarmSoundPath != finalSoundPath) {
-                            SoundUtils.deleteCustomAudio(context, existingLocalUser.customAlarmSoundPath)
-                        }
-
-                        val resolvedAlarmSound = if (finalSoundPath != null) {
-                            originalUser.alarmSound
-                        } else if (originalUser.alarmSound == AlarmSound.CUSTOM) {
-                            AlarmSound.SYSTEM_DEFAULT
-                        } else {
-                            originalUser.alarmSound
-                        }
-
-                        val restoredUser = originalUser.copy(
-                            userId = targetUserId,
-                            profilePicPath = finalPicPath,
-                            customAlarmSoundPath = finalSoundPath,
-                            alarmSound = resolvedAlarmSound,
-                            isCurrentUser = shouldBeCurrent
-                        )
-
-                        val medIdMap = mutableMapOf<String, String>()
-                        val restoredMedicines = mutableListOf<Medicine>()
-                        for (med in medicines) {
-                            // Guard: Generate new unique medicineId in OVERWRITE to prevent ID collisions with other profiles on the target device
-                            val newMedId = UUID.randomUUID().toString()
-                            medIdMap[med.medicineId] = newMedId
-
-                            val medAssetFile = File(pDir, "assets/${med.medicineId}.jpg")
-                            // Guard: Fall back to existing local medicine image if valid, or null to avoid storing dead file paths from previous devices
-                            val finalImageUri = if (medAssetFile.exists()) {
-                                val medAssetsDir = File(context.filesDir, "medicines/$newMedId")
-                                medAssetsDir.mkdirs()
-                                val targetMedAsset = File(medAssetsDir, "image.jpg")
-                                medAssetFile.copyTo(targetMedAsset, overwrite = true)
-                                targetMedAsset.absolutePath
-                            } else existingLocalMeds.firstOrNull { it.medicationName.trim().equals(med.medicationName.trim(), ignoreCase = true) }?.imageUri?.takeIf { File(it.removePrefix("file://")).exists() }
-
-                            val restoredMed = med.copy(medicineId = newMedId, userId = targetUserId, imageUri = finalImageUri)
-                            restoredMedicines.add(restoredMed)
-                        }
-
-                        // Guard: Map schedule entries to remapped medicine IDs, generate deterministic entryIds, and filter out orphaned schedules referencing missing medicines to prevent ForeignKey constraint failures
-                        val restoredSchedules = schedules.mapNotNull { sch ->
-                            val mappedMedId = medIdMap[sch.medicineId] ?: return@mapNotNull null
-                            sch.copy(
-                                entryId = createRestoredEntryId(mappedMedId, sch.entryId, sch.scheduledDateTime),
-                                userId = targetUserId,
-                                medicineId = mappedMedId
-                            )
-                        }
-
-                        // Guard: Delete orphaned internal storage medicine images not retained by restored medicines to prevent storage leaks
-                        try {
-                            val retainedPaths = restoredMedicines.mapNotNull { it.imageUri?.removePrefix("file://") }.toSet()
-                            val filesDir = context.filesDir
-                            existingLocalMeds.forEach { oldMed ->
-                                oldMed.imageUri?.let { uriStr ->
-                                    val cleanPath = uriStr.removePrefix("file://")
-                                    if (!retainedPaths.contains(cleanPath)) {
-                                        val file = File(cleanPath)
-                                        if (file.exists() && (file.parentFile?.canonicalPath == filesDir.canonicalPath || file.canonicalPath.startsWith(filesDir.canonicalPath + File.separator))) {
-                                            file.delete()
-                                            file.parentFile?.delete()
-                                        }
+                                // Guard: Restore medicine sorting mode and remap custom order IDs for newly created profile (#BUG-RESTORE-CUSTOM-ORDER)
+                                val orderFile = File(pDir, "medicine_order.json")
+                                if (orderFile.exists()) {
+                                    val orderJson = orderFile.readText(Charsets.UTF_8).trim()
+                                    if (orderJson.isNotBlank()) {
+                                        MedicineOrderPreferences.restoreUserOrderConfig(context, newUserId, orderJson, medIdMap)
                                     }
                                 }
                             }
-                        } catch (_: Exception) {}
+                        }
 
-                        // Guard: Execute clear and restore within an atomic Room transaction so that if any failure occurs midway, previous profile data is rolled back rather than permanently lost
-                        database.withTransaction {
+                        ConflictStrategy.OVERWRITE -> {
+                            val targetUserId = decision.summary.existingLocalUserId ?: originalUser.userId
+
+                            // Capture prior schedules and medicines before mutation so alarm cancellation only runs AFTER transaction commit (preserving existing alarms on rollback)
+                            val existingSchedulesBefore = scheduleRepository.getSchedulesByUserSync(targetUserId)
+                            val existingLocalMeds = database.medicineDao().getMedicinesByUserDirect(targetUserId)
+
+                            val localUsers = database.userDao().getAllUsersDirect()
+                            val existingLocalUser = localUsers.firstOrNull { it.userId == targetUserId }
+                            // Guard: Preserve existing local user's active status, or promote only if no local profile is currently active and this is the first restored profile, preventing duplicate active users
+                            val shouldBeCurrent = existingLocalUser?.isCurrentUser ?: (localUsers.none { it.isCurrentUser } && totalProfiles == 0)
+
+                            val avatarFile = File(pDir, "avatar.jpg")
+                            val oldAvatarBackupPath = existingLocalUser?.profilePicPath?.removePrefix("file://")?.takeIf { File(it).exists() }
+                            // Guard: Stage incoming avatar to a unique path before Room transaction so rollback does not lose existing disk media
+                            val finalPicPath = if (avatarFile.exists()) {
+                                val userAssetsDir = File(context.filesDir, "profiles/$targetUserId")
+                                userAssetsDir.mkdirs()
+                                val targetAvatar = File(userAssetsDir, "avatar_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}.jpg")
+                                avatarFile.copyTo(targetAvatar, overwrite = true)
+                                allStagedNewFiles.add(targetAvatar)
+                                targetAvatar.absolutePath
+                            } else oldAvatarBackupPath
+
+                            val soundAssetFile = pDir.listFiles { f -> f.isFile && f.name.startsWith("custom_alarm.") }?.firstOrNull()
+                            // Guard: Stage backup custom alarm sound without deleting old file until after Room transaction commits
+                            val finalSoundPath = if (soundAssetFile != null && soundAssetFile.exists()) {
+                                val soundDir = File(context.filesDir, "custom_sounds")
+                                soundDir.mkdirs()
+                                val ext = soundAssetFile.extension.ifEmpty { "mp3" }
+                                val targetSound = File(soundDir, "custom_alarm_${System.currentTimeMillis()}_${targetUserId.take(8)}.$ext")
+                                soundAssetFile.copyTo(targetSound, overwrite = true)
+                                allStagedNewFiles.add(targetSound)
+                                targetSound.absolutePath
+                            } else existingLocalUser?.customAlarmSoundPath?.takeIf { File(it.removePrefix("file://")).exists() }
+
+                            val resolvedAlarmSound = if (finalSoundPath != null) {
+                                originalUser.alarmSound
+                            } else if (originalUser.alarmSound == AlarmSound.CUSTOM) {
+                                AlarmSound.SYSTEM_DEFAULT
+                            } else {
+                                originalUser.alarmSound
+                            }
+
+                            val restoredUser = originalUser.copy(
+                                userId = targetUserId,
+                                profilePicPath = finalPicPath,
+                                customAlarmSoundPath = finalSoundPath,
+                                alarmSound = resolvedAlarmSound,
+                                isCurrentUser = shouldBeCurrent
+                            )
+
+                            val medIdMap = mutableMapOf<String, String>()
+                            val restoredMedicines = mutableListOf<Medicine>()
+                            for (med in medicines) {
+                                // Guard: Generate new unique medicineId in OVERWRITE to prevent ID collisions with other profiles on the target device
+                                val newMedId = UUID.randomUUID().toString()
+                                medIdMap[med.medicineId] = newMedId
+
+                                val medAssetFile = File(pDir, "assets/${med.medicineId}.jpg")
+                                // Guard: Fall back to existing local medicine image if valid, or null to avoid storing dead file paths from previous devices
+                                val finalImageUri = if (medAssetFile.exists()) {
+                                    val medAssetsDir = File(context.filesDir, "medicines/$newMedId")
+                                    medAssetsDir.mkdirs()
+                                    val targetMedAsset = File(medAssetsDir, "image.jpg")
+                                    medAssetFile.copyTo(targetMedAsset, overwrite = true)
+                                    allStagedNewFiles.add(targetMedAsset)
+                                    targetMedAsset.absolutePath
+                                } else existingLocalMeds.firstOrNull { it.medicationName.trim().equals(med.medicationName.trim(), ignoreCase = true) }?.imageUri?.takeIf { File(it.removePrefix("file://")).exists() }
+
+                                val restoredMed = med.copy(medicineId = newMedId, userId = targetUserId, imageUri = finalImageUri)
+                                restoredMedicines.add(restoredMed)
+                            }
+
+                            // Guard: Map schedule entries to remapped medicine IDs, generate deterministic entryIds, and filter out orphaned schedules referencing missing medicines to prevent ForeignKey constraint failures
+                            val restoredSchedules = schedules.mapNotNull { sch ->
+                                val mappedMedId = medIdMap[sch.medicineId] ?: return@mapNotNull null
+                                sch.copy(
+                                    entryId = createRestoredEntryId(mappedMedId, sch.entryId, sch.scheduledDateTime),
+                                    userId = targetUserId,
+                                    medicineId = mappedMedId
+                                )
+                            }
+
                             // Guard: Only clear targetUserId data; never delete originalUser.userId to prevent wiping unrelated local profiles sharing that ID on name conflicts (#BUG-RESTORE-ID-COLLISION)
                             database.scheduleDao().deleteScheduleByUser(targetUserId)
                             database.medicineDao().deleteMedicinesByUser(targetUserId)
@@ -628,123 +597,197 @@ class BackupRestoreManager(
                             if (restoredSchedules.isNotEmpty()) {
                                 database.scheduleDao().insertScheduleEntries(restoredSchedules)
                             }
-                        }
 
-                        if (firstRestoredUserId == null) firstRestoredUserId = targetUserId
-                        totalProfiles++
-                        totalMedicines += restoredMedicines.size
-                        totalSchedules += restoredSchedules.size
+                            if (firstRestoredUserId == null) firstRestoredUserId = targetUserId
+                            totalProfiles++
+                            totalMedicines += restoredMedicines.size
+                            totalSchedules += restoredSchedules.size
+                            postCommitRescheduleUserIds.add(targetUserId)
 
-                        scheduleRepository.reconcileLegacyScheduleEntries(targetUserId, context)
-                        scheduleRepository.rescheduleAllAlarms(targetUserId, context)
-
-                        val emFile = File(pDir, "emergency_contacts.json")
-                        val emPrefs = context.getSharedPreferences("emergency_contacts", Context.MODE_PRIVATE)
-                        if (emFile.exists()) {
-                            val emJson = emFile.readText(Charsets.UTF_8)
-                            if (emJson.isNotBlank()) {
-                                emPrefs.edit().putString("contacts_json_$targetUserId", emJson).apply()
-                            } else {
-                                // Guard: Scrub stale emergency contacts when overwriting a profile with an empty emergency contacts file
-                                emPrefs.edit().remove("contacts_json_$targetUserId").apply()
+                            // Guard: Cancel overwritten profile's previous alarms and notifications ONLY after Room transaction commits so rollback never strands a profile with 0 alarms
+                            postCommitAlarmCancelOps.add {
+                                try {
+                                    val alarmScheduler = com.example.dosezy.notifications.AlarmScheduler(context)
+                                    val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+                                    existingSchedulesBefore.forEach { entry ->
+                                        // Guard: Pass rearmSiblings = false to cancelAlarm to eliminate blocking DB lookups when wiping schedules for restore (#BUG-CANCEL-REARM-BYPASS)
+                                        alarmScheduler.cancelAlarm(entry, rearmSiblings = false)
+                                        alarmScheduler.cancelSnooze(entry.entryId)
+                                        alarmScheduler.cancelNagging(entry.entryId)
+                                        alarmScheduler.cancelSlotAlarm(entry.userId, entry.scheduledDateTime)
+                                        alarmScheduler.cancelIntakeSafeguardAlarm(entry.entryId)
+                                        notifManager?.cancel(entry.entryId.hashCode())
+                                    }
+                                    existingLocalMeds.forEach { med ->
+                                        notifManager?.cancel((med.medicineId + "_refill").hashCode())
+                                        // Guard: Cancel PRN next-dose eligible alarms and notifications when OVERWRITE wipes local medications
+                                        alarmScheduler.cancelPrnEligibleNotification(med.medicineId)
+                                        notifManager?.cancel((med.medicineId + "_prn_eligible").hashCode())
+                                    }
+                                    val activeCountdown = com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
+                                    if (activeCountdown != null && existingSchedulesBefore.any { it.entryId == activeCountdown.entryId || activeCountdown.entryIds.contains(it.entryId) }) {
+                                        com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+                                    }
+                                } catch (_: Exception) {}
                             }
-                        } else {
-                            // Guard: Scrub stale emergency contacts when overwriting a profile with a backup archive lacking emergency contacts
-                            emPrefs.edit().remove("contacts_json_$targetUserId").apply()
-                        }
 
-                        // Guard: Restore emergency country selection or scrub stale country code when overwriting profile
-                        val countryFile = File(pDir, "emergency_country.txt")
-                        val emergencyPrefs = context.getSharedPreferences("emergency_prefs", Context.MODE_PRIVATE)
-                        if (countryFile.exists()) {
-                            val cCode = countryFile.readText(Charsets.UTF_8).trim()
-                            if (cCode.isNotBlank()) {
-                                emergencyPrefs.edit().putString("selected_country_code_$targetUserId", cCode).apply()
-                            } else {
-                                emergencyPrefs.edit().remove("selected_country_code_$targetUserId").apply()
+                            // Guard: Delete superseded local avatar, custom alarm audio, and medicine images only after transaction succeeds
+                            postCommitFileCleanupOps.add {
+                                val filesDir = context.filesDir
+                                try {
+                                    if (oldAvatarBackupPath != null && oldAvatarBackupPath != finalPicPath?.removePrefix("file://")) {
+                                        val oldAvatarFile = File(oldAvatarBackupPath)
+                                        if (oldAvatarFile.exists() && oldAvatarFile.canonicalPath.startsWith(filesDir.canonicalPath + File.separator)) {
+                                            oldAvatarFile.delete()
+                                        }
+                                    }
+                                    if (existingLocalUser?.customAlarmSoundPath != null && existingLocalUser.customAlarmSoundPath != finalSoundPath) {
+                                        SoundUtils.deleteCustomAudio(context, existingLocalUser.customAlarmSoundPath)
+                                    }
+                                    val retainedPaths = restoredMedicines.mapNotNull { it.imageUri?.removePrefix("file://") }.toSet()
+                                    existingLocalMeds.forEach { oldMed ->
+                                        oldMed.imageUri?.let { uriStr ->
+                                            val cleanPath = uriStr.removePrefix("file://")
+                                            if (!retainedPaths.contains(cleanPath)) {
+                                                val file = File(cleanPath)
+                                                if (file.exists() && (file.parentFile?.canonicalPath == filesDir.canonicalPath || file.canonicalPath.startsWith(filesDir.canonicalPath + File.separator))) {
+                                                    file.delete()
+                                                    file.parentFile?.delete()
+                                                }
+                                            }
+                                        }
+                                    }
+                                } catch (_: Exception) {}
                             }
-                        } else {
-                            emergencyPrefs.edit().remove("selected_country_code_$targetUserId").apply()
-                        }
 
-                        // Guard: Restore medicine sorting mode and remap custom order IDs, or clear stale preferences when overwriting profile (#BUG-RESTORE-CUSTOM-ORDER)
-                        val orderFile = File(pDir, "medicine_order.json")
-                        if (orderFile.exists()) {
-                            val orderJson = orderFile.readText(Charsets.UTF_8).trim()
-                            if (orderJson.isNotBlank()) {
-                                MedicineOrderPreferences.restoreUserOrderConfig(context, targetUserId, orderJson, medIdMap)
-                            } else {
-                                MedicineOrderPreferences.clearPreferencesForUser(context, targetUserId)
-                            }
-                        } else {
-                            MedicineOrderPreferences.clearPreferencesForUser(context, targetUserId)
-                        }
+                            postCommitPrefsOps.add {
+                                val emFile = File(pDir, "emergency_contacts.json")
+                                val emPrefs = context.getSharedPreferences("emergency_contacts", Context.MODE_PRIVATE)
+                                if (emFile.exists()) {
+                                    val emJson = emFile.readText(Charsets.UTF_8)
+                                    if (emJson.isNotBlank()) {
+                                        emPrefs.edit().putString("contacts_json_$targetUserId", emJson).apply()
+                                    } else {
+                                        // Guard: Scrub stale emergency contacts when overwriting a profile with an empty emergency contacts file
+                                        emPrefs.edit().remove("contacts_json_$targetUserId").apply()
+                                    }
+                                } else {
+                                    // Guard: Scrub stale emergency contacts when overwriting a profile with a backup archive lacking emergency contacts
+                                    emPrefs.edit().remove("contacts_json_$targetUserId").apply()
+                                }
 
-                        // Guard: Scrub stale preferences for conflicting original user ID when overwritten into existing local profile (#BUG-RESTORE-ID-COLLISION)
-                        if (decision.summary.existingLocalUserId != null && decision.summary.existingLocalUserId != originalUser.userId) {
-                            emPrefs.edit().remove("contacts_json_${originalUser.userId}").apply()
-                            emergencyPrefs.edit().remove("selected_country_code_${originalUser.userId}").apply()
-                            MedicineOrderPreferences.clearPreferencesForUser(context, originalUser.userId)
-                        }
-                    }
+                                // Guard: Restore emergency country selection or scrub stale country code when overwriting profile
+                                val countryFile = File(pDir, "emergency_country.txt")
+                                val emergencyPrefs = context.getSharedPreferences("emergency_prefs", Context.MODE_PRIVATE)
+                                if (countryFile.exists()) {
+                                    val cCode = countryFile.readText(Charsets.UTF_8).trim()
+                                    if (cCode.isNotBlank()) {
+                                        emergencyPrefs.edit().putString("selected_country_code_$targetUserId", cCode).apply()
+                                    } else {
+                                        emergencyPrefs.edit().remove("selected_country_code_$targetUserId").apply()
+                                    }
+                                } else {
+                                    emergencyPrefs.edit().remove("selected_country_code_$targetUserId").apply()
+                                }
 
-                    ConflictStrategy.MERGE -> {
-                        val targetUserId = decision.summary.existingLocalUserId ?: originalUser.userId
-                        val existingMeds = database.medicineDao().getMedicinesByUserDirect(targetUserId)
-                        if (firstRestoredUserId == null) firstRestoredUserId = targetUserId
+                                // Guard: Restore medicine sorting mode and remap custom order IDs, or clear stale preferences when overwriting profile (#BUG-RESTORE-CUSTOM-ORDER)
+                                val orderFile = File(pDir, "medicine_order.json")
+                                if (orderFile.exists()) {
+                                    val orderJson = orderFile.readText(Charsets.UTF_8).trim()
+                                    if (orderJson.isNotBlank()) {
+                                        MedicineOrderPreferences.restoreUserOrderConfig(context, targetUserId, orderJson, medIdMap)
+                                    } else {
+                                        MedicineOrderPreferences.clearPreferencesForUser(context, targetUserId)
+                                    }
+                                } else {
+                                    MedicineOrderPreferences.clearPreferencesForUser(context, targetUserId)
+                                }
 
-                        val medIdMap = mutableMapOf<String, String>()
-                        val newMedsToInsert = mutableListOf<Medicine>()
-                        for (med in medicines) {
-                            val match = existingMeds.firstOrNull { it.medicationName.trim().equals(med.medicationName.trim(), ignoreCase = true) }
-                            if (match != null) {
-                                medIdMap[med.medicineId] = match.medicineId
-                            } else {
-                                val newMedId = UUID.randomUUID().toString()
-                                medIdMap[med.medicineId] = newMedId
-
-                                val medAssetFile = File(pDir, "assets/${med.medicineId}.jpg")
-                                val finalImageUri = if (medAssetFile.exists()) {
-                                    val medAssetsDir = File(context.filesDir, "medicines/$newMedId")
-                                    medAssetsDir.mkdirs()
-                                    val targetMedAsset = File(medAssetsDir, "image.jpg")
-                                    medAssetFile.copyTo(targetMedAsset, overwrite = true)
-                                    // Guard: Save canonical absolutePath without file:// scheme to ensure consistent image loading across Coil and file pickers
-                                    targetMedAsset.absolutePath
-                                } else null
-
-                                val newMed = med.copy(
-                                    medicineId = newMedId,
-                                    userId = targetUserId,
-                                    imageUri = finalImageUri
-                                )
-                                newMedsToInsert.add(newMed)
+                                // Guard: Scrub stale preferences only when no unrelated local profile owns originalUser.userId (#BUG-RESTORE-ID-COLLISION)
+                                if (decision.summary.existingLocalUserId != null &&
+                                    decision.summary.existingLocalUserId != originalUser.userId &&
+                                    localUsers.none { it.userId == originalUser.userId }
+                                ) {
+                                    emPrefs.edit().remove("contacts_json_${originalUser.userId}").apply()
+                                    emergencyPrefs.edit().remove("selected_country_code_${originalUser.userId}").apply()
+                                    MedicineOrderPreferences.clearPreferencesForUser(context, originalUser.userId)
+                                }
                             }
                         }
 
-                        val existingSchedules = database.scheduleDao().getAllScheduleEntries(targetUserId)
-                        val mergedSchedules = mutableListOf<ScheduleEntry>()
+                        ConflictStrategy.MERGE -> {
+                            val targetUserId = decision.summary.existingLocalUserId ?: originalUser.userId
+                            val existingMeds = database.medicineDao().getMedicinesByUserDirect(targetUserId)
+                            if (firstRestoredUserId == null) firstRestoredUserId = targetUserId
 
-                        for (sch in schedules) {
-                            val mappedMedId = medIdMap[sch.medicineId] ?: continue
-                            // Guard: Compare timestamps truncated to minute precision to prevent sub-second ISO vs epoch-millis discrepancies from inserting duplicate schedule entries (#BUG-RESTORE-MERGE-DUP)
-                            val duplicate = existingSchedules.any { 
-                                it.medicineId == mappedMedId && 
-                                it.scheduledDateTime.withSecond(0).withNano(0) == sch.scheduledDateTime.withSecond(0).withNano(0) 
-                            }
-                            if (!duplicate) {
-                                mergedSchedules.add(
-                                    sch.copy(
-                                        entryId = createRestoredEntryId(mappedMedId, sch.entryId, sch.scheduledDateTime),
+                            val medIdMap = mutableMapOf<String, String>()
+                            val newMedsToInsert = mutableListOf<Medicine>()
+                            for (med in medicines) {
+                                val trimmedIncomingName = med.medicationName.trim()
+                                // Guard: Prefer active local matches when restoring active meds so discontinued archived meds never hide newly restored schedules
+                                val match = if (!med.isArchived) {
+                                    existingMeds.firstOrNull { !it.isArchived && it.medicationName.trim().equals(trimmedIncomingName, ignoreCase = true) }
+                                } else {
+                                    existingMeds.firstOrNull { it.isArchived && it.medicationName.trim().equals(trimmedIncomingName, ignoreCase = true) }
+                                        ?: existingMeds.firstOrNull { it.medicationName.trim().equals(trimmedIncomingName, ignoreCase = true) }
+                                }
+                                if (match != null) {
+                                    medIdMap[med.medicineId] = match.medicineId
+                                } else {
+                                    val newMedId = UUID.randomUUID().toString()
+                                    medIdMap[med.medicineId] = newMedId
+
+                                    val medAssetFile = File(pDir, "assets/${med.medicineId}.jpg")
+                                    val finalImageUri = if (medAssetFile.exists()) {
+                                        val medAssetsDir = File(context.filesDir, "medicines/$newMedId")
+                                        medAssetsDir.mkdirs()
+                                        val targetMedAsset = File(medAssetsDir, "image.jpg")
+                                        medAssetFile.copyTo(targetMedAsset, overwrite = true)
+                                        allStagedNewFiles.add(targetMedAsset)
+                                        // Guard: Save canonical absolutePath without file:// scheme to ensure consistent image loading across Coil and file pickers
+                                        targetMedAsset.absolutePath
+                                    } else null
+
+                                    val newMed = med.copy(
+                                        medicineId = newMedId,
                                         userId = targetUserId,
-                                        medicineId = mappedMedId
+                                        imageUri = finalImageUri
                                     )
-                                )
+                                    newMedsToInsert.add(newMed)
+                                }
                             }
-                        }
 
-                        // Guard: Execute MERGE inserts within an atomic Room transaction to ensure database consistency on failure
-                        database.withTransaction {
+                            val existingSchedules = database.scheduleDao().getAllScheduleEntries(targetUserId)
+                            val mergedSchedules = mutableListOf<ScheduleEntry>()
+
+                            for (sch in schedules) {
+                                val mappedMedId = medIdMap[sch.medicineId] ?: continue
+                                // Guard: Apply minute-precision dedup only to scheduled doses; PRN entries use exact timestamp so same-minute ad-hoc logs are preserved
+                                val duplicate = if (sch.entryId.startsWith("PRN_")) {
+                                    existingSchedules.any {
+                                        it.entryId.startsWith("PRN_") &&
+                                        it.medicineId == mappedMedId &&
+                                        it.scheduledDateTime == sch.scheduledDateTime &&
+                                        it.takenAt == sch.takenAt
+                                    }
+                                } else {
+                                    existingSchedules.any {
+                                        !it.entryId.startsWith("PRN_") &&
+                                        it.medicineId == mappedMedId &&
+                                        it.scheduledDateTime.withSecond(0).withNano(0) == sch.scheduledDateTime.withSecond(0).withNano(0)
+                                    }
+                                }
+                                if (!duplicate) {
+                                    mergedSchedules.add(
+                                        sch.copy(
+                                            entryId = createRestoredEntryId(mappedMedId, sch.entryId, sch.scheduledDateTime),
+                                            userId = targetUserId,
+                                            medicineId = mappedMedId
+                                        )
+                                    )
+                                }
+                            }
+
                             // Guard: Ensure parent User entity exists before inserting child medicines and schedules to prevent SQLiteConstraintException FOREIGN KEY failures when merging into missing or deleted local profiles
                             if (database.userDao().getUserByIdDirect(targetUserId) == null) {
                                 val localUsers = database.userDao().getAllUsersDirect()
@@ -754,6 +797,7 @@ class BackupRestoreManager(
                                     userAssetsDir.mkdirs()
                                     val targetAvatar = File(userAssetsDir, "avatar.jpg")
                                     avatarFile.copyTo(targetAvatar, overwrite = true)
+                                    allStagedNewFiles.add(targetAvatar)
                                     targetAvatar.absolutePath
                                 } else null
 
@@ -764,6 +808,7 @@ class BackupRestoreManager(
                                     val ext = soundAssetFile.extension.ifEmpty { "mp3" }
                                     val targetSound = File(soundDir, "custom_alarm_${System.currentTimeMillis()}_${targetUserId.take(8)}.$ext")
                                     soundAssetFile.copyTo(targetSound, overwrite = true)
+                                    allStagedNewFiles.add(targetSound)
                                     targetSound.absolutePath
                                 } else null
 
@@ -792,51 +837,59 @@ class BackupRestoreManager(
                             if (mergedSchedules.isNotEmpty()) {
                                 database.scheduleDao().insertScheduleEntries(mergedSchedules)
                             }
-                        }
 
-                        totalMedicines += newMedsToInsert.size
-                        totalSchedules += mergedSchedules.size
+                            totalMedicines += newMedsToInsert.size
+                            totalSchedules += mergedSchedules.size
+                            totalProfiles++
+                            postCommitRescheduleUserIds.add(targetUserId)
 
-                        scheduleRepository.reconcileLegacyScheduleEntries(targetUserId, context)
-                        scheduleRepository.rescheduleAllAlarms(targetUserId, context)
+                            postCommitPrefsOps.add {
+                                val emFile = File(pDir, "emergency_contacts.json")
+                                if (emFile.exists()) {
+                                    val emJson = emFile.readText(Charsets.UTF_8)
+                                    if (emJson.isNotBlank()) {
+                                        val emPrefs = context.getSharedPreferences("emergency_contacts", Context.MODE_PRIVATE)
+                                        if (!emPrefs.contains("contacts_json_$targetUserId")) {
+                                            emPrefs.edit().putString("contacts_json_$targetUserId", emJson).apply()
+                                        }
+                                    }
+                                }
 
-                        val emFile = File(pDir, "emergency_contacts.json")
-                        if (emFile.exists()) {
-                            val emJson = emFile.readText(Charsets.UTF_8)
-                            if (emJson.isNotBlank()) {
-                                val emPrefs = context.getSharedPreferences("emergency_contacts", Context.MODE_PRIVATE)
-                                if (!emPrefs.contains("contacts_json_$targetUserId")) {
-                                    emPrefs.edit().putString("contacts_json_$targetUserId", emJson).apply()
+                                // Guard: Restore per-profile emergency country selection for merged profile if not already set
+                                val countryFile = File(pDir, "emergency_country.txt")
+                                if (countryFile.exists()) {
+                                    val cCode = countryFile.readText(Charsets.UTF_8).trim()
+                                    if (cCode.isNotBlank()) {
+                                        val emergencyPrefs = context.getSharedPreferences("emergency_prefs", Context.MODE_PRIVATE)
+                                        if (!emergencyPrefs.contains("selected_country_code_$targetUserId")) {
+                                            emergencyPrefs.edit().putString("selected_country_code_$targetUserId", cCode).apply()
+                                        }
+                                    }
+                                }
+
+                                // Guard: Merge medicine sorting mode and custom order into target profile if provided in backup archive (#BUG-RESTORE-CUSTOM-ORDER)
+                                val orderFile = File(pDir, "medicine_order.json")
+                                if (orderFile.exists()) {
+                                    val orderJson = orderFile.readText(Charsets.UTF_8).trim()
+                                    if (orderJson.isNotBlank()) {
+                                        MedicineOrderPreferences.mergeUserOrderConfig(context, targetUserId, orderJson, medIdMap)
+                                    }
                                 }
                             }
                         }
 
-                        // Guard: Restore per-profile emergency country selection for merged profile if not already set
-                        val countryFile = File(pDir, "emergency_country.txt")
-                        if (countryFile.exists()) {
-                            val cCode = countryFile.readText(Charsets.UTF_8).trim()
-                            if (cCode.isNotBlank()) {
-                                val emergencyPrefs = context.getSharedPreferences("emergency_prefs", Context.MODE_PRIVATE)
-                                if (!emergencyPrefs.contains("selected_country_code_$targetUserId")) {
-                                    emergencyPrefs.edit().putString("selected_country_code_$targetUserId", cCode).apply()
-                                }
-                            }
-                        }
-
-                        // Guard: Merge medicine sorting mode and custom order into target profile if provided in backup archive (#BUG-RESTORE-CUSTOM-ORDER)
-                        val orderFile = File(pDir, "medicine_order.json")
-                        if (orderFile.exists()) {
-                            val orderJson = orderFile.readText(Charsets.UTF_8).trim()
-                            if (orderJson.isNotBlank()) {
-                                MedicineOrderPreferences.mergeUserOrderConfig(context, targetUserId, orderJson, medIdMap)
-                            }
-                        }
-                        totalProfiles++
+                        ConflictStrategy.SKIP -> {}
                     }
-
-                    ConflictStrategy.SKIP -> {}
                 }
             }
+
+            postCommitAlarmCancelOps.forEach { it() }
+            postCommitFileCleanupOps.forEach { it() }
+            for (targetUserId in postCommitRescheduleUserIds) {
+                scheduleRepository.reconcileLegacyScheduleEntries(targetUserId, context)
+                scheduleRepository.rescheduleAllAlarms(targetUserId, context)
+            }
+            postCommitPrefsOps.forEach { it() }
 
             tempDir.deleteRecursively()
 
@@ -853,9 +906,15 @@ class BackupRestoreManager(
                 profilesRestored = totalProfiles,
                 medicinesRestored = totalMedicines,
                 schedulesRestored = totalSchedules,
-                message = if (totalProfiles > 0) "Successfully imported $totalProfiles profile(s), $totalMedicines medicine(s), and $totalSchedules schedule entries!" else "No profiles were imported."
+                message = if (totalProfiles > 0) "Successfully imported $totalProfiles profile(s), $totalMedicines medicine(s), and $totalSchedules schedule entries!" else "No profiles were imported.",
+                primaryRestoredUserId = firstRestoredUserId
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            allStagedNewFiles.forEach { runCatching { it.delete() } }
+            throw e
         } catch (e: Exception) {
+            // Guard: Delete all staged internal media across all profiles/strategies when batch transaction rolls back
+            allStagedNewFiles.forEach { runCatching { it.delete() } }
             e.printStackTrace()
             tempDir.deleteRecursively()
             return@withContext BackupResult(false, message = "Import failed: ${e.localizedMessage}")
@@ -880,17 +939,18 @@ class BackupRestoreManager(
 
     internal fun parseUserFromJson(jsonStr: String): User {
         val json = JsonParser.parseString(jsonStr).asJsonObject
-        // Guard: Defensively parse user enums with .trim().uppercase() to prevent IllegalArgumentException resetting preferences to defaults on lowercase or padded values
-        val genderVal = json.get("gender")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Gender.valueOf(it.trim().uppercase()) }.getOrNull() } ?: Gender.DO_NOT_SPECIFY
-        val themeVal = json.get("theme")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Theme.valueOf(it.trim().uppercase()) }.getOrNull() } ?: Theme.SYSTEM
-        val timeFormatVal = json.get("timeFormat")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { TimeFormat.valueOf(it.trim().uppercase()) }.getOrNull() } ?: TimeFormat.HOUR_12
-        val languageVal = json.get("language")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Language.valueOf(it.trim().uppercase()) }.getOrNull() } ?: Language.SYSTEM
-        val alarmSoundVal = json.get("alarmSound")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { AlarmSound.valueOf(it.trim().uppercase()) }.getOrNull() } ?: AlarmSound.SYSTEM_DEFAULT
+        // Guard: Defensively parse user enums with .trim().uppercase(Locale.ROOT) to avoid Turkish/Azerbaijani locale corruption
+        val genderVal = json.get("gender")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Gender.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: Gender.DO_NOT_SPECIFY
+        val themeVal = json.get("theme")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Theme.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: Theme.SYSTEM
+        val timeFormatVal = json.get("timeFormat")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { TimeFormat.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: TimeFormat.SYSTEM
+        val languageVal = json.get("language")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Language.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: Language.SYSTEM
+        val alarmSoundVal = json.get("alarmSound")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { AlarmSound.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: AlarmSound.SYSTEM_DEFAULT
 
         return User(
             userId = json.get("userId")?.takeUnless { it.isJsonNull }?.asString ?: UUID.randomUUID().toString(),
-            fullName = json.get("fullName")?.takeUnless { it.isJsonNull }?.asString ?: "Restored User",
-            age = json.get("age")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull() ?: 30,
+            fullName = json.get("fullName")?.takeUnless { it.isJsonNull }?.asString?.trim()?.ifBlank { "Restored User" } ?: "Restored User",
+            // Guard: Clamp user age to valid human range (0..150) to sanitize corrupted or negative values (#BUG-BACKUP-NUMERIC-SANITIZATION)
+            age = json.get("age")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.coerceIn(0, 150) ?: 30,
             gender = genderVal,
             contactNumber = json.get("contactNumber")?.takeUnless { it.isJsonNull }?.asString ?: "",
             profilePicPath = json.get("profilePicPath")?.let { if (it.isJsonNull) null else it.asString },
@@ -899,21 +959,26 @@ class BackupRestoreManager(
             timeFormat = timeFormatVal,
             language = languageVal,
             considerLateAfter = json.get("considerLateAfter")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.let {
-                if (it in 1..14) it * 60 else it
+                val normalized = if (it in 1..14) it * 60 else it
+                normalized.coerceIn(1, 1440)
             } ?: 180,
             considerMissedAfter = json.get("considerMissedAfter")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.let {
-                if (it in 1..14) it * 60 else it
+                val normalized = if (it in 1..14) it * 60 else it
+                normalized.coerceIn(1, 1440)
             } ?: 360,
-            snoozeDuration = json.get("snoozeDuration")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull() ?: 10,
+            // Guard: Clamp snooze duration (1..120 mins) to prevent alarm scheduler overflow or zero intervals (#BUG-BACKUP-NUMERIC-SANITIZATION)
+            snoozeDuration = json.get("snoozeDuration")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.coerceIn(1, 120) ?: 10,
             allergies = json.get("allergies")?.let { if (it.isJsonNull) null else it.asString },
             medicalConditions = json.get("medicalConditions")?.let { if (it.isJsonNull) null else it.asString },
             naggingRemindersEnabled = json.get("naggingRemindersEnabled")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
-            naggingIntervalMinutes = json.get("naggingIntervalMinutes")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull() ?: 5,
-            naggingMaxRepeats = json.get("naggingMaxRepeats")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull() ?: 3,
+            // Guard: Preserve 0 sentinel (continuous nagging until taken) while bounding finite repeat counts to 0..20
+            naggingIntervalMinutes = json.get("naggingIntervalMinutes")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.coerceIn(1, 60) ?: 5,
+            naggingMaxRepeats = json.get("naggingMaxRepeats")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.coerceIn(0, 20) ?: 3,
             alarmSound = alarmSoundVal,
             customAlarmSoundPath = json.get("customAlarmSoundPath")?.let { if (it.isJsonNull || it.asString.isBlank()) null else it.asString },
             customAlarmSoundTitle = json.get("customAlarmSoundTitle")?.let { if (it.isJsonNull || it.asString.isBlank()) null else it.asString },
-            alarmDurationSeconds = json.get("alarmDurationSeconds")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull() ?: 0,
+            // Guard: Preserve -1 sentinel (single-play once alarm) alongside 0 (continuous) and 1..3600 seconds
+            alarmDurationSeconds = json.get("alarmDurationSeconds")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.coerceIn(-1, 3600) ?: 0,
             allowDoseSkipping = json.get("allowDoseSkipping")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
             allowCustomDoseTime = json.get("allowCustomDoseTime")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
             hideAddMedicineNavButton = json.get("hideAddMedicineNavButton")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
@@ -926,13 +991,22 @@ class BackupRestoreManager(
             thickerCalendarDayHighlight = json.get("thickerCalendarDayHighlight")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
             // Guard: Defensively parse intake safeguard preferences with non-breaking defaults for legacy backup archives (#104)
             intakeSafeguardEnabled = json.get("intakeSafeguardEnabled")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
-            intakeCountdownSeconds = json.get("intakeCountdownSeconds")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull() ?: 120,
+            // Guard: Clamp intake countdown seconds (10..600s) to prevent zero or negative buffer intervals (#BUG-BACKUP-NUMERIC-SANITIZATION)
+            intakeCountdownSeconds = json.get("intakeCountdownSeconds")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.coerceIn(10, 600) ?: 120,
             // Guard: Defensively parse lockscreen privacy and custom snooze popup settings for legacy backup archives
             lockscreenDetailsEnabled = json.get("lockscreenDetailsEnabled")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: true,
             customSnoozePopupEnabled = json.get("customSnoozePopupEnabled")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
             // Guard: Defensively parse reminder delivery style with fallback to ALARM for legacy backup archives (#111)
-            reminderType = json.get("reminderType")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { com.example.dosezy.data.model.ReminderType.valueOf(it.trim().uppercase()) }.getOrNull() } ?: com.example.dosezy.data.model.ReminderType.ALARM
+            reminderType = json.get("reminderType")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { com.example.dosezy.data.model.ReminderType.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: com.example.dosezy.data.model.ReminderType.ALARM,
+            // Guard: Defensively parse slotRollupEnabled with fallback to false for legacy backup archives (#138)
+            slotRollupEnabled = json.get("slotRollupEnabled")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false
         )
+    }
+
+    private fun JsonObject.optJsonIntList(key: String): List<Int>? {
+        val elem = get(key) ?: return null
+        if (elem.isJsonNull || !elem.isJsonArray) return null
+        return elem.asJsonArray.mapNotNull { if (it.isJsonNull) null else runCatching { it.asInt }.getOrNull() }
     }
 
     internal fun parseMedicinesFromJson(jsonStr: String): List<Medicine> {
@@ -954,12 +1028,13 @@ class BackupRestoreManager(
 
             val frequency = if (freqObj != null) {
                 val freqPattern = try {
-                    FrequencyPattern.valueOf((freqObj.get("pattern")?.takeUnless { it.isJsonNull }?.asString ?: "DAILY").trim().uppercase())
+                    FrequencyPattern.valueOf((freqObj.get("pattern")?.takeUnless { it.isJsonNull }?.asString ?: "DAILY").trim().uppercase(java.util.Locale.ROOT))
                 } catch (_: Exception) {
                     FrequencyPattern.DAILY
                 }
-                val selectedDaysOfWeek = freqObj.getAsJsonArray("selectedDaysOfWeek")?.mapNotNull { if (it.isJsonNull) null else runCatching { it.asInt }.getOrNull() }
-                val selectedDaysOfMonth = freqObj.getAsJsonArray("selectedDaysOfMonth")?.mapNotNull { if (it.isJsonNull) null else runCatching { it.asInt }.getOrNull() }
+                // Guard: Safely handle JSON null or non-array selectedDaysOfWeek/Month so serializeNulls backups never throw ClassCastException
+                val selectedDaysOfWeek = freqObj.optJsonIntList("selectedDaysOfWeek")
+                val selectedDaysOfMonth = freqObj.optJsonIntList("selectedDaysOfMonth")
                 Frequency(
                     pattern = freqPattern,
                     daysPerWeek = freqObj.get("daysPerWeek")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
@@ -968,18 +1043,25 @@ class BackupRestoreManager(
                     selectedDaysOfMonth = selectedDaysOfMonth,
                     intervalHours = freqObj.get("intervalHours")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
                     intervalDays = freqObj.get("intervalDays")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
-                    intervalWeeks = freqObj.get("intervalWeeks")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()
+                    intervalWeeks = freqObj.get("intervalWeeks")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
+                    // Guard: Restore rolling interval flag from frequency JSON object (#119)
+                    isRollingInterval = freqObj.get("isRollingInterval")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
+                    cycleActiveDays = freqObj.get("cycleActiveDays")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
+                    cycleRestDays = freqObj.get("cycleRestDays")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
+                    asNeededIntervalHours = freqObj.get("asNeededIntervalHours")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
+                    asNeededNotifyEligible = freqObj.get("asNeededNotifyEligible")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: true
                 )
             } else if (obj.has("frequencyPattern") || obj.has("pattern")) {
                 // Guard: Support flattened frequency attributes from DataExporter exports and legacy backups to prevent silent schedule corruption
                 val rawPattern = (obj.get("frequencyPattern") ?: obj.get("pattern"))?.takeUnless { it.isJsonNull }?.asString ?: "DAILY"
                 val freqPattern = try {
-                    FrequencyPattern.valueOf(rawPattern.trim().uppercase())
+                    FrequencyPattern.valueOf(rawPattern.trim().uppercase(java.util.Locale.ROOT))
                 } catch (_: Exception) {
                     FrequencyPattern.DAILY
                 }
-                val selectedDaysOfWeek = obj.getAsJsonArray("selectedDaysOfWeek")?.mapNotNull { if (it.isJsonNull) null else runCatching { it.asInt }.getOrNull() }
-                val selectedDaysOfMonth = obj.getAsJsonArray("selectedDaysOfMonth")?.mapNotNull { if (it.isJsonNull) null else runCatching { it.asInt }.getOrNull() }
+                // Guard: Safely handle JSON null or non-array selectedDaysOfWeek/Month on flattened backup records
+                val selectedDaysOfWeek = obj.optJsonIntList("selectedDaysOfWeek")
+                val selectedDaysOfMonth = obj.optJsonIntList("selectedDaysOfMonth")
                 Frequency(
                     pattern = freqPattern,
                     daysPerWeek = obj.get("daysPerWeek")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
@@ -988,14 +1070,20 @@ class BackupRestoreManager(
                     selectedDaysOfMonth = selectedDaysOfMonth,
                     intervalHours = obj.get("intervalHours")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
                     intervalDays = obj.get("intervalDays")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
-                    intervalWeeks = obj.get("intervalWeeks")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()
+                    intervalWeeks = obj.get("intervalWeeks")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
+                    // Guard: Restore rolling interval flag from flattened frequency properties (#119)
+                    isRollingInterval = obj.get("isRollingInterval")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
+                    cycleActiveDays = obj.get("cycleActiveDays")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
+                    cycleRestDays = obj.get("cycleRestDays")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
+                    asNeededIntervalHours = obj.get("asNeededIntervalHours")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
+                    asNeededNotifyEligible = obj.get("asNeededNotifyEligible")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: true
                 )
             } else {
                 Frequency(FrequencyPattern.DAILY)
             }
 
-            // Guard: Defensively parse pill shape with .trim().uppercase() to prevent silent fallback to ROUND on lowercase strings
-            val pillShape = obj.get("pillShape")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { PillShape.valueOf(it.trim().uppercase()) }.getOrNull() } ?: PillShape.ROUND
+            // Guard: Defensively parse pill shape with .trim().uppercase(Locale.ROOT) to prevent silent fallback to ROUND on lowercase strings
+            val pillShape = obj.get("pillShape")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { PillShape.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: PillShape.ROUND
             val pillColor = obj.get("pillColor")?.takeUnless { it.isJsonNull }?.asString ?: "#1193D4"
             // Guard: Parse epoch-millis and ISO-8601 date strings to prevent dropping course bounds on restore
             val startDate = obj.get("startDate")?.takeUnless { it.isJsonNull }?.asString?.let { raw ->
@@ -1013,21 +1101,25 @@ class BackupRestoreManager(
             val medName = obj.get("medicationName")?.takeUnless { it.isJsonNull }?.asString ?: "Unknown Medication"
             val medId = obj.get("medicineId")?.takeUnless { it.isJsonNull }?.asString ?: UUID.randomUUID().toString()
             val uId = obj.get("userId")?.takeUnless { it.isJsonNull }?.asString ?: ""
-            val dosageVal = obj.get("dosage")?.takeUnless { it.isJsonNull }?.runCatching { asDouble }?.getOrNull() ?: 1.0
-            // Guard: Safe-parse dosage unit with normalization for aliases (puffs, actuations, ampules, mEq) and fallback to TABLET
+            // Guard: Validate dosage amount to be positive and finite, defaulting to 1.0 to prevent corrupted or NaN dosage calculations (#BUG-BACKUP-NUMERIC-SANITIZATION)
+            val dosageVal = obj.get("dosage")?.takeUnless { it.isJsonNull }?.runCatching { asDouble }?.getOrNull()?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+            // Guard: Safe-parse dosage unit with Locale.ROOT normalization for aliases (puffs, actuations, ampules, mEq) and fallback to TABLET
             val dosageUnitVal = obj.get("dosageUnit")?.takeUnless { it.isJsonNull }?.asString?.let { raw ->
-                val normalized = raw.trim().uppercase()
+                val normalized = raw.trim().uppercase(java.util.Locale.ROOT)
                 when (normalized) {
                     "MEQ", "MILLIEQUIVALENT", "MILLIEQUIVALENTS" -> DosageUnit.MEQ
                     "PUFF", "PUFFS", "ACTUATION", "ACTUATIONS" -> DosageUnit.PUFF
                     "AMPULE", "AMPULES", "AMP", "AMPOULE", "AMPOULES" -> DosageUnit.AMPULE
                     "SPRAY", "SPRAYS" -> DosageUnit.SPRAY
+                    "SACHET", "SACHETS", "PACKET", "PACKETS" -> DosageUnit.SACHET
+                    "SCOOP", "SCOOPS" -> DosageUnit.SCOOP
                     else -> runCatching { DosageUnit.valueOf(normalized) }.getOrNull()
                 }
             } ?: DosageUnit.TABLET
-            val timesPerDayVal = obj.get("timesPerDay")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull() ?: 1
+            // Guard: Ensure timesPerDay is at least 1 to prevent division by zero in recurrence calculations (#BUG-BACKUP-NUMERIC-SANITIZATION)
+            val timesPerDayVal = obj.get("timesPerDay")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.coerceAtLeast(1) ?: 1
             // Guard: Defensively parse per-medicine reminderType override with fallback to null (#111)
-            val reminderTypeVal = obj.get("reminderType")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { com.example.dosezy.data.model.ReminderType.valueOf(it.trim().uppercase()) }.getOrNull() }
+            val reminderTypeVal = obj.get("reminderType")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { com.example.dosezy.data.model.ReminderType.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() }
 
             val med = Medicine(
                 medicineId = medId,
@@ -1039,22 +1131,28 @@ class BackupRestoreManager(
                 frequency = frequency,
                 scheduledTimes = timesList,
                 imageUri = obj.get("imageUri")?.takeUnless { it.isJsonNull }?.asString,
-                // Defensively parse stock amounts as Double to support fractional inventory quantities
-                currentStock = obj.get("currentStock")?.takeUnless { it.isJsonNull }?.runCatching { asDouble }?.getOrNull(),
-                refillThreshold = obj.get("refillThreshold")?.takeUnless { it.isJsonNull }?.runCatching { asDouble }?.getOrNull(),
+                // Guard: Defensively parse stock amounts as finite non-negative Double to sanitize NaN or negative values (#BUG-BACKUP-NUMERIC-SANITIZATION)
+                currentStock = obj.get("currentStock")?.takeUnless { it.isJsonNull }?.runCatching { asDouble }?.getOrNull()?.takeIf { it.isFinite() && it >= 0.0 },
+                refillThreshold = obj.get("refillThreshold")?.takeUnless { it.isJsonNull }?.runCatching { asDouble }?.getOrNull()?.takeIf { it.isFinite() && it >= 0.0 },
                 autoDeductOnTake = obj.get("autoDeductOnTake")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: true,
                 pillShape = pillShape,
                 pillColor = pillColor,
                 notes = obj.get("notes")?.takeUnless { it.isJsonNull }?.asString,
                 startDate = startDate,
                 endDate = endDate,
-                durationDays = obj.get("durationDays")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
+                durationDays = obj.get("durationDays")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.takeIf { it > 0 },
                 isArchived = obj.get("isArchived")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
                 customDosages = if (obj.has("customDosages") && !obj.get("customDosages").isJsonNull && obj.get("customDosages").isJsonObject) {
                     val cObj = obj.getAsJsonObject("customDosages")
                     val map = mutableMapOf<String, Double>()
                     cObj.entrySet().forEach { (k, v) ->
-                        try { map[k] = v.asDouble } catch (_: Exception) {}
+                        try {
+                            val d = v.asDouble
+                            // Guard: Sanitize custom dosage entries to finite positive values only (#BUG-BACKUP-NUMERIC-SANITIZATION)
+                            if (d.isFinite() && d > 0.0) {
+                                map[k] = d
+                            }
+                        } catch (_: Exception) {}
                     }
                     if (map.isNotEmpty()) map else null
                 } else null,
@@ -1092,8 +1190,8 @@ class BackupRestoreManager(
             val entryIdVal = obj.get("entryId")?.takeUnless { it.isJsonNull }?.asString ?: UUID.randomUUID().toString()
             val userIdVal = obj.get("userId")?.takeUnless { it.isJsonNull }?.asString ?: ""
             val medicineIdVal = obj.get("medicineId")?.takeUnless { it.isJsonNull }?.asString ?: continue
-            // Guard: Defensively parse medication status with .trim().uppercase() to prevent resetting completed or skipped history to PENDING on lowercase values
-            val statusVal = obj.get("status")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { MedicationStatus.valueOf(it.trim().uppercase()) }.getOrNull() } ?: MedicationStatus.PENDING
+            // Guard: Defensively parse medication status with .trim().uppercase(Locale.ROOT) to prevent resetting history to PENDING under non-English locales
+            val statusVal = obj.get("status")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { MedicationStatus.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: MedicationStatus.PENDING
 
             val entry = ScheduleEntry(
                 entryId = entryIdVal,
@@ -1110,7 +1208,8 @@ class BackupRestoreManager(
                       ?: runCatching { java.time.Instant.parse(raw).atZone(java.time.ZoneOffset.UTC).toLocalDateTime() }.getOrNull()
                 },
                 skipReason = obj.get("skipReason")?.takeUnless { it.isJsonNull }?.asString,
-                dosage = obj.get("dosage")?.takeUnless { it.isJsonNull }?.runCatching { asDouble }?.getOrNull(),
+                // Guard: Sanitize schedule entry dosage override to positive finite values (#BUG-BACKUP-NUMERIC-SANITIZATION)
+                dosage = obj.get("dosage")?.takeUnless { it.isJsonNull }?.runCatching { asDouble }?.getOrNull()?.takeIf { it.isFinite() && it > 0.0 },
                 doseNotes = obj.get("doseNotes")?.takeUnless { it.isJsonNull }?.asString
             )
             list.add(entry)
