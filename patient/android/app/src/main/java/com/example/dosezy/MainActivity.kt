@@ -30,6 +30,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navigation
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
@@ -43,6 +44,7 @@ import com.example.dosezy.ui.screens.LoadingScreen
 import com.example.dosezy.ui.screens.MedicinesScreen
 import com.example.dosezy.ui.screens.MenuScreen
 import com.example.dosezy.ui.screens.NewUserScreen
+import com.example.dosezy.ui.screens.exitOnboardingTo
 import com.example.dosezy.ui.screens.ScheduleScreen
 import com.example.dosezy.ui.subscreens.AboutScreen
 import com.example.dosezy.ui.subscreens.AddMedScreen
@@ -343,9 +345,9 @@ fun DosezyApp(
         )
     }
 
-    // Guard: Latch initial route once per composition host after Room loads so currentUser == null never transiently mounts HomeScreen, without retaining stale "newuser/1" across Activity recreation
+    // Guard: Latch initial route once per composition host after Room loads so currentUser == null never transiently mounts HomeScreen, without retaining stale onboarding routes across Activity recreation
     val initialStartDestination = remember {
-        if (currentUser == null) "newuser/1" else "home"
+        if (currentUser == null) "onboarding" else "home"
     }
 
     // Guard: Consume cold-start deep link onto "home" root stack, and update graph startDestination to "home" once onboarding finishes
@@ -372,16 +374,11 @@ fun DosezyApp(
         }
     }
 
-    // Guard: Recover to home if user data exists while on any newuser/{frameNumber} onboarding step, popping the entire graph because popUpTo("newuser/1") fails when startDestination args omit frameNumber
-    LaunchedEffect(currentUser?.userId, currentDestination?.route, isOnboardingRestoreInProgress) {
-        if (currentUser != null && currentDestination?.route == "newuser/{frameNumber}" && !isOnboardingRestoreInProgress) {
-            if (navController.graph.startDestinationRoute != "home") {
-                navController.graph.setStartDestination("home")
-            }
-            navController.navigate("home") {
-                popUpTo(navController.graph.id) { inclusive = true }
-                launchSingleTop = true
-            }
+    // Guard: Recover to home only if user data arrives while stranded on onboarding step 1 (frame 3+ completion is handled by NewUserScreen.onComplete without mid-transition double navigation)
+    LaunchedEffect(currentUser?.userId, currentDestination?.route, currentBackStackEntry, isOnboardingRestoreInProgress) {
+        val currentFrame = currentBackStackEntry?.arguments?.getString("frameNumber")?.toIntOrNull() ?: 1
+        if (currentUser != null && currentDestination?.route == "newuser/{frameNumber}" && currentFrame == 1 && !isOnboardingRestoreInProgress) {
+            navController.exitOnboardingTo("home")
         }
     }
 
@@ -518,41 +515,40 @@ fun DosezyApp(
                 PharmacyOrderScreen(navController)
             }
 
-            // New User Onboarding Flow
-            composable(
-                route = "newuser/{frameNumber}",
-                arguments = listOf(
-                    androidx.navigation.navArgument("frameNumber") {
-                        type = androidx.navigation.NavType.StringType
-                        defaultValue = "1"
-                    }
-                )
-            ) { backStackEntry ->
-                val frame = backStackEntry.arguments?.getString("frameNumber")?.toIntOrNull() ?: 1
+            // New User Onboarding Flow (nested graph keeps root NavGraph intact when popping onboarding)
+            navigation(
+                startDestination = "newuser/1",
+                route = "onboarding"
+            ) {
+                composable(
+                    route = "newuser/{frameNumber}",
+                    arguments = listOf(
+                        androidx.navigation.navArgument("frameNumber") {
+                            type = androidx.navigation.NavType.StringType
+                            defaultValue = "1"
+                        }
+                    )
+                ) { backStackEntry ->
+                    val frame = backStackEntry.arguments?.getString("frameNumber")?.toIntOrNull() ?: 1
 
-                NewUserScreen(
-                    navController = navController,
-                    currentFrame = frame,
-                    onNext = { nextFrame ->
-                        if (nextFrame <= 3) {
-                            navController.navigate("newuser/$nextFrame")
-                        } else {
-                            // Onboarding complete - clear onboarding stack and go to home
-                            navController.navigate("home") {
-                                popUpTo(navController.graph.id) { inclusive = true }
-                                launchSingleTop = true
+                    NewUserScreen(
+                        navController = navController,
+                        currentFrame = frame,
+                        onNext = { nextFrame ->
+                            if (nextFrame <= 3) {
+                                navController.navigate("newuser/$nextFrame")
+                            } else {
+                                // Onboarding complete - clear nested onboarding graph and go to home
+                                navController.exitOnboardingTo("home")
                             }
-                        }
-                    },
-                    onSkip = {
-                        // Skip onboarding - clear onboarding stack and go to home
-                        navController.navigate("home") {
-                            popUpTo(navController.graph.id) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    },
-                    isCreatingNewProfile = false // This is regular onboarding
-                )
+                        },
+                        onSkip = {
+                            // Skip onboarding - clear nested onboarding graph and go to home
+                            navController.exitOnboardingTo("home")
+                        },
+                        isCreatingNewProfile = false // This is regular onboarding
+                    )
+                }
             }
 
             // Create New Profile Flow (from Switch Profile screen)

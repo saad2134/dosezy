@@ -63,6 +63,17 @@ import com.example.dosezy.ui.viewmodels.NewUserViewModel
 import com.example.dosezy.ui.viewmodels.UserViewModel
 import com.example.dosezy.utils.sharedUserViewModel
 
+// Guard: Exit nested "onboarding" graph atomically without popping root NavGraph(id=0), updating startDestination to "home" synchronously (#BUG-ONBOARDING-ROOT-POP)
+internal fun NavController.exitOnboardingTo(targetRoute: String = "home") {
+    if (graph.findNode("home") != null && graph.startDestinationRoute != "home") {
+        graph.setStartDestination("home")
+    }
+    navigate(targetRoute) {
+        popUpTo("onboarding") { inclusive = true }
+        launchSingleTop = true
+    }
+}
+
 /**
  * Screen coordinating the multi-step user onboarding and profile creation flow.
  * Refactored to delegate state management to NewUserViewModel and modular step components.
@@ -94,15 +105,12 @@ fun NewUserScreen(
     var showExistingProfiles by remember { mutableStateOf(false) }
     var showImportSourceDialog by remember { mutableStateOf(false) }
 
-    // Guard: Return cleanly via popBackStack when creating a secondary profile and clear the onboarding graph when existing users already exist
+    // Guard: Return cleanly via popBackStack when creating a secondary profile and pop nested "onboarding" graph when existing users already exist
     BackHandler(enabled = currentFrame == 1 && (isCreatingNewProfile || users.isNotEmpty())) {
         if (isCreatingNewProfile) {
             navController.popBackStack()
         } else {
-            navController.navigate("switch_profile") {
-                popUpTo(navController.graph.id) { inclusive = true }
-                launchSingleTop = true
-            }
+            navController.exitOnboardingTo("switch_profile")
         }
     }
 
@@ -151,10 +159,7 @@ fun NewUserScreen(
                     } else if (isCreatingNewProfile) {
                         navController.popBackStack()
                     } else if (users.isNotEmpty()) {
-                        navController.navigate("switch_profile") {
-                            popUpTo(navController.graph.id) { inclusive = true }
-                            launchSingleTop = true
-                        }
+                        navController.exitOnboardingTo("switch_profile")
                     } else {
                         navController.popBackStack()
                     }
@@ -191,11 +196,8 @@ fun NewUserScreen(
                                     if (isCreatingNewProfile) {
                                         navController.popBackStack("switch_profile", false)
                                     } else {
-                                        // Guard: Pop the entire graph root so newuser/{frameNumber} start entries without literal "1" args are always removed
-                                        navController.navigate("home") {
-                                            popUpTo(navController.graph.id) { inclusive = true }
-                                            launchSingleTop = true
-                                        }
+                                        // Guard: Pop nested "onboarding" graph so root NavGraph(0) is never popped (#BUG-ONBOARDING-ROOT-POP)
+                                        navController.exitOnboardingTo("home")
                                     }
                                 },
                                 onError = {
@@ -283,17 +285,14 @@ fun NewUserScreen(
                             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                             if (success && targetUser != null) {
                                 userViewModel.setCurrentUser(targetUser)
-                                // Guard: Pop to "home" when adding a secondary profile, or clear the graph root when completing initial onboarding
+                                // Guard: Pop to "home" when adding a secondary profile, or clear nested "onboarding" graph when completing initial onboarding
                                 if (isCreatingNewProfile) {
                                     navController.navigate("home") {
                                         popUpTo("home") { inclusive = true }
                                         launchSingleTop = true
                                     }
                                 } else {
-                                    navController.navigate("home") {
-                                        popUpTo(navController.graph.id) { inclusive = true }
-                                        launchSingleTop = true
-                                    }
+                                    navController.exitOnboardingTo("home")
                                 }
                             }
                         }

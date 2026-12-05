@@ -1,7 +1,10 @@
 package com.example.dosezy.ui
 
 import android.content.Context
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.navigation
 import androidx.room.Room
+import com.example.dosezy.ui.screens.exitOnboardingTo
 import androidx.test.core.app.ApplicationProvider
 import com.example.dosezy.data.DosezyDatabase
 import com.example.dosezy.data.model.DosageUnit
@@ -1166,7 +1169,7 @@ class UserViewModelProfileAlarmTest {
     }
 
     @Test
-    fun onboardingCompletion_popUpToGraphIdInclusive_clearsAllNewUserFramesFromBackStack() {
+    fun onboardingCompletion_exitOnboardingToHome_preservesRootGraphAndClearsNewUserFrames() {
         val navController = androidx.navigation.NavHostController(context)
         val owner = object : androidx.lifecycle.LifecycleOwner {
             private val registry = androidx.lifecycle.LifecycleRegistry(this).apply {
@@ -1179,7 +1182,9 @@ class UserViewModelProfileAlarmTest {
         navController.navigatorProvider.addNavigator(androidx.navigation.compose.ComposeNavigator())
 
         val composeNav = navController.navigatorProvider.getNavigator(androidx.navigation.compose.ComposeNavigator::class.java)
+        val graphNav = navController.navigatorProvider.getNavigator(androidx.navigation.NavGraphNavigator::class.java)
         val homeDest = composeNav.createDestination().apply { route = "home" }
+        val scheduleDest = composeNav.createDestination().apply { route = "schedule" }
         val newUserDest = composeNav.createDestination().apply {
             route = "newuser/{frameNumber}"
             addArgument(
@@ -1190,34 +1195,55 @@ class UserViewModelProfileAlarmTest {
                     .build()
             )
         }
-        val graph = androidx.navigation.NavGraph(
-            navController.navigatorProvider.getNavigator(androidx.navigation.NavGraphNavigator::class.java)
-        ).apply {
-            addDestination(homeDest)
+        val onboardingGraph = androidx.navigation.NavGraph(graphNav).apply {
+            route = "onboarding"
             addDestination(newUserDest)
             setStartDestination("newuser/1")
         }
-        navController.graph = graph
+        val rootGraph = androidx.navigation.NavGraph(graphNav).apply {
+            addDestination(homeDest)
+            addDestination(scheduleDest)
+            addDestination(onboardingGraph)
+            setStartDestination("onboarding")
+        }
+        navController.graph = rootGraph
 
         navController.navigate("newuser/2")
         navController.navigate("newuser/3")
-        assertTrue(navController.currentBackStack.value.any { it.destination.route == "newuser/{frameNumber}" })
-
-        // Verify parameterized destination template has currentDestination?.route == "newuser/{frameNumber}" (not literal "newuser/1")
         assertEquals("newuser/{frameNumber}", navController.currentDestination?.route)
 
-        navController.graph.setStartDestination("home")
-        navController.navigate("home") {
-            popUpTo(navController.graph.id) { inclusive = true }
-            launchSingleTop = true
-        }
+        // Exercise production exitOnboardingTo helper directly
+        navController.exitOnboardingTo("home")
 
         assertEquals("home", navController.currentDestination?.route)
+        assertEquals("home", navController.graph.startDestinationRoute)
         assertNull("Completing onboarding must pop all newuser frames so Home has no previous back stack entry", navController.previousBackStackEntry)
+        assertTrue("Root NavGraph must remain intact as the first back stack entry", navController.currentBackStack.value.firstOrNull()?.destination === rootGraph)
         assertFalse(
-            "No newuser frame may remain on backStack after completing first profile",
-            navController.currentBackStack.value.any { it.destination.route == "newuser/{frameNumber}" }
+            "No newuser frame or nested onboarding graph may remain on backStack",
+            navController.currentBackStack.value.any { it.destination.route == "newuser/{frameNumber}" || it.destination.route == "onboarding" }
         )
+
+        // Verify bottom navigation tab switch + return to home does not re-create/pop root graph
+        navController.navigate("schedule") {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+        assertEquals("schedule", navController.currentDestination?.route)
+        assertEquals(listOf("home", "schedule"), navController.currentBackStack.value.mapNotNull { it.destination.route })
+
+        navController.navigate("home") {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+        assertEquals("home", navController.currentDestination?.route)
+        assertEquals(listOf("home"), navController.currentBackStack.value.mapNotNull { it.destination.route })
     }
 }
 

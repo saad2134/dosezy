@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.example.dosezy.ui.screens.exitOnboardingTo
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.dosezy.R
@@ -95,10 +96,7 @@ fun ExistingProfilesModal(
                         user = user,
                         onClick = {
                             onSelectUser(user)
-                            navController.navigate("home") {
-                                popUpTo(navController.graph.id) { inclusive = true }
-                                launchSingleTop = true
-                            }
+                            navController.exitOnboardingTo("home")
                         },
                         modifier = Modifier
                             .fillMaxWidth()
