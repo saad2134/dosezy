@@ -22,8 +22,8 @@ import com.example.dosezy.data.model.User
 
 @Database(
     entities = [User::class, Medicine::class, ScheduleEntry::class],
-    version = 16,
-    exportSchema = false
+    version = 23,
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class DosezyDatabase : RoomDatabase() {
@@ -127,6 +127,97 @@ abstract class DosezyDatabase : RoomDatabase() {
             }
         }
 
+        // Guard: Migration 16->17 adds slideActionsEnabled, timelineModeEnabled, and thickerCalendarDayHighlight columns with non-destructive defaults
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE users ADD COLUMN slideActionsEnabled INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE users ADD COLUMN timelineModeEnabled INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE users ADD COLUMN thickerCalendarDayHighlight INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        // Guard: Migration 17->18 adds intakeSafeguardEnabled and intakeCountdownSeconds columns with non-destructive defaults (#104)
+        val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE users ADD COLUMN intakeSafeguardEnabled INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE users ADD COLUMN intakeCountdownSeconds INTEGER NOT NULL DEFAULT 120")
+            }
+        }
+
+        // Guard: Migration 18->19 adds lockscreenDetailsEnabled and customSnoozePopupEnabled columns with safe defaults
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE users ADD COLUMN lockscreenDetailsEnabled INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE users ADD COLUMN customSnoozePopupEnabled INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        // Guard: Migration 19->20 adds reminderType column to users (default ALARM) and medicines (default NULL) (#111)
+        val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE users ADD COLUMN reminderType TEXT NOT NULL DEFAULT 'ALARM'")
+                db.execSQL("ALTER TABLE medicines ADD COLUMN reminderType TEXT DEFAULT NULL")
+            }
+        }
+
+        // Guard: Migration 20->21 converts legacy hour-based considerLateAfter and considerMissedAfter (< 15) to minutes (#119)
+        val MIGRATION_20_21 = object : Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE users SET considerLateAfter = considerLateAfter * 60 WHERE considerLateAfter > 0 AND considerLateAfter < 15")
+                db.execSQL("UPDATE users SET considerMissedAfter = considerMissedAfter * 60 WHERE considerMissedAfter > 0 AND considerMissedAfter < 15")
+            }
+        }
+
+        // Guard: Migration 21->22 migrates currentStock and refillThreshold to REAL to support half doses and fractional inventory tracking (#123)
+        // Guard: Explicitly disable foreign keys before dropping medicines table to prevent SQLite ON DELETE CASCADE from wiping schedule_entries
+        val MIGRATION_21_22 = object : Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("PRAGMA foreign_keys = OFF")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `medicines_new` (`medicineId` TEXT NOT NULL, `userId` TEXT NOT NULL, `medicationName` TEXT NOT NULL, `dosage` REAL NOT NULL, `dosageUnit` TEXT NOT NULL, `timesPerDay` INTEGER NOT NULL, `frequency` TEXT NOT NULL, `scheduledTimes` TEXT NOT NULL, `imageUri` TEXT, `currentStock` REAL, `refillThreshold` REAL, `autoDeductOnTake` INTEGER NOT NULL, `notes` TEXT, `pillShape` TEXT NOT NULL, `pillColor` TEXT NOT NULL, `startDate` INTEGER, `endDate` INTEGER, `durationDays` INTEGER, `isArchived` INTEGER NOT NULL, `customDosages` TEXT, `reminderType` TEXT, PRIMARY KEY(`medicineId`), FOREIGN KEY(`userId`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+                db.execSQL("INSERT INTO `medicines_new` (`medicineId`, `userId`, `medicationName`, `dosage`, `dosageUnit`, `timesPerDay`, `frequency`, `scheduledTimes`, `imageUri`, `currentStock`, `refillThreshold`, `autoDeductOnTake`, `notes`, `pillShape`, `pillColor`, `startDate`, `endDate`, `durationDays`, `isArchived`, `customDosages`, `reminderType`) SELECT `medicineId`, `userId`, `medicationName`, `dosage`, `dosageUnit`, `timesPerDay`, `frequency`, `scheduledTimes`, `imageUri`, `currentStock`, `refillThreshold`, `autoDeductOnTake`, `notes`, `pillShape`, `pillColor`, `startDate`, `endDate`, `durationDays`, `isArchived`, `customDosages`, `reminderType` FROM `medicines`")
+                db.execSQL("DROP TABLE `medicines`")
+                db.execSQL("ALTER TABLE `medicines_new` RENAME TO `medicines`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_medicines_userId` ON `medicines` (`userId`)")
+                db.execSQL("PRAGMA foreign_keys = ON")
+            }
+        }
+
+        // Guard: Migration 22->23 adds slotRollupEnabled column to users with default 0 (disabled) to ensure dose visibility and patient safety (#138)
+        val MIGRATION_22_23 = object : Migration(22, 23) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE users ADD COLUMN slotRollupEnabled INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        // Guard: Single authoritative migration list shared by DosezyDatabase.getInstance and cross-version migration tests
+        internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+            MIGRATION_7_8,
+            MIGRATION_8_9,
+            MIGRATION_9_10,
+            MIGRATION_10_11,
+            MIGRATION_11_12,
+            MIGRATION_12_13,
+            MIGRATION_13_14,
+            MIGRATION_14_15,
+            MIGRATION_15_16,
+            MIGRATION_16_17,
+            MIGRATION_17_18,
+            MIGRATION_18_19,
+            MIGRATION_19_20,
+            MIGRATION_20_21,
+            MIGRATION_21_22,
+            MIGRATION_22_23
+        )
+
+        // Guard: Visible for testing to inject in-memory database instance into broadcast receivers and static managers
+        @androidx.annotation.VisibleForTesting
+        fun setInstance(db: DosezyDatabase?) {
+            INSTANCE = db
+        }
+
         fun getInstance(context: Context): DosezyDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -134,14 +225,15 @@ abstract class DosezyDatabase : RoomDatabase() {
                     DosezyDatabase::class.java,
                     "dosezy_database"
                 )
-                    .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
+                    .addMigrations(*ALL_MIGRATIONS)
                     .addCallback(object : RoomDatabase.Callback() {
                         override fun onOpen(db: SupportSQLiteDatabase) {
                             super.onOpen(db)
                             db.execSQL("PRAGMA foreign_keys = ON;")
                         }
                     })
-                    .fallbackToDestructiveMigration()
+                    // Guard: Only permit destructive migration on app version downgrades; prevent silent patient data wipe on forward upgrades (#ISO13485, #PatientSafety)
+                    .fallbackToDestructiveMigrationOnDowngrade()
                     .build()
                 INSTANCE = instance
                 instance

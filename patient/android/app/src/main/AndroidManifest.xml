@@ -7,21 +7,39 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
+    <!-- Core Runtime & Alarm Permissions -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Guard: SYSTEM_ALERT_WINDOW enables full-screen alarm popups over active apps and assists Xiaomi/HyperOS background window display -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Guard: INTERNET enables dynamic developer avatar and publishing partner asset updates (#152) with zero trackers -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Guard: Android 11+ (API 30+) package visibility queries so openOemBackgroundSettings resolves OEM battery/autostart screens -->
+    <queries>
+        <package android:name="com.miui.securitycenter" />
+        <package android:name="com.huawei.systemmanager" />
+        <package android:name="com.coloros.safecenter" />
+        <package android:name="com.oppo.safe" />
+        <package android:name="com.oplus.safecenter" />
+        <package android:name="com.iqoo.secure" />
+        <package android:name="com.vivo.permissionmanager" />
+        <package android:name="com.motorola.batterycare" />
+        <package android:name="com.android.settings" />
+        <intent>
+            <action android:name="miui.intent.action.APP_PERM_EDITOR" />
+        </intent>
+    </queries>
 
     <application
         android:name=".DosezyApplication"
         android:allowBackup="true"
+        android:resizeableActivity="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -35,8 +53,6 @@
         <activity
             android:name=".SplashActivity"
             android:exported="true"
-            android:screenOrientation="portrait"
-            tools:ignore="LockedOrientationActivity"
             android:theme="@style/Theme.AppStarting">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -48,8 +64,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="false"
-            android:screenOrientation="portrait"
-            tools:ignore="LockedOrientationActivity"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:theme="@style/Theme.Dosezy" />
@@ -58,20 +73,24 @@
         <activity
             android:name=".notifications.AlarmActivity"
             android:exported="false"
-            android:screenOrientation="portrait"
-            tools:ignore="LockedOrientationActivity"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:showForAllUsers="true"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|fontScale|density|locale|layoutDirection"
             android:theme="@style/Theme.Dosezy" />
 
 
-        <!-- Alarm Receiver for scheduled medicines -->
+        <!-- Internal Alarm Receiver (non-exported so third-party apps cannot spoof alarms or PRN alerts) -->
         <receiver
             android:name=".notifications.MedicineAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- Exported System Receiver strictly allowlisting OS boot, time, and exact-alarm broadcasts -->
+        <receiver
+            android:name=".notifications.SystemBootAlarmReceiver"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
@@ -82,6 +101,10 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.DATE_CHANGED" />
+                <!-- Guard: Re-arm alarms after app updates because Android cancels package alarms on APK/store updates -->
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <!-- Guard: Reschedule exact alarms immediately on Android 12+ (API 31+) when user grants exact alarm permission -->
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 
@@ -119,9 +142,20 @@
             android:permission="android.permission.BIND_REMOTEVIEWS"
             android:exported="false" />
 
+        <!-- Guard: Per-App Language Preferences support service for AppCompatDelegate autoStoreLocales (#151) -->
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
+        </service>
+
+        <!-- Guard: Use a single FileProvider authority matching callers (.provider); semicolon-separated authorities break androidx.core 1.13+ strict authority validation -->
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.provider;${applicationId}.fileprovider"
+            android:authorities="${applicationId}.provider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data

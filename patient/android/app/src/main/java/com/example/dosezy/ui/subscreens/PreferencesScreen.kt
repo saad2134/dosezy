@@ -1,99 +1,121 @@
+/*
+ * Copyright (c) 2026 Saad <reach.saad@outlook.com> (@saad2134)
+ * Licensed under the MIT License. See LICENSE in the project root for license information.
+ */
+
 package com.example.dosezy.ui.subscreens
 
-import android.media.AudioAttributes
-import android.media.MediaPlayer
-import android.media.Ringtone
-import android.media.RingtoneManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import com.example.dosezy.ui.theme.LocalStrongBorders
+import com.example.dosezy.ui.theme.dosezySearchBorderColor
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.dosezy.R
 import com.example.dosezy.data.model.AlarmSound
 import com.example.dosezy.data.model.Language
 import com.example.dosezy.data.model.Theme
 import com.example.dosezy.data.model.TimeFormat
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Snooze
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Undo
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.VolumeUp
-import com.example.dosezy.utils.SoundUtils
-import java.io.File
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import com.example.dosezy.ui.components.PreferenceItem
+import com.example.dosezy.data.model.User
 import com.example.dosezy.ui.components.TopBar
+import com.example.dosezy.ui.subscreens.preferences.AlarmDurationSelectionDialog
+import com.example.dosezy.ui.subscreens.preferences.AlarmSoundSelectionDialog
+import com.example.dosezy.ui.subscreens.preferences.IntakeDurationSelectionDialog
+import com.example.dosezy.ui.subscreens.preferences.LanguageSelectionDialog
+import com.example.dosezy.ui.subscreens.preferences.LateAfterSelectionDialog
+import com.example.dosezy.ui.subscreens.preferences.MissedAfterSelectionDialog
+import com.example.dosezy.ui.subscreens.preferences.PreferenceSection
+import com.example.dosezy.ui.subscreens.preferences.PreferenceSectionCard
+import com.example.dosezy.ui.subscreens.preferences.ReminderTypeSelectionDialog
+import com.example.dosezy.ui.subscreens.preferences.SnoozeSelectionDialog
+import com.example.dosezy.ui.subscreens.preferences.ThemeSelectionDialog
+import com.example.dosezy.ui.subscreens.preferences.TimeFormatSelectionDialog
+import com.example.dosezy.ui.subscreens.preferences.appearancePreferencesSection
+import com.example.dosezy.ui.subscreens.preferences.doseTrackingPreferencesSection
+import com.example.dosezy.ui.subscreens.preferences.generalPreferencesSection
+import com.example.dosezy.ui.subscreens.preferences.notificationAlarmPreferencesSection
 import com.example.dosezy.ui.viewmodels.UserViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import com.example.dosezy.utils.LocaleHelper
+import com.example.dosezy.utils.sharedUserViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PreferencesScreen(navController: NavController) {
-    val userViewModel: UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
+    val userViewModel: UserViewModel = sharedUserViewModel()
     val currentUser by userViewModel.currentUser.collectAsState()
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+
+    // Guard: Use rememberSaveable so language or dark-mode Activity recreation keeps the active section and search query (#154)
+    var searchQuery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var selectedSection by androidx.compose.runtime.saveable.rememberSaveable(
+        stateSaver = com.example.dosezy.utils.FormStateSavers.nullableEnumSaver<PreferenceSection>()
+    ) { mutableStateOf<PreferenceSection?>(null) }
+
+    // Intercept back navigation when zoomed into a section or searching
+    BackHandler(enabled = selectedSection != null || searchQuery.isNotEmpty()) {
+        if (searchQuery.isNotEmpty()) {
+            searchQuery = ""
+        } else {
+            selectedSection = null
+        }
+    }
 
     // State for showing dialogs
     var showThemeDialog by remember { mutableStateOf(false) }
@@ -106,691 +128,443 @@ fun PreferencesScreen(navController: NavController) {
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showNaggingIntervalDialog by remember { mutableStateOf(false) }
     var showNaggingRepeatsDialog by remember { mutableStateOf(false) }
+    var showIntakeDurationDialog by remember { mutableStateOf(false) }
+    var showReminderTypeDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopBar(
                 navController = navController,
                 currentUser = currentUser,
-                title = androidx.compose.ui.res.stringResource(R.string.pref_title),
+                title = if (selectedSection != null && searchQuery.isBlank()) {
+                    stringResource(selectedSection!!.titleRes)
+                } else {
+                    stringResource(R.string.pref_title)
+                },
                 showBackButton = true,
+                onBackClick = if (selectedSection != null || searchQuery.isNotEmpty()) {
+                    {
+                        if (searchQuery.isNotEmpty()) {
+                            searchQuery = ""
+                        } else {
+                            selectedSection = null
+                        }
+                    }
+                } else null,
                 actions = {}
             )
         }
     ) { paddingValues ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // ── General Section ──
-            item {
-                Text(
-                    text = stringResource(R.string.pref_section_general),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
-                )
-            }
-
-            item {
-                // Theme Preference
-                PreferenceItem(
-                    title = androidx.compose.ui.res.stringResource(R.string.pref_theme),
-                    currentValue = when (currentUser?.theme ?: Theme.SYSTEM) {
-                        Theme.SYSTEM -> androidx.compose.ui.res.stringResource(R.string.theme_system)
-                        Theme.LIGHT -> androidx.compose.ui.res.stringResource(R.string.theme_light)
-                        Theme.DARK -> androidx.compose.ui.res.stringResource(R.string.theme_dark)
-                    },
-                    iconName = "palette",
-                    onClick = { showThemeDialog = true }
-                )
-            }
-
-            item {
-                // Language Preference
-                val sysLangName = com.example.dosezy.utils.LocaleHelper.getSystemLanguageDisplayName()
-                PreferenceItem(
-                    title = androidx.compose.ui.res.stringResource(R.string.pref_language),
-                    currentValue = currentUser?.language?.let {
-                        when (it) {
-                            Language.SYSTEM -> "${androidx.compose.ui.res.stringResource(R.string.system_default)} ($sysLangName)"
-                            Language.ENGLISH -> "English"
-                            Language.SPANISH -> "Español"
-                            Language.HINDI -> "हिन्दी"
-                            Language.CHINESE -> "中文"
-                            Language.PORTUGUESE -> "Português"
-                            Language.ARABIC -> "العربية"
-                            Language.FRENCH -> "Français"
-                            Language.GERMAN -> "Deutsch"
-                            Language.JAPANESE -> "日本語"
-                            Language.RUSSIAN -> "Русский"
-                            Language.ITALIAN -> "Italiano"
-                            Language.BENGALI -> "বাংলা"
-                        }
-                    } ?: "${androidx.compose.ui.res.stringResource(R.string.system_default)} ($sysLangName)",
-                    iconName = "language",
-                    onClick = { showLanguageDialog = true }
-                )
-            }
-
-            item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 2.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f).padding(end = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
+            // Squircle Search Bar at the top (#154, Rule 12)
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .shadow(
+                        elevation = if (LocalStrongBorders.current) 0.dp else 2.dp,
+                        shape = RoundedCornerShape(12.dp)
+                    ),
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.pref_search_hint),
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
                             Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(36.dp)
+                                imageVector = Icons.Default.Clear,
+                                contentDescription = stringResource(R.string.search_clear),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Column {
+                        }
+                    }
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = dosezySearchBorderColor(),
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+
+            // When searching: search across all sections with section headings (#154)
+            if (searchQuery.isNotBlank()) {
+                val hasMatches = hasAnyPreferenceMatches(searchQuery, currentUser)
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .imePadding()
+                ) {
+                    if (!hasMatches) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp, vertical = 48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Text(
-                                    text = stringResource(R.string.pref_hide_add_nav_button_title),
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = stringResource(R.string.pref_hide_add_nav_button_desc),
-                                    fontSize = 14.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = stringResource(R.string.pref_empty_search, searchQuery),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
                                 )
                             }
                         }
-                        Switch(
-                            checked = currentUser?.hideAddMedicineNavButton == true,
-                            onCheckedChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(hideAddMedicineNavButton = isChecked))
-                                }
-                            }
+                    } else {
+                        // ── General Section ──
+                        generalPreferencesSection(
+                            currentUser = currentUser,
+                            onLanguageClick = { showLanguageDialog = true },
+                            onTimeFormatClick = { showTimeFormatDialog = true },
+                            searchQuery = searchQuery,
+                            showHeader = true
                         )
-                    }
-                }
-            }
 
-            // ── Notifications & Alarms Section ──
-            item {
-                Text(
-                    text = stringResource(R.string.pref_section_notifications),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp)
-                )
-            }
+                        // ── Appearance Section ──
+                        appearancePreferencesSection(
+                            currentUser = currentUser,
+                            onThemeClick = { showThemeDialog = true },
+                            onTimelineModeChange = { isChecked ->
+                                userViewModel.updateCurrentUser { it.copy(timelineModeEnabled = isChecked) }
+                            },
+                            onThickerCalendarChange = { isChecked ->
+                                userViewModel.updateCurrentUser { it.copy(thickerCalendarDayHighlight = isChecked) }
+                            },
+                            onHideAddNavButtonChange = { isChecked ->
+                                userViewModel.updateCurrentUser { it.copy(hideAddMedicineNavButton = isChecked) }
+                            },
+                            onSlotRollupChange = { isChecked ->
+                                userViewModel.updateCurrentUser { it.copy(slotRollupEnabled = isChecked) }
+                            },
+                            searchQuery = searchQuery,
+                            showHeader = true
+                        )
 
-            item {
-                // Alarm Sound Preference
-                val currentSound = currentUser?.alarmSound ?: AlarmSound.SYSTEM_DEFAULT
-                val customTitle = currentUser?.customAlarmSoundTitle
-                val soundDisplayValue = if (currentSound == AlarmSound.CUSTOM && !customTitle.isNullOrBlank()) {
-                    customTitle
-                } else {
-                    androidx.compose.ui.res.stringResource(currentSound.getTitleRes())
-                }
-                PreferenceItem(
-                    title = androidx.compose.ui.res.stringResource(R.string.pref_alarm_sound),
-                    currentValue = soundDisplayValue,
-                    iconName = "alarm_sound",
-                    onClick = { showAlarmSoundDialog = true }
-                )
-            }
+                        // ── Notifications & Alarms Section ──
+                        notificationAlarmPreferencesSection(
+                            currentUser = currentUser,
+                            onReminderTypeClick = { showReminderTypeDialog = true },
+                            onSlideActionsChange = { isChecked ->
+                                userViewModel.updateCurrentUser { it.copy(slideActionsEnabled = isChecked) }
+                            },
+                            onLockscreenDetailsChange = { isChecked ->
+                                userViewModel.updateCurrentUser { it.copy(lockscreenDetailsEnabled = isChecked) }
+                                // Guard: Use non-blocking apply() on UI thread instead of synchronous disk commit() to prevent frame drops
+                                context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
+                                    .edit()
+                                    .putBoolean("lockscreen_details_enabled", isChecked)
+                                    .apply()
+                            },
+                            onCustomSnoozePopupChange = { isChecked ->
+                                userViewModel.updateCurrentUser { it.copy(customSnoozePopupEnabled = isChecked) }
+                            },
+                            onAlarmSoundClick = { showAlarmSoundDialog = true },
+                            onAlarmDurationClick = { showAlarmDurationDialog = true },
+                            onSnoozeClick = { showSnoozeDialog = true },
+                            onNaggingEnabledChange = { isChecked ->
+                                userViewModel.updateCurrentUser { it.copy(naggingRemindersEnabled = isChecked) }
+                            },
+                            onNaggingIntervalClick = { showNaggingIntervalDialog = true },
+                            onNaggingRepeatsClick = { showNaggingRepeatsDialog = true },
+                            searchQuery = searchQuery,
+                            showHeader = true
+                        )
 
-            item {
-                // Alarm Ring Duration Preference
-                val currentDuration = currentUser?.alarmDurationSeconds ?: 0
-                val durationText = when (currentDuration) {
-                    -1 -> stringResource(R.string.alarm_duration_once)
-                    15 -> stringResource(R.string.alarm_duration_15s)
-                    30 -> stringResource(R.string.alarm_duration_30s)
-                    60 -> stringResource(R.string.alarm_duration_1m)
-                    120 -> stringResource(R.string.alarm_duration_2m)
-                    300 -> stringResource(R.string.alarm_duration_5m)
-                    else -> stringResource(R.string.alarm_duration_continuous)
-                }
-                PreferenceItem(
-                    title = androidx.compose.ui.res.stringResource(R.string.pref_alarm_duration_title),
-                    currentValue = durationText,
-                    iconName = "alarm_duration",
-                    onClick = { showAlarmDurationDialog = true }
-                )
-            }
-
-            item {
-                // Snooze Duration Preference
-                PreferenceItem(
-                    title = androidx.compose.ui.res.stringResource(R.string.pref_snooze_duration),
-                    currentValue = currentUser?.snoozeDuration?.let {
-                        androidx.compose.ui.res.stringResource(R.string.minutes_format, it)
-                    } ?: androidx.compose.ui.res.stringResource(R.string.minutes_format, 10),
-                    iconName = "snooze",
-                    onClick = { showSnoozeDialog = true }
-                )
-            }
-
-            // Follow-up / Nagging Reminders Switch & Settings
-            item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 2.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f).padding(end = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Repeat,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(36.dp)
-                                )
-                                Column {
-                                    Text(
-                                        text = stringResource(R.string.pref_nagging_title),
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.pref_nagging_desc),
-                                        fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Switch(
-                                checked = currentUser?.naggingRemindersEnabled == true,
-                                onCheckedChange = { isChecked ->
-                                    currentUser?.let { user ->
-                                        userViewModel.updateUser(user.copy(naggingRemindersEnabled = isChecked))
+                        // ── Dose Tracking Section ──
+                        doseTrackingPreferencesSection(
+                            currentUser = currentUser,
+                            onAllowDoseSkippingChange = { isChecked ->
+                                userViewModel.updateCurrentUser { it.copy(allowDoseSkipping = isChecked) }
+                            },
+                            onAllowCustomDoseTimeChange = { isChecked ->
+                                userViewModel.updateCurrentUser { it.copy(allowCustomDoseTime = isChecked) }
+                            },
+                            onAllowDoseUndoChange = { isChecked ->
+                                userViewModel.updateCurrentUser { it.copy(allowDoseUndo = isChecked) }
+                            },
+                            onAllowDoseNotesChange = { isChecked ->
+                                userViewModel.updateCurrentUser { user ->
+                                    if (!isChecked) {
+                                        user.copy(allowDoseNotes = false, promptDoseNotes = false)
+                                    } else {
+                                        user.copy(allowDoseNotes = true)
                                     }
                                 }
-                            )
-                        }
+                            },
+                            onPromptDoseNotesChange = { isChecked ->
+                                userViewModel.updateCurrentUser { it.copy(promptDoseNotes = isChecked) }
+                            },
+                            onIntakeSafeguardChange = { isChecked ->
+                                userViewModel.updateCurrentUser { it.copy(intakeSafeguardEnabled = isChecked) }
+                                if (!isChecked) {
+                                    com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+                                }
+                            },
+                            onIntakeDurationClick = { showIntakeDurationDialog = true },
+                            onLateAfterClick = { showLateAfterDialog = true },
+                            onMissedAfterClick = { showMissedAfterDialog = true },
+                            searchQuery = searchQuery,
+                            showHeader = true
+                        )
+                    }
 
-                        AnimatedVisibility(
-                            visible = currentUser?.naggingRemindersEnabled == true,
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut()
-                        ) {
+                    item {
+                        Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                        Spacer(modifier = Modifier.height(32.dp))
+                    }
+                }
+            } else {
+                // When not searching: Zoom navigation between 2x2 squircle grid and section details (#154)
+                AnimatedContent(
+                    targetState = selectedSection,
+                    transitionSpec = {
+                        if (targetState != null) {
+                            (fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+                             scaleIn(initialScale = 0.88f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)))
+                                .togetherWith(fadeOut() + scaleOut(targetScale = 1.08f))
+                        } else {
+                            (fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+                             scaleIn(initialScale = 1.08f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)))
+                                .togetherWith(fadeOut() + scaleOut(targetScale = 0.88f))
+                        }
+                    },
+                    label = "preferences_section_zoom",
+                    modifier = Modifier.fillMaxSize()
+                ) { activeSection ->
+                    when (activeSection) {
+                        null -> {
+                            // 2-column square squircle buttons with large icon and title each (#154)
                             Column(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 12.dp)
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                // Sub-option 1: Interval (Indented)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(start = 12.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable { showNaggingIntervalDialog = true }
-                                        .padding(vertical = 10.dp, horizontal = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                        .height(IntrinsicSize.Max),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Default.Schedule,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Text(
-                                            text = stringResource(R.string.pref_nagging_interval),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                    Text(
-                                        text = stringResource(R.string.minutes_format, currentUser?.naggingIntervalMinutes ?: 10),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
+                                    PreferenceSectionCard(
+                                        section = PreferenceSection.GENERAL,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
+                                        onClick = { selectedSection = PreferenceSection.GENERAL }
+                                    )
+                                    PreferenceSectionCard(
+                                        section = PreferenceSection.APPEARANCE,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
+                                        onClick = { selectedSection = PreferenceSection.APPEARANCE }
                                     )
                                 }
-
-                                // Sub-option 2: Repeats (Indented)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(start = 12.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable { showNaggingRepeatsDialog = true }
-                                        .padding(vertical = 10.dp, horizontal = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                        .height(IntrinsicSize.Max),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Default.Snooze,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Text(
-                                            text = stringResource(R.string.pref_nagging_max_repeats),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                    Text(
-                                        text = stringResource(R.string.pref_nagging_repeats_format, currentUser?.naggingMaxRepeats ?: 3),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
+                                    PreferenceSectionCard(
+                                        section = PreferenceSection.NOTIFICATIONS,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
+                                        onClick = { selectedSection = PreferenceSection.NOTIFICATIONS }
+                                    )
+                                    PreferenceSectionCard(
+                                        section = PreferenceSection.DOSE_TRACKING,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
+                                        onClick = { selectedSection = PreferenceSection.DOSE_TRACKING }
                                     )
                                 }
+                                Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                                Spacer(modifier = Modifier.height(32.dp))
                             }
                         }
-                    }
-                }
-            }
-
-            // ── Dose Tracking Section ──
-            item {
-                Text(
-                    text = stringResource(R.string.pref_section_dose_tracking),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp)
-                )
-            }
-
-            // Allow Dose Skipping Switch & Card
-            item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 2.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f).padding(end = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.FastForward,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(36.dp)
-                            )
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.pref_allow_skip_title),
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                        PreferenceSection.GENERAL -> {
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                generalPreferencesSection(
+                                    currentUser = currentUser,
+                                    onLanguageClick = { showLanguageDialog = true },
+                                    onTimeFormatClick = { showTimeFormatDialog = true },
+                                    showHeader = false
                                 )
-                                Text(
-                                    text = stringResource(R.string.pref_allow_skip_desc),
-                                    fontSize = 14.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                item {
+                                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                                    Spacer(modifier = Modifier.height(32.dp))
+                                }
                             }
                         }
-                        Switch(
-                            checked = currentUser?.allowDoseSkipping == true,
-                            onCheckedChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(allowDoseSkipping = isChecked))
+                        PreferenceSection.APPEARANCE -> {
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                appearancePreferencesSection(
+                                    currentUser = currentUser,
+                                    onThemeClick = { showThemeDialog = true },
+                                    onTimelineModeChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { it.copy(timelineModeEnabled = isChecked) }
+                                    },
+                                    onThickerCalendarChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { it.copy(thickerCalendarDayHighlight = isChecked) }
+                                    },
+                                    onHideAddNavButtonChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { it.copy(hideAddMedicineNavButton = isChecked) }
+                                    },
+                                    onSlotRollupChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { it.copy(slotRollupEnabled = isChecked) }
+                                    },
+                                    showHeader = false
+                                )
+                                item {
+                                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                                    Spacer(modifier = Modifier.height(32.dp))
                                 }
-                            }
-                        )
-                    }
-                }
-            }
-
-            // Manually Record Dose Time Switch & Card
-            item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 2.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f).padding(end = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Schedule,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(36.dp)
-                            )
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.pref_manually_record_dose_time_title),
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = stringResource(R.string.pref_manually_record_dose_time_desc),
-                                    fontSize = 14.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                             }
                         }
-                        Switch(
-                            checked = currentUser?.allowCustomDoseTime == true,
-                            onCheckedChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(allowCustomDoseTime = isChecked))
+                        PreferenceSection.NOTIFICATIONS -> {
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                notificationAlarmPreferencesSection(
+                                    currentUser = currentUser,
+                                    onReminderTypeClick = { showReminderTypeDialog = true },
+                                    onSlideActionsChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { it.copy(slideActionsEnabled = isChecked) }
+                                    },
+                                    onLockscreenDetailsChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { it.copy(lockscreenDetailsEnabled = isChecked) }
+                                        // Guard: Use non-blocking apply() on UI thread instead of synchronous disk commit() to prevent frame drops
+                                        context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
+                                            .edit()
+                                            .putBoolean("lockscreen_details_enabled", isChecked)
+                                            .apply()
+                                    },
+                                    onCustomSnoozePopupChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { it.copy(customSnoozePopupEnabled = isChecked) }
+                                    },
+                                    onAlarmSoundClick = { showAlarmSoundDialog = true },
+                                    onAlarmDurationClick = { showAlarmDurationDialog = true },
+                                    onSnoozeClick = { showSnoozeDialog = true },
+                                    onNaggingEnabledChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { it.copy(naggingRemindersEnabled = isChecked) }
+                                    },
+                                    onNaggingIntervalClick = { showNaggingIntervalDialog = true },
+                                    onNaggingRepeatsClick = { showNaggingRepeatsDialog = true },
+                                    showHeader = false
+                                )
+                                item {
+                                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                                    Spacer(modifier = Modifier.height(32.dp))
                                 }
-                            }
-                        )
-                    }
-                }
-            }
-
-            // Allow Dose Undo Switch & Card
-            item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 2.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f).padding(end = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Undo,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(36.dp)
-                            )
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.pref_allow_undo_title),
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = stringResource(R.string.pref_allow_undo_desc),
-                                    fontSize = 14.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                             }
                         }
-                        Switch(
-                            checked = currentUser?.allowDoseUndo == true,
-                            onCheckedChange = { isChecked ->
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(allowDoseUndo = isChecked))
-                                }
-                            }
-                        )
-                    }
-                }
-            }
-
-            // Dose Notes Switch & Card
-            item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 2.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        // Master Switch: Allow Dose Notes
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f).padding(end = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.EditNote,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(36.dp)
-                                )
-                                Column {
-                                    Text(
-                                        text = stringResource(R.string.pref_allow_dose_notes_title),
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.pref_allow_dose_notes_desc),
-                                        fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Switch(
-                                checked = currentUser?.allowDoseNotes == true,
-                                onCheckedChange = { isChecked ->
-                                    currentUser?.let { user ->
-                                        val updated = if (!isChecked) {
-                                            user.copy(allowDoseNotes = false, promptDoseNotes = false)
-                                        } else {
-                                            user.copy(allowDoseNotes = true)
+                        PreferenceSection.DOSE_TRACKING -> {
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                doseTrackingPreferencesSection(
+                                    currentUser = currentUser,
+                                    onAllowDoseSkippingChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { it.copy(allowDoseSkipping = isChecked) }
+                                    },
+                                    onAllowCustomDoseTimeChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { it.copy(allowCustomDoseTime = isChecked) }
+                                    },
+                                    onAllowDoseUndoChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { it.copy(allowDoseUndo = isChecked) }
+                                    },
+                                    onAllowDoseNotesChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { user ->
+                                            if (!isChecked) {
+                                                user.copy(allowDoseNotes = false, promptDoseNotes = false)
+                                            } else {
+                                                user.copy(allowDoseNotes = true)
+                                            }
                                         }
-                                        userViewModel.updateUser(updated)
-                                    }
-                                }
-                            )
-                        }
-
-                        // Child Switch: Prompt on Dose Taken (only visible when Dose Notes is enabled)
-                        if (currentUser?.allowDoseNotes == true) {
-                            Divider(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    modifier = Modifier.weight(1f).padding(end = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Schedule,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                    Column {
-                                        Text(
-                                            text = stringResource(R.string.pref_prompt_dose_notes_title),
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.pref_prompt_dose_notes_desc),
-                                            fontSize = 13.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                Switch(
-                                    checked = currentUser?.promptDoseNotes == true,
-                                    onCheckedChange = { isChecked ->
-                                        currentUser?.let { user ->
-                                            userViewModel.updateUser(user.copy(promptDoseNotes = isChecked))
+                                    },
+                                    onPromptDoseNotesChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { it.copy(promptDoseNotes = isChecked) }
+                                    },
+                                    onIntakeSafeguardChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { it.copy(intakeSafeguardEnabled = isChecked) }
+                                        if (!isChecked) {
+                                            com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
                                         }
-                                    }
+                                    },
+                                    onIntakeDurationClick = { showIntakeDurationDialog = true },
+                                    onLateAfterClick = { showLateAfterDialog = true },
+                                    onMissedAfterClick = { showMissedAfterDialog = true },
+                                    showHeader = false
                                 )
+                                item {
+                                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                                    Spacer(modifier = Modifier.height(32.dp))
+                                }
                             }
                         }
                     }
                 }
-            }
-
-            item {
-                // Consider Late After Preference
-                PreferenceItem(
-                    title = androidx.compose.ui.res.stringResource(R.string.pref_late_after),
-                    currentValue = currentUser?.considerLateAfter?.let {
-                        androidx.compose.ui.res.stringResource(R.string.hours_format, it)
-                    } ?: androidx.compose.ui.res.stringResource(R.string.hours_format, 3),
-                    iconName = "late_after",
-                    onClick = { showLateAfterDialog = true }
-                )
-            }
-
-            item {
-                // Consider Missed After Preference
-                PreferenceItem(
-                    title = androidx.compose.ui.res.stringResource(R.string.pref_missed_after),
-                    currentValue = currentUser?.considerMissedAfter?.let {
-                        androidx.compose.ui.res.stringResource(R.string.hours_format, it)
-                    } ?: androidx.compose.ui.res.stringResource(R.string.hours_format, 6),
-                    iconName = "missed_after",
-                    onClick = { showMissedAfterDialog = true }
-                )
-            }
-
-            item {
-                // Time Format Preference
-                PreferenceItem(
-                    title = androidx.compose.ui.res.stringResource(R.string.pref_time_format),
-                    currentValue = currentUser?.timeFormat?.let {
-                        when (it) {
-                            TimeFormat.HOUR_12 -> androidx.compose.ui.res.stringResource(R.string.time_format_12)
-                            TimeFormat.HOUR_24 -> androidx.compose.ui.res.stringResource(R.string.time_format_24)
-                        }
-                    } ?: androidx.compose.ui.res.stringResource(R.string.time_format_12),
-                    iconName = "schedule",
-                    onClick = { showTimeFormatDialog = true }
-                )
-            }
-
-            item {
-                Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-                Spacer(modifier = Modifier.height(32.dp))
             }
         }
 
         // Nagging Interval Dialog
         if (showNaggingIntervalDialog) {
             val options = listOf(5, 10, 15, 20, 30).map { mins ->
-                androidx.compose.ui.res.stringResource(R.string.minutes_format, mins) to mins
+                stringResource(R.string.minutes_format, mins) to mins
             }
             com.example.dosezy.ui.components.SelectionDialog(
-                title = androidx.compose.ui.res.stringResource(R.string.pref_nagging_interval),
+                title = stringResource(R.string.pref_nagging_interval),
                 options = options,
                 currentSelection = currentUser?.naggingIntervalMinutes ?: 10,
                 onOptionSelected = { mins ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(naggingIntervalMinutes = mins))
-                    }
+                    userViewModel.updateCurrentUser { it.copy(naggingIntervalMinutes = mins) }
                     showNaggingIntervalDialog = false
                 },
                 onDismiss = { showNaggingIntervalDialog = false }
             )
         }
 
-        // Nagging Repeats Dialog
+        // Nagging Repeats Dialog (#119)
         if (showNaggingRepeatsDialog) {
-            val options = listOf(1, 2, 3, 5).map { repeats ->
-                androidx.compose.ui.res.stringResource(R.string.pref_nagging_repeats_format, repeats) to repeats
-            }
+            val options = listOf(
+                stringResource(R.string.pref_nagging_repeats_continuous) to 0,
+                stringResource(R.string.pref_nagging_repeats_format, 1) to 1,
+                stringResource(R.string.pref_nagging_repeats_format, 2) to 2,
+                stringResource(R.string.pref_nagging_repeats_format, 3) to 3,
+                stringResource(R.string.pref_nagging_repeats_format, 5) to 5,
+                stringResource(R.string.pref_nagging_repeats_format, 10) to 10
+            )
             com.example.dosezy.ui.components.SelectionDialog(
-                title = androidx.compose.ui.res.stringResource(R.string.pref_nagging_max_repeats),
+                title = stringResource(R.string.pref_nagging_max_repeats),
                 options = options,
                 currentSelection = currentUser?.naggingMaxRepeats ?: 3,
                 onOptionSelected = { count ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(naggingMaxRepeats = count))
-                    }
+                    userViewModel.updateCurrentUser { it.copy(naggingMaxRepeats = count) }
                     showNaggingRepeatsDialog = false
                 },
                 onDismiss = { showNaggingRepeatsDialog = false }
@@ -802,9 +576,7 @@ fun PreferencesScreen(navController: NavController) {
             ThemeSelectionDialog(
                 currentTheme = currentUser?.theme ?: Theme.SYSTEM,
                 onThemeSelected = { newTheme ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(theme = newTheme))
-                    }
+                    userViewModel.updateCurrentUser { it.copy(theme = newTheme) }
                     showThemeDialog = false
                 },
                 onDismiss = { showThemeDialog = false }
@@ -814,26 +586,29 @@ fun PreferencesScreen(navController: NavController) {
         // Time Format Selection Dialog
         if (showTimeFormatDialog) {
             TimeFormatSelectionDialog(
-                currentTimeFormat = currentUser?.timeFormat ?: TimeFormat.HOUR_12,
+                currentTimeFormat = currentUser?.timeFormat ?: TimeFormat.SYSTEM,
                 onTimeFormatSelected = { newTimeFormat ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(timeFormat = newTimeFormat))
-                    }
+                    userViewModel.updateCurrentUser { it.copy(timeFormat = newTimeFormat) }
                     showTimeFormatDialog = false
                 },
                 onDismiss = { showTimeFormatDialog = false }
             )
         }
 
-        // Late After Selection Dialog
+        // Late After Selection Dialog (#119)
         if (showLateAfterDialog) {
             LateAfterSelectionDialog(
-                currentHours = currentUser?.considerLateAfter ?: 3,
-                currentMissedHours = currentUser?.considerMissedAfter ?: 6,
-                onHoursSelected = { newHours ->
-                    currentUser?.let { user ->
-                        val safeMissed = if (user.considerMissedAfter <= newHours) newHours + 1 else user.considerMissedAfter
-                        userViewModel.updateUser(user.copy(considerLateAfter = newHours, considerMissedAfter = safeMissed))
+                currentMinutes = currentUser?.lateAfterMinutes ?: 180,
+                currentMissedMinutes = currentUser?.missedAfterMinutes ?: 360,
+                onMinutesSelected = { newMinutes ->
+                    userViewModel.updateCurrentUser { user ->
+                        val missedOptions = listOf(30, 45, 60, 90, 120, 180, 240, 360, 480, 720)
+                        val safeMissed = if (user.missedAfterMinutes <= newMinutes) {
+                            missedOptions.firstOrNull { it > newMinutes } ?: (newMinutes + 60)
+                        } else {
+                            user.missedAfterMinutes
+                        }
+                        user.copy(considerLateAfter = newMinutes, considerMissedAfter = safeMissed)
                     }
                     showLateAfterDialog = false
                 },
@@ -841,15 +616,20 @@ fun PreferencesScreen(navController: NavController) {
             )
         }
 
-        // Missed After Selection Dialog
+        // Missed After Selection Dialog (#119)
         if (showMissedAfterDialog) {
             MissedAfterSelectionDialog(
-                currentHours = currentUser?.considerMissedAfter ?: 6,
-                currentLateHours = currentUser?.considerLateAfter ?: 3,
-                onHoursSelected = { newHours ->
-                    currentUser?.let { user ->
-                        val safeLate = if (user.considerLateAfter >= newHours) newHours - 1 else user.considerLateAfter
-                        userViewModel.updateUser(user.copy(considerMissedAfter = newHours, considerLateAfter = safeLate))
+                currentMinutes = currentUser?.missedAfterMinutes ?: 360,
+                currentLateMinutes = currentUser?.lateAfterMinutes ?: 180,
+                onMinutesSelected = { newMinutes ->
+                    userViewModel.updateCurrentUser { user ->
+                        val lateOptions = listOf(15, 30, 45, 60, 90, 120, 180, 240)
+                        val safeLate = if (user.lateAfterMinutes >= newMinutes) {
+                            lateOptions.lastOrNull { it < newMinutes } ?: (newMinutes - 15).coerceAtLeast(15)
+                        } else {
+                            user.lateAfterMinutes
+                        }
+                        user.copy(considerMissedAfter = newMinutes, considerLateAfter = safeLate)
                     }
                     showMissedAfterDialog = false
                 },
@@ -859,14 +639,13 @@ fun PreferencesScreen(navController: NavController) {
 
         // Language Selection Dialog
         if (showLanguageDialog) {
-            val context = androidx.compose.ui.platform.LocalContext.current
             LanguageSelectionDialog(
                 currentLanguage = currentUser?.language ?: Language.SYSTEM,
                 onLanguageSelected = { newLanguage ->
                     showLanguageDialog = false
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(language = newLanguage))
-                        com.example.dosezy.utils.LocaleHelper.applyLanguage(context, newLanguage, forceRecreate = true)
+                    if (currentUser != null) {
+                        // Guard: MainActivity's reactive LaunchedEffect(currentUser?.language) applies locale & recreation once when language changes
+                        userViewModel.updateCurrentUser { it.copy(language = newLanguage) }
                     }
                 },
                 onDismiss = { showLanguageDialog = false }
@@ -878,9 +657,7 @@ fun PreferencesScreen(navController: NavController) {
             SnoozeSelectionDialog(
                 currentMinutes = currentUser?.snoozeDuration ?: 10,
                 onMinutesSelected = { newMinutes ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(snoozeDuration = newMinutes))
-                    }
+                    userViewModel.updateCurrentUser { it.copy(snoozeDuration = newMinutes) }
                     showSnoozeDialog = false
                 },
                 onDismiss = { showSnoozeDialog = false }
@@ -894,13 +671,21 @@ fun PreferencesScreen(navController: NavController) {
                 customSoundTitle = currentUser?.customAlarmSoundTitle,
                 customSoundPath = currentUser?.customAlarmSoundPath,
                 onSoundSelected = { newSound, customPath, customTitle ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(
-                            user.copy(
-                                alarmSound = newSound,
-                                customAlarmSoundPath = customPath ?: user.customAlarmSoundPath,
-                                customAlarmSoundTitle = customTitle ?: user.customAlarmSoundTitle
-                            )
+                    val oldCustomPath = currentUser?.customAlarmSoundPath
+                    userViewModel.updateCurrentUser(
+                        onComplete = {
+                            // Guard: Delete superseded custom audio on IO only after Room update commits
+                            if (newSound == AlarmSound.CUSTOM && customPath != null && customPath != oldCustomPath) {
+                                kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                                    com.example.dosezy.utils.SoundUtils.deleteCustomAudio(context, oldCustomPath)
+                                }
+                            }
+                        }
+                    ) { user ->
+                        user.copy(
+                            alarmSound = newSound,
+                            customAlarmSoundPath = if (newSound == AlarmSound.CUSTOM) (customPath ?: user.customAlarmSoundPath) else user.customAlarmSoundPath,
+                            customAlarmSoundTitle = if (newSound == AlarmSound.CUSTOM) (customTitle ?: user.customAlarmSoundTitle) else user.customAlarmSoundTitle
                         )
                     }
                 },
@@ -913,442 +698,146 @@ fun PreferencesScreen(navController: NavController) {
             AlarmDurationSelectionDialog(
                 currentDuration = currentUser?.alarmDurationSeconds ?: 0,
                 onDurationSelected = { newDuration ->
-                    currentUser?.let { user ->
-                        userViewModel.updateUser(user.copy(alarmDurationSeconds = newDuration))
-                    }
+                    userViewModel.updateCurrentUser { it.copy(alarmDurationSeconds = newDuration) }
                     showAlarmDurationDialog = false
                 },
                 onDismiss = { showAlarmDurationDialog = false }
             )
         }
-    }
-}
 
-// Dialog Composable for Alarm Duration Selection
-@Composable
-fun AlarmDurationSelectionDialog(
-    currentDuration: Int,
-    onDurationSelected: (Int) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val options = listOf(
-        0 to androidx.compose.ui.res.stringResource(R.string.alarm_duration_continuous),
-        -1 to androidx.compose.ui.res.stringResource(R.string.alarm_duration_once),
-        15 to androidx.compose.ui.res.stringResource(R.string.alarm_duration_15s),
-        30 to androidx.compose.ui.res.stringResource(R.string.alarm_duration_30s),
-        60 to androidx.compose.ui.res.stringResource(R.string.alarm_duration_1m),
-        120 to androidx.compose.ui.res.stringResource(R.string.alarm_duration_2m),
-        300 to androidx.compose.ui.res.stringResource(R.string.alarm_duration_5m)
-    )
-
-    com.example.dosezy.ui.components.SelectionDialog(
-        title = androidx.compose.ui.res.stringResource(R.string.pref_alarm_duration_title),
-        options = options.map { it.second to it.first },
-        currentSelection = currentDuration,
-        onOptionSelected = onDurationSelected,
-        onDismiss = onDismiss
-    )
-}
-
-// Dialog Composable for Alarm Sound Selection
-@Composable
-fun AlarmSoundSelectionDialog(
-    currentSound: AlarmSound,
-    customSoundTitle: String?,
-    customSoundPath: String?,
-    onSoundSelected: (AlarmSound, String?, String?) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    var selectedSound by remember { mutableStateOf(currentSound) }
-    var currentCustomPath by remember { mutableStateOf(customSoundPath) }
-    var currentCustomTitle by remember { mutableStateOf(customSoundTitle) }
-
-    var previewingSound by remember { mutableStateOf<AlarmSound?>(null) }
-    var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
-    var ringtone by remember { mutableStateOf<Ringtone?>(null) }
-
-    fun stopAudio() {
-        try {
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-        } catch (_: Exception) {}
-        mediaPlayer = null
-
-        try {
-            ringtone?.stop()
-        } catch (_: Exception) {}
-        ringtone = null
-        previewingSound = null
-    }
-
-    fun playPreview(sound: AlarmSound, customPathToPlay: String? = null) {
-        stopAudio()
-        previewingSound = sound
-        try {
-            if (sound == AlarmSound.CUSTOM) {
-                val path = customPathToPlay ?: currentCustomPath
-                if (!path.isNullOrEmpty() && File(path).exists()) {
-                    val mp = MediaPlayer().apply {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                            setAudioAttributes(
-                                AudioAttributes.Builder()
-                                    .setUsage(AudioAttributes.USAGE_ALARM)
-                                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                    .build()
-                            )
-                        } else {
-                            @Suppress("DEPRECATION")
-                            setAudioStreamType(android.media.AudioManager.STREAM_ALARM)
-                        }
-                        setDataSource(path)
-                        setOnCompletionListener {
-                            previewingSound = null
-                        }
-                        prepare()
-                        start()
-                    }
-                    mediaPlayer = mp
-                } else {
-                    previewingSound = null
-                }
-            } else if (sound.rawResId != null) {
-                val afd = context.resources.openRawResourceFd(sound.rawResId)
-                if (afd != null) {
-                    val mp = MediaPlayer().apply {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                            setAudioAttributes(
-                                AudioAttributes.Builder()
-                                    .setUsage(AudioAttributes.USAGE_ALARM)
-                                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                    .build()
-                            )
-                        } else {
-                            @Suppress("DEPRECATION")
-                            setAudioStreamType(android.media.AudioManager.STREAM_ALARM)
-                        }
-                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                        setOnCompletionListener {
-                            previewingSound = null
-                        }
-                        prepare()
-                        start()
-                    }
-                    // Guard: Close AssetFileDescriptor only AFTER prepare() to prevent Bad file descriptor status=0x1 failure in MediaPlayer native layer
-                    try { afd.close() } catch (_: Exception) {}
-                    mediaPlayer = mp
-                }
-            } else {
-                val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                val r = RingtoneManager.getRingtone(context, alarmUri)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    r?.audioAttributes = AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                } else {
-                    @Suppress("DEPRECATION")
-                    r?.streamType = android.media.AudioManager.STREAM_ALARM
-                }
-                ringtone = r
-                r?.play()
-            }
-        } catch (_: Exception) {
-            previewingSound = null
-        }
-    }
-
-    val audioPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) {
-            val (savedFile, fileName) = SoundUtils.saveCustomAudio(context, uri)
-            if (savedFile != null) {
-                selectedSound = AlarmSound.CUSTOM
-                currentCustomPath = savedFile.absolutePath
-                currentCustomTitle = fileName
-                onSoundSelected(AlarmSound.CUSTOM, savedFile.absolutePath, fileName)
-                playPreview(AlarmSound.CUSTOM, savedFile.absolutePath)
-            }
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            stopAudio()
-        }
-    }
-
-    val sounds = listOf(
-        AlarmSound.SYSTEM_DEFAULT,
-        AlarmSound.GENTLE_CHIME,
-        AlarmSound.MEDICAL_MARIMBA,
-        AlarmSound.BRISK_PULSE,
-        AlarmSound.CALM_BELL,
-        AlarmSound.CUSTOM
-    )
-
-    AlertDialog(
-        onDismissRequest = {
-            stopAudio()
-            onDismiss()
-        },
-        tonalElevation = 0.dp,
-        containerColor = MaterialTheme.colorScheme.surface,
-        title = {
-            Text(
-                text = stringResource(R.string.pref_alarm_sound),
-                style = MaterialTheme.typography.titleLarge
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
-            ) {
-                sounds.forEach { sound ->
-                    val isPlaying = previewingSound == sound
-                    val isSelected = selectedSound == sound
-                    val isCustom = sound == AlarmSound.CUSTOM
-
-                    ListItem(
-                        headlineContent = {
-                            if (isCustom) {
-                                Text(
-                                    text = if (!currentCustomTitle.isNullOrBlank()) currentCustomTitle!! else stringResource(R.string.alarm_sound_custom),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                )
-                            } else {
-                                Text(
-                                    text = stringResource(sound.getTitleRes()),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                )
-                            }
-                        },
-                        supportingContent = if (isCustom) {
-                            {
-                                Text(
-                                    text = if (currentCustomPath != null) stringResource(R.string.alarm_sound_select_file) else stringResource(R.string.alarm_sound_no_file_selected),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        } else null,
-                        leadingContent = {
-                            RadioButton(
-                                selected = isSelected,
-                                onClick = {
-                                    if (isCustom && currentCustomPath == null) {
-                                        audioPickerLauncher.launch("audio/*")
-                                    } else {
-                                        selectedSound = sound
-                                        playPreview(sound)
-                                        onSoundSelected(sound, currentCustomPath, currentCustomTitle)
-                                    }
-                                }
-                            )
-                        },
-                        trailingContent = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (isCustom) {
-                                    IconButton(
-                                        onClick = {
-                                            audioPickerLauncher.launch("audio/*")
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.FolderOpen,
-                                            contentDescription = stringResource(R.string.alarm_sound_select_file),
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                                if (!isCustom || (isCustom && currentCustomPath != null)) {
-                                    IconButton(
-                                        onClick = {
-                                            if (isPlaying) {
-                                                stopAudio()
-                                            } else {
-                                                playPreview(sound)
-                                            }
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isPlaying) Icons.Default.Stop else Icons.Default.VolumeUp,
-                                            contentDescription = stringResource(R.string.alarm_sound_preview),
-                                            tint = if (isPlaying) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                        colors = ListItemDefaults.colors(
-                            containerColor = Color.Transparent
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                if (isCustom && currentCustomPath == null) {
-                                    audioPickerLauncher.launch("audio/*")
-                                } else {
-                                    selectedSound = sound
-                                    playPreview(sound)
-                                    onSoundSelected(sound, currentCustomPath, currentCustomTitle)
-                                }
-                            }
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    stopAudio()
-                    onDismiss()
+        // Guard: ADHD support intake countdown duration selection dialog (#104)
+        if (showIntakeDurationDialog) {
+            IntakeDurationSelectionDialog(
+                currentSeconds = currentUser?.intakeCountdownSeconds ?: 120,
+                onDurationSelected = { newSeconds ->
+                    userViewModel.updateCurrentUser { it.copy(intakeCountdownSeconds = newSeconds) }
+                    showIntakeDurationDialog = false
                 },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Text(stringResource(R.string.close))
-            }
+                onDismiss = { showIntakeDurationDialog = false }
+            )
         }
-    )
-}
 
-// Dialog Composable for Theme Selection
-@Composable
-fun ThemeSelectionDialog(
-    currentTheme: Theme,
-    onThemeSelected: (Theme) -> Unit,
-    onDismiss: () -> Unit
-) {
-    com.example.dosezy.ui.components.SelectionDialog(
-        title = androidx.compose.ui.res.stringResource(R.string.pref_select_theme),
-        options = listOf(
-            androidx.compose.ui.res.stringResource(R.string.theme_system) to Theme.SYSTEM,
-            androidx.compose.ui.res.stringResource(R.string.theme_light) to Theme.LIGHT,
-            androidx.compose.ui.res.stringResource(R.string.theme_dark) to Theme.DARK
-        ),
-        currentSelection = currentTheme,
-        onOptionSelected = onThemeSelected,
-        onDismiss = onDismiss
-    )
-}
-
-// Dialog Composable for Time Format Selection
-@Composable
-fun TimeFormatSelectionDialog(
-    currentTimeFormat: TimeFormat,
-    onTimeFormatSelected: (TimeFormat) -> Unit,
-    onDismiss: () -> Unit
-) {
-    com.example.dosezy.ui.components.SelectionDialog(
-        title = androidx.compose.ui.res.stringResource(R.string.pref_select_time_format),
-        options = listOf(
-            androidx.compose.ui.res.stringResource(R.string.time_format_12) to TimeFormat.HOUR_12,
-            androidx.compose.ui.res.stringResource(R.string.time_format_24) to TimeFormat.HOUR_24
-        ),
-        currentSelection = currentTimeFormat,
-        onOptionSelected = onTimeFormatSelected,
-        onDismiss = onDismiss
-    )
-}
-
-// Dialog Composable for Late After Selection
-@Composable
-fun LateAfterSelectionDialog(
-    currentHours: Int,
-    currentMissedHours: Int = 6,
-    onHoursSelected: (Int) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val maxLate = (currentMissedHours - 1).coerceIn(1, 8)
-    val hourOptionStrings = (1..maxLate).map { hours ->
-        androidx.compose.ui.res.stringResource(R.string.hours_format, hours) to hours
+        // Guard: Reminder style selection dialog (Alarm vs Notification) (#111)
+        if (showReminderTypeDialog) {
+            ReminderTypeSelectionDialog(
+                currentReminderType = currentUser?.reminderType ?: com.example.dosezy.data.model.ReminderType.ALARM,
+                onReminderTypeSelected = { newType: com.example.dosezy.data.model.ReminderType ->
+                    userViewModel.updateCurrentUser { it.copy(reminderType = newType) }
+                    showReminderTypeDialog = false
+                },
+                onDismiss = { showReminderTypeDialog = false }
+            )
+        }
     }
-    com.example.dosezy.ui.components.SelectionDialog(
-        title = androidx.compose.ui.res.stringResource(R.string.pref_late_after),
-        options = hourOptionStrings,
-        currentSelection = currentHours.coerceIn(1, maxLate),
-        onOptionSelected = onHoursSelected,
-        onDismiss = onDismiss
-    )
 }
 
-// Dialog Composable for Missed After Selection
+/**
+ * Checks whether any preference item matches the given search query string (#154).
+ */
 @Composable
-fun MissedAfterSelectionDialog(
-    currentHours: Int,
-    currentLateHours: Int = 3,
-    onHoursSelected: (Int) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val minMissed = (currentLateHours + 1).coerceIn(2, 9)
-    val hourOptionStrings = (minMissed..9).map { hours ->
-        androidx.compose.ui.res.stringResource(R.string.hours_format, hours) to hours
+private fun hasAnyPreferenceMatches(
+    query: String,
+    currentUser: User?
+): Boolean {
+    val q = query.trim()
+    if (q.isEmpty()) return true
+
+    val context = LocalContext.current
+    val sysLangName = LocaleHelper.getSystemLanguageDisplayName(context)
+
+    // General
+    val langTitle = stringResource(R.string.pref_language)
+    val langVal = currentUser?.language?.let {
+        when (it) {
+            Language.SYSTEM -> "${stringResource(R.string.system_default)} ($sysLangName)"
+            Language.ENGLISH -> "English"
+            Language.SPANISH -> "Español"
+            Language.HINDI -> "हिन्दी"
+            Language.CHINESE -> "中文"
+            Language.PORTUGUESE -> "Português"
+            Language.ARABIC -> "العربية"
+            Language.FRENCH -> "Français"
+            Language.GERMAN -> "Deutsch"
+            Language.JAPANESE -> "日本語"
+            Language.RUSSIAN -> "Русский"
+            Language.ITALIAN -> "Italiano"
+            Language.BENGALI -> "বাংলা"
+        }
+    } ?: "${stringResource(R.string.system_default)} ($sysLangName)"
+    if (langTitle.contains(q, ignoreCase = true) || langVal.contains(q, ignoreCase = true)) return true
+    val sysTimeFormatName = if (com.example.dosezy.utils.TimeFormatUtils.is24Hour(TimeFormat.SYSTEM, context)) {
+        stringResource(R.string.time_format_24)
+    } else {
+        stringResource(R.string.time_format_12)
     }
-    com.example.dosezy.ui.components.SelectionDialog(
-        title = androidx.compose.ui.res.stringResource(R.string.pref_mark_missed_after),
-        options = hourOptionStrings,
-        currentSelection = currentHours.coerceIn(minMissed, 9),
-        onOptionSelected = onHoursSelected,
-        onDismiss = onDismiss
-    )
-}
-
-// Dialog Composable for Language Selection
-@Composable
-fun LanguageSelectionDialog(
-    currentLanguage: Language,
-    onLanguageSelected: (Language) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val sysDefaultStr = androidx.compose.ui.res.stringResource(R.string.system_default)
-    com.example.dosezy.ui.components.SelectionDialog(
-        title = androidx.compose.ui.res.stringResource(R.string.select_language),
-        options = listOf(
-            sysDefaultStr to Language.SYSTEM,
-            "English" to Language.ENGLISH,
-            "Español (Spanish)" to Language.SPANISH,
-            "हिन्दी (Hindi)" to Language.HINDI,
-            "中文 (Chinese)" to Language.CHINESE,
-            "Português (Portuguese)" to Language.PORTUGUESE,
-            "العربية (Arabic)" to Language.ARABIC,
-            "Français (French)" to Language.FRENCH,
-            "Deutsch (German)" to Language.GERMAN,
-            "日本語 (Japanese)" to Language.JAPANESE,
-            "Русский (Russian)" to Language.RUSSIAN,
-            "Italiano (Italian)" to Language.ITALIAN,
-            "বাংলা (Bengali)" to Language.BENGALI
-        ),
-        currentSelection = currentLanguage,
-        onOptionSelected = onLanguageSelected,
-        onDismiss = onDismiss
-    )
-}
-
-// Dialog Composable for Snooze Duration Selection
-@Composable
-fun SnoozeSelectionDialog(
-    currentMinutes: Int,
-    onMinutesSelected: (Int) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val options = listOf(5, 10, 15, 20, 30).map { mins ->
-        androidx.compose.ui.res.stringResource(R.string.minutes_format, mins) to mins
+    val timeFormatLabel = when (currentUser?.timeFormat ?: TimeFormat.SYSTEM) {
+        TimeFormat.SYSTEM -> "${stringResource(R.string.system_default)} ($sysTimeFormatName)"
+        TimeFormat.HOUR_12 -> stringResource(R.string.time_format_12)
+        TimeFormat.HOUR_24 -> stringResource(R.string.time_format_24)
     }
-    com.example.dosezy.ui.components.SelectionDialog(
-        title = androidx.compose.ui.res.stringResource(R.string.pref_select_snooze_duration),
-        options = options,
-        currentSelection = currentMinutes,
-        onOptionSelected = onMinutesSelected,
-        onDismiss = onDismiss
-    )
+    if (stringResource(R.string.pref_time_format).contains(q, ignoreCase = true) || timeFormatLabel.contains(q, ignoreCase = true)) return true
+
+    // Appearance
+    val themeTitle = stringResource(R.string.pref_theme)
+    val themeVal = when (currentUser?.theme ?: Theme.SYSTEM) {
+        Theme.SYSTEM -> stringResource(R.string.theme_system)
+        Theme.LIGHT -> stringResource(R.string.theme_light)
+        Theme.DARK -> stringResource(R.string.theme_dark)
+    }
+    if (themeTitle.contains(q, ignoreCase = true) || themeVal.contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_timeline_mode_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_timeline_mode_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_calendar_thicker_highlight_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_calendar_thicker_highlight_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_hide_add_nav_button_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_hide_add_nav_button_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_slot_rollup_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_slot_rollup_desc).contains(q, ignoreCase = true)) return true
+
+    // Notifications
+    val currentReminderType = currentUser?.reminderType ?: com.example.dosezy.data.model.ReminderType.ALARM
+    if (stringResource(R.string.pref_reminder_type_title).contains(q, ignoreCase = true) || stringResource(currentReminderType.titleRes).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_slide_actions_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_slide_actions_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_lockscreen_details_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_lockscreen_details_desc).contains(q, ignoreCase = true)) return true
+    val soundTitle = stringResource(R.string.pref_alarm_sound)
+    val currentSound = currentUser?.alarmSound ?: AlarmSound.SYSTEM_DEFAULT
+    val customTitle = currentUser?.customAlarmSoundTitle
+    val soundDisplayValue = if (currentSound == AlarmSound.CUSTOM && !customTitle.isNullOrBlank()) customTitle else stringResource(currentSound.getTitleRes())
+    if (soundTitle.contains(q, ignoreCase = true) || soundDisplayValue.contains(q, ignoreCase = true)) return true
+    val currentDuration = currentUser?.alarmDurationSeconds ?: 0
+    val durationText = when (currentDuration) {
+        -1 -> stringResource(R.string.alarm_duration_once)
+        15 -> stringResource(R.string.alarm_duration_15s)
+        30 -> stringResource(R.string.alarm_duration_30s)
+        60 -> stringResource(R.string.alarm_duration_1m)
+        120 -> stringResource(R.string.alarm_duration_2m)
+        300 -> stringResource(R.string.alarm_duration_5m)
+        else -> stringResource(R.string.alarm_duration_continuous)
+    }
+    if (stringResource(R.string.pref_alarm_duration_title).contains(q, ignoreCase = true) || durationText.contains(q, ignoreCase = true)) return true
+    val snoozeVal = stringResource(R.string.minutes_format, currentUser?.snoozeDuration ?: 10)
+    if (stringResource(R.string.pref_snooze_duration).contains(q, ignoreCase = true) || snoozeVal.contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_custom_snooze_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_custom_snooze_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_nagging_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_nagging_desc).contains(q, ignoreCase = true) || stringResource(R.string.pref_nagging_interval).contains(q, ignoreCase = true) || stringResource(R.string.pref_nagging_max_repeats).contains(q, ignoreCase = true)) return true
+
+    // Dose Tracking
+    if (stringResource(R.string.pref_allow_skip_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_skip_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_manually_record_dose_time_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_manually_record_dose_time_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_allow_undo_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_undo_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_allow_dose_notes_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_dose_notes_desc).contains(q, ignoreCase = true) || stringResource(R.string.pref_prompt_dose_notes_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_prompt_dose_notes_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_intake_safeguard_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_intake_safeguard_desc).contains(q, ignoreCase = true) || stringResource(R.string.pref_intake_duration_title).contains(q, ignoreCase = true)) return true
+    val lateMins = currentUser?.lateAfterMinutes ?: 180
+    val lateLabel = if (lateMins < 60 || lateMins % 60 != 0) {
+        stringResource(R.string.minutes_format, lateMins)
+    } else {
+        val hours = lateMins / 60
+        if (hours == 1) stringResource(R.string.hour_format, hours) else stringResource(R.string.hours_format, hours)
+    }
+    if (stringResource(R.string.pref_late_after).contains(q, ignoreCase = true) || lateLabel.contains(q, ignoreCase = true)) return true
+    val missedMins = currentUser?.missedAfterMinutes ?: 360
+    val missedLabel = if (missedMins < 60 || missedMins % 60 != 0) {
+        stringResource(R.string.minutes_format, missedMins)
+    } else {
+        val hours = missedMins / 60
+        if (hours == 1) stringResource(R.string.hour_format, hours) else stringResource(R.string.hours_format, hours)
+    }
+    if (stringResource(R.string.pref_missed_after).contains(q, ignoreCase = true) || missedLabel.contains(q, ignoreCase = true)) return true
+
+    return false
 }

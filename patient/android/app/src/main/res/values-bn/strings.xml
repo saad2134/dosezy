@@ -45,8 +45,15 @@
     <string name="form_delete_medicine">ওষুধ মুছে ফেলুন</string>
     <string name="form_upload_img">ছবি আপলোড করুন</string>
     <string name="form_change_img">ছবি পরিবর্তন করুন</string>
+    <string name="form_error_med_name_required">ওষুধের নাম প্রয়োজন</string>
+    <string name="form_error_dosage_required">ডোজের পরিমাণ প্রয়োজন</string>
+    <string name="form_error_dosage_invalid">ডোজ অবশ্যই একটি ধনাত্মক সংখ্যা হতে হবে</string>
+    <string name="form_error_select_days">অনুগ্রহ করে অন্তত একটি দিন নির্বাচন করুন</string>
+    <string name="form_error_course_duration">কোর্সের মেয়াদ অন্তত ১ দিন হতে হবে</string>
+    <string name="form_error_fix_fields">অনুগ্রহ করে উপরে চিহ্নিত প্রয়োজনীয় তথ্য পূরণ করুন</string>
     <string name="freq_daily">প্রতিদিন</string>
-    <string name="freq_weekly">সাপ্তাহিক</string>
+    <string name="freq_weekly">সাপ্তাহিক (নির্দিষ্ট দিন)</string>
+    <string name="freq_weekly_desc">সপ্তাহের শুধুমাত্র নির্বাচিত দিনগুলিতে ওষুধ সেবন করুন।</string>
     <string name="freq_monthly">মাসিক</string>
     <string name="freq_custom">প্রতি X সপ্তাহ পর পর</string>
     <string name="form_select_days_week">সপ্তাহের দিন নির্বাচন করুন</string>
@@ -58,8 +65,11 @@
     <string name="day_fri">শুক্রবার</string>
     <string name="day_sat">শনি</string>
     <string name="day_sun">রবি</string>
+    <string name="time_per_day_format">দিনে %1$d বার</string>
     <string name="times_per_day_format">দিনে %1$d বার</string>
+    <string name="time_per_week_format">সপ্তাহে %1$d বার</string>
     <string name="times_per_week_format">সপ্তাহে %1$d বার</string>
+    <string name="time_per_month_format">মাসে %1$d বার</string>
     <string name="times_per_month_format">মাসে %1$d বার</string>
 
     <string name="menu_title">মেনু</string>
@@ -90,14 +100,18 @@
     <string name="time_format_24">২৪ ঘণ্টা</string>
 
     <string name="pref_mark_missed_after">মিস বিবেচনা করার সময়</string>
+    <string name="hour_format">%1$d ঘণ্টা</string>
     <string name="hours_format">%1$d ঘণ্টা পর</string>
 
         <string name="notif_check_title">নোটিফিকেশন নির্ভরযোগ্যতা</string>
+    <string name="notif_check_summary">%2$d টির মধ্যে %1$d টি যাচাই সম্পন্ন</string>
+    <string name="notif_status_group_needs_fixing">সমাধান প্রয়োজন</string>
+    <string name="notif_status_group_all_good">সব ঠিক আছে</string>
     <string name="notif_perm_title">নোটিফিকেশন অনুমতি</string>
     <string name="notif_perm_desc">ওষুধের রিমাইন্ডার ও অ্যালার্ম পাঠানোর জন্য প্রয়োজনীয়।</string>
     <string name="notif_perm_exact_warning">নোটিফিকেশন চালু আছে • সময়মতো বাজার জন্য সঠিক অ্যালার্মের অনুমতি প্রয়োজন (অনুমতি দিতে চাপুন)</string>
     <string name="notif_perm_all_granted">নোটিফিকেশন এবং সঠিক অ্যালার্ম সম্পূর্ণ সক্রিয়।</string>
-    <string name="notif_oem_bg_item_desc">সময়মতো অ্যালার্ম বাজার জন্য ব্যাকগ্রাউন্ড সেটিংস ঠিক করুন।</string>
+    <string name="notif_oem_bg_item_desc">সময়মতো অ্যালার্ম বাজার জন্য ব্যাটারি ব্যবহার \"Unrestricted\" (বাধাহীন) করুন। Android 14+-এ শুধু সুইচ নয়, \"Allow background usage\" লেখায় ট্যাপ করুন।</string>
 
     <string name="notif_perm_granted">নোটিফিকেশন পাঠানোর অনুমতি দেওয়া হয়েছে।</string>
     <string name="notif_battery_title">ফোনের ব্যাটারি</string>
@@ -108,7 +122,7 @@
     <string name="notif_sound_silent">ফোন সাইলেন্ট মুডে আছে।</string>
     <string name="notif_sound_unknown">অজানা সাউন্ড মুড।</string>
         <string name="notif_bg_title">ব্যাটারি অপ্টিমাইজেশান</string>
-        <string name="notif_bg_desc">ব্যাটারি সীমাবদ্ধতা নিষ্ক্রিয় করুন যাতে ব্যাকগ্রাউন্ডে অ্যালার্ম বন্ধ না হয়।</string>
+        <string name="notif_bg_desc">অ্যালার্ম যেন সবসময় ঠিক সময়ে বাজে সেজন্য ব্যাটারি সীমাবদ্ধতা বন্ধ করুন। Android 14+-এ শুধু সুইচ নয়, \"Allow background usage\" লেখায় ট্যাপ করে Unrestricted বেছে নিন।</string>
         <string name="notif_bg_granted">অ্যাপটি ব্যাকগ্রাউন্ড ব্যাটারি সীমাবদ্ধতা থেকে মুক্ত।</string>
     <string name="ok">ঠিক আছে</string>
     <string name="close">বন্ধ করুন</string>
@@ -142,8 +156,22 @@
     <string name="unit_mcg">মাইক্রোগ্রাম</string>
     <string name="unit_ml">মিলি</string>
     <string name="unit_drop">ফোটা</string>
+    <string name="unit_drops">ড্রপ</string>
     <string name="unit_tablet">ট্যাবলেট</string>
+    <string name="unit_tablets">ট্যাবলেট</string>
     <string name="unit_capsule">ক্যাপসুল</string>
+    <string name="unit_capsules">ক্যাপসুল</string>
+    <string name="unit_meq">mEq</string>
+    <string name="unit_puff">পাফ</string>
+    <string name="unit_puffs">পাফ</string>
+    <string name="unit_ampule">অ্যাম্পুল</string>
+    <string name="unit_ampules">অ্যাম্পুল</string>
+    <string name="unit_spray">স্প্রে</string>
+    <string name="unit_sprays">স্প্রে</string>
+    <string name="unit_sachet">স্যাচে</string>
+    <string name="unit_sachets">স্যাচে</string>
+    <string name="unit_scoop">স্কুপ</string>
+    <string name="unit_scoops">স্কুপ</string>
 
     <string name="help_title">সাহায্য ও সহায়তা</string>
     <string name="help_resources">সম্পদসমূহ</string>
@@ -156,6 +184,49 @@
     <string name="help_email_support_desc">ইমেইলের মাধ্যমে সাহায্য নিন।</string>
     <string name="help_phone_support_title">ফোন সহায়তা</string>
     <string name="help_phone_support_desc">জরুরি সাহায্যের জন্য কল করুন।</string>
+
+    <!-- Offline FAQs -->
+    <string name="faq_search_hint">সাধারণ প্রশ্ন খুঁজুন...</string>
+    <string name="faq_cat_all">সব</string>
+    <string name="faq_cat_alarms">অ্যালার্ম</string>
+    <string name="faq_cat_privacy">গোপনীয়তা</string>
+    <string name="faq_cat_inventory">মজুদ</string>
+    <string name="faq_cat_schedule">সময়সূচী</string>
+    <string name="faq_cat_adhd">নিরাপত্তা ও এডিএইচডি</string>
+    <string name="faq_empty_search">\"%1$s\" এর জন্য কোনো প্রশ্ন পাওয়া যায়নি</string>
+    <string name="faq_online_docs_title">আরও বিস্তারিত জানতে চান?</string>
+    <string name="faq_online_docs_desc">GitHub-এ সম্পূর্ণ অনলাইন ডকুমেন্টেশন ও ব্যবহার নির্দেশিকা দেখুন।</string>
+    <string name="faq_online_docs_button">অনলাইন সাধারণ প্রশ্নাবলী খুলুন</string>
+
+    <string name="faq_q_battery">আমার অ্যালার্ম কেন বাজেনি বা দেরিতে বেজেছে?</string>
+    <string name="faq_a_battery">কিছু ডিভাইসে কঠোর ব্যাটারি অপ্টিমাইজেশন অ্যালার্ম দেরি বা বন্ধ করে দিতে পারে। Dosezy-র ব্যাটারি ব্যবহার Unrestricted করুন (Android 14+-এ শুধু সুইচ নয়, \"Allow background usage\" লেখায় ট্যাপ করুন) এবং মেনু > পছন্দসমূহ > অনুমতি থেকে সঠিক অ্যালার্ম ও ওভারলে অনুমতি দিন।</string>
+
+    <string name="faq_q_privacy">আমার স্বাস্থ্য সংক্রান্ত তথ্য কি ক্লাউডে সংরক্ষিত হয়?</string>
+    <string name="faq_a_privacy">না! Dosezy ১০০% অফলাইন। আপনার ওষুধ, রুটিন এবং প্রোফাইল সম্পূর্ণ নিরাপদে আপনার ডিভাইসের নিজস্ব ডেটাবেসে থাকে, কোনো ট্র্যাকার নেই। সিঙ্ক বা শেয়ারিং তখনই ঘটে যখন আপনি স্পষ্টভাবে কী শেয়ার করতে চান তা নির্বাচন করেন।</string>
+
+    <string name="faq_q_grouped">একই সময়ে একাধিক ওষুধের সময়সূচী থাকলে কী হবে?</string>
+    <string name="faq_a_grouped">Dosezy সেগুলিকে একটি অ্যালার্ম স্ক্রিনে একত্রিত করে। আপনি \"সব নিন\" চাপতে পারেন অথবা প্রতিটি ওষুধ আলাদাভাবে চিহ্নিত করতে পারেন।</string>
+
+    <string name="faq_q_silence">আমি কি ফোনের বাটন দিয়ে অ্যালার্ম বন্ধ করতে পারি?</string>
+    <string name="faq_a_silence">হ্যাঁ! ভলিউম বাড়ানো বা কমানোর বাটন চাপলে অ্যালার্মের শব্দ ও কম্পন সাথে সাথে বন্ধ হয়ে যাবে, রিমাইন্ডার বাতিল না করেই।</string>
+
+    <string name="faq_q_adhd">ওষুধ গ্রহণের কাউন্টডাউন সুরক্ষা কী?</string>
+    <string name="faq_a_adhd">আপনি যখন \"নিন\" চাপবেন, একটি টাইমার শুরু হবে। ওষুধ খাওয়ার আগে বিভ্রান্ত হয়ে পড়লে অ্যাপটি পুনরায় অ্যালার্ম দেবে যাতে কোনো ডোজ বাদ না পড়ে।</string>
+
+    <string name="faq_q_stock">ওষুধের মজুদ পর্যবেক্ষণ কীভাবে কাজ করে?</string>
+    <string name="faq_a_stock">প্রতিবার ডোজ নেওয়া হলে ওষুধের সংখ্যা স্বয়ংক্রিয়ভাবে কমে যায়। অবশিষ্ট ওষুধ ন্যূনতম সীমার নিচে নামলে নতুন করে কেনার রিমাইন্ডার দেখানো হয়।</string>
+
+    <string name="faq_q_backup">আমি কীভাবে নতুন ফোনে ডেটা ব্যাকআপ বা স্থানান্তর করব?</string>
+    <string name="faq_a_backup">মেনু > ব্যাকআপ ও রিস্টোর > ম্যানুয়াল-এ যান। একটি পোর্টেবল .zip ব্যাকআপ ফাইল তৈরি করতে \"ব্যাকআপ রপ্তানি করুন\" চাপুন এবং নতুন ডিভাইসে \"ব্যাকআপ পুনরুদ্ধার করুন\" নির্বাচন করুন।</string>
+
+    <string name="faq_q_retro">আমি কি গতকালের বাদ পড়া ডোজ রেকর্ড করতে পারি?</string>
+    <string name="faq_a_retro">হ্যাঁ! সময়সূচী স্ক্রিনে গতকালের তারিখ নির্বাচন করুন। Dosezy আপনাকে ৪৮ ঘণ্টার মধ্যে মিসড ডোজ লগ করার অনুমতি দেয়, যা স্টক এবং ইতিহাস আপডেট করবে।</string>
+
+    <string name="faq_q_timezone">টাইম জোন পরিবর্তন করলে কী হবে?</string>
+    <string name="faq_a_timezone">Dosezy আপনার ওষুধের সময়সূচীকে স্থানীয় দৈনিক রুটিনের সাথে মিলিয়ে রাখে। নতুন টাইম জোনে আপনার অ্যালার্ম স্বয়ংক্রিয়ভাবে সামঞ্জস্যপূর্ণ হয়ে যায়।</string>
+
+    <string name="faq_q_profiles">আমি কি পরিবারের সদস্যদের ওষুধ পরিচালনা করতে পারি?</string>
+    <string name="faq_a_profiles">হ্যাঁ! প্রোফাইল আইকন চাপুন অথবা মেনু > প্রোফাইল পরিচালনা-এ গিয়ে সন্তান, পিতামাতা বা পোষা প্রাণীর জন্য আলাদা প্রোফাইল তৈরি করুন।</string>
 
     <!-- Emergency Services -->
     <string name="emergency_title">জরুরি যোগাযোগ</string>
@@ -231,6 +302,17 @@
     <string name="home_all_good_desc">আজ কোনো ওষুধ খাওয়ার প্রয়োজন নেই।</string>
     <string name="no_profiles_found">কোনো প্রোফাইল পাওয়া যায়নি</string>
     <string name="status_taken">গৃহীত</string>
+    <string name="status_late">দেরি</string>
+    <string name="status_partial">আংশিক</string>
+    <string name="status_upcoming">আসন্ন</string>
+    <string name="status_missed">মিস হয়েছে</string>
+    <string name="status_skipped">এড়িয়ে গেছে</string>
+    <string name="calendar_view_month">মাস</string>
+    <string name="calendar_view_week">সপ্তাহ</string>
+    <string name="calendar_prev_week">পূর্ববর্তী সপ্তাহ</string>
+    <string name="calendar_next_week">পরবর্তী সপ্তাহ</string>
+    <string name="calendar_prev_month">পূর্ববর্তী মাস</string>
+    <string name="calendar_next_month">পরবর্তী মাস</string>
 
     <string name="image_picker_select_source">ছবির উৎস নির্বাচন করুন</string>
     <string name="image_picker_choose_method">আপনি কীভাবে আপনার ছবি যোগ করতে চান তা চয়ন করুন</string>
@@ -290,7 +372,7 @@
 
     <string name="stock_current">বর্তমান স্টক</string>
     <string name="stock_refill_threshold">স্টক কম হলে সতর্ক করুন</string>
-    <string name="stock_units_left">%d ইউনিট বাকি</string>
+    <string name="stock_units_left">%s ইউনিট বাকি</string>
     <string name="refill_alert_title">রিফিল অ্যালার্ট: %s</string>
     <string name="preset_1x_daily">দিনে ১ বার (সকাল ৮টা)</string>
     <string name="preset_2x_daily">দিনে ২ বার (সকাল ৮টা, রাত ৮টা)</string>
@@ -313,7 +395,7 @@
     <string name="backup_header_sub">আপনার ওষুধের সময়সূচী ও ইতিহাস সুরক্ষিত রাখুন।</string>
     <string name="backup_storage_note">ব্যাকআপ ফাইলগুলো .zip ফরম্যাটে সংরক্ষিত হয় এবং নিরাপদে স্থানান্তরযোগ্য।</string>
     <string name="backup_offline_badge" formatted="false">১০০% অফলাইন এবং ব্যক্তিগত</string>
-    <string name="backup_cloud_title">ডোজইজি ক্লাউড সার্ভার</string>
+    <string name="backup_cloud_title">ডোজইজি ক্লাউড</string>
     <string name="backup_cloud_sub">পরিচালিত কেয়ারগিভার ও সিঙ্ক প্ল্যাটফর্ম</string>
     <string name="backup_cloud_desc">পরিবারের সাথে রিয়েল-টাইম শেয়ারিং, কেয়ারগিভার রিমোট মনিটরিং এবং স্বয়ংক্রিয় মাল্টি-ডিভাইস সিঙ্ক করার জন্য ঐচ্ছিক ক্লাউড প্ল্যাটফর্ম।</string>
     <string name="backup_export_title">সম্পূর্ণ ব্যাকআপ তৈরি করুন (.zip)</string>
@@ -323,9 +405,9 @@
     <string name="backup_import_desc">পূর্বে ব্যাকআপ নেওয়া (.zip) ফাইল থেকে ডেটা পুনরুদ্ধার করুন।</string>
     <string name="backup_import_btn">ব্যাকআপ ফাইল নির্বাচন করুন</string>
     <string name="backup_privacy_title">গোপনীয়তা ও কাঠামো</string>
-    <string name="backup_privacy_point1">• 🔒 লোকাল স্টোরেজ: আপনার ডেটা শুধুমাত্র আপনার ডিভাইসেই থাকে।</string>
-    <string name="backup_privacy_point2">• 📦 ব্যাকআপ প্যাকেজ: এতে SQLite ডেটাবেস, ওষুধের ছবি এবং পছন্দসমূহ অন্তর্ভুক্ত রয়েছে।</string>
-    <string name="backup_privacy_point3">• 🛡️ নিরাপদ পুনরুদ্ধার: ডেটা প্রতিস্থাপন করার আগে ফাইল যাচাই করা হয়।</string>
+    <string name="backup_privacy_point1">লোকাল স্টোরেজ: আপনার ডেটা শুধুমাত্র আপনার ডিভাইসেই থাকে।</string>
+    <string name="backup_privacy_point2">ব্যাকআপ প্যাকেজ: এতে SQLite ডেটাবেস, ওষুধের ছবি এবং পছন্দসমূহ অন্তর্ভুক্ত রয়েছে।</string>
+    <string name="backup_privacy_point3">নিরাপদ পুনরুদ্ধার: ডেটা প্রতিস্থাপন করার আগে ফাইল যাচাই করা হয়।</string>
     <string name="backup_restore_confirm_title">ডেটা পুনরুদ্ধার করবেন?</string>
     <string name="backup_restore_confirm_msg">এটি বর্তমান ডেটা মুছে ফেলে ব্যাকআপের ডেটা দিয়ে প্রতিস্থাপন করবে। এটি বাতিল করা যাবে না।
 
@@ -362,7 +444,9 @@
     <string name="backup_saved_success">ব্যাকআপটি সফলভাবে ডাউনলোড ফোল্ডারে সংরক্ষিত হয়েছে।</string>
     <string name="backup_section_automatic">স্বয়ংক্রিয়</string>
     <string name="backup_section_manual">ম্যানুয়াল</string>
-    <string name="backup_self_hosted_title">স্ব-হোস্ট করা ব্যাকএন্ড সার্ভার</string>
+    <string name="backup_tab_automatic">স্বয়ংক্রিয়</string>
+    <string name="backup_tab_manual">ম্যানুয়াল</string>
+    <string name="backup_self_hosted_title">স্ব-হোস্টেড কেয়ারগিভার</string>
     <string name="backup_self_hosted_sub" formatted="false">১০০% ওপেন সোর্স এবং ব্যক্তিগত</string>
     <string name="backup_self_hosted_desc">সম্পূর্ণ ডেটা সার্বভৌমত্ব, পারিবারিক কেয়ারগিভার ড্যাশবোর্ড এবং ব্যক্তিগত নিয়ন্ত্রণের জন্য আপনার নিজস্ব ডোজইজি সার্ভারের সাথে সরাসরি সংযোগ করুন।</string>
     <string name="backup_status_inspecting">ব্যাকআপ প্যাকেজ পরীক্ষা করা হচ্ছে...</string>
@@ -391,7 +475,7 @@
     <string name="med_stock_placeholder">যেমন: ৩০</string>
     <string name="med_threshold_placeholder">যেমন: ৫</string>
     <string name="notif_refill_alert_title">রিফিল সতর্কতা: %1$s</string>
-    <string name="notif_refill_alert_text">কম স্টক অবশিষ্ট আছে: %1$d ইউনিট বাকি। অনুগ্রহ করে শীঘ্রই রিফিল করুন।</string>
+    <string name="notif_refill_alert_text">কম স্টক অবশিষ্ট আছে: %1$s ইউনিট বাকি। অনুগ্রহ করে শীঘ্রই রিফিল করুন।</string>
     <string name="notif_channel_name">ওষুধের অনুস্মারক</string>
     <string name="notif_channel_desc">ওষুধ সেবনের সময়সূচীর জন্য বিজ্ঞপ্তি</string>
     <string name="import_profile_conflict_warn">প্রোফাইলের নাম ইতিমধ্যে ডিভাইসে রয়েছে</string>
@@ -406,6 +490,7 @@
     <string name="import_from_server_or_backup">সার্ভার/ব্যাকআপ থেকে আমদানি করুন</string>
     <string name="tab_cloud_server">ক্লাউড / সার্ভার</string>
     <string name="tab_local_file">স্থানীয় ফাইল</string>
+    <string name="local_backup_card_title">স্থানীয় ফাইল থেকে পুনরুদ্ধার করুন</string>
     <string name="cloud_sync_locked_desc">কেয়ারগিভার ক্লাউড সিঙ্ক এবং স্ব-হোস্ট করা সার্ভার সংযোগ বর্তমানে উন্নয়নাধীন এবং আসন্ন আপডেটে উপলব্ধ হবে।</string>
     <string name="local_backup_select_desc">আপনার প্রোফাইল, ওষুধ এবং সময়সূচী পুনরুদ্ধার করতে ডিভাইস বা গুগল ড্রাইভ থেকে একটি ব্যাকআপ (.zip) ফাইল নির্বাচন করুন।</string>
     <string name="local_backup_select_btn">.zip ব্যাকআপ ফাইল নির্বাচন করুন</string>
@@ -425,11 +510,12 @@
     <string name="err_cannot_open_link">লিঙ্ক খোলা সম্ভব নয়</string>
     <string name="err_no_email_app">কোন ইমেইল অ্যাপ পাওয়া যায়নি</string>
     <string name="err_share_failed">শেয়ার করতে ত্রুটি: %1$s</string>
-    <string name="med_stock_refill_warning_badge">⚠️ রিফিল: %1$d বাকি</string>
-    <string name="med_stock_badge">📦 স্টক: %1$d</string>
+    <string name="med_stock_refill_warning_badge">⚠️ রিফিল: %1$s বাকি</string>
+    <string name="med_stock_badge">📦 স্টক: %1$s</string>
     <string name="to_be_taken_in">%1$dঘণ্টা %2$dমিনিটের মধ্যে সেব্য</string>
     <string name="time_diff_ago">%1$dঘণ্টা %2$dমিনিট আগে</string>
     <string name="status_all_medications_taken">সমস্ত ওষুধ গ্রহণ করা হয়েছে</string>
+    <string name="status_slot_completed_with_skipped">সম্পূর্ণ (কিছু বাদ দেওয়া হয়েছে)</string>
     <string name="status_scheduled_for_this_time">এই সময়ের জন্য নির্ধারিত</string>
     <string name="daily_frequency_presets_title">দৈনিক ফ্রিকোয়েন্সি প্রিসেট</string>
     <string name="action_edit_medicine_cd">ওষুধ সম্পাদনা করুন</string>
@@ -453,6 +539,8 @@
     <string name="pill_shape_injection">ইনজেকশন (Injection)</string>
     <string name="pill_shape_drops">ড্রপস (Drops)</string>
     <string name="pill_shape_patch">প্যাচ (Patch)</string>
+    <string name="pill_shape_spray">স্প্রে</string>
+    <string name="pill_shape_sachet">স্যাচে</string>
 
     <string name="med_notes_label">ডাক্তারের নির্দেশনা ও সতর্কতা</string>
     <string name="med_notes_placeholder">যেমনঃ ভরা পেটে সেব্য, বাতাবি লেবু পরিহার করুন, প্রেসক্রিপশন #12345</string>
@@ -478,6 +566,38 @@
     <string name="custom_recurrence_interval_label">পুনরাবৃত্তি প্রতি (সপ্তাহে)</string>
     <string name="custom_recurrence_summary">প্রতি %1$d সপ্তাহ পর পর %2$s বারে পুনরাবৃত্তি হবে</string>
     <string name="validation_select_custom_days">কাস্টম পুনরাবৃত্তির জন্য অনুগ্রহ করে কমপক্ষে একটি দিন নির্বাচন করুন</string>
+    <!-- Rolling Interval Scheduling (#119) -->
+    <string name="freq_rolling_interval_title">রোলিং ব্যবধান</string>
+    <string name="freq_rolling_interval_desc">নিরাপদ ব্যবধান বজায় রাখতে ওষুধ খাওয়ার পর পরবর্তী ডোজের টাইমার শুরু হবে</string>
+    <string name="freq_rolling_badge">রোলিং</string>
+
+    <!-- Cyclical & Looping Schedules (#141) -->
+    <string name="freq_cyclical">চক্রীয় (ওষুধ সেবন ও বিরতি দিন)</string>
+    <string name="freq_cyclical_desc">ওষুধ সেবনের দিনগুলিতে নিয়মিত খান, তারপর বিরতির দিনগুলিতে বন্ধ রাখুন (যেমন জন্ম নিয়ন্ত্রণ পিল)।</string>
+    <string name="freq_cycle_format">%1$d দিন সেবন, %2$d দিন বিরতি</string>
+    <string name="freq_cycle_active_days">সেবনের দিন</string>
+    <string name="freq_cycle_rest_days">বিরতির দিন</string>
+    <string name="freq_cycle_preset_21_7">21 / 7 (সাধারণ)</string>
+    <string name="freq_cycle_preset_24_4">24 / 4 (বর্ধিত)</string>
+    <string name="freq_cycle_preset_custom">কাস্টম</string>
+    <string name="cycle_presets_label">সাইকেল প্রিসেট</string>
+
+    <!-- PRN Next Dose Eligible Alerts (#142) -->
+    <string name="freq_as_needed_interval_title">ডোজের মধ্যে ন্যূনতম ব্যবধান</string>
+    <string name="freq_as_needed_interval_desc">পরবর্তী ডোজ গ্রহণ নিরাপদ এবং অনুমোদিত হলে বিজ্ঞপ্তি পান।</string>
+    <string name="freq_as_needed_interval_format">প্রয়োজনমতো (ন্যূনতম %1$d ঘণ্টা)</string>
+    <string name="freq_as_needed_notify_eligible">পরবর্তী ডোজের সময় হলে সতর্কবার্তা দিন</string>
+    <string name="freq_as_needed_interval_none">কিছুই নয়</string>
+    <string name="freq_as_needed_interval_hours_label">ন্যূনতম ব্যবধান (ঘণ্টা)</string>
+    <string name="freq_as_needed_interval_4h">৪ ঘণ্টা</string>
+    <string name="freq_as_needed_interval_6h">৬ ঘণ্টা</string>
+    <string name="freq_as_needed_interval_8h">৮ ঘণ্টা</string>
+    <string name="prn_eligible_channel_name">পরবর্তী ডোজ প্রস্তুত (প্রয়োজনমতো ওষুধ)</string>
+    <string name="prn_eligible_channel_desc">প্রয়োজনমতো ওষুধের ন্যূনতম সময়ের ব্যবধান পার হলে বিজ্ঞপ্তি।</string>
+    <string name="prn_eligible_notification_title">পরবর্তী ডোজ প্রস্তুত</string>
+    <string name="prn_eligible_notification_body">%2$s-এর ন্যূনতম %1$d ঘণ্টার ব্যবধান শেষ হয়েছে। প্রয়োজনে পরবর্তী ডোজ গ্রহণ করতে পারেন।</string>
+    <string name="prn_eligible_notification_body_generic">%1$s-এর ন্যূনতম ব্যবধান শেষ হয়েছে। প্রয়োজনে পরবর্তী ডোজ গ্রহণ করতে পারেন।</string>
+
     <string name="btn_log_prn_dose">ডোজ লগ করুন</string>
     <string name="prn_doses_taken_today">আজকে রেকর্ডকৃত ডোজ: %1$d</string>
     <string name="prn_section_title">প্রয়োজনভিত্তিক ওষুধ (PRN)</string>
@@ -488,7 +608,7 @@
     <string name="quick_refill_preset_30">+৩০</string>
     <string name="quick_refill_preset_60">+৬০</string>
     <string name="quick_refill_preset_90">+৯০</string>
-    <string name="quick_refill_success">%1$s এর জন্য স্টক রিফিল সম্পন্ন। নতুন ব্যালেন্স: %2$d</string>
+    <string name="quick_refill_success">%1$s এর জন্য স্টক রিফিল সম্পন্ন। নতুন ব্যালেন্স: %2$s</string>
 
     <string name="no_scheduled_doses_today">আজকের জন্য কোনো নির্ধারিত ডোজ নেই</string>
     <string name="prn_confirm_log_title">ডোজ রেকর্ড করুন</string>
@@ -500,8 +620,10 @@
     <string name="pref_nagging_interval">তাগিদের ব্যবধান</string>
     <string name="pref_nagging_max_repeats">সর্বোচ্চ পুনরাবৃত্তি</string>
     <string name="pref_nagging_repeats_format">%1$d বার</string>
+    <string name="pref_nagging_repeats_continuous">ধারাবাহিক (নেওয়া পর্যন্ত)</string>
     <string name="notif_nagging_title">ফলো-আপ রিমাইন্ডার: %1$s</string>
     <string name="notif_nagging_text">অনুস্মারক %1$d/%2$d: %3$s এর ডোজ এখনও গ্রহণ করা হয়নি।</string>
+    <string name="notif_nagging_text_continuous">অনুস্মারক #%1$d: %2$s এর ডোজ এখনও গ্রহণ করা হয়নি।</string>
 
     <string name="widget_title">Dosezy আজকের ওষুধ</string>
     <string name="widget_no_meds">আসন্ন কোন ডোজ নেই</string>
@@ -546,15 +668,6 @@
     <string name="about_tagline">রোগী ও পরিচর্যাকারীদের জন্য সম্পূর্ণ অফলাইন ও নিরাপদ ওষুধ সহযোগী।</string>
     <string name="about_star_github">GitHub-এ স্টার দিন</string>
     <string name="about_star_github_desc">GitHub-এ স্টার দিয়ে আমাদের ওপেন সোর্স প্রজেক্টকে সমর্থন জানান</string>
-    <string name="about_support_dev_title">উন্নয়নে সহায়তা করুন</string>
-    <string name="about_support_dev_desc" formatted="false">Dosezy সম্পূর্ণ বিনামূল্যে, নিরাপদ এবং বিজ্ঞাপনহীন। আপনার অনুদান এই প্রজেক্টকে সচল রাখতে সাহায্য করে!</string>
-    <string name="about_buymeacoffee">Buy Me a Coffee-তে সাপোর্ট করুন</string>
-    <string name="about_buymeacoffee_desc">কার্ড বা PayPal-এর মাধ্যমে অনুদান প্রদান করুন</string>
-    <string name="about_crypto_donations">ক্রিপ্টোকারেন্সি অনুদান</string>
-    <string name="about_copied_to_clipboard">%1$s ঠিকানা ক্লিপবোর্ডে কপি করা হয়েছে</string>
-    <string name="about_tap_to_copy">ঠিকানা কপি করতে ট্যাপ করুন</string>
-    <string name="about_github_sponsors">GitHub Sponsors</string>
-    <string name="about_github_sponsors_desc">GitHub Sponsors-এর মাধ্যমে মাসিক বা এককালীন অনুদান দিন</string>
     <string name="pref_alarm_duration_title">অ্যালার্ম বাজার সময়সীমা</string>
     <string name="pref_alarm_duration_desc">নির্দিষ্ট সময় পর স্বয়ংক্রিয়ভাবে শব্দ ও কম্পন বন্ধ করুন</string>
     <string name="alarm_duration_continuous">একটানা (বন্ধ না করা পর্যন্ত)</string>
@@ -564,7 +677,7 @@
     <string name="alarm_duration_1m">১ মিনিট</string>
     <string name="alarm_duration_2m">২ মিনিট</string>
     <string name="alarm_duration_5m">৫ মিনিট</string>
-    <string name="alarm_silenced_auto_banner">অ্যালার্ম স্বয়ংক্রিয়ভাবে বন্ধ হয়েছে — সুবিধামতো ওষুধের হিসাব লিপিবদ্ধ করুন</string>
+    <string name="alarm_silenced_auto_banner">অ্যালার্ম স্বয়ংক্রিয়ভাবে বন্ধ হয়েছে - সুবিধামতো ওষুধের হিসাব লিপিবদ্ধ করুন</string>
     <string name="notif_exact_alarm_title">সঠিক সময়ের অ্যালার্ম</string>
     <string name="notif_exact_alarm_granted">অ্যালার্ম যথাসময়ে বাজবে।</string>
     <string name="notif_exact_alarm_desc">অ্যালার্ম সঠিক সময়ে বাজার জন্য প্রয়োজনীয়।</string>
@@ -583,7 +696,7 @@
     <string name="alarm_snooze_format">স্নুজ (%d মিনিট)</string>
     <string name="notif_action_snooze_format">স্নুজ (%d মিনিট)</string>
     <string name="alarm_snoozed_toast">অ্যালার্ম %d মিনিটের জন্য স্নুজ করা হয়েছে</string>
-    <string name="alarm_stock_remaining">মজুদ: %d ইউনিট বাকি</string>
+    <string name="alarm_stock_remaining">মজুদ: %s ইউনিট বাকি</string>
     <string name="home_action_take">নিন</string>
     <string name="home_action_taken">নেওয়া হয়েছে</string>
     <string name="home_action_missed">বাদ পড়েছে</string>
@@ -639,7 +752,7 @@
     <string name="medication_deleted_success">ওষুধ সফলভাবে মুছে ফেলা হয়েছে</string>
     <string name="status_pending">বিচারাধীন</string>
     <string name="pharmacy_order_title">ফার্মেসি রিফিল অর্ডার</string>
-    <string name="pharmacy_order_desc">হোয়াটসঅ্যাপ বা ফার্মেসির জন্য ওষুধের অর্ডারের তালিকা তৈরি করুন</string>
+    <string name="pharmacy_order_desc">ইমেল বা চ্যাটের (হোয়াটসঅ্যাপ ইত্যাদি) মাধ্যমে আপনার ফার্মাসিস্ট বা ওষুধের দোকানে পাঠানোর জন্য একটি ওষুধের অর্ডার তালিকা তৈরি করুন</string>
     <string name="pharmacy_order_scope_low_stock">কেবল স্বল্প মজুত</string>
     <string name="pharmacy_order_scope_all">সকল সক্রিয় ওষুধ</string>
     <string name="pharmacy_order_days_format">%1$d দিন</string>
@@ -647,7 +760,7 @@
     <string name="pharmacy_order_copy">টেক্সট কপি করুন</string>
     <string name="pharmacy_order_copied">রিফিল অর্ডার ক্লিপবোর্ডে কপি করা হয়েছে</string>
     <string name="pharmacy_order_empty">অর্ডার করার মতো কোনো ওষুধ নেই</string>
-    <string name="pharmacy_order_current_stock">বর্তমান মজুত: %1$d %2$s বাকি</string>
+    <string name="pharmacy_order_current_stock">বর্তমান মজুত: %1$s %2$s বাকি</string>
     <string name="pharmacy_order_qty_needed">অর্ডারের পরিমাণ: %1$d %2$s</string>
     <string name="pharmacy_order_patient_header">রোগী: %1$s</string>
     <string name="pharmacy_order_date_header">তারিখ: %1$s</string>
@@ -655,21 +768,14 @@
     <string name="pharmacy_order_footer_confirm">দয়া করে প্রাপ্যতা এবং ডেলিভারি নিশ্চিত করুন। ধন্যবাদ!</string>
     <string name="pharmacy_order_footer_brand">Dosezy দ্বারা প্রস্তুতকৃত (আপনার ওষুধের সঙ্গী)</string>
     <string name="menu_pharmacy_order">ফার্মেসি রিফিল অর্ডার</string>
-    <string name="menu_pharmacy_order_desc">হোয়াটসঅ্যাপের মাধ্যমে ওষুধের অর্ডার তৈরি ও শেয়ার করুন</string>
-    <string name="pharmacy_order_markdown_preview">মার্কডাউন প্রিভিউ</string>
+    <string name="menu_pharmacy_order_desc">ইমেল বা চ্যাটের মাধ্যমে আপনার ফার্মাসিস্ট বা ওষুধের দোকানে অর্ডার তৈরি ও পাঠান</string>
+    <string name="pharmacy_order_markdown_preview">মেসেজ প্রিভিউ</string>
 
     <string name="about_community_open_source">কমিউনিটি ও ওপেন সোর্স</string>
     <string name="about_version_build">সংস্করণ %1$s (বিল্ড %2$s)</string>
-    <string name="crypto_bitcoin">বিটকয়েন (BTC)</string>
-    <string name="crypto_ethereum">ইথেরিয়াম (ETH)</string>
-    <string name="crypto_solana">সোলানা (SOL)</string>
-    <string name="crypto_litecoin">লাইটকয়েন (LTC)</string>
-    <string name="crypto_zcash">জেটক্যাশ (ZEC)</string>
-    <string name="crypto_name_btc">বিটকয়েন</string>
-    <string name="crypto_name_eth">ইথেরিয়াম</string>
-    <string name="crypto_name_sol">সোলানা</string>
-    <string name="crypto_name_ltc">লাইটকয়েন</string>
-    <string name="crypto_name_zec">জেটক্যাশ</string>
+    <string name="about_build_play">মার্কেটপ্লেস বিল্ড</string>
+    <string name="about_build_foss">FOSS বিল্ড</string>
+    <string name="about_social_links_title">সামাজিক যোগাযোগ মাধ্যম</string>
     <string name="country_india">ভারত</string>
     <string name="country_us_ca">যুক্তরাষ্ট্র / কানাডা</string>
     <string name="country_uk">যুক্তরাজ্য</string>
@@ -680,11 +786,16 @@
     <string name="country_brazil">ব্রাজিল</string>
     <string name="country_bangladesh">বাংলাদেশ</string>
     <string name="country_australia">অস্ট্রেলিয়া</string>
+    <string name="country_new_zealand">নিউজিল্যান্ড</string>
     <string name="pharmacy_order_refill_filter">রিফিল ফিল্টার</string>
     <string name="pharmacy_order_days_supply">সরবরাহের দিন</string>
     <string name="pharmacy_order_days_format_short">%1$d দিন</string>
+    <string name="pharmacy_order_days_custom">কাস্টম</string>
+    <string name="pharmacy_order_custom_days_label">কাস্টম সরবরাহ (দিন)</string>
+    <string name="pharmacy_order_custom_days_placeholder">যেমন: ২৮</string>
+    <string name="unit_days_suffix">দিন</string>
     <string name="pharmacy_order_medicines_include">অন্তর্ভুক্ত ওষুধ (%1$d/%2$d)</string>
-    <string name="pharmacy_order_stock_left">%1$d অবশিষ্ট</string>
+    <string name="pharmacy_order_stock_left">%1$s অবশিষ্ট</string>
     <string name="pharmacy_order_no_stock_tracked">স্টক ট্র্যাক করা নেই</string>
     <string name="pharmacy_order_header_title">📋 *ওষুধের অর্ডার*</string>
     <string name="pharmacy_order_frequency_format">মাত্রা: দিনে %1$dx বার</string>
@@ -692,6 +803,7 @@
     <string name="notif_overlay_prompt_title">অ্যালার্ম পপআপের অনুমতি দিন</string>
     <string name="notif_overlay_prompt_desc">হোয়াটসঅ্যাপের মতো অ্যাপের উপর তাৎক্ষণিকভাবে অ্যালার্ম প্রদর্শনের জন্য \'অন্যান্য অ্যাপের উপর প্রদর্শন\' সক্ষম করুন।</string>
     <string name="dialog_enable">সক্ষম করুন</string>
+    <string name="dialog_allow">অনুমতি দিন</string>
     <string name="dialog_later">পরে</string>
 
     <string name="pharmacy_order_include_stock">বার্তায় বর্তমান স্টক অন্তর্ভুক্ত করুন</string>
@@ -718,11 +830,13 @@
     <string name="pref_hide_add_nav_button_desc">নিচের নেভিগেশন বার থেকে \'+\' বোতাম লুকান।</string>
 
     <!-- About Screen Expansion -->
-    <string name="about_developer_title">ডেভেলপার সম্পর্কে</string>
+    <string name="about_developer_title">ডেভেলপারদের সম্পর্কে</string>
     <string name="about_developer_name">Saad</string>
     <string name="about_developer_role">স্রষ্টা ও প্রধান রক্ষণাবেক্ষণকারী</string>
-    <string name="about_developer_bio" formatted="false">ওষুধ ট্র্যাকিংকে সহজলভ্য, সম্পূর্ণ ব্যক্তিগত এবং স্বাধীন রাখার জন্য যত্ন সহকারে তৈরি। কোনো বিজ্ঞাপন নেই, কোনো ট্র্যাকার নেই, ১০০% অফলাইন।</string>
     <string name="about_developer_github">GitHub প্রোফাইল</string>
+    <string name="about_partner_name">Attenomy</string>
+    <string name="about_partner_role">পাবলিশিং পার্টনার</string>
+    <string name="about_partner_website">অফিসিয়াল ওয়েবসাইট</string>
     <string name="about_features_title">কেন ডোজেজি?</string>
     <string name="about_feat_offline_title" formatted="false">১০০% অফলাইন ও ব্যক্তিগত</string>
     <string name="about_feat_offline_desc">সমস্ত ডেটা আপনার ডিভাইসেই থাকে, ক্লাউডের কোনো নির্ভরতা বা ট্র্যাকার নেই।</string>
@@ -775,4 +889,182 @@
     <string name="stock_inventory_card_title">ওষুধের স্টক এবং ইনভেন্টরি</string>
     <string name="widget_configure_auto_badge">স্বয়ংক্রিয়</string>
     <string name="dialog_validation_title">বিজ্ঞপ্তি</string>
+
+    <!-- Appearance, Sliding Actions, Timeline &amp; Thicker Calendar Highlight -->
+    <string name="pref_section_appearance">রূপ ও প্রদর্শন</string>
+    <string name="pref_slide_actions_title">গ্রহণ ও স্নুজ করতে স্লাইড করুন</string>
+    <string name="pref_slide_actions_desc">অ্যালার্মে ট্যাপের বদলে স্লাইড করে ওষুধ গ্রহণ বা স্নুজ করুন।</string>
+    <string name="pref_timeline_mode_title">টাইমলাইন ভিউ</string>
+    <string name="pref_timeline_mode_desc">আজকের সময়সূচি একটি বিস্তারিত উল্লম্ব টাইমলাইনে প্রদর্শন করুন।</string>
+    <string name="pref_calendar_thicker_highlight_title">স্পষ্ট বর্ডার</string>
+    <string name="pref_calendar_thicker_highlight_desc">সহজে দেখার জন্য কার্ড, ফিল্ড, বোতাম এবং ক্যালেন্ডারের দিনের চারপাশে স্পষ্ট একরূপ বর্ডার দেখান।</string>
+    <string name="alarm_slide_to_take">গ্রহণ করতে স্লাইড করুন</string>
+    <string name="alarm_slide_to_take_all">সবগুলো গ্রহণ করতে স্লাইড করুন (%1$d)</string>
+    <string name="alarm_slide_to_snooze">স্নুজ করতে স্লাইড করুন (%1$d মি)</string>
+    <string name="home_view_standard">সাধারণ</string>
+    <string name="home_view_timeline">টাইমলাইন</string>
+
+    <!-- Dynamic Snooze Duration Selector (#103) -->
+    <string name="alarm_snooze_duration_label">স্নুজ করুন:</string>
+    <string name="snooze_duration_chip_format">%1$d মি</string>
+    <string name="pref_custom_snooze_title">কাস্টম স্নুজ বিকল্প</string>
+    <string name="pref_custom_snooze_desc">অ্যালার্ম বাজার সময় বিভিন্ন স্নুজ সময়কাল বেছে নিন।</string>
+    <!-- Dose Intake Countdown Timer & Re-Alert Safeguard (ADHD Support) -->
+    <string name="pref_intake_safeguard_title">ওষুধ গ্রহণের কাউন্টডাউন সুরক্ষা</string>
+    <string name="pref_intake_safeguard_desc">ADHD সহায়তা: ওষুধ গ্রহণের নিশ্চিতকরণের আগে কাউন্টডাউন বাফার এবং বিভ্রান্ত হলে পুনরায় সতর্কবার্তা।</string>
+    <string name="pref_intake_duration_title">সুরক্ষার সময়কাল</string>
+    <string name="pref_intake_duration_format">%1$d মিনিট</string>
+    <string name="dialog_intake_duration_title">সুরক্ষার সময়কাল নির্বাচন করুন</string>
+    <string name="notif_intake_in_progress_title">ওষুধ গ্রহণ প্রক্রিয়াধীন</string>
+    <string name="notif_intake_in_progress_desc">%1$s: গ্রহণের পর নিশ্চিত করুন</string>
+    <string name="notif_intake_action_confirm">গ্রহণ নিশ্চিত করুন</string>
+    <string name="notif_intake_action_extend">+১ মিনিট</string>
+    <string name="notif_intake_action_cancel">বাতিল</string>
+    <string name="notif_intake_realert_title">ওষুধ গ্রহণ নিশ্চিত হয়নি</string>
+    <string name="notif_intake_realert_desc">আপনি কি %1$s গ্রহণ করেছেন? গ্রহণ নিশ্চিত করতে বা স্নুজ করতে আলতো চাপুন।</string>
+    <string name="home_intake_in_progress">%1$s গ্রহণ প্রক্রিয়াধীন রয়েছে</string>
+    <string name="home_intake_time_remaining">%1$s বাকি</string>
+    <string name="home_intake_confirm">গ্রহণ নিশ্চিত করুন</string>
+    <string name="home_intake_extend">+১ মিনিট</string>
+    <string name="home_intake_cancel">বাতিল</string>
+    <string name="home_intake_confirmed">%1$s গ্রহণ রেকর্ড করা হয়েছে</string>
+    <string name="home_intake_cancelled">ওষুধ গ্রহণের সুরক্ষা বাতিল করা হয়েছে</string>
+    <string name="alarm_realert_badge">ADHD ওষুধ গ্রহণ পুনরায় সতর্কতা</string>
+    <string name="alarm_realert_subtitle">আপনি পূর্বে গ্রহণ করেছি চাপলেও নিশ্চিত করেননি। আপনি কি ওষুধ গ্রহণ করেছেন?</string>
+
+    <!-- Mark All Taken / Take All Cohort (#102) -->
+    <string name="take_all">সবগুলো গ্রহণ করুন</string>
+    <string name="take_all_count">সবগুলো গ্রহণ করুন (%1$d)</string>
+    <string name="dialog_take_all_title">সবগুলো ওষুধ গ্রহণ করবেন?</string>
+    <string name="dialog_take_all_message">%2$s সময়ের নির্ধারিত সমস্ত %1$dটি ওষুধ গৃহীত হিসেবে চিহ্নিত করবেন?</string>
+    <string name="take_all_success_toast">সমস্ত %1$dটি ওষুধ গৃহীত হিসেবে চিহ্নিত করা হয়েছে</string>
+
+    <!-- Legal, Privacy & Compliance Safeguards -->
+    <string name="notif_generic_lockscreen_reminder">নির্ধারিত ওষুধের অনুস্মারক</string>
+    <string name="pref_lockscreen_details_title">লক স্ক্রিনে বিবরণ দেখান</string>
+    <string name="pref_lockscreen_details_desc">লক স্ক্রিনে ওষুধের নাম ও ডোজ দেখান। বন্ধ থাকলে, ডিভাইস আনলক না হওয়া পর্যন্ত বিবরণ গোপন থাকবে।</string>
+    <string name="disclaimer_dialog_title">চিকিৎসা ও আইনি দাবিত্যাগ</string>
+    <string name="disclaimer_dialog_summary">ডোজইজি একটি স্বয়ংক্রিয় ডিজিটাল রিমাইন্ডার এবং কোনো নিয়ন্ত্রিত চিকিৎসা ডিভাইস নয়। এটি চিকিৎসা নির্ণয়, ডোজ গণনা বা ক্লিনিকাল পরামর্শ প্রদান করে না। প্রেসক্রিপশন নির্দেশাবলীর জন্য সর্বদা আপনার চিকিৎসকের পরামর্শ নিন।</string>
+    <string name="disclaimer_checkbox_consent">আমি চিকিৎসা দাবিত্যাগ এবং পরিষেবার শর্তাবলী বুঝতে পেরেছি এবং গ্রহণ করছি।</string>
+    <string name="disclaimer_action_agree">স্বীকার করুন ও এগিয়ে যান</string>
+    <string name="disclaimer_link_medical">চিকিৎসা দাবিত্যাগ</string>
+    <string name="disclaimer_link_privacy">গোপনীয়তা নীতি</string>
+    <string name="disclaimer_link_terms">পরিষেবার শর্তাবলী</string>
+    <string name="about_legal_policies_title">আইন ও নীতি</string>
+    <string name="about_legal_medical_desc">অ-ক্লিনিকাল সফ্টওয়্যার সম্পর্কিত দাবিত্যাগ</string>
+    <string name="about_legal_privacy_desc">উপাত্ত সুরক্ষা এবং গোপনীয়তা নীতি</string>
+    <string name="about_legal_terms_desc">ব্যবহারের শর্তাবলী এবং সফ্টওয়্যার লাইসেন্স</string>
+    <string name="emergency_dispatch_warning_title">জরুরী নোটিশ</string>
+    <string name="emergency_dispatch_warning_desc">ডোজইজি কোনো জরুরী পরিষেবা প্রদানকারী বা ৯১১/১১২ এর বিকল্প নয়। জীবন-হুমকিপূর্ণ পরিস্থিতিতে সরাসরি আপনার স্থানীয় জরুরী সেবায় কল করুন। প্রদর্শিত নম্বরটি আপনার এলাকার সাথে মিলছে কিনা তা যাচাই করুন।</string>
+    <string name="pdf_report_disclaimer_footer">ডোজইজি মেডিসিন ট্র্যাকার • স্ব-প্রতিবেদিত তথ্যমূলক লগ (নন-ক্লিনিকাল)</string>
+    <string name="pharmacy_refill_estimation_disclaimer">বিজ্ঞপ্তি: রিফিল পরিমাণ নির্ধারিত ফ্রিকোয়েন্সির উপর ভিত্তি করে আনুমানিক গণনা। আপনার ফার্মাসিস্ট বা ডাক্তারের সাথে যাচাই করুন।</string>
+    <string name="alarm_unlock_to_view_details">বিস্তারিত দেখতে আনলক করুন</string>
+    <string name="alarm_lockscreen_privacy_title">ওষুধের বিবরণ লুকানো আছে</string>
+    <string name="alarm_lockscreen_details_hidden">ডিভাইস লক থাকা অবস্থায় ওষুধের নাম ও ডোজ লুকানো থাকে।</string>
+
+    <!-- Multi-Step Medicine Form (#145) -->
+    <string name="form_step_what">কী গ্রহণ করবেন</string>
+    <string name="form_step_when">কখন</string>
+    <string name="form_step_extras">অতিরিক্ত</string>
+    <string name="form_step_counter">ধাপ %1$d এর %2$d</string>
+    <string name="btn_next">পরবর্তী</string>
+    <string name="form_pill_appearance">ওষুধের রূপ</string>
+    <string name="form_dosage_card_title">ডোজ ও মাত্রা</string>
+
+    <!-- Schedule Effective Date Selector (#105) -->
+    <string name="schedule_effective_dialog_title">সময়সূচীর পরিবর্তন প্রয়োগ করুন</string>
+    <string name="schedule_effective_dialog_message">এই আপডেট করা সময়সূচী কখন থেকে কার্যকর হবে?</string>
+    <string name="schedule_effective_today_title">আজ থেকেই শুরু</string>
+    <string name="schedule_effective_today_desc">আজকের নতুন সময় প্রয়োগ করুন। আজকের অতীতের না নেওয়া ডোজ মুছে ফেলা হবে।</string>
+    <string name="schedule_effective_tomorrow_title">আগামীকাল থেকে শুরু</string>
+    <string name="schedule_effective_tomorrow_desc">আজকের সময়সূচী অপরিবর্তিত রাখুন। নতুন সময়সূচী আগামীকাল থেকে শুরু হবে।</string>
+    <!-- Retrospective Missed Dose Calendar Management (#109) -->
+    <string name="dose_retrospective_tag">[রেট্রোস্পেক্টিভভাবে নথিভুক্ত]</string>
+    <string name="schedule_action_dialog_title">ডোজ পরিচালনা করুন</string>
+    <string name="schedule_action_dialog_subtitle">%1$s • %2$s</string>
+    <string name="schedule_action_take_dose">গ্রহণ করা হয়েছে চিহ্নিত করুন</string>
+    <string name="schedule_action_skip_dose">বাদ দেওয়া হয়েছে চিহ্নিত করুন</string>
+    <string name="schedule_action_undo_dose">ডোজ ক্রিয়া পূর্বাবস্থায় ফেরান</string>
+    <string name="schedule_action_edit_note">ডোজ নোট সম্পাদনা করুন</string>
+    <string name="schedule_action_add_note">ডোজ নোট যোগ করুন</string>
+    <string name="schedule_dose_marked_taken">%1$s গ্রহণ করা হয়েছে চিহ্নিত করা হয়েছে</string>
+    <string name="schedule_dose_marked_skipped">%1$s বাদ দেওয়া হয়েছে চিহ্নিত করা হয়েছে</string>
+    <string name="schedule_dose_reverted">%1$s অপেক্ষামাণে ফিরিয়ে আনা হয়েছে</string>
+    <string name="schedule_dose_locked_notice">এই ডোজটি ৪৮ ঘণ্টার বেশি পুরানো এবং চিকিৎসা রেকর্ডের সত্যতা রক্ষার জন্য লক করা হয়েছে।</string>
+    <string name="schedule_dose_locked_badge">লক করা</string>
+    <string name="schedule_tap_to_manage">পরিচালনা করতে ট্যাপ করুন</string>
+
+    <!-- Reminder Style: Alarm vs Notification (#111) -->
+    <string name="pref_reminder_type_title">ডিফল্ট রিমাইন্ডার ধরন</string>
+    <string name="pref_reminder_type_desc">অনুস্মারকগুলি অ্যালার্ম নাকি সাধারণ বিজ্ঞপ্তি হিসেবে বাজবে তা নির্বাচন করুন</string>
+    <string name="reminder_type_alarm">অ্যালার্ম</string>
+    <string name="reminder_type_alarm_desc">একটানা শব্দসহ ফুল-স্ক্রিন সতর্কতা। বিরক্ত করবেন না মোড উপেক্ষা করে।</string>
+    <string name="reminder_type_notification">বিজ্ঞপ্তি</string>
+    <string name="reminder_type_notification_desc">সতর্কতা সুরসহ সাধারণ বিজ্ঞপ্তির ব্যানার। বিরক্ত করবেন না মোড মেনে চলে।</string>
+    <string name="reminder_type_default">প্রোফাইল ডিফল্ট ব্যবহার করুন (%1$s)</string>
+    <string name="reminder_type_default_profile">প্রোফাইল ডিফল্ট ব্যবহার করুন</string>
+    <string name="notif_channel_notifications_name">ওষুধের বিজ্ঞপ্তি</string>
+    <string name="notif_channel_notifications_desc">বিরক্ত করবেন না মোড মেনে চলা ওষুধের সময়সূচির সাধারণ বিজ্ঞপ্তি সতর্কতা</string>
+    <string name="form_reminder_type">অনুস্মারক শৈলী</string>
+    <string name="form_reminder_type_desc">জরুরি ওষুধের জন্য অ্যালার্ম অথবা সাপ্লিমেন্টের জন্য বিজ্ঞপ্তি বাছুন</string>
+
+    <!-- Medicine Order & Sorting (#120) -->
+    <string name="sort_medicines_title">বাছাই ও ক্রম</string>
+    <string name="sort_preset_default">ডিফল্ট (যুক্ত করার তারিখ)</string>
+    <string name="sort_preset_name_asc">নাম (অ থেকে হ)</string>
+    <string name="sort_preset_name_desc">নাম (হ থেকে অ)</string>
+    <string name="sort_preset_time_asc">নির্ধারিত সময় (প্রথমটি আগে)</string>
+    <string name="sort_preset_custom">কাস্টম ক্রম</string>
+    <string name="sort_custom_reorder_title">ওষুধের ক্রম পরিবর্তন করুন</string>
+    <string name="sort_custom_reorder_desc">ওষুধের ক্রম পরিবর্তন করতে তীর চিহ্ন ব্যবহার করুন।</string>
+    <string name="sort_move_up">উপরে সরান</string>
+    <string name="sort_move_down">নিচে সরান</string>
+
+    <!-- Collapsible Time Slots on Home Screen (#138) -->
+    <string name="pref_slot_rollup_title">সংকোচনযোগ্য সময় স্লট</string>
+    <string name="pref_slot_rollup_desc">হোম স্ক্রিনে ওষুধের গ্রুপ সংকোচন ও প্রসারণের অনুমতি দিন। ডোজ ভুলে যাওয়া রোধ করতে ডিফল্টভাবে নিষ্ক্রিয়।</string>
+    <string name="home_expand_all">সব প্রসারিত করুন</string>
+    <string name="home_collapse_all">সব সংকোচন করুন</string>
+    <string name="home_slot_expand">স্লট প্রসারিত করুন</string>
+    <string name="home_slot_collapse">স্লট সংকোচন করুন</string>
+
+    <!-- Preferences Search and Section Hub (#154) -->
+    <string name="pref_search_hint">পছন্দসমূহ অনুসন্ধান করুন...</string>
+    <string name="pref_empty_search">\"%1$s\" এর সাথে মিলে যাওয়া কোনো পছন্দ পাওয়া যায়নি</string>
+    <string name="pref_section_general_desc">ভাষা এবং সময় বিন্যাস</string>
+    <string name="pref_section_appearance_desc">থিম, টাইমলাইন এবং নেভিগেশন</string>
+    <string name="pref_section_notifications_desc">অ্যালার্ম, শব্দ, স্নুজ এবং পুনরাবৃত্তি</string>
+    <string name="pref_section_dose_tracking_desc">বিলম্ব, নোট এবং সুরক্ষা</string>
+    <string name="pref_settings_count">%1$dটি সেটিংস</string>
+    <string name="pref_setting_count_single">১টি সেটিংস</string>
+    <string name="form_error_interval_hours">১ থেকে ২৪ ঘণ্টার মধ্যে একটি সঠিক ব্যবধান দিন</string>
+    <string name="form_error_interval_days">ব্যবধান কমপক্ষে ১ দিন হতে হবে</string>
+    <string name="form_error_interval_weeks">ব্যবধান কমপক্ষে ১ সপ্তাহ হতে হবে</string>
+    <string name="form_error_cycle_days">সঠিক সক্রিয় দিন (&gt; 0) ও বিশ্রামের দিন (&gt;= 0) দিন</string>
+    <string name="edit_med_not_found">ওষুধটি খুঁজে পাওয়া যায়নি বা মুছে ফেলা হয়েছে</string>
+
+    <!-- Localized UI Labels & Fallbacks (Deep-Dive Audit Fixes) -->
+    <string name="dose_note_tag_with_food">🍽️ খাবারের সাথে</string>
+    <string name="dose_note_tag_empty_stomach">⚡ খালি পেটে</string>
+    <string name="dose_note_tag_mild_nausea">🤢 হালকা বমি ভাব</string>
+    <string name="dose_note_tag_headache">🤕 মাথাব্যথা</string>
+    <string name="dose_note_tag_normal">✨ স্বাভাবিক</string>
+    <string name="prn_min_interval_badge">⏱️ ন্যূনতম %1$d ঘণ্টা বিরতি</string>
+    <string name="unknown_medicine">অজানা ওষুধ</string>
+    <string name="unknown_dosage">অজানা ডোজ</string>
+    <string name="image_picker_error_load_gallery">গ্যালারি থেকে ছবি লোড করা যায়নি</string>
+    <string name="image_picker_error_save_captured">তোলা ছবি সংরক্ষণ করা যায়নি</string>
+    <string name="image_picker_error_camera_failed">ক্যামেরা ক্যাপচার ব্যর্থ হয়েছে</string>
+    <string name="image_picker_error_temp_file">ক্যামেরার জন্য অস্থায়ী ফাইল তৈরি করা যায়নি</string>
+    <string name="image_picker_error_open_camera">ক্যামেরা খোলা যায়নি</string>
+    <string name="image_picker_error_access_camera">ক্যামেরায় অ্যাক্সেস করা যায়নি</string>
+    <string name="image_picker_error_open_gallery">গ্যালারি খোলা যায়নি</string>
+    <string name="cd_profile_picture">প্রোফাইল ছবি</string>
+    <string name="cd_add_profile_picture">প্রোফাইল ছবি যোগ করুন</string>
+    <string name="cd_change_profile_picture">প্রোফাইল ছবি পরিবর্তন করুন</string>
+    <string name="cd_medicine_image">ওষুধের ছবি</string>
+    <string name="cd_success">সফল</string>
+    <string name="cd_error">ত্রুটি</string>
+    <string name="backup_no_connected_instances">এখনো কোনো সংযুক্ত ইনস্ট্যান্স নেই</string>
+    <string name="backup_connect_instance_btn">একটি ইনস্ট্যান্স সংযুক্ত করুন</string>
 </resources>

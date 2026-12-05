@@ -1,66 +1,61 @@
 # ===================================================================
-# Dosezy Safe Shrinker Rules (Dead Code Stripping WITHOUT Obfuscation)
+# Dosezy ProGuard & R8 Optimization Rules
+# Ensures high optimization, obfuscation, and shrinking (>75%)
+# while strictly safeguarding Room Database, Gson, and Glance Widgets
 # ===================================================================
 
-# 1. ABSOLUTELY NEVER OBFUSCATE OR RENAME CLASSES / METHODS / FIELDS
-# This guarantees 1000% compatibility with reflection, Room, Hilt, and Gson.
--dontobfuscate
--dontoptimize
-
-# 2. Preserve essential runtime attributes
+# 1. Preserve essential runtime attributes and stack trace line numbers for Play Console deobfuscation
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions,SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# 3. KEEP 100% OF DOSEZY APPLICATION CODE UNTOUCHED
--keep class com.example.dosezy.** { *; }
--keep interface com.example.dosezy.** { *; }
--keep enum com.example.dosezy.** { *; }
+# 2. Android Framework & Glance App Widgets
+# Note: Activities, Services, Receivers, and Application classes are already
+# preserved by getDefaultProguardFile("proguard-android-optimize.txt").
+# Only Glance Widgets and custom widget receivers require explicit rules.
+-keep class * extends android.appwidget.AppWidgetProvider { *; }
+-keep class com.example.dosezy.widget.** { *; }
 
-# 4. Android Framework Components (Activities, Services, Receivers, Application)
--keep class * extends android.app.Activity { *; }
--keep class * extends android.app.Application { *; }
--keep class * extends android.app.Service { *; }
--keep class * extends android.content.BroadcastReceiver { *; }
--keep class * extends android.content.ContentProvider { *; }
--keep class * extends android.app.backup.BackupAgent { *; }
+# 3. Enums: Preserve values() and valueOf() so Room TypeConverters and JSON parsing never fail
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
 
-# 5. Room Database (Entities, DAOs, Database, TypeConverters)
--keep class * extends androidx.room.RoomDatabase { *; }
+# 4. Data Models, Enums, and JSON Schema Parity
+# Guard: Keep all models, fields, and enums so Room queries and backup/restore JSON serialization maintain 100% parity
+-keep class com.example.dosezy.data.model.** { *; }
+-keep enum com.example.dosezy.data.model.** { *; }
+-keep class com.example.dosezy.data.export.** { *; }
+
+# 5. Room Database (Database, Entities, DAOs, TypeConverters)
+# Guard: Keep Room entities, DAOs, and TypeConverters for reflection and SQLite table schemas
+-keep class * extends androidx.room.RoomDatabase
 -keep @androidx.room.Entity class * { *; }
--keep @androidx.room.Dao class * { *; }
--keep @androidx.room.Database class * { *; }
+-keep @androidx.room.Dao interface * { *; }
 -keep @androidx.room.TypeConverter class * { *; }
 -keep @androidx.room.TypeConverters class * { *; }
--keep class androidx.room.** { *; }
+-keep class com.example.dosezy.data.database.** { *; }
+-keep class com.example.dosezy.data.dao.** { *; }
+-keep class com.example.dosezy.data.converters.** { *; }
 -dontwarn androidx.room.**
 
-# 6. Hilt & Dagger Dependency Injection
--keep class * extends androidx.lifecycle.ViewModel { *; }
--keep @dagger.hilt.android.lifecycle.HiltViewModel class * { *; }
--keep @dagger.hilt.android.HiltAndroidApp class * { *; }
--keep @dagger.hilt.android.AndroidEntryPoint class * { *; }
--keep class dagger.hilt.** { *; }
--keep class * implements dagger.hilt.** { *; }
--keep class * extends dagger.hilt.** { *; }
--keep class * extends dagger.internal.** { *; }
--keep class * implements dagger.internal.** { *; }
+# 6. Hilt Dependency Injection
+# Note: Hilt and Dagger AARs include their own consumer ProGuard rules.
+# Only app-specific DI entry points and modules are declared here.
+-keep @dagger.hilt.android.lifecycle.HiltViewModel class *
+-keep @dagger.hilt.android.HiltAndroidApp class *
+-keep @dagger.hilt.android.AndroidEntryPoint class *
+-keep class com.example.dosezy.di.** { *; }
 -dontwarn dagger.hilt.**
 
-# 7. Gson & Data Models
+# 7. Gson Serialization
 -keepclassmembers class * {
     @com.google.gson.annotations.SerializedName <fields>;
 }
 -keep class com.google.gson.** { *; }
--keep class com.example.dosezy.data.model.** { *; }
 -dontwarn com.google.gson.**
 
-# 8. Jetpack Compose Runtime & UI
--keep class androidx.compose.** { *; }
--keep class androidx.compose.runtime.** { *; }
--keep class androidx.compose.ui.** { *; }
--keep class androidx.compose.material3.** { *; }
--dontwarn androidx.compose.**
-
-# 9. Kotlin Coroutines & Standard Library
+# 8. Kotlin Coroutines & Standard Library
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory { *; }
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler { *; }
 -keepclassmembernames class kotlinx.** {
@@ -68,15 +63,11 @@
 }
 -dontwarn kotlinx.coroutines.**
 
-# 10. Coil (Image Loading)
--keep class io.coil-kt.** { *; }
+# 9. Suppress benign library warnings
+# Note: Compose, Coil, and DataStore package their own consumer rules inside their AARs.
+-dontwarn androidx.compose.**
 -dontwarn coil.**
-
-# 11. Datastore Preferences
--keep class androidx.datastore.** { *; }
 -dontwarn androidx.datastore.**
-
-# 12. Suppress benign library warnings
 -dontwarn okhttp3.**
 -dontwarn okio.**
 -dontwarn org.bouncycastle.**

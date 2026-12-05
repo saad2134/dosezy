@@ -1,5 +1,6 @@
 package com.example.dosezy.ui.components
 
+import com.example.dosezy.data.model.getLocalizedName
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -43,16 +43,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.window.Dialog
+import coil.compose.AsyncImage
 import com.example.dosezy.data.export.ConflictStrategy
 import com.example.dosezy.data.export.ProfileImportDecision
 import com.example.dosezy.data.export.ZipInspectionResult
+import com.example.dosezy.utils.ImageUtils
 import java.io.File
 
 @Composable
@@ -67,7 +69,6 @@ fun ProfileImportDialog(
     val subCardBg = if (isDark) Color(0xFF15181E) else Color(0xFFF8FAFC)
     val textPrimary = MaterialTheme.colorScheme.onSurface
     val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
-    val borderStroke = if (isDark) Color(0xFF2D3748) else Color(0xFFE5E7EB)
 
     val selections = remember {
         mutableStateMapOf<String, Boolean>().apply {
@@ -126,7 +127,7 @@ fun ProfileImportDialog(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
                             colors = CardDefaults.cardColors(containerColor = subCardBg),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, borderStroke)
+                            border = dosezyStrongBorder()
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                                 Row(
@@ -143,28 +144,25 @@ fun ProfileImportDialog(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
 
-                                    // Avatar Preview
+                                    // Avatar Preview (Squircle frame)
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .clip(CircleShape)
+                                            .clip(RoundedCornerShape(12.dp))
                                             .background(Color(0xFF1193D4).copy(alpha = 0.15f)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        if (profile.avatarTempPath != null && File(profile.avatarTempPath).exists()) {
-                                            val bitmap = remember(profile.avatarTempPath) {
-                                                android.graphics.BitmapFactory.decodeFile(profile.avatarTempPath)?.asImageBitmap()
-                                            }
-                                            if (bitmap != null) {
-                                                Image(
-                                                    bitmap = bitmap,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    contentScale = ContentScale.Crop
-                                                )
-                                            } else {
-                                                Icon(imageVector = Icons.Default.Person, contentDescription = null, tint = Color(0xFF1193D4))
-                                            }
+                                        val modelData = remember(profile.avatarTempPath) {
+                                            ImageUtils.resolveImageModel(profile.avatarTempPath)
+                                        }
+                                        if (modelData != null && (profile.avatarTempPath?.let { File(it).exists() } == true)) {
+                                            // Guard: Use Coil AsyncImage to decode with automatic downsampling to prevent avatar OOM
+                                            AsyncImage(
+                                                model = modelData,
+                                                contentDescription = null,
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop
+                                            )
                                         } else {
                                             Icon(imageVector = Icons.Default.Person, contentDescription = null, tint = Color(0xFF1193D4))
                                         }
@@ -181,8 +179,12 @@ fun ProfileImportDialog(
                                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                             color = textPrimary
                                         )
+                                        val localizedGender = com.example.dosezy.data.model.Gender.values()
+                                            .firstOrNull { it.name == profile.gender }
+                                            ?.getLocalizedName()
+                                            ?: androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.gender_other)
                                         Text(
-                                            text = "${androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.years_format, profile.age)} • ${profile.gender} • ${profile.medicineCount} ${androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.nav_medicines)}",
+                                            text = "${androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.years_format, profile.age)} • $localizedGender • ${profile.medicineCount} ${androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.nav_medicines)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             maxLines = 1,
                                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -274,6 +276,11 @@ fun ProfileImportDialog(
                             .weight(0.35f)
                             .height(48.dp),
                         shape = RoundedCornerShape(12.dp),
+                        border = dosezyStrongBorder(),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
                         contentPadding = PaddingValues(horizontal = 4.dp)
                     ) {
                         Text(
@@ -304,7 +311,8 @@ fun ProfileImportDialog(
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 6.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF1193D4)
+                            containerColor = Color(0xFF1193D4),
+                            contentColor = Color.White
                         )
                     ) {
                         Text(

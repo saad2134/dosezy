@@ -4,7 +4,10 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 ---
 
-<Layout title="User Manual ✦ Friendly Step-by-Step Guide | Dosezy">
+<Layout 
+	title="User Manual ✦ Friendly Step-by-Step Guide | Dosezy"
+	description="Step-by-step user manual for Dosezy. Learn how to configure rolling alarms, use the 12-Hour Grid Picker, manage pill inventory, and order pharmacy refills."
+>
 	<Header />
 	<main class="flex-grow pt-28 sm:pt-32 pb-16 bg-[#030407] bg-grid-pattern relative">
 		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -233,7 +236,7 @@ import Footer from '../components/Footer.astro';
 							<ol class="list-decimal list-inside space-y-1.5 text-neutral-300">
 								<li>Tap the <strong class="text-white">Menu</strong> tab at the bottom right.</li>
 								<li>Tap <strong class="text-white">Preferences</strong>.</li>
-								<li>Choose your preferred <strong class="text-white">Language</strong>, toggle between Light and Dark mode, or switch to 24-Hour time format.</li>
+								<li>Choose your preferred <strong class="text-white">Language</strong> under General, customize Light/Dark mode and visual styles under <strong class="text-white">Appearance</strong>, or switch to 24-Hour time format.</li>
 							</ol>
 						</div>
 					</article>
@@ -260,7 +263,7 @@ import Footer from '../components/Footer.astro';
 						</div>
 
 						<p class="text-xs text-neutral-300 leading-relaxed">
-							Your Home screen lists your daily doses grouped by chronological time. Helpful real-time indicators and colored badges show your compliance status at a glance:
+							Your Home screen lists your daily doses grouped by chronological time, with an optional vertical <strong class="text-white">Timeline Mode</strong> available via the top bar icon. Helpful real-time indicators and colored badges show your compliance status at a glance:
 						</p>
 
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -337,7 +340,7 @@ import Footer from '../components/Footer.astro';
 						<div class="space-y-3 text-xs text-neutral-300">
 							<ol class="list-decimal list-inside space-y-2 text-neutral-300">
 								<li>Tap <strong class="text-white">Medicines</strong> in the bottom bar, then tap <strong class="text-white">"+ Add Medicine"</strong> (or <strong class="text-white">"Add Your First Medication"</strong> on empty lists).</li>
-								<li>Enter the medicine name and dose unit (tablet, capsule, mg, mL, drops, puffs, units). Helpful validation toasts guide you if required fields are missing.</li>
+								<li>Enter the medicine name and dose unit (tablet, capsule, mg, mL, drops, puffs, spray, units). Helpful validation toasts and red input highlights guide you if required fields are missing.</li>
 								<li>(Optional) Tap the camera icon to take or crop a pill box photo.</li>
 								<li>Select meal instructions (🍽️ Before Food, 🍲 With Food, 🥗 After Food, or ⏱️ No Instructions).</li>
 								<li>Choose <strong class="text-white">Daily</strong>, <strong class="text-white">Weekly</strong>, <strong class="text-white">Monthly</strong>, or <strong class="text-white">As Needed (PRN)</strong> frequency.</li>
@@ -346,8 +349,9 @@ import Footer from '../components/Footer.astro';
 							</ol>
 
 							<div class="bg-[#030407] p-3.5 rounded-2xl border border-white/10 space-y-1.5 mt-2">
-								<p><strong class="text-sky-300">Live Search & Filter:</strong> Use the top search bar on the Medicines screen to instantly filter pills by name or instructions in real time.</p>
-								<p><strong class="text-sky-300">Discontinue & Archive Accordion:</strong> When a course finishes, tap <em>Edit &gt; Discontinue</em>. The medicine moves to a collapsible accordion at the bottom of your Medicines screen, keeping your active list clutter-free while preserving all past logs and reports.</p>
+								<p><strong class="text-sky-300">Live Search &amp; Filter:</strong> Use the top search bar on the Medicines screen to instantly filter pills by name or instructions in real time.</p>
+								<p><strong class="text-sky-300">Prescription Sorting &amp; Custom Reorder:</strong> Tap the Sort button next to search to organize your list by Default, Name (A-Z or Z-A), Scheduled Time, or choose Custom Reorder to drag and drop medicines into your personal preferred sequence.</p>
+								<p><strong class="text-sky-300">Discontinue &amp; Archive Accordion:</strong> When a course finishes, tap <em>Edit &gt; Discontinue</em>. The medicine moves to a collapsible accordion at the bottom of your Medicines screen, keeping your active list clutter-free while preserving all past logs and reports.</p>
 								<p><strong class="text-sky-300">Flexible Add Button:</strong> When the bottom navigation '+' button is hidden in Preferences, an "Add Medicine" button appears conveniently below your active medications roster.</p>
 							</div>
 						</div>
@@ -379,6 +383,10 @@ import Footer from '../components/Footer.astro';
 						</p>
 
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+							<div class="bg-[#030407] p-3.5 rounded-2xl border border-white/10 space-y-1 sm:col-span-2">
+								<strong class="text-sky-300 block">Slide to Take &amp; Snooze Gestures:</strong>
+								<span class="text-neutral-400 text-[11px]">Alarms feature separate sliding tracks: slide the green track left to record intake (or Take All), and slide the orange track right to snooze, avoiding accidental dismissals while half-asleep (can be toggled in Preferences).</span>
+							</div>
 							<div class="bg-[#030407] p-3.5 rounded-2xl border border-white/10 space-y-1">
 								<strong class="text-sky-300 block">Hardware Volume Rocker Silence:</strong>
 								<span class="text-neutral-400 text-[11px]">Press Volume Up or Down while an alarm rings to immediately silence ringtone and vibration without unlocking your device.</span>
@@ -387,15 +395,24 @@ import Footer from '../components/Footer.astro';
 								<strong class="text-sky-300 block">Back-Gesture Snooze:</strong>
 								<span class="text-neutral-400 text-[11px]">Pressing the device Back button automatically snoozes the alarm safely, preventing accidental dismissals into a missed state.</span>
 							</div>
+							<div class="bg-[#030407] p-3.5 rounded-2xl border border-white/10 space-y-1">
+								<strong class="text-sky-300 block">Nagging Follow-Up Alarms:</strong>
+								<span class="text-neutral-400 text-[11px]">Repeats reminder alarms every 5, 10, or 15 minutes up to 10 times or until marked taken, ensuring snoozed doses are never forgotten.</span>
+							</div>
+							<div class="bg-[#030407] p-3.5 rounded-2xl border border-white/10 space-y-1">
+								<strong class="text-sky-300 block">ADHD Intake Safeguard:</strong>
+								<span class="text-neutral-400 text-[11px]">Starts a countdown timer upon tapping Take that sounds an automatic re-alert if you get distracted before actually consuming your pills.</span>
+							</div>
 						</div>
 
 						<div class="bg-[#030407] p-3.5 rounded-2xl border border-white/10 text-xs text-neutral-300 space-y-1.5 mt-2">
 							<strong class="text-amber-400 block mb-1">Custom Sounds, Volumes & Durations:</strong>
 							<p>Under <strong class="text-white">Menu &gt; Preferences &gt; Notifications &amp; Alarms</strong>:</p>
 							<ul class="list-disc list-inside space-y-1 text-neutral-300 text-[11px]">
+								<li><strong class="text-white">Reminder Style:</strong> Choose between <strong class="text-white">Full-Screen Alarm</strong> (rings aloud with slide gestures and volume silencing) or <strong class="text-white">Gentle Notification</strong> (standard notification chime).</li>
 								<li><strong class="text-white">Custom Tones:</strong> Choose built-in alert chimes, system alarms, or your own device ringtones with in-app audio preview playback.</li>
 								<li><strong class="text-white">Alarm Duration:</strong> Choose ring length: 30 seconds, 1 minute, 2 minutes, 3 minutes, 5 minutes, or continuous loop.</li>
-								<li><strong class="text-white">Dynamic Snooze:</strong> Choose 5, 10, 15, 20, or 30 minute snooze intervals.</li>
+								<li><strong class="text-white">Dynamic Snooze:</strong> Choose 5, 10, 15, 20, or 30 minute intervals, or pick custom snooze chips directly on the alarm screen.</li>
 							</ul>
 						</div>
 					</article>
@@ -433,15 +450,15 @@ import Footer from '../components/Footer.astro';
 
 						<div class="bg-[#030407] p-3.5 rounded-2xl border border-white/10 space-y-2 mt-2">
 							<strong class="text-sky-300 block text-xs">Pharmacy Refill Order Generator:</strong>
-							<p class="text-[11px] text-neutral-300 leading-relaxed">
-								Under <strong class="text-white">Menu &gt; Data Management &gt; Pharmacy Refill Order</strong>, compile clean prescription refill orders:
-							</p>
-							<ul class="list-disc list-inside space-y-1 text-neutral-300 text-[11px]">
-								<li><strong class="text-white">Multi-Profile Consolidation:</strong> Combine prescription refills for multiple family members into a single unified order, or generate an order for an individual profile.</li>
-								<li><strong class="text-white">Filter Modes:</strong> Select <strong class="text-white">Low Stock Only</strong> (items needing replenishment) or <strong class="text-white">All Active</strong> medications.</li>
-								<li><strong class="text-white">Supply Durations &amp; Smart Bottles:</strong> Choose 15, 30, 60, or 90 days. For liquid medicines and eye drops, Dosezy automatically calculates whole bottles needed rather than raw drops or milliliters.</li>
-								<li><strong class="text-white">Share via Chat &amp; Copy:</strong> Preview the formatted WhatsApp markdown text, then tap <strong class="text-white">Share via Chat</strong> or copy to clipboard in 1 tap.</li>
-							</ul>
+						<p class="text-[11px] text-neutral-300 leading-relaxed">
+							Open <strong class="text-white">Menu &gt; Pharmacy Refill Order</strong> (or open it from <strong class="text-white">Medicines</strong>) to generate a Medicine Order List to send to your Pharmacist or Chemist over email or chat (WhatsApp, etc.):
+						</p>
+						<ul class="list-disc list-inside space-y-1 text-neutral-300 text-[11px]">
+							<li><strong class="text-white">Multi-Profile Consolidation:</strong> Combine prescription refills for multiple family members into a single unified order, or generate an order for an individual profile.</li>
+							<li><strong class="text-white">Refill Filter:</strong> Switch cleanly between <strong class="text-white">Low Stock Only</strong> (items needing replenishment) and <strong class="text-white">All Active Medicines</strong>.</li>
+							<li><strong class="text-white">Supply Durations &amp; Smart Bottles:</strong> Choose presets (15, 30, 60, or 90 days) or enter custom 1-365 days. Liquids compute into whole bottles, and stock uses countable inventory units.</li>
+							<li><strong class="text-white">Share &amp; Copy:</strong> Preview the order, then tap <strong class="text-white">Share</strong> to send by email or chat, or tap <strong class="text-white">Copy Text</strong> in 1 tap.</li>
+						</ul>
 						</div>
 					</article>
 
@@ -468,6 +485,9 @@ import Footer from '../components/Footer.astro';
 
 						<p class="text-xs text-neutral-300 leading-relaxed">
 							Tap the <strong class="text-white">Schedule</strong> tab in the bottom bar to view your full medication calendar. Tap any date to inspect past adherence or upcoming doses. Colored dot markers on calendar days show at a glance whether medicines were taken on time, late, or missed.
+						</p>
+						<p class="text-xs text-neutral-300 leading-relaxed mt-2">
+							<strong class="text-sky-300">Retrospective Dose Logging:</strong> If you took a past dose but forgot to log it, or took it late after midnight, you can mark missed doses from the past 48 hours directly on the calendar. Taking a past dose decrements your inventory accurately and preserves your adherence streak with a transparent audit note.
 						</p>
 					</article>
 
@@ -521,14 +541,15 @@ import Footer from '../components/Footer.astro';
 						<div class="bg-[#030407] p-4 rounded-2xl border border-white/10 text-xs text-neutral-300 space-y-2">
 							<p>Preferences are organized into clean, focused sections in <strong class="text-white">Menu &gt; Preferences</strong>:</p>
 							<ul class="list-disc list-inside space-y-1.5 text-neutral-300">
-								<li><strong class="text-white">General:</strong> App language (12 languages), Light/Dark theme, 12h/24h time format, and <em>Hide Navigation Add Button</em> (hides the center '+' button for a symmetrical 4-tab bar and places an "Add Medicine" button on the Medicines screen).</li>
-								<li><strong class="text-white">Notifications &amp; Alarms:</strong> Default snooze interval (5–30 min), custom ringtone selection, volume slider, and alarm sound duration (30s–5m/loop).</li>
+								<li><strong class="text-white">General:</strong> App language (12 languages) and time format (System Default, 12-Hour, or 24-Hour).</li>
+								<li><strong class="text-white">Appearance:</strong> Light/Dark theme, Home Timeline View with optional <em>Collapsible Time Slots</em>, <em>Strong Borders</em> for high-contrast cards and calendar days, and <em>Hide Navigation Add Button</em> (moves "Add Medicine" onto the Medicines screen).</li>
+								<li><strong class="text-white">Notifications &amp; Alarms:</strong> Reminder Style (Full-Screen Alarm vs Gentle Notification), Slide to Take &amp; Snooze gestures, default snooze interval (5-30 min), Nagging Reminders, ADHD Intake Safeguard, Mask Details on Lock Screen, custom ringtone selection, volume slider, and alarm sound duration (30s-5m/loop).</li>
 								<li><strong class="text-white">Dose Tracking:</strong>
 									<ul class="list-disc list-inside ml-3 mt-1 space-y-1 text-[11px] text-neutral-300">
-										<li><strong class="text-white">Allow Dose Undo:</strong> Toggle whether doses can be undone from cards or snackbars, with a safety confirmation dialog before restoring stock counts (default off).</li>
-										<li><strong class="text-white">Dose Notes:</strong> Master toggle to allow attaching meal context and symptom notes to doses, with optional <em>Prompt on Dose Taken</em> automation (default off; hides "+ Add Note" when disabled).</li>
+										<li><strong class="text-white">Allow Dose Undo:</strong> Toggle whether doses can be undone from snackbars or card action dialogs, with confirmation before restoring stock counts (default off).</li>
+										<li><strong class="text-white">Dose Notes:</strong> Tap Taken or Skipped on Home or Schedule cards to attach meal context and symptom notes (or open the full action sheet when Skipping or Undo are also enabled), with optional <em>Prompt on Dose Taken</em> automation.</li>
 										<li><strong class="text-white">Allow Dose Skipping:</strong> Opt-in secondary "Skip" button with mandatory clinical reasons that protect your compliance streak.</li>
-										<li><strong class="text-white">Late &amp; Missed Windows:</strong> Adjust <em>Consider Late After</em> (1h–3h) and <em>Consider Missed After</em> (3h–9h).</li>
+										<li><strong class="text-white">Late &amp; Missed Windows:</strong> Adjust <em>Consider Late After</em> (15m to 4h, default 3h) and <em>Consider Missed After</em> (30m to 12h, default 6h).</li>
 									</ul>
 								</li>
 							</ul>
@@ -622,7 +643,7 @@ import Footer from '../components/Footer.astro';
 
 						<div class="bg-[#030407] p-3.5 rounded-2xl border border-white/10 text-xs text-neutral-300 space-y-1.5 mt-2">
 							<strong class="text-sky-300 block mb-1">Full ZIP Backup &amp; Selective Profile Restore:</strong>
-							<p class="text-[11px] text-neutral-400">Under <strong class="text-white">Menu &gt; Backup &amp; Restore</strong>, export a complete ZIP archive. When restoring on any phone, Dosezy inspects the archive with an in-front loader and lets you choose a conflict resolution strategy per profile: <strong class="text-white">Create New Profile</strong>, <strong class="text-white">Merge Records</strong>, or <strong class="text-white">Replace Profile</strong>.</p>
+							<p class="text-[11px] text-neutral-400">Under <strong class="text-white">Menu &gt; Backup &amp; Restore</strong>, switch between the <strong class="text-white">Automatic</strong> tab (cloud and self-hosted server options) and the <strong class="text-white">Manual</strong> tab to export an encrypted ZIP archive. When restoring on any phone, Dosezy inspects the archive with an in-front loader and lets you choose a conflict resolution strategy per profile: <strong class="text-white">Create New Profile</strong>, <strong class="text-white">Merge Records</strong>, or <strong class="text-white">Replace Profile</strong>.</p>
 						</div>
 					</article>
 
@@ -680,7 +701,7 @@ import Footer from '../components/Footer.astro';
 						<ol class="list-decimal list-inside space-y-1.5 text-xs text-neutral-300">
 							<li><strong class="text-white">Exact Alarms:</strong> Verifies precision alarm dispatch permission.</li>
 							<li><strong class="text-white">Notifications:</strong> Checks that alert channels are enabled.</li>
-							<li><strong class="text-white">Battery Optimization:</strong> Direct manufacturer links (Samsung, Xiaomi, Huawei, etc.) to prevent battery savers from killing alarms when the phone is locked.</li>
+							<li><strong class="text-white">Battery Optimization:</strong> Direct manufacturer links (Samsung, Xiaomi, Motorola, Huawei, etc.) to prevent battery savers from killing alarms when the phone is locked.</li>
 						</ol>
 					</article>
 
@@ -694,7 +715,7 @@ import Footer from '../components/Footer.astro';
 					<div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center justify-between gap-4 print:hidden">
 						<div class="space-y-0.5">
 							<strong class="text-white font-mono uppercase text-[11px] block">🗺️ Roadmap Notice (Planned for v3.x)</strong>
-							<p class="text-neutral-300 text-[11px]">Dosezy currently operates 100% offline on your device for complete privacy. Self-hosted private server syncing is planned as an optional capability in our upcoming v3.0–v3.9 roadmap.</p>
+							<p class="text-neutral-300 text-[11px]">Dosezy currently operates 100% offline on your device for complete privacy. Self-hosted private server syncing is planned as an optional capability in our upcoming v3.0-v3.9 roadmap.</p>
 						</div>
 					</div>
 
@@ -760,7 +781,7 @@ import Footer from '../components/Footer.astro';
 					<div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center justify-between gap-4 print:hidden">
 						<div class="space-y-0.5">
 							<strong class="text-white font-mono uppercase text-[11px] block">🗺️ Roadmap Notice (Planned for v3.x)</strong>
-							<p class="text-neutral-300 text-[11px]">The Caregiver Web Dashboard is currently in development under the v3.0–v3.9 product roadmap. In the current release, you can export PDF adherence reports directly to share with caregivers.</p>
+							<p class="text-neutral-300 text-[11px]">The Caregiver Web Dashboard is currently in development under the v3.0-v3.9 product roadmap. In the current release, you can export PDF adherence reports directly to share with caregivers.</p>
 						</div>
 					</div>
 

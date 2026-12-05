@@ -24,7 +24,7 @@ class DataExportFormattingTest {
         unit: DosageUnit = DosageUnit.MG,
         freq: Frequency = Frequency(FrequencyPattern.DAILY),
         times: List<LocalTime> = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
-        stock: Int? = 40
+        stock: Double? = 40.0
     ) = Medicine(
         medicineId = "med_123",
         userId = "usr_1",
@@ -58,7 +58,8 @@ class DataExportFormattingTest {
         sb.append("1. *${med.medicationName}* ($dosageDisplay $strengthUnit)\n")
         sb.append("   • Needed for $supplyDays days: $totalNeeded $orderUnit\n")
         if (med.currentStock != null) {
-            sb.append("   • Current stock: ${med.currentStock} $orderUnit\n")
+            val stockDisplay = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(med.currentStock)
+            sb.append("   • Current stock: $stockDisplay $orderUnit\n")
         }
 
         val output = sb.toString()
@@ -75,7 +76,7 @@ class DataExportFormattingTest {
             dosage = 2.0,
             unit = DosageUnit.DROP,
             times = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
-            stock = 25
+            stock = 25.0
         )
         val bottlesNeeded = med.calculateRefillQuantity(30)
         assertEquals(2, bottlesNeeded)
@@ -83,6 +84,37 @@ class DataExportFormattingTest {
         val isDrop = med.dosageUnit == DosageUnit.DROP
         val unitLabel = if (isDrop) (if (bottlesNeeded > 1) "bottles" else "bottle") else "units"
         assertEquals("bottles", unitLabel)
+    }
+
+    @Test
+    fun pharmacyOrder_supportsArbitraryCustomDaysSupply() {
+        val dailyMed = sampleMed(
+            name = "Amoxicillin",
+            dosage = 500.0,
+            unit = DosageUnit.MG,
+            freq = Frequency(FrequencyPattern.DAILY),
+            times = listOf(LocalTime.of(8, 0), LocalTime.of(14, 0), LocalTime.of(20, 0)) // 3x daily = 3 tablets/day
+        )
+        // Guard: Verify refill quantity calculation scales accurately for arbitrary supply days (e.g. 7, 14, 21, 28 days) (#128)
+        assertEquals(21, dailyMed.calculateRefillQuantity(7))
+        assertEquals(42, dailyMed.calculateRefillQuantity(14))
+        assertEquals(63, dailyMed.calculateRefillQuantity(21))
+        assertEquals(84, dailyMed.calculateRefillQuantity(28))
+
+        // PRN (as-needed) medicine default: safe non-overdose estimate (~1 dose per 3 days)
+        val prnMed = sampleMed(
+            name = "Ibuprofen",
+            dosage = 400.0,
+            unit = DosageUnit.MG,
+            freq = Frequency(FrequencyPattern.AS_NEEDED),
+            times = emptyList()
+        )
+        // 7 days: ceil(7 / 3) = 3 doses
+        assertEquals(3, prnMed.calculateRefillQuantity(7))
+        // 14 days: ceil(14 / 3) = 5 doses
+        assertEquals(5, prnMed.calculateRefillQuantity(14))
+        // 28 days: ceil(28 / 3) = 10 doses
+        assertEquals(10, prnMed.calculateRefillQuantity(28))
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -109,7 +141,7 @@ class DataExportFormattingTest {
             med.dosageUnit.name,
             med.getFrequencyDisplay(),
             med.timesPerDay.toString(),
-            med.currentStock?.toString() ?: "",
+            med.currentStock?.let { com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(it) } ?: "",
             escapeCsv(med.notes ?: "")
         ).joinToString(",")
 
@@ -130,14 +162,17 @@ class DataExportFormattingTest {
             name = "Metformin XR",
             dosage = 500.0,
             unit = DosageUnit.MG,
-            stock = 60
+            stock = 60.0
         ).copy(
-            refillThreshold = 10,
+            refillThreshold = 10.0,
             autoDeductOnTake = true,
             isArchived = false,
             customDosages = mapOf("08:00" to 2.0, "20:00" to 1.0)
         )
         val csv = com.example.dosezy.data.export.DataExporter.buildCsvContent(user, listOf(med), emptyList())
+
+        // Guard: Verify CSV starts with UTF-8 BOM (\uFEFF) to prevent mojibake in Microsoft Excel
+        assertTrue("CSV must start with UTF-8 BOM", csv.startsWith("\uFEFF"))
 
         // Verify CSV contains inventory columns in MEDICINES section
         assertTrue(csv.contains("Refill Threshold,Auto Deduct Stock,Is Archived,Custom Dosages"))
@@ -163,5 +198,76 @@ class DataExportFormattingTest {
         assertEquals("2", sorted[0].entryId)
         assertEquals("1", sorted[1].entryId)
         assertEquals("3", sorted[2].entryId)
+    }
+
+    // ───────────────────────────────────────────────────────────────
+    // 4. PDF Report Dosage Formatting for Schedule History Log
+    // ───────────────────────────────────────────────────────────────
+
+    @Test
+    fun pdfScheduleLog_formatsFractionalDoseOverridesWithVulgarFractions() {
+        val med = sampleMed(
+            name = "Clonazepam",
+            dosage = 1.0,
+            unit = DosageUnit.TABLET
+        )
+        val schFractional = ScheduleEntry(
+            entryId = "sch_half",
+            userId = "usr_1",
+            medicineId = med.medicineId,
+            scheduledDateTime = LocalDateTime.of(2026, 11, 10, 8, 0),
+            status = MedicationStatus.TAKEN_ON_TIME,
+            dosage = 0.5
+        )
+
+        val formattedDose = med.getDosageDisplay(schFractional.scheduledDateTime.toLocalTime(), schFractional.dosage)
+        assertEquals("½ tablet", formattedDose)
+
+        val schOneAndHalf = schFractional.copy(dosage = 1.5)
+        assertEquals("1½ tablets", med.getDosageDisplay(schOneAndHalf.scheduledDateTime.toLocalTime(), schOneAndHalf.dosage))
+
+        val liquidMed = sampleMed(name = "Cough Syrup", dosage = 5.0, unit = DosageUnit.ML)
+        val schLiquid = schFractional.copy(dosage = 2.5)
+        assertEquals("2.5 mL", liquidMed.getDosageDisplay(schLiquid.scheduledDateTime.toLocalTime(), schLiquid.dosage))
+    }
+
+    // Guard: Verify CSV export includes Rolling Interval header and row data for rolling regimens (#119, #BUG-EXPORT-ROLLING)
+    @Test
+    fun dataExporter_buildCsvContent_includesRollingIntervalColumn() {
+        val user = com.example.dosezy.data.model.User(
+            userId = "usr_rolling_exp",
+            fullName = "Rolling Patient",
+            age = 30,
+            gender = com.example.dosezy.data.model.Gender.FEMALE,
+            contactNumber = "+1987654321"
+        )
+        val rollingMed = sampleMed(
+            name = "Ibuprofen Rolling",
+            dosage = 400.0,
+            unit = DosageUnit.MG,
+            stock = 30.0
+        ).copy(
+            frequency = Frequency(
+                pattern = FrequencyPattern.EVERY_X_HOURS,
+                intervalHours = 6,
+                isRollingInterval = true
+            )
+        )
+        val nonRollingMed = sampleMed(
+            name = "Amlodipine Daily",
+            dosage = 5.0,
+            unit = DosageUnit.MG,
+            stock = 28.0
+        ).copy(
+            frequency = Frequency(
+                pattern = FrequencyPattern.DAILY,
+                isRollingInterval = false
+            )
+        )
+
+        val csv = com.example.dosezy.data.export.DataExporter.buildCsvContent(user, listOf(rollingMed, nonRollingMed), emptyList())
+        assertTrue("CSV header must contain Rolling Interval column", csv.contains("Interval Weeks,Rolling Interval,Days Per Week"))
+        assertTrue("CSV row for rolling med must output true", csv.contains("EVERY_X_HOURS,6,,,true,"))
+        assertTrue("CSV row for non-rolling med must output false", csv.contains("DAILY,,,,false,"))
     }
 }

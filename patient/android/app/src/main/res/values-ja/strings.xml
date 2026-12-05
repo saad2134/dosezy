@@ -45,8 +45,15 @@
     <string name="form_delete_medicine">お薬を削除</string>
     <string name="form_upload_img">お薬画像をアップロード</string>
     <string name="form_change_img">お薬画像を変更</string>
+    <string name="form_error_med_name_required">薬の名前は必須です</string>
+    <string name="form_error_dosage_required">用量は必須です</string>
+    <string name="form_error_dosage_invalid">用量は正の数値を入力してください</string>
+    <string name="form_error_select_days">少なくとも1日を選択してください</string>
+    <string name="form_error_course_duration">服用期間は1日以上である必要があります</string>
+    <string name="form_error_fix_fields">上記で強調表示されている必須項目を入力してください</string>
     <string name="freq_daily">毎日</string>
-    <string name="freq_weekly">毎週</string>
+    <string name="freq_weekly">毎週（指定の曜日）</string>
+    <string name="freq_weekly_desc">選択した曜日にのみ薬を服用します。</string>
     <string name="freq_monthly">毎月</string>
     <string name="freq_custom">X 週間ごと</string>
     <string name="form_select_days_week">曜日を選択</string>
@@ -58,8 +65,11 @@
     <string name="day_fri">金</string>
     <string name="day_sat">土</string>
     <string name="day_sun">日</string>
+    <string name="time_per_day_format">1日%1$d回</string>
     <string name="times_per_day_format">1日 %1$d 回</string>
+    <string name="time_per_week_format">週%1$d回</string>
     <string name="times_per_week_format">1週間 %1$d 回</string>
+    <string name="time_per_month_format">月%1$d回</string>
     <string name="times_per_month_format">1ヶ月 %1$d 回</string>
 
     <string name="menu_title">メニュー</string>
@@ -90,14 +100,18 @@
     <string name="time_format_24">24時間表示</string>
 
     <string name="pref_mark_missed_after">飲み忘れ判定時間</string>
+    <string name="hour_format">%1$d時間</string>
     <string name="hours_format">%1$d 時間後</string>
 
         <string name="notif_check_title">通知の信頼性</string>
+    <string name="notif_check_summary">%2$d 項目中 %1$d 項目合格</string>
+    <string name="notif_status_group_needs_fixing">要修正</string>
+    <string name="notif_status_group_all_good">問題なし</string>
     <string name="notif_perm_title">通知権限</string>
     <string name="notif_perm_desc">服薬リマインダーとアラームを送信するために必要です。</string>
     <string name="notif_perm_exact_warning">通知は有効です • 定刻に鳴らすには正確なアラーム権限が必要です（タップして許可）</string>
     <string name="notif_perm_all_granted">通知と正確なアラームは完全に有効です。</string>
-    <string name="notif_oem_bg_item_desc">バックグラウンド設定を調整してアラームを定刻に鳴らします。</string>
+    <string name="notif_oem_bg_item_desc">アラームが定刻に鳴るようバッテリー使用量を「制限なし」に設定してください。Android 14以降ではスイッチだけでなく「バックグラウンドでの使用を許可」の文字をタップしてください。</string>
 
     <string name="notif_perm_granted">通知送信権限が許可されています。</string>
     <string name="notif_battery_title">バッテリー残量</string>
@@ -108,7 +122,7 @@
     <string name="notif_sound_silent">サイレントモードです。</string>
     <string name="notif_sound_unknown">不明なサウンドモードです。</string>
         <string name="notif_bg_title">バッテリー最適化</string>
-        <string name="notif_bg_desc">バックグラウンドでアラームが停止しないよう最適化を解除してください。</string>
+        <string name="notif_bg_desc">アラームが常に定刻に鳴るよう、バッテリー制限をオフにしてください。Android 14以降ではスイッチだけでなく「バックグラウンドでの使用を許可」の文字をタップして「制限なし」を選択してください。</string>
         <string name="notif_bg_granted">アプリはバックグラウンドのバッテリー制限から除外されています。</string>
     <string name="ok">OK</string>
     <string name="close">閉じる</string>
@@ -142,8 +156,22 @@
     <string name="unit_mcg">mcg</string>
     <string name="unit_ml">mL</string>
     <string name="unit_drop">滴</string>
+    <string name="unit_drops">滴</string>
     <string name="unit_tablet">錠</string>
+    <string name="unit_tablets">錠</string>
     <string name="unit_capsule">カプセル</string>
+    <string name="unit_capsules">カプセル</string>
+    <string name="unit_meq">mEq</string>
+    <string name="unit_puff">吸入</string>
+    <string name="unit_puffs">吸入</string>
+    <string name="unit_ampule">アンプル</string>
+    <string name="unit_ampules">アンプル</string>
+    <string name="unit_spray">噴霧</string>
+    <string name="unit_sprays">スプレー</string>
+    <string name="unit_sachet">包</string>
+    <string name="unit_sachets">包</string>
+    <string name="unit_scoop">さじ</string>
+    <string name="unit_scoops">さじ</string>
 
     <string name="help_title">ヘルプとサポート</string>
     <string name="help_resources">リソース</string>
@@ -156,6 +184,49 @@
     <string name="help_email_support_desc">メールでサポートを受ける。</string>
     <string name="help_phone_support_title">電話サポート</string>
     <string name="help_phone_support_desc">お電話で即時サポート。</string>
+
+    <!-- Offline FAQs -->
+    <string name="faq_search_hint">よくある質問を検索...</string>
+    <string name="faq_cat_all">すべて</string>
+    <string name="faq_cat_alarms">アラーム</string>
+    <string name="faq_cat_privacy">プライバシー</string>
+    <string name="faq_cat_inventory">在庫</string>
+    <string name="faq_cat_schedule">スケジュール</string>
+    <string name="faq_cat_adhd">安全とADHD</string>
+    <string name="faq_empty_search">\"%1$s\" に一致する質問は見つかりませんでした</string>
+    <string name="faq_online_docs_title">詳細情報をお探しですか？</string>
+    <string name="faq_online_docs_desc">GitHubで完全なオンラインドキュメントとユーザーガイドをご覧いただけます。</string>
+    <string name="faq_online_docs_button">オンラインFAQを開く</string>
+
+    <string name="faq_q_battery">アラームが鳴らない、または遅れて鳴るのはなぜですか？</string>
+    <string name="faq_a_battery">端末のバッテリー最適化によりアラームが遅れたり鳴らなかったりする場合があります。Dosezyのバッテリー使用量を「制限なし」に設定し（Android 14以降ではスイッチだけでなく「バックグラウンドでの使用を許可」の文字をタップ）、メニュー > 設定 > 権限 から正確なアラームなどの権限を許可してください。</string>
+
+    <string name="faq_q_privacy">健康データはクラウドにアップロードされますか？</string>
+    <string name="faq_a_privacy">いいえ。Dosezyは100%ローカルで動作します。お薬や服用記録は端末内のローカルデータベースにのみ保存され、トラッカーはありません。同期や共有は、お客様が明示的に何を共有するかを選択した場合にのみ行われます。</string>
+
+    <string name="faq_q_grouped">同じ時間に複数の薬がある場合はどうなりますか？</string>
+    <string name="faq_a_grouped">Dosezyはそれらを1つのアラーム画面にまとめて表示します。「すべて服用」をタップするか、個別にお薬をチェックできます。</string>
+
+    <string name="faq_q_silence">端末の音量ボタンでアラームを消音できますか？</string>
+    <string name="faq_a_silence">はい。音量アップまたはダウンボタンを押すと、リマインダーを解除することなく、すぐに音と振動を消音できます。</string>
+
+    <string name="faq_q_adhd">服用カウントダウンセーフガードとは何ですか？</string>
+    <string name="faq_a_adhd">「服用」をタップすると安全タイマーが開始されます。実際に服用する前に気が散ってしまった場合、自動で再通知してお薬の飲み忘れを防ぎます。</string>
+
+    <string name="faq_q_stock">在庫追跡と補充リマインダーはどのように機能しますか？</string>
+    <string name="faq_a_stock">服用を記録するたびに在庫数が自動的に減算されます。設定した残量基準を下回ると、補充リマインダーが表示されます。</string>
+
+    <string name="faq_q_backup">新しいスマートフォンにデータを移行するにはどうすればよいですか？</string>
+    <string name="faq_a_backup">メニュー > バックアップと復元 > 手動 に移動し、「バックアップを出力」をタップしてポータブルな .zip ファイルを作成します。新しい端末では「バックアップから復元」をタップしてください。</string>
+
+    <string name="faq_q_retro">昨日の飲み忘れた薬を記録できますか？</string>
+    <string name="faq_a_retro">はい。スケジュール画面で昨日の日付を選択してください。48時間以内であれば、過去の飲み忘れを記録して在庫に反映できます。</string>
+
+    <string name="faq_q_timezone">タイムゾーンを越えて旅行した場合はどうなりますか？</string>
+    <string name="faq_a_timezone">Dosezyはお薬のスケジュールを現地の日常ルーチンに合わせて維持します。手動で設定し直す必要はありません。</string>
+
+    <string name="faq_q_profiles">家族のお薬も管理できますか？</string>
+    <string name="faq_a_profiles">はい。プロフィールアイコンまたは メニュー > プロフィール管理 から、お子様、ご両親、ペット用の個別プロフィールを追加できます。</string>
 
     <!-- Emergency Services -->
     <string name="emergency_title">緊急連絡先</string>
@@ -231,6 +302,17 @@
     <string name="home_all_good_desc">今日服用する必要のある薬はありません。</string>
     <string name="no_profiles_found">プロフィールが見つかりません</string>
     <string name="status_taken">服用済み</string>
+    <string name="status_late">遅延</string>
+    <string name="status_partial">一部服用</string>
+    <string name="status_upcoming">予定</string>
+    <string name="status_missed">未服用</string>
+    <string name="status_skipped">スキップ</string>
+    <string name="calendar_view_month">月</string>
+    <string name="calendar_view_week">週</string>
+    <string name="calendar_prev_week">前の週</string>
+    <string name="calendar_next_week">次の週</string>
+    <string name="calendar_prev_month">前の月</string>
+    <string name="calendar_next_month">次の月</string>
 
     <string name="image_picker_select_source">画像ソースの選択</string>
     <string name="image_picker_choose_method">写真の追加方法を選択してください</string>
@@ -290,7 +372,7 @@
 
     <string name="stock_current">現在の在庫数</string>
     <string name="stock_refill_threshold">補充通知のしきい値</string>
-    <string name="stock_units_left">残り %d 個</string>
+    <string name="stock_units_left">残り %s 個</string>
     <string name="refill_alert_title">薬の補充アラート: %s</string>
     <string name="preset_1x_daily">1日1回 (午前8:00)</string>
     <string name="preset_2x_daily">1日2回 (午前8:00, 午後8:00)</string>
@@ -313,7 +395,7 @@
     <string name="backup_header_sub">お薬のスケジュールと服薬履歴を安全に保護します。</string>
     <string name="backup_storage_note">バックアップファイルは.zip形式で圧縮され、安全に移動できます。</string>
     <string name="backup_offline_badge" formatted="false">100% オフライン＆プライベート</string>
-    <string name="backup_cloud_title">Dosezy クラウドサーバー</string>
+    <string name="backup_cloud_title">Dosezy クラウド</string>
     <string name="backup_cloud_sub">マネージド介護・同期プラットフォーム</string>
     <string name="backup_cloud_desc">プライバシーを保護しながら、家族間リアルタイム共有、介護者によるリモート見守り、複数端末での自動同期を提供するクラウドプラットフォームです。</string>
     <string name="backup_export_title">完全なバックアップを出力 (.zip)</string>
@@ -323,9 +405,9 @@
     <string name="backup_import_desc">以前に書き出したバックアップファイル（.zip）からデータを復元します。</string>
     <string name="backup_import_btn">バックアップファイルを選択</string>
     <string name="backup_privacy_title">プライバシーとデータ構成</string>
-    <string name="backup_privacy_point1">• 🔒 ローカル保存: データはお使いの端末内にのみ安全に保存されます。</string>
-    <string name="backup_privacy_point2">• 📦 バックアップ内容: SQLiteデータベース、写真、設定を含みます。</string>
-    <string name="backup_privacy_point3">• 🛡️ 安全な復元: データを上書きする前にファイルの完全性を自動検証します。</string>
+    <string name="backup_privacy_point1">ローカル保存: データはお使いの端末内にのみ安全に保存されます。</string>
+    <string name="backup_privacy_point2">バックアップ内容: SQLiteデータベース、写真、設定を含みます。</string>
+    <string name="backup_privacy_point3">安全な復元: データを上書きする前にファイルの完全性を自動検証します。</string>
     <string name="backup_restore_confirm_title">データを復元しますか？</string>
     <string name="backup_restore_confirm_msg">現在のデータがバックアップのデータで上書きされます。この操作は取り消せません。
 
@@ -362,7 +444,9 @@
     <string name="backup_saved_success">バックアップがダウンロードフォルダに正常に保存されました。</string>
     <string name="backup_section_automatic">自動</string>
     <string name="backup_section_manual">手動</string>
-    <string name="backup_self_hosted_title">セルフホスト バックエンドサーバー</string>
+    <string name="backup_tab_automatic">自動</string>
+    <string name="backup_tab_manual">手動</string>
+    <string name="backup_self_hosted_title">セルフホスト ケアギバー</string>
     <string name="backup_self_hosted_sub" formatted="false">100% オープンソース＆プライベート</string>
     <string name="backup_self_hosted_desc">完全なデータ主権、家族向け介護ダッシュボード、プライベートインフラ制御のために、独自のDosezyサーバーに直接接続します。</string>
     <string name="backup_status_inspecting">バックアップパッケージを検査中...</string>
@@ -391,7 +475,7 @@
     <string name="med_stock_placeholder">例: 30</string>
     <string name="med_threshold_placeholder">例: 5</string>
     <string name="notif_refill_alert_title">残量リフィル通知: %1$s</string>
-    <string name="notif_refill_alert_text">残量が少なくなっています: 残り %1$d 個。早めに補充してください。</string>
+    <string name="notif_refill_alert_text">残量が少なくなっています: 残り %1$s 個。早めに補充してください。</string>
     <string name="notif_channel_name">服薬リマインダー</string>
     <string name="notif_channel_desc">お薬の服用時間に関する通知</string>
     <string name="import_profile_conflict_warn">同じ名前のプロフィールが既に存在します</string>
@@ -406,6 +490,7 @@
     <string name="import_from_server_or_backup">サーバー/バックアップからインポート</string>
     <string name="tab_cloud_server">クラウド / サーバー</string>
     <string name="tab_local_file">ローカルファイル</string>
+    <string name="local_backup_card_title">ローカルファイルから復元</string>
     <string name="cloud_sync_locked_desc">介護者向けクラウド同期およびセルフホストサーバー接続機能は現在開発中であり、今後のアップデートで提供予定です。</string>
     <string name="local_backup_select_desc">端末内またはGoogleドライブから、以前に出力したDosezyの.zipファイルを選択してデータを復元します。</string>
     <string name="local_backup_select_btn">.zip バックアップファイルを選択</string>
@@ -425,11 +510,12 @@
     <string name="err_cannot_open_link">リンクを開けません</string>
     <string name="err_no_email_app">利用可能なメールアプリがありません</string>
     <string name="err_share_failed">共有エラー: %1$s</string>
-    <string name="med_stock_refill_warning_badge">⚠️ 補充: 残り %1$d 個</string>
-    <string name="med_stock_badge">📦 在庫: %1$d</string>
+    <string name="med_stock_refill_warning_badge">⚠️ 補充: 残り %1$s 個</string>
+    <string name="med_stock_badge">📦 在庫: %1$s</string>
     <string name="to_be_taken_in">%1$d時間%2$d分後に服用</string>
     <string name="time_diff_ago">%1$d時間%2$d分前</string>
     <string name="status_all_medications_taken">すべての薬を服用済み</string>
+    <string name="status_slot_completed_with_skipped">完了 (一部スキップ)</string>
     <string name="status_scheduled_for_this_time">この時間に予定されています</string>
     <string name="daily_frequency_presets_title">1日の服用頻度プリセット</string>
     <string name="action_edit_medicine_cd">薬を編集</string>
@@ -453,6 +539,8 @@
     <string name="pill_shape_injection">注射 (Injection)</string>
     <string name="pill_shape_drops">点眼・点滴 (Drops)</string>
     <string name="pill_shape_patch">貼付剤・湿布 (Patch)</string>
+    <string name="pill_shape_spray">スプレー (Spray)</string>
+    <string name="pill_shape_sachet">分包 (Sachet)</string>
 
     <string name="med_notes_label">医師の指示・注意事項</string>
     <string name="med_notes_placeholder">例：食後服用、グレープフルーツ禁止、処方箋 #12345</string>
@@ -478,6 +566,38 @@
     <string name="custom_recurrence_interval_label">繰り返しの間隔 (週数)</string>
     <string name="custom_recurrence_summary">%1$d 週間ごとの %2$s に繰り返し</string>
     <string name="validation_select_custom_days">カスタム繰り返しの曜日を少なくとも1つ選択してください</string>
+    <!-- Rolling Interval Scheduling (#119) -->
+    <string name="freq_rolling_interval_title">服用連動インターバル</string>
+    <string name="freq_rolling_interval_desc">安全な間隔を保つため、実際に服用を記録した時点から次のタイマーを開始します</string>
+    <string name="freq_rolling_badge">連動</string>
+
+    <!-- Cyclical & Looping Schedules (#141) -->
+    <string name="freq_cyclical">周期サイクル（服用期間と休薬期間）</string>
+    <string name="freq_cyclical_desc">服用期間中に服薬を続け、休薬期間中は休止します（例：低用量ピル）。</string>
+    <string name="freq_cycle_format">%1$d日服用、%2$d日休薬</string>
+    <string name="freq_cycle_active_days">服用日数</string>
+    <string name="freq_cycle_rest_days">休薬日数</string>
+    <string name="freq_cycle_preset_21_7">21 / 7（標準）</string>
+    <string name="freq_cycle_preset_24_4">24 / 4（延長）</string>
+    <string name="freq_cycle_preset_custom">カスタム</string>
+    <string name="cycle_presets_label">サイクルプリセット</string>
+
+    <!-- PRN Next Dose Eligible Alerts (#142) -->
+    <string name="freq_as_needed_interval_title">次回服用までの最小間隔</string>
+    <string name="freq_as_needed_interval_desc">安全な服用間隔が経過し、次回の服用が可能になった際に通知します。</string>
+    <string name="freq_as_needed_interval_format">頓服・必要時（最小 %1$d時間間隔）</string>
+    <string name="freq_as_needed_notify_eligible">次回服用可能になったら通知する</string>
+    <string name="freq_as_needed_interval_none">間隔なし</string>
+    <string name="freq_as_needed_interval_hours_label">最小間隔（時間）</string>
+    <string name="freq_as_needed_interval_4h">4時間</string>
+    <string name="freq_as_needed_interval_6h">6時間</string>
+    <string name="freq_as_needed_interval_8h">8時間</string>
+    <string name="prn_eligible_channel_name">次回服用可能（頓服・必要時）</string>
+    <string name="prn_eligible_channel_desc">頓服薬の最小服用間隔が経過した際の通知です。</string>
+    <string name="prn_eligible_notification_title">次回の服用が可能です</string>
+    <string name="prn_eligible_notification_body">%2$s の最小服用間隔（%1$d時間）が経過しました。必要に応じて服用できます。</string>
+    <string name="prn_eligible_notification_body_generic">%1$s の最小服用間隔が経過しました。必要に応じて服用できます。</string>
+
     <string name="btn_log_prn_dose">服用を記録</string>
     <string name="prn_doses_taken_today">本日記録された服用数: %1$d</string>
     <string name="prn_section_title">頓服薬 (PRN)</string>
@@ -488,7 +608,7 @@
     <string name="quick_refill_preset_30">+30</string>
     <string name="quick_refill_preset_60">+60</string>
     <string name="quick_refill_preset_90">+90</string>
-    <string name="quick_refill_success">%1$s の在庫を補充しました。現在の在庫: %2$d</string>
+    <string name="quick_refill_success">%1$s の在庫を補充しました。現在の在庫: %2$s</string>
 
     <string name="no_scheduled_doses_today">本日の服用予定はありません</string>
     <string name="prn_confirm_log_title">服用を記録</string>
@@ -500,8 +620,10 @@
     <string name="pref_nagging_interval">再通知間隔</string>
     <string name="pref_nagging_max_repeats">最大再通知回数</string>
     <string name="pref_nagging_repeats_format">%1$d 回</string>
+    <string name="pref_nagging_repeats_continuous">継続（服用するまで）</string>
     <string name="notif_nagging_title">服薬リマインド: %1$s</string>
     <string name="notif_nagging_text">再通知 %1$d/%2$d: %3$s の予定薬がまだ服用されていません。</string>
+    <string name="notif_nagging_text_continuous">再通知 #%1$d: %2$s の予定薬がまだ服用されていません。</string>
 
     <string name="widget_title">Dosezy 今日の服薬</string>
     <string name="widget_no_meds">予定されている薬はありません</string>
@@ -546,15 +668,6 @@
     <string name="about_tagline">患者様とご家族のための、完全オフライン＆プライバシー重視の服薬管理アプリ。</string>
     <string name="about_star_github">GitHub でスターをつける</string>
     <string name="about_star_github_desc">GitHub でスターをつけてオープンソースプロジェクトを応援する</string>
-    <string name="about_support_dev_title">開発を支援する</string>
-    <string name="about_support_dev_desc" formatted="false">Dosezy は完全無料、広告なし、プライバシー重視です。皆様のご支援が開発の原動力です！</string>
-    <string name="about_buymeacoffee">開発者にコーヒーをおごる</string>
-    <string name="about_buymeacoffee_desc">クレジットカードや PayPal で手軽にご支援いただけます</string>
-    <string name="about_crypto_donations">暗号資産（仮想通貨）でのご支援</string>
-    <string name="about_copied_to_clipboard">%1$s アドレスをクリップボードにコピーしました</string>
-    <string name="about_tap_to_copy">タップしてアドレスをコピー</string>
-    <string name="about_github_sponsors">GitHub Sponsors</string>
-    <string name="about_github_sponsors_desc">GitHub Sponsors で毎月または単発の支援をする</string>
     <string name="pref_alarm_duration_title">アラームの鳴動時間</string>
     <string name="pref_alarm_duration_desc">設定した時間が経過すると自動で音と振動を停止します</string>
     <string name="alarm_duration_continuous">停止するまで鳴動</string>
@@ -564,7 +677,7 @@
     <string name="alarm_duration_1m">1 分</string>
     <string name="alarm_duration_2m">2 分</string>
     <string name="alarm_duration_5m">5 分</string>
-    <string name="alarm_silenced_auto_banner">アラームは自動停止しました — 準備ができたら服薬を記録してください</string>
+    <string name="alarm_silenced_auto_banner">アラームは自動停止しました - 準備ができたら服薬を記録してください</string>
 
     <string name="alarm_sound_custom">カスタム音声ファイル</string>
     <string name="alarm_sound_select_file">音声ファイルを選択</string>
@@ -587,7 +700,7 @@
     <string name="alarm_snooze_format">スヌーズ (%d分)</string>
     <string name="notif_action_snooze_format">スヌーズ (%d分)</string>
     <string name="alarm_snoozed_toast">アラームを%d分間スヌーズしました</string>
-    <string name="alarm_stock_remaining">在庫: 残り %d 錠</string>
+    <string name="alarm_stock_remaining">在庫: 残り %s 錠</string>
     <string name="home_action_take">服用</string>
     <string name="home_action_taken">服用済み</string>
     <string name="home_action_missed">飲み忘れ</string>
@@ -643,7 +756,7 @@
     <string name="medication_deleted_success">お薬が正常に削除されました</string>
     <string name="status_pending">保留中</string>
     <string name="pharmacy_order_title">薬局への注文リスト</string>
-    <string name="pharmacy_order_desc">WhatsAppや薬局向けの医薬品注文リストを作成</string>
+    <string name="pharmacy_order_desc">メールやチャット（WhatsApp、LINEなど）で薬剤師や薬局へ送信する医薬品の注文リストを作成</string>
     <string name="pharmacy_order_scope_low_stock">残量少のみ</string>
     <string name="pharmacy_order_scope_all">すべての服用中の薬</string>
     <string name="pharmacy_order_days_format">%1$d 日分</string>
@@ -651,7 +764,7 @@
     <string name="pharmacy_order_copy">テキストをコピー</string>
     <string name="pharmacy_order_copied">注文リストをクリップボードにコピーしました</string>
     <string name="pharmacy_order_empty">注文可能な医薬品がありません</string>
-    <string name="pharmacy_order_current_stock">現在の残量: 残り %1$d %2$s</string>
+    <string name="pharmacy_order_current_stock">現在の残量: 残り %1$s %2$s</string>
     <string name="pharmacy_order_qty_needed">注文数量: %1$d %2$s</string>
     <string name="pharmacy_order_patient_header">患者名: %1$s</string>
     <string name="pharmacy_order_date_header">日付: %1$s</string>
@@ -659,21 +772,14 @@
     <string name="pharmacy_order_footer_confirm">在庫の確認および配送の確認をお願い申し上げます。ありがとうございます。</string>
     <string name="pharmacy_order_footer_brand">Dosezy で生成 (あなたの服薬パートナー)</string>
     <string name="menu_pharmacy_order">薬局への注文リスト</string>
-    <string name="menu_pharmacy_order_desc">医薬品の注文リストを作成してWhatsAppで共有</string>
-    <string name="pharmacy_order_markdown_preview">Markdownプレビュー</string>
+    <string name="menu_pharmacy_order_desc">メールやチャットで薬剤師・薬局へ注文リストを作成して送信</string>
+    <string name="pharmacy_order_markdown_preview">メッセージプレビュー</string>
 
     <string name="about_community_open_source">コミュニティとオープンソース</string>
     <string name="about_version_build">バージョン %1$s (ビルド %2$s)</string>
-    <string name="crypto_bitcoin">ビットコイン (BTC)</string>
-    <string name="crypto_ethereum">イーサリアム (ETH)</string>
-    <string name="crypto_solana">ソラナ (SOL)</string>
-    <string name="crypto_litecoin">ライトコイン (LTC)</string>
-    <string name="crypto_zcash">ジーキャッシュ (ZEC)</string>
-    <string name="crypto_name_btc">ビットコイン</string>
-    <string name="crypto_name_eth">イーサリアム</string>
-    <string name="crypto_name_sol">ソラナ</string>
-    <string name="crypto_name_ltc">ライトコイン</string>
-    <string name="crypto_name_zec">ジーキャッシュ</string>
+    <string name="about_build_play">Marketplace ビルド</string>
+    <string name="about_build_foss">FOSS ビルド</string>
+    <string name="about_social_links_title">ソーシャルメディア</string>
     <string name="country_india">インド</string>
     <string name="country_us_ca">アメリカ / カナダ</string>
     <string name="country_uk">イギリス</string>
@@ -684,11 +790,16 @@
     <string name="country_brazil">ブラジル</string>
     <string name="country_bangladesh">バングラデシュ</string>
     <string name="country_australia">オーストラリア</string>
+    <string name="country_new_zealand">ニュージーランド</string>
     <string name="pharmacy_order_refill_filter">補充フィルター</string>
     <string name="pharmacy_order_days_supply">処方日数</string>
     <string name="pharmacy_order_days_format_short">%1$d 日</string>
+    <string name="pharmacy_order_days_custom">カスタム</string>
+    <string name="pharmacy_order_custom_days_label">カスタム日数（日）</string>
+    <string name="pharmacy_order_custom_days_placeholder">例: 28</string>
+    <string name="unit_days_suffix">日分</string>
     <string name="pharmacy_order_medicines_include">対象のお薬 (%1$d/%2$d)</string>
-    <string name="pharmacy_order_stock_left">残り %1$d</string>
+    <string name="pharmacy_order_stock_left">残り %1$s</string>
     <string name="pharmacy_order_no_stock_tracked">在庫追跡なし</string>
     <string name="pharmacy_order_header_title">📋 *医薬品注文書*</string>
     <string name="pharmacy_order_frequency_format">頻度: 1日 %1$d回</string>
@@ -696,6 +807,7 @@
     <string name="notif_overlay_prompt_title">アラームポップアップを許可</string>
     <string name="notif_overlay_prompt_desc">LINEやWhatsAppなどのアプリ使用中にもアラームを確実にポップアップさせるため、\'他のアプリの上に重ねて表示\'を有効にしてください。</string>
     <string name="dialog_enable">有効にする</string>
+    <string name="dialog_allow">許可</string>
     <string name="dialog_later">後で</string>
 
     <string name="pharmacy_order_include_stock">メッセージに現在の在庫数を含める</string>
@@ -725,8 +837,10 @@
     <string name="about_developer_title">開発者について</string>
     <string name="about_developer_name">Saad</string>
     <string name="about_developer_role">開発者・主管理者</string>
-    <string name="about_developer_bio" formatted="false">服薬管理を手軽で完全にプライベート、かつ独立したものにするために丁寧に開発されました。広告なし、トラッカーなし、100%オフライン設計。</string>
     <string name="about_developer_github">GitHub プロフィール</string>
+    <string name="about_partner_name">Attenomy</string>
+    <string name="about_partner_role">パブリッシングパートナー</string>
+    <string name="about_partner_website">公式サイト</string>
     <string name="about_features_title">Dosezy の特長</string>
     <string name="about_feat_offline_title" formatted="false">100% オフライン＆プライベート</string>
     <string name="about_feat_offline_desc">すべてのデータはお手元の端末内にのみ保存され、クラウド送信や追跡は一切行われません。</string>
@@ -776,4 +890,182 @@
     <string name="stock_inventory_card_title">薬の在庫と管理</string>
     <string name="widget_configure_auto_badge">自動</string>
     <string name="dialog_validation_title">お知らせ</string>
+
+    <!-- Appearance, Sliding Actions, Timeline &amp; Thicker Calendar Highlight -->
+    <string name="pref_section_appearance">外観</string>
+    <string name="pref_slide_actions_title">スライドして服用・スヌーズ</string>
+    <string name="pref_slide_actions_desc">タップの代わりにスライドして服用またはスヌーズします。</string>
+    <string name="pref_timeline_mode_title">タイムライン表示</string>
+    <string name="pref_timeline_mode_desc">今日のスケジュールを見やすい縦型タイムライン形式で表示します。</string>
+    <string name="pref_calendar_thicker_highlight_title">くっきり枠線</string>
+    <string name="pref_calendar_thicker_highlight_desc">見やすくするために、カード・入力欄・ボタン・カレンダーの日付にくっきりした均一な枠線を表示します。</string>
+    <string name="alarm_slide_to_take">スライドして服用</string>
+    <string name="alarm_slide_to_take_all">スライドしてすべて服用 (%1$d)</string>
+    <string name="alarm_slide_to_snooze">スライドしてスヌーズ (%1$d分)</string>
+    <string name="home_view_standard">標準</string>
+    <string name="home_view_timeline">タイムライン</string>
+
+    <!-- Dynamic Snooze Duration Selector (#103) -->
+    <string name="alarm_snooze_duration_label">スヌーズ時間:</string>
+    <string name="snooze_duration_chip_format">%1$d分</string>
+    <string name="pref_custom_snooze_title">カスタムスヌーズ設定</string>
+    <string name="pref_custom_snooze_desc">アラーム鳴動時に複数のスヌーズ時間から選択できます。</string>
+    <!-- Dose Intake Countdown Timer & Re-Alert Safeguard (ADHD Support) -->
+    <string name="pref_intake_safeguard_title">服用カウントダウン保護</string>
+    <string name="pref_intake_safeguard_desc">ADHD支援: 服用確認前のカウントダウン待機時間と注意散漫時の再アラート機能。</string>
+    <string name="pref_intake_duration_title">保護時間</string>
+    <string name="pref_intake_duration_format">%1$d分</string>
+    <string name="dialog_intake_duration_title">保護時間の選択</string>
+    <string name="notif_intake_in_progress_title">服用進行中</string>
+    <string name="notif_intake_in_progress_desc">%1$s: 服用後に確認してください</string>
+    <string name="notif_intake_action_confirm">服用を確認</string>
+    <string name="notif_intake_action_extend">+1分</string>
+    <string name="notif_intake_action_cancel">キャンセル</string>
+    <string name="notif_intake_realert_title">薬の服用が未確認です</string>
+    <string name="notif_intake_realert_desc">%1$sを服用しましたか？タップして確認またはスヌーズしてください。</string>
+    <string name="home_intake_in_progress">%1$sの服用が進行中</string>
+    <string name="home_intake_time_remaining">残り %1$s</string>
+    <string name="home_intake_confirm">服用を確認</string>
+    <string name="home_intake_extend">+1分</string>
+    <string name="home_intake_cancel">キャンセル</string>
+    <string name="home_intake_confirmed">%1$sの服用を記録しました</string>
+    <string name="home_intake_cancelled">服用保護をキャンセルしました</string>
+    <string name="alarm_realert_badge">ADHD服用再アラート</string>
+    <string name="alarm_realert_subtitle">先ほど「服用」をタップしましたが、服用が確認されていません。薬を飲みましたか？</string>
+
+    <!-- Mark All Taken / Take All Cohort (#102) -->
+    <string name="take_all">すべて服用</string>
+    <string name="take_all_count">すべて服用 (%1$d)</string>
+    <string name="dialog_take_all_title">すべての薬を服用しますか？</string>
+    <string name="dialog_take_all_message">%2$sに予定されているすべての薬 (%1$d件) を服用済みにしますか？</string>
+    <string name="take_all_success_toast">すべての薬 (%1$d件) を服用済みにしました</string>
+
+    <!-- Legal, Privacy & Compliance Safeguards -->
+    <string name="notif_generic_lockscreen_reminder">予定された服薬リマインダー</string>
+    <string name="pref_lockscreen_details_title">ロック画面に詳細を表示</string>
+    <string name="pref_lockscreen_details_desc">ロック画面に薬の名前と用量を表示します。オフにすると、端末のロックを解除するまで詳細が非表示になります。</string>
+    <string name="disclaimer_dialog_title">医療および法的免責事項</string>
+    <string name="disclaimer_dialog_summary">Dosezyは自動服薬スケジュール補助ツールであり、医療機器ではありません。診断、用量計算、または医学的アドバイスは提供しません。処方薬の服用指示については必ず医師または薬剤師にご相談ください。</string>
+    <string name="disclaimer_checkbox_consent">医療免責事項および利用規約を理解し、同意します。</string>
+    <string name="disclaimer_action_agree">同意して続行</string>
+    <string name="disclaimer_link_medical">医療免責事項</string>
+    <string name="disclaimer_link_privacy">プライバシーポリシー</string>
+    <string name="disclaimer_link_terms">利用規約</string>
+    <string name="about_legal_policies_title">法的情報とポリシー</string>
+    <string name="about_legal_medical_desc">非臨床用ユーティリティ免責事項</string>
+    <string name="about_legal_privacy_desc">データ保護およびプライバシーポリシー</string>
+    <string name="about_legal_terms_desc">利用規約およびソフトウェアライセンス</string>
+    <string name="emergency_dispatch_warning_title">緊急連絡に関する注意事項</string>
+    <string name="emergency_dispatch_warning_desc">Dosezyは緊急通報機関ではなく、110/119等の代替手段ではありません。生命の危険がある場合は直ちに地域の緊急通報を行ってください。表示番号が現在地に対応しているかご確認ください。</string>
+    <string name="pdf_report_disclaimer_footer">Dosezy 服薬トラッカー • 自己申告情報ログ（非臨床記録）</string>
+    <string name="pharmacy_refill_estimation_disclaimer">注：補充薬の数量は登録された頻度に基づく概算です。正確な数量は薬剤師または医師にご確認ください。</string>
+    <string name="alarm_unlock_to_view_details">ロックを解除して詳細を表示</string>
+    <string name="alarm_lockscreen_privacy_title">服薬の詳細を非表示中</string>
+    <string name="alarm_lockscreen_details_hidden">端末のロック中は薬の名前と用量が非表示になります。</string>
+
+    <!-- Multi-Step Medicine Form (#145) -->
+    <string name="form_step_what">基本情報</string>
+    <string name="form_step_when">スケジュール</string>
+    <string name="form_step_extras">詳細設定</string>
+    <string name="form_step_counter">ステップ %1$d / %2$d</string>
+    <string name="btn_next">次へ</string>
+    <string name="form_pill_appearance">薬の外観</string>
+    <string name="form_dosage_card_title">用量と規格</string>
+
+    <!-- Schedule Effective Date Selector (#105) -->
+    <string name="schedule_effective_dialog_title">スケジュールの変更を適用</string>
+    <string name="schedule_effective_dialog_message">この更新されたスケジュールはいつから有効にしますか？</string>
+    <string name="schedule_effective_today_title">今日から適用</string>
+    <string name="schedule_effective_today_desc">今日から新しい時間を適用します。今日の過去の未服薬分は削除されます。</string>
+    <string name="schedule_effective_tomorrow_title">明日から適用</string>
+    <string name="schedule_effective_tomorrow_desc">今日のスケジュールをそのまま維持します。新しいスケジュールは明日から始まります。</string>
+    <!-- Retrospective Missed Dose Calendar Management (#109) -->
+    <string name="dose_retrospective_tag">[遡及記録済み]</string>
+    <string name="schedule_action_dialog_title">服薬を管理</string>
+    <string name="schedule_action_dialog_subtitle">%1$s • %2$s</string>
+    <string name="schedule_action_take_dose">服用済みとしてマーク</string>
+    <string name="schedule_action_skip_dose">スキップとしてマーク</string>
+    <string name="schedule_action_undo_dose">服薬アクションを取り消す</string>
+    <string name="schedule_action_edit_note">服薬メモを編集</string>
+    <string name="schedule_action_add_note">服薬メモを追加</string>
+    <string name="schedule_dose_marked_taken">%1$s を服用済みとして記録しました</string>
+    <string name="schedule_dose_marked_skipped">%1$s をスキップとして記録しました</string>
+    <string name="schedule_dose_reverted">%1$s を保留中に戻しました</string>
+    <string name="schedule_dose_locked_notice">この服薬は48時間以上前のものであり、医療記録の正確性を保つためにロックされています。</string>
+    <string name="schedule_dose_locked_badge">ロック</string>
+    <string name="schedule_tap_to_manage">タップして管理</string>
+
+    <!-- Reminder Style: Alarm vs Notification (#111) -->
+    <string name="pref_reminder_type_title">デフォルトのリマインダースタイル</string>
+    <string name="pref_reminder_type_desc">リマインダーをアラームまたは通常の通知として鳴らすかを選択します</string>
+    <string name="reminder_type_alarm">アラーム</string>
+    <string name="reminder_type_alarm_desc">連続音の全画面アラート。サイレントモードを無視します。</string>
+    <string name="reminder_type_notification">通知</string>
+    <string name="reminder_type_notification_desc">通知バナーとアラート音。サイレントモードを尊重します。</string>
+    <string name="reminder_type_default">プロファイルのデフォルトを使用 (%1$s)</string>
+    <string name="reminder_type_default_profile">プロファイルのデフォルトを使用</string>
+    <string name="notif_channel_notifications_name">服薬通知</string>
+    <string name="notif_channel_notifications_desc">サイレントモードを考慮した服薬スケジュールの標準通知アラート</string>
+    <string name="form_reminder_type">リマインダースタイル</string>
+    <string name="form_reminder_type_desc">重要な薬にはアラームを、サプリメントには通知を選択します</string>
+
+    <!-- Medicine Order & Sorting (#120) -->
+    <string name="sort_medicines_title">並べ替え</string>
+    <string name="sort_preset_default">デフォルト（追加日順）</string>
+    <string name="sort_preset_name_asc">名前順（昇順）</string>
+    <string name="sort_preset_name_desc">名前順（降順）</string>
+    <string name="sort_preset_time_asc">服用時間順（早い順）</string>
+    <string name="sort_preset_custom">カスタム順</string>
+    <string name="sort_custom_reorder_title">薬の表示順を編集</string>
+    <string name="sort_custom_reorder_desc">矢印を使って薬の並び順を変更できます。</string>
+    <string name="sort_move_up">上へ移動</string>
+    <string name="sort_move_down">下へ移動</string>
+
+    <!-- Collapsible Time Slots on Home Screen (#138) -->
+    <string name="pref_slot_rollup_title">折りたたみ可能な時間枠</string>
+    <string name="pref_slot_rollup_desc">ホーム画面でお薬グループの折りたたみと展開を許可します。服薬忘れを防ぐためデフォルトで無効です。</string>
+    <string name="home_expand_all">すべて展開</string>
+    <string name="home_collapse_all">すべて折りたたむ</string>
+    <string name="home_slot_expand">時間枠を展開</string>
+    <string name="home_slot_collapse">時間枠を折りたたむ</string>
+
+    <!-- Preferences Search and Section Hub (#154) -->
+    <string name="pref_search_hint">設定を検索...</string>
+    <string name="pref_empty_search">\"%1$s\" に一致する設定が見つかりません</string>
+    <string name="pref_section_general_desc">言語と時刻形式</string>
+    <string name="pref_section_appearance_desc">テーマ、タイムライン、ナビゲーション</string>
+    <string name="pref_section_notifications_desc">アラーム、サウンド、スヌーズ、リマインダー</string>
+    <string name="pref_section_dose_tracking_desc">遅延・メモ・セーフガード</string>
+    <string name="pref_settings_count">%1$d個の設定</string>
+    <string name="pref_setting_count_single">1個の設定</string>
+    <string name="form_error_interval_hours">1〜24時間の有効な間隔を入力してください</string>
+    <string name="form_error_interval_days">間隔は1日以上である必要があります</string>
+    <string name="form_error_interval_weeks">間隔は1週間以上である必要があります</string>
+    <string name="form_error_cycle_days">有効な服用日数 (&gt; 0) と休薬日数 (&gt;= 0) を入力してください</string>
+    <string name="edit_med_not_found">お薬が見つからないか削除されました</string>
+
+    <!-- Localized UI Labels & Fallbacks (Deep-Dive Audit Fixes) -->
+    <string name="dose_note_tag_with_food">🍽️ 食後</string>
+    <string name="dose_note_tag_empty_stomach">⚡ 空腹時</string>
+    <string name="dose_note_tag_mild_nausea">🤢 軽い吐き気</string>
+    <string name="dose_note_tag_headache">🤕 頭痛</string>
+    <string name="dose_note_tag_normal">✨ 異常なし</string>
+    <string name="prn_min_interval_badge">⏱️ 最小 %1$d時間間隔</string>
+    <string name="unknown_medicine">不明な薬</string>
+    <string name="unknown_dosage">不明な用量</string>
+    <string name="image_picker_error_load_gallery">ギャラリーから画像を読み込めませんでした</string>
+    <string name="image_picker_error_save_captured">撮影した画像を保存できませんでした</string>
+    <string name="image_picker_error_camera_failed">カメラ撮影に失敗しました</string>
+    <string name="image_picker_error_temp_file">カメラ用の一時ファイルを作成できません</string>
+    <string name="image_picker_error_open_camera">カメラを開けません</string>
+    <string name="image_picker_error_access_camera">カメラにアクセスできません</string>
+    <string name="image_picker_error_open_gallery">ギャラリーを開けません</string>
+    <string name="cd_profile_picture">プロフィール画像</string>
+    <string name="cd_add_profile_picture">プロフィール画像を追加</string>
+    <string name="cd_change_profile_picture">プロフィール画像を変更</string>
+    <string name="cd_medicine_image">薬の画像</string>
+    <string name="cd_success">成功</string>
+    <string name="cd_error">エラー</string>
+    <string name="backup_no_connected_instances">接続されたインスタンスはまだありません</string>
+    <string name="backup_connect_instance_btn">インスタンスを接続</string>
 </resources>

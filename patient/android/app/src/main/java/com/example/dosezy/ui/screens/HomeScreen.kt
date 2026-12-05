@@ -5,138 +5,215 @@
 
 package com.example.dosezy.ui.screens
 
-import androidx.compose.ui.graphics.luminance
-
 import android.os.Build
-import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import com.example.dosezy.ui.components.SkipReasonDialog
-import com.example.dosezy.ui.components.RecordDoseTimeDialog
-import com.example.dosezy.ui.components.UndoConfirmationDialog
-import com.example.dosezy.ui.components.DoseNoteDialog
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Medication
-import com.example.dosezy.data.model.Medicine
+import androidx.compose.material.icons.filled.UnfoldLess
+import androidx.compose.material.icons.filled.UnfoldMore
+import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.filled.ViewTimeline
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import com.example.dosezy.R
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.dosezy.R
+import com.example.dosezy.data.model.getLocalizedDosageDisplay
+import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.MedicationStatus
+import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.ScheduleWithMedicine
 import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.data.DosezyDatabase
+import com.example.dosezy.notifications.IntakeSafeguardManager
+import com.example.dosezy.ui.components.DoseNoteDialog
+import com.example.dosezy.ui.components.DosezySnackbarHost
+import com.example.dosezy.ui.components.HomeSkeletonView
+import com.example.dosezy.ui.components.IntakeSafeguardBanner
+import com.example.dosezy.ui.components.RecordDoseTimeDialog
+import com.example.dosezy.ui.components.ScheduleActionDialog
+import com.example.dosezy.ui.components.SkipReasonDialog
 import com.example.dosezy.ui.components.TopBar
+import com.example.dosezy.ui.components.UndoConfirmationDialog
+import com.example.dosezy.ui.screens.home.AllGoodBanner
+import com.example.dosezy.ui.screens.home.HomeTimeSection
+import com.example.dosezy.ui.screens.home.HomeTimelineView
+import com.example.dosezy.ui.screens.home.NoMedicationsState
+import com.example.dosezy.ui.screens.home.NoScheduledDosesToday
+import com.example.dosezy.ui.screens.home.homePrnSection
 import com.example.dosezy.ui.theme.DosezyTheme
-import com.example.dosezy.ui.viewmodels.ScheduleViewModel
 import com.example.dosezy.ui.viewmodels.MedicineViewModel
+import com.example.dosezy.ui.viewmodels.ScheduleViewModel
 import com.example.dosezy.ui.viewmodels.UserViewModel
 import com.example.dosezy.utils.DateUtils
+import com.example.dosezy.utils.LocaleHelper
 import com.example.dosezy.utils.TimeCalculationUtils
 import com.example.dosezy.utils.TimeFormatUtils
+import com.example.dosezy.utils.ReviewPreferences
+import com.example.dosezy.utils.ReviewPrompterImpl
+import com.example.dosezy.utils.findActivity
+import com.example.dosezy.utils.sharedMedicineViewModel
+import com.example.dosezy.utils.sharedScheduleViewModel
+import com.example.dosezy.utils.sharedUserViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun HomeScreen(
     navController: NavController,
-    shouldRefresh: Boolean = false
+    shouldRefresh: Boolean = false,
+    targetEntryId: String? = null,
+    targetTime: String? = null,
+    targetUserId: String? = null,
+    onTargetScrolled: (() -> Unit)? = null
 ) {
-    val userViewModel: UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
-    val scheduleViewModel: ScheduleViewModel = com.example.dosezy.utils.sharedScheduleViewModel()
-    val medicineViewModel: MedicineViewModel = com.example.dosezy.utils.sharedMedicineViewModel()
+    val userViewModel: UserViewModel = sharedUserViewModel()
+    val scheduleViewModel: ScheduleViewModel = sharedScheduleViewModel()
+    val medicineViewModel: MedicineViewModel = sharedMedicineViewModel()
 
     val userMedicines by medicineViewModel.medicines.collectAsState()
-
     val currentUser by userViewModel.currentUser.collectAsState()
-    val todayEntries by scheduleViewModel.todayScheduleWithMedicine.collectAsState()
+    val rawTodayEntries by scheduleViewModel.todayScheduleWithMedicine.collectAsState()
     val isTodayLoading by scheduleViewModel.isTodayLoading.collectAsState()
+    val loadedTodayUserId by scheduleViewModel.loadedTodayUserId.collectAsState()
+    // Guard: Treat mismatched ScheduleViewModel user ID as loading so switching profiles never flashes previous profile's doses or drops target scroll
+    val isProfileSchedulePending = currentUser?.userId != null && loadedTodayUserId != currentUser?.userId
+    val effectiveIsTodayLoading = isTodayLoading || isProfileSchedulePending
+    // Guard: Filter ad-hoc PRN doses out of today's scheduled dose groups so PRN intake never creates phantom time slots or false "All Good" completion
+    val todayEntries = remember(rawTodayEntries, isProfileSchedulePending) {
+        if (isProfileSchedulePending) emptyList()
+        else rawTodayEntries.filter { !it.scheduleEntry.entryId.startsWith("PRN_") }
+    }
 
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val currentLang = currentUser?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
-    val activeLocale = remember(currentLang) { com.example.dosezy.utils.LocaleHelper.getLocale(currentLang) }
-    // Get current day for subtitle
-    val dayOfWeek = remember(activeLocale) { DateUtils.getCurrentDayOfWeekLegacy(activeLocale) }
-
+    val context = LocalContext.current
+    val database = remember { DosezyDatabase.getInstance(context) }
+    val activeIntake by IntakeSafeguardManager.activeCountdown.collectAsState()
+    // Guard: Restrict safeguard countdown banner to the currently active profile to prevent cross-profile PHI exposure and accidental mutation
+    val profileActiveIntake = remember(activeIntake, currentUser?.userId) {
+        val uid = currentUser?.userId
+        if (activeIntake != null && (activeIntake?.userId == null || uid == null || activeIntake?.userId == uid)) {
+            activeIntake
+        } else {
+            null
+        }
+    }
+    val currentLang = currentUser?.language ?: LocaleHelper.getSavedLanguage(context)
+    val activeLocale = remember(currentLang, context) { LocaleHelper.getLocale(currentLang, context) }
     // State for real-time updates
-    var currentTime by remember { mutableStateOf(java.time.LocalDateTime.now()) }
-    var isPrnExpanded by remember { mutableStateOf(false) }
-    var medToLogConfirm by remember { mutableStateOf<Medicine?>(null) }
-    var skippingEntryId by remember { mutableStateOf<String?>(null) }
-    var manualRecordEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var undoConfirmTarget by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var notePromptEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var noteEditEntry by remember { mutableStateOf<ScheduleWithMedicine?>(null) }
-    val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
-    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+    var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
+    // Guard: Key dayOfWeek on active date so TopBar updates immediately upon crossing midnight
+    val dayOfWeek = remember(activeLocale, currentTime.toLocalDate()) {
+        DateUtils.getCurrentDayOfWeekLegacy(activeLocale)
+    }
+
+    // Virtualized list state for smooth scrolling to alert target slot (#137)
+    val listState = rememberLazyListState()
+
+    // State for collapsible time slots ("Rollup", #138)
+    // Guard: Key collapsedSlots by active userId to prevent cross-profile collapse contamination from concealing doses on profile switch (#BUG-COLLAPSED-SLOTS-PROFILE)
+    var collapsedSlots by remember(currentUser?.userId) { mutableStateOf<Set<String>>(emptySet()) }
+    val isRollupEnabled = currentUser?.slotRollupEnabled == true
+    // Guard: Key dialog states and PRN section on active userId so profile switches never leak another patient's open dialog or log cross-profile PRN entries
+    val activeUserIdKey = currentUser?.userId
+    var isPrnExpanded by remember(activeUserIdKey) { mutableStateOf(false) }
+    var medToLogConfirm by remember(activeUserIdKey) { mutableStateOf<Medicine?>(null) }
+    var skippingEntryId by remember(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var manualRecordEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var undoConfirmTarget by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var notePromptEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var noteEditEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var actionDialogEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var markAllConfirmSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
+    var markAllRecordTimeSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
+    var markAllNotePromptSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val reviewPrompter = remember(context) { ReviewPrompterImpl(context) }
+    var hasPromptedReviewSession by rememberSaveable { mutableStateOf(false) }
+
+    // Guard: Immediately refresh time and midnight date transition on ON_RESUME instead of waiting up to 60s
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, currentUser) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                currentTime = LocalDateTime.now()
+                scheduleViewModel.checkMidnightDateTransition()
+                currentUser?.let { user ->
+                    scheduleViewModel.autoMarkMissedMedications(user.userId, user.missedAfterMinutes)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Auto-refresh every minute for real-time updates and run immediately on load
     LaunchedEffect(currentUser) {
+        // Guard: Reconnect today's schedule and calendar date on midnight transition to avoid displaying yesterday's doses
+        scheduleViewModel.checkMidnightDateTransition()
         currentUser?.let { user ->
             scheduleViewModel.autoMarkMissedMedications(
                 user.userId,
-                user.considerMissedAfter
+                user.missedAfterMinutes
             )
         }
         while (true) {
             delay(60000) // Update every minute
-            currentTime = java.time.LocalDateTime.now()
+            currentTime = LocalDateTime.now()
+
+            // Guard: Reconnect today's schedule and calendar date on midnight transition to avoid displaying yesterday's doses
+            scheduleViewModel.checkMidnightDateTransition()
 
             // Auto-mark as missed using ViewModel
             currentUser?.let { user ->
                 scheduleViewModel.autoMarkMissedMedications(
                     user.userId,
-                    user.considerMissedAfter
+                    user.missedAfterMinutes
                 )
             }
         }
     }
-
 
     LaunchedEffect(shouldRefresh) {
         if (shouldRefresh) {
@@ -163,22 +240,94 @@ fun HomeScreen(
                 it.scheduleEntry.status == MedicationStatus.TAKEN_LATE
     }
 
+    // Guard: Present in-app review prompt on celebratory moments (all doses taken or 7/14-day adherence streak) (#146)
+    LaunchedEffect(allCompleted, hasTaken) {
+        if (allCompleted && hasTaken && !hasPromptedReviewSession) {
+            val activity = context.findActivity()
+            if (activity != null && ReviewPreferences.isEligibleForPrompt(context)) {
+                // Wait for celebratory banner animation to render and settle before prompting
+                kotlinx.coroutines.delay(1200L)
+                val streak = scheduleViewModel.getAdherenceStreak()
+                val triggerReason = if (ReviewPreferences.shouldCelebrateStreak(context, streak)) {
+                    val milestone = if (streak >= 14) 14 else 7
+                    ReviewPreferences.recordStreakCelebrated(context, streak)
+                    "streak_$milestone"
+                } else {
+                    "all_doses_taken"
+                }
+                hasPromptedReviewSession = true
+                reviewPrompter.maybePromptReview(activity, triggerReason)
+            }
+        }
+    }
+
     // Check if there are any medications
     val hasMedications = todayEntries.isNotEmpty()
 
-    // Group entries by time
-    val timeFormat = currentUser?.timeFormat ?: TimeFormat.HOUR_12
-    val groupedEntries = remember(todayEntries, timeFormat, activeLocale) {
+    // Group entries by time and order intra-slot medicines according to user's custom or sorted medicine roster (#120)
+    val timeFormat = TimeFormatUtils.resolve(currentUser?.timeFormat, context)
+    val groupedEntries = remember(todayEntries, userMedicines, timeFormat, activeLocale) {
+        val medOrderMap = userMedicines.mapIndexed { index, med -> med.medicineId to index }.toMap()
         todayEntries.groupBy { entry ->
             TimeFormatUtils.formatTime(entry.scheduleEntry.scheduledDateTime, timeFormat, activeLocale)
+        }.mapValues { (_, entries) ->
+            // Guard: Sort intra-slot entries using active medicine roster order so home dose cards follow user-defined sequence
+            entries.sortedWith(
+                compareBy(
+                    { medOrderMap[it.scheduleEntry.medicineId] ?: Int.MAX_VALUE },
+                    { it.medicine?.medicationName?.lowercase() ?: "" }
+                )
+            )
         }.toList().sortedBy { (_, entries) ->
             entries.firstOrNull()?.scheduleEntry?.scheduledDateTime
         }
     }
 
-    val executeTakeDose: (String, java.time.LocalDateTime, String?) -> Unit = { entryId, resolvedDateTime, note ->
+    // Guard: Auto-scroll LazyColumn only after active user AND ScheduleViewModel loaded user match targetUserId (#BUG-HOME-TARGET-USER)
+    LaunchedEffect(targetEntryId, targetTime, targetUserId, currentUser?.userId, effectiveIsTodayLoading, groupedEntries) {
+        if (targetEntryId != null || targetTime != null) {
+            if ((targetUserId != null && currentUser?.userId != targetUserId) || isProfileSchedulePending) {
+                return@LaunchedEffect
+            }
+            if (groupedEntries.isNotEmpty()) {
+                val entryMatchIdx = if (targetEntryId != null) {
+                    groupedEntries.indexOfFirst { (_, entries) ->
+                        entries.any { it.scheduleEntry.entryId == targetEntryId }
+                    }
+                } else -1
+                val slotIndex = if (entryMatchIdx >= 0) {
+                    entryMatchIdx
+                } else if (targetTime != null) {
+                    groupedEntries.indexOfFirst { (time, _) ->
+                        time.equals(targetTime, ignoreCase = true)
+                    }
+                } else -1
+
+                if (slotIndex >= 0) {
+                    val targetTimeSlot = groupedEntries[slotIndex].first
+                    if (targetTimeSlot in collapsedSlots) {
+                        collapsedSlots = collapsedSlots - targetTimeSlot
+                    }
+                    val bannerOffset = if (allCompleted && hasTaken) 1 else 0
+                    val targetIndex = if (currentUser?.timelineModeEnabled == true) {
+                        bannerOffset
+                    } else {
+                        bannerOffset + slotIndex
+                    }
+                    listState.animateScrollToItem(targetIndex)
+                    onTargetScrolled?.invoke()
+                } else if (!effectiveIsTodayLoading) {
+                    onTargetScrolled?.invoke()
+                }
+            } else if (!effectiveIsTodayLoading) {
+                onTargetScrolled?.invoke()
+            }
+        }
+    }
+
+    val executeTakeDose: (String, LocalDateTime, String?) -> Unit = { entryId, resolvedDateTime, note ->
         val medName = todayEntries.find { it.scheduleEntry.entryId == entryId }?.medicine?.medicationName ?: ""
-        val lateAfter = currentUser?.considerLateAfter ?: 3
+        val lateAfter = currentUser?.lateAfterMinutes ?: 180
         val targetScheduleEntry = todayEntries.find { it.scheduleEntry.entryId == entryId }?.scheduleEntry
         // Guard: Use isTakenLate so overdue doses past missedAfter are correctly recorded as TAKEN_LATE instead of reverting to on-time
         val isLate = if (targetScheduleEntry != null) {
@@ -202,19 +351,91 @@ fun HomeScreen(
             val result = snackbarHostState.showSnackbar(
                 message = message,
                 actionLabel = if (allowUndo) context.getString(R.string.btn_undo) else null,
-                duration = androidx.compose.material3.SnackbarDuration.Short
+                duration = SnackbarDuration.Short
             )
-            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed && allowUndo) {
+            if (result == SnackbarResult.ActionPerformed && allowUndo) {
                 undoConfirmTarget = todayEntries.find { it.scheduleEntry.entryId == entryId }
             }
         }
     }
 
-    androidx.compose.material3.Scaffold(
+    val startIntakeSafeguard: (String, ScheduleWithMedicine?, String?) -> Unit = { entryId, target, note ->
+        // Guard: Start intake countdown timer with re-alert safeguard for ADHD support (#104, #BUG-SAFEGUARD-BYPASS)
+        val medName = target?.medicine?.medicationName ?: context.getString(R.string.form_med_name)
+        // Guard: Respect explicit TimeFormat.HOUR_12 rather than falling back to OS 24h setting when user is known
+        val is24 = TimeFormatUtils.is24Hour(currentUser?.timeFormat, context)
+        val timePattern = if (is24) "HH:mm" else "h:mm a"
+        val scheduledTimeStr = target?.scheduleEntry?.scheduledDateTime?.format(
+            java.time.format.DateTimeFormatter.ofPattern(timePattern, activeLocale)
+        ) ?: ""
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = entryId,
+            entryIds = listOf(entryId),
+            medicineName = medName,
+            medicineNames = listOf(medName),
+            scheduledTime = scheduledTimeStr,
+            durationSeconds = currentUser?.intakeCountdownSeconds ?: 120,
+            userId = currentUser?.userId,
+            notes = note
+        )
+    }
+
+    val handleMarkAsTaken: (String) -> Unit = { entryId ->
+        val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
+        if (currentUser?.allowCustomDoseTime == true) {
+            if (target != null) {
+                manualRecordEntry = target
+            } else if (currentUser?.intakeSafeguardEnabled == true) {
+                startIntakeSafeguard(entryId, target, null)
+            } else {
+                executeTakeDose(entryId, LocalDateTime.now(), null)
+            }
+        } else if (currentUser?.allowDoseNotes == true && currentUser?.promptDoseNotes == true) {
+            if (target != null) {
+                notePromptEntry = target
+            } else if (currentUser?.intakeSafeguardEnabled == true) {
+                startIntakeSafeguard(entryId, target, null)
+            } else {
+                executeTakeDose(entryId, LocalDateTime.now(), null)
+            }
+        } else if (currentUser?.intakeSafeguardEnabled == true) {
+            startIntakeSafeguard(entryId, target, null)
+        } else {
+            executeTakeDose(entryId, LocalDateTime.now(), null)
+        }
+    }
+
+    val handleMarkAsLate: (String) -> Unit = { entryId ->
+        val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
+        if (currentUser?.allowCustomDoseTime == true) {
+            if (target != null) {
+                manualRecordEntry = target
+            } else if (currentUser?.intakeSafeguardEnabled == true) {
+                startIntakeSafeguard(entryId, target, null)
+            } else {
+                executeTakeDose(entryId, LocalDateTime.now(), null)
+            }
+        } else if (currentUser?.allowDoseNotes == true && currentUser?.promptDoseNotes == true) {
+            if (target != null) {
+                notePromptEntry = target
+            } else if (currentUser?.intakeSafeguardEnabled == true) {
+                startIntakeSafeguard(entryId, target, null)
+            } else {
+                executeTakeDose(entryId, LocalDateTime.now(), null)
+            }
+        } else if (currentUser?.intakeSafeguardEnabled == true) {
+            startIntakeSafeguard(entryId, target, null)
+        } else {
+            executeTakeDose(entryId, LocalDateTime.now(), null)
+        }
+    }
+
+    Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = { com.example.dosezy.ui.components.DosezySnackbarHost(snackbarHostState) }
+        snackbarHost = { DosezySnackbarHost(snackbarHostState) }
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -225,285 +446,302 @@ fun HomeScreen(
             TopBar(
                 navController = navController,
                 currentUser = currentUser,
-                title = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.home_todays_meds),
+                title = stringResource(R.string.home_todays_meds),
                 subtitle = "($dayOfWeek)",
-                actions = {}
-            )
-
-            if (isTodayLoading && !hasMedications) {
-                com.example.dosezy.ui.components.HomeSkeletonView()
-            } else {
-                // Main content with scrolling
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp)
-                ) {
+                actions = {
                     if (hasMedications) {
-                        if (allCompleted && hasTaken) {
-                            AllGoodBanner()
-                            Spacer(modifier = Modifier.height(8.dp))
-                        }
-                        groupedEntries.forEach { (time, entries) ->
-                            TimeSection(
-                                time = time,
-                                entries = entries,
-                                currentDateTime = currentTime,
-                                currentUser = currentUser,
-                                onMarkAsTaken = { entryId ->
-                                    val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
-                                    if (currentUser?.allowCustomDoseTime == true) {
-                                        if (target != null) {
-                                            manualRecordEntry = target
-                                        } else {
-                                            executeTakeDose(entryId, java.time.LocalDateTime.now(), null)
-                                        }
-                                    } else if (currentUser?.allowDoseNotes == true && currentUser?.promptDoseNotes == true) {
-                                        if (target != null) {
-                                            notePromptEntry = target
-                                        } else {
-                                            executeTakeDose(entryId, java.time.LocalDateTime.now(), null)
-                                        }
+                        // Guard: Show Expand All / Collapse All button when slot rollup preference is enabled in either standard or timeline view (#138, #156)
+                        if (isRollupEnabled) {
+                            val allCollapsed = groupedEntries.isNotEmpty() && groupedEntries.all { it.first in collapsedSlots }
+                            IconButton(
+                                onClick = {
+                                    collapsedSlots = if (allCollapsed) {
+                                        emptySet()
                                     } else {
-                                        executeTakeDose(entryId, java.time.LocalDateTime.now(), null)
+                                        groupedEntries.map { it.first }.toSet()
                                     }
-                                },
-                                onMarkAsLate = { entryId ->
-                                    val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
-                                    if (currentUser?.allowCustomDoseTime == true) {
-                                        if (target != null) {
-                                            manualRecordEntry = target
-                                        } else {
-                                            executeTakeDose(entryId, java.time.LocalDateTime.now(), null)
-                                        }
-                                    } else if (currentUser?.allowDoseNotes == true && currentUser?.promptDoseNotes == true) {
-                                        if (target != null) {
-                                            notePromptEntry = target
-                                        } else {
-                                            executeTakeDose(entryId, java.time.LocalDateTime.now(), null)
-                                        }
-                                    } else {
-                                        executeTakeDose(entryId, java.time.LocalDateTime.now(), null)
-                                    }
-                                },
-                                onUndo = { entryId ->
-                                    val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
-                                    if (currentUser?.allowDoseUndo == true && target != null) {
-                                        undoConfirmTarget = target
-                                    }
-                                },
-                                onEditNote = { entryId ->
-                                    val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
-                                    if (target != null) {
-                                        noteEditEntry = target
-                                    }
-                                },
-                                onSkip = { entryId ->
-                                    skippingEntryId = entryId
                                 }
+                            ) {
+                                Icon(
+                                    imageVector = if (allCollapsed) Icons.Default.UnfoldMore else Icons.Default.UnfoldLess,
+                                    contentDescription = if (allCollapsed) stringResource(R.string.home_expand_all) else stringResource(R.string.home_collapse_all),
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                        val isTimeline = currentUser?.timelineModeEnabled == true
+                        IconButton(
+                            onClick = {
+                                currentUser?.let { user ->
+                                    userViewModel.updateUser(user.copy(timelineModeEnabled = !isTimeline))
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = if (isTimeline) Icons.Default.ViewAgenda else Icons.Default.ViewTimeline,
+                                contentDescription = if (isTimeline) stringResource(R.string.home_view_standard) else stringResource(R.string.home_view_timeline),
+                                tint = MaterialTheme.colorScheme.onSurface
                             )
-                            Spacer(modifier = Modifier.height(16.dp))
-                        }
-                    } else if (userMedicines.isEmpty()) {
-                        NoMedicationsState(onAddMedicineClick = { navController.navigate("add_med") })
-                    } else {
-                        // User has medications, but none scheduled for today (e.g. PRN or non-today)
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(40.dp)
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = androidx.compose.ui.res.stringResource(R.string.no_scheduled_doses_today),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-
-                    // --- v2.4.0 As-Needed (PRN) Medications Section ---
-                    val prnMedicines = userMedicines.filter { it.frequency.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED }
-                    if (prnMedicines.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { isPrnExpanded = !isPrnExpanded },
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Medication,
-                                        contentDescription = null,
-                                        tint = Color(0xFF1193D4),
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                    Text(
-                                        text = "${androidx.compose.ui.res.stringResource(R.string.prn_section_title)} (${prnMedicines.size})",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                Icon(
-                                    imageVector = if (isPrnExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        if (isPrnExpanded) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            prnMedicines.forEach { prnMed ->
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    shadowElevation = 3.dp
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(14.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            MedicineImage(
-                                                imageUri = prnMed.imageUri,
-                                                pillShape = prnMed.pillShape,
-                                                pillColor = prnMed.pillColor,
-                                                modifier = Modifier.size(48.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Column {
-                                                Text(
-                                                    text = prnMed.medicationName,
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                                Text(
-                                                    text = prnMed.getDosageDisplay(),
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                if (!prnMed.notes.isNullOrBlank()) {
-                                                    Text(
-                                                        text = "📝 ${prnMed.notes}",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = Color(0xFFF59E0B),
-                                                        maxLines = 1
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        Button(
-                                            onClick = {
-                                                medToLogConfirm = prnMed
-                                            },
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = Color(0xFF1193D4),
-                                                contentColor = Color.White
-                                            ),
-                                            shape = RoundedCornerShape(10.dp)
-                                        ) {
-                                            Text(
-                                                text = androidx.compose.ui.res.stringResource(R.string.btn_log_prn_dose),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                            }
                         }
                     }
                 }
+            )
+
+            if (effectiveIsTodayLoading && !hasMedications) {
+                HomeSkeletonView()
+            } else {
+                // Main content with virtualized scrolling
+                // Guard: Virtualize home content with LazyColumn to eliminate massive initial layout measurement overhead on older devices
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    if (hasMedications) {
+                        if (allCompleted && hasTaken) {
+                            item(key = "all_good_banner") {
+                                AllGoodBanner()
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                        }
+                        if (currentUser?.timelineModeEnabled == true) {
+                            item(key = "timeline_view") {
+                                HomeTimelineView(
+                                    groupedEntries = groupedEntries,
+                                    currentDateTime = currentTime,
+                                    currentUser = currentUser,
+                                    isCollapsible = isRollupEnabled,
+                                    collapsedSlots = collapsedSlots,
+                                    onToggleCollapse = { time ->
+                                        collapsedSlots = if (time in collapsedSlots) {
+                                            collapsedSlots - time
+                                        } else {
+                                            collapsedSlots + time
+                                        }
+                                    },
+                                    onMarkAsTaken = handleMarkAsTaken,
+                                    onMarkAsLate = handleMarkAsLate,
+                                    onUndo = { entryId ->
+                                        val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
+                                        if (currentUser?.allowDoseUndo == true && target != null) {
+                                            undoConfirmTarget = target
+                                        }
+                                    },
+                                    onEditNote = { entryId ->
+                                        val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
+                                        if (target != null) {
+                                            noteEditEntry = target
+                                        }
+                                    },
+                                    onOpenActionDialog = { entryId ->
+                                        val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
+                                        if (target != null) {
+                                            actionDialogEntry = target
+                                        }
+                                    },
+                                    onSkip = { entryId ->
+                                        skippingEntryId = entryId
+                                    },
+                                    onMarkAllTaken = { slotEntries ->
+                                        val timeSlot = slotEntries.firstOrNull()?.let {
+                                            TimeFormatUtils.formatTime(it.scheduleEntry.scheduledDateTime, timeFormat, activeLocale)
+                                        } ?: ""
+                                        markAllConfirmSlot = Pair(timeSlot, slotEntries)
+                                    }
+                                )
+                            }
+                        } else {
+                            groupedEntries.forEach { (time, entries) ->
+                                item(key = "time_section_$time") {
+                                    HomeTimeSection(
+                                        time = time,
+                                        entries = entries,
+                                        currentDateTime = currentTime,
+                                        currentUser = currentUser,
+                                        isCollapsible = isRollupEnabled,
+                                        isCollapsed = isRollupEnabled && time in collapsedSlots,
+                                        onToggleCollapse = {
+                                            collapsedSlots = if (time in collapsedSlots) {
+                                                collapsedSlots - time
+                                            } else {
+                                                collapsedSlots + time
+                                            }
+                                        },
+                                        onMarkAsTaken = handleMarkAsTaken,
+                                        onMarkAsLate = handleMarkAsLate,
+                                        onUndo = { entryId ->
+                                            val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
+                                            if (currentUser?.allowDoseUndo == true && target != null) {
+                                                undoConfirmTarget = target
+                                            }
+                                        },
+                                        onEditNote = { entryId ->
+                                            val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
+                                            if (target != null) {
+                                                noteEditEntry = target
+                                            }
+                                        },
+                                        onOpenActionDialog = { entryId ->
+                                            val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
+                                            if (target != null) {
+                                                actionDialogEntry = target
+                                            }
+                                        },
+                                        onSkip = { entryId ->
+                                            skippingEntryId = entryId
+                                        },
+                                        onMarkAllTaken = { slotEntries ->
+                                            markAllConfirmSlot = Pair(time, slotEntries)
+                                        }
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                }
+                            }
+                        }
+                    } else if (userMedicines.isEmpty()) {
+                        item(key = "no_meds_state") {
+                            NoMedicationsState(onAddMedicineClick = { navController.navigate("add_med") })
+                        }
+                    } else {
+                        // User has medications, but none scheduled for today (e.g. PRN or non-today)
+                        item(key = "no_scheduled_doses") {
+                            NoScheduledDosesToday()
+                        }
+                    }
+
+                    // --- As-Needed (PRN) Medications Section ---
+                    val prnMedicines = userMedicines.filter { it.frequency.pattern == FrequencyPattern.AS_NEEDED }
+                    homePrnSection(
+                        prnMedicines = prnMedicines,
+                        isPrnExpanded = isPrnExpanded,
+                        onToggleExpand = { isPrnExpanded = !isPrnExpanded },
+                        onLogPrnDoseClick = { medToLogConfirm = it }
+                    )
+                }
             }
+
+            // Guard: Render ADHD intake countdown safeguard banner at the bottom of HomeScreen above navigation (#104)
+            IntakeSafeguardBanner(
+                state = profileActiveIntake,
+                onConfirm = {
+                    val snapshot = profileActiveIntake ?: return@IntakeSafeguardBanner
+                    coroutineScope.launch {
+                        val medName = snapshot.medicineName
+                        val entryCount = snapshot.entryIds.size.coerceAtLeast(1)
+                        IntakeSafeguardManager.confirmIntake(context, database)
+                        if (entryCount > 1) {
+                            // Guard: Display cohort take all success toast when multiple medicines in cohort are confirmed via safeguard (#BUG-SAFEGUARD-COHORT-NAMES)
+                            snackbarHostState.showSnackbar(
+                                message = context.getString(R.string.take_all_success_toast, entryCount),
+                                duration = SnackbarDuration.Short
+                            )
+                        } else if (medName.isNotBlank()) {
+                            snackbarHostState.showSnackbar(
+                                message = context.getString(R.string.home_intake_confirmed, medName),
+                                duration = SnackbarDuration.Short
+                            )
+                        }
+                    }
+                },
+                onExtend = {
+                    if (profileActiveIntake != null) {
+                        IntakeSafeguardManager.extendCountdown(context, 60)
+                    }
+                },
+                onCancel = {
+                    if (profileActiveIntake != null) {
+                        // Guard: User explicitly cancelled countdown; restore reminder notification and nagging if still pending (#BUG-SAFEGUARD-CANCEL-RESTORE)
+                        IntakeSafeguardManager.cancelCountdown(context, restoreReminderIfPending = true)
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(
+                                message = context.getString(R.string.home_intake_cancelled),
+                                duration = SnackbarDuration.Short
+                            )
+                        }
+                    }
+                }
+            )
         }
     }
 
     if (medToLogConfirm != null) {
         val med = medToLogConfirm!!
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { medToLogConfirm = null },
             title = {
                 Text(
-                    text = androidx.compose.ui.res.stringResource(R.string.prn_confirm_log_title),
+                    text = stringResource(R.string.prn_confirm_log_title),
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = androidx.compose.ui.res.stringResource(
+                    text = stringResource(
                         R.string.prn_confirm_log_msg,
                         med.medicationName,
-                        med.getDosageDisplay()
+                        med.getLocalizedDosageDisplay()
                     )
                 )
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        val medName = med.medicationName
-                        scheduleViewModel.logAsNeededDose(med)
+                        // Guard: Clear medToLogConfirm upfront so same-frame double-taps cannot log duplicate PRN doses
+                        val activeMed = medToLogConfirm ?: return@Button
                         medToLogConfirm = null
+                        val medName = activeMed.medicationName
+                        scheduleViewModel.logAsNeededDose(activeMed)
                         coroutineScope.launch {
                             snackbarHostState.showSnackbar(
                                 message = context.getString(R.string.prn_logged_success, medName),
-                                duration = androidx.compose.material3.SnackbarDuration.Short
+                                duration = SnackbarDuration.Short
                             )
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1193D4))
                 ) {
-                    Text(androidx.compose.ui.res.stringResource(R.string.btn_log_prn_dose))
+                    Text(stringResource(R.string.btn_log_prn_dose))
                 }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(
+                TextButton(
                     onClick = { medToLogConfirm = null }
                 ) {
-                    Text(androidx.compose.ui.res.stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel))
                 }
+            }
+        )
+    }
+
+    if (actionDialogEntry != null) {
+        val targetSwm = todayEntries.find {
+            it.scheduleEntry.entryId == actionDialogEntry!!.scheduleEntry.entryId
+        } ?: actionDialogEntry!!
+        ScheduleActionDialog(
+            scheduleWithMedicine = targetSwm,
+            currentUser = currentUser,
+            timeFormat = timeFormat,
+            targetLocale = activeLocale,
+            onTakeDose = {
+                actionDialogEntry = null
+                handleMarkAsTaken(targetSwm.scheduleEntry.entryId)
+            },
+            onSkipDose = {
+                actionDialogEntry = null
+                skippingEntryId = targetSwm.scheduleEntry.entryId
+            },
+            onEditNote = {
+                actionDialogEntry = null
+                noteEditEntry = targetSwm
+            },
+            onUndoDose = {
+                actionDialogEntry = null
+                undoConfirmTarget = targetSwm
+            },
+            onDismiss = {
+                actionDialogEntry = null
             }
         )
     }
@@ -525,9 +763,9 @@ fun HomeScreen(
                     val result = snackbarHostState.showSnackbar(
                         message = message,
                         actionLabel = if (allowUndo) context.getString(R.string.btn_undo) else null,
-                        duration = androidx.compose.material3.SnackbarDuration.Short
+                        duration = SnackbarDuration.Short
                     )
-                    if (result == androidx.compose.material3.SnackbarResult.ActionPerformed && allowUndo) {
+                    if (result == SnackbarResult.ActionPerformed && allowUndo) {
                         undoConfirmTarget = todayEntries.find { it.scheduleEntry.entryId == targetId }
                     }
                 }
@@ -543,13 +781,19 @@ fun HomeScreen(
         RecordDoseTimeDialog(
             entry = target.scheduleEntry,
             medicineName = target.medicine?.medicationName ?: "",
-            timeFormat = currentUser?.timeFormat ?: TimeFormat.HOUR_12,
+            timeFormat = timeFormat,
             allowDoseNotes = currentUser?.allowDoseNotes == true,
             onDismiss = { manualRecordEntry = null },
             onConfirm = { resolvedDateTime, note ->
                 val targetId = target.scheduleEntry.entryId
                 manualRecordEntry = null
-                executeTakeDose(targetId, resolvedDateTime, note)
+                // Guard: If ADHD safeguard is enabled and resolved dose time is current (within 5 min of now), start countdown buffer with note instead of bypassing safeguard (#BUG-SAFEGUARD-BYPASS)
+                val isRecent = !resolvedDateTime.isBefore(LocalDateTime.now().minusMinutes(5))
+                if (currentUser?.intakeSafeguardEnabled == true && isRecent) {
+                    startIntakeSafeguard(targetId, target, note?.takeIf { it.isNotBlank() })
+                } else {
+                    executeTakeDose(targetId, resolvedDateTime, note)
+                }
             }
         )
     }
@@ -571,7 +815,7 @@ fun HomeScreen(
                     }
                     snackbarHostState.showSnackbar(
                         message = message,
-                        duration = androidx.compose.material3.SnackbarDuration.Short
+                        duration = SnackbarDuration.Short
                     )
                 }
             },
@@ -590,11 +834,22 @@ fun HomeScreen(
             isEditing = false,
             onConfirm = { note ->
                 notePromptEntry = null
-                executeTakeDose(entryId, java.time.LocalDateTime.now(), note.takeIf { it.isNotBlank() })
+                val trimmedNote = note.takeIf { it.isNotBlank() }
+                // Guard: If ADHD safeguard is enabled, start countdown with entered note instead of bypassing safeguard (#BUG-SAFEGUARD-BYPASS)
+                if (currentUser?.intakeSafeguardEnabled == true) {
+                    startIntakeSafeguard(entryId, target, trimmedNote)
+                } else {
+                    executeTakeDose(entryId, LocalDateTime.now(), trimmedNote)
+                }
             },
             onSkip = {
                 notePromptEntry = null
-                executeTakeDose(entryId, java.time.LocalDateTime.now(), null)
+                // Guard: If ADHD safeguard is enabled, start countdown buffer upon skipping note prompt instead of bypassing safeguard (#BUG-SAFEGUARD-BYPASS)
+                if (currentUser?.intakeSafeguardEnabled == true) {
+                    startIntakeSafeguard(entryId, target, null)
+                } else {
+                    executeTakeDose(entryId, LocalDateTime.now(), null)
+                }
             },
             onDismiss = {
                 notePromptEntry = null
@@ -608,7 +863,7 @@ fun HomeScreen(
         val entryId = target.scheduleEntry.entryId
         DoseNoteDialog(
             medicationName = medName,
-            initialNote = target.scheduleEntry.doseNotes ?: "",
+            initialNote = com.example.dosezy.utils.DosageFormatUtils.extractUserNote(target.scheduleEntry.doseNotes),
             isEditing = true,
             onConfirm = { newNote ->
                 noteEditEntry = null
@@ -619,478 +874,201 @@ fun HomeScreen(
             }
         )
     }
-}
 
-@Composable
-private fun TimeSection(
-    time: String,
-    entries: List<ScheduleWithMedicine>,
-    currentDateTime: java.time.LocalDateTime,
-    currentUser: com.example.dosezy.data.model.User?,
-    onMarkAsTaken: (String) -> Unit,
-    onMarkAsLate: (String) -> Unit,
-    onUndo: (String) -> Unit = {},
-    onSkip: (String) -> Unit = {},
-    onEditNote: (String) -> Unit = {}
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        // Time Header
-        Text(
-            text = time,
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Calculate time difference only for pending/late entries (not taken ones)
-        val pendingEntries = entries.filter {
-            it.scheduleEntry.status == MedicationStatus.PENDING ||
-                    it.scheduleEntry.status == MedicationStatus.MISSED
-        }
-
-        val firstPendingEntry = pendingEntries.firstOrNull()
-        val timeDiff = firstPendingEntry?.let { entry ->
-            TimeCalculationUtils.calculateTimeDifference(
-                entry.scheduleEntry.scheduledDateTime,
-                currentDateTime
-            )
-        }
-
-        val allTaken = entries.all {
-            it.scheduleEntry.status == MedicationStatus.TAKEN_ON_TIME ||
-                    it.scheduleEntry.status == MedicationStatus.TAKEN_LATE ||
-                    it.scheduleEntry.status == MedicationStatus.SKIPPED
-        }
-
-        val statusText = when {
-            allTaken -> {
-                androidx.compose.ui.res.stringResource(R.string.status_all_medications_taken)
-            }
-            timeDiff != null -> {
-                if (timeDiff.isLate) {
-                    androidx.compose.ui.res.stringResource(R.string.time_diff_ago, timeDiff.hours, timeDiff.minutes)
-                } else {
-                    androidx.compose.ui.res.stringResource(R.string.to_be_taken_in, timeDiff.hours, timeDiff.minutes)
-                }
-            }
-            else -> androidx.compose.ui.res.stringResource(R.string.status_scheduled_for_this_time)
-        }
-
-        // Always normal color below time header (not transparent, not red, not orange)
-        val statusColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-        Text(
-            text = statusText,
-            style = MaterialTheme.typography.bodyMedium,
-            color = statusColor,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Medication cards for this time
-        entries.forEach { entry ->
-            MedicationCard(
-                scheduleWithMedicine = entry,
-                currentDateTime = currentDateTime,
-                currentUser = currentUser,
-                onMarkAsTaken = onMarkAsTaken,
-                onMarkAsLate = onMarkAsLate,
-                onUndo = onUndo,
-                onSkip = onSkip,
-                onEditNote = onEditNote
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-    }
-}
-
-@Composable
-private fun MedicationCard(
-    scheduleWithMedicine: ScheduleWithMedicine,
-    currentDateTime: java.time.LocalDateTime,
-    currentUser: com.example.dosezy.data.model.User?,
-    onMarkAsTaken: (String) -> Unit,
-    onMarkAsLate: (String) -> Unit,
-    onUndo: (String) -> Unit = {},
-    onSkip: (String) -> Unit = {},
-    onEditNote: (String) -> Unit = {}
-) {
-    val entry = scheduleWithMedicine.scheduleEntry
-    val medicine = scheduleWithMedicine.medicine
-    val isTaken = entry.status == MedicationStatus.TAKEN_ON_TIME ||
-            entry.status == MedicationStatus.TAKEN_LATE
-    val isSkipped = entry.status == MedicationStatus.SKIPPED
-
-    val lateAfter = currentUser?.considerLateAfter ?: 3
-    val missedAfter = currentUser?.considerMissedAfter ?: 6
-
-    val isPassed = currentDateTime.isAfter(entry.scheduledDateTime)
-
-    // Calculate isMissed dynamically if it passed the threshold, in addition to DB status
-    val isMissed = entry.status == MedicationStatus.MISSED || (!isTaken && !isSkipped && isPassed && TimeCalculationUtils.isMissed(
-        entry.scheduledDateTime,
-        currentDateTime,
-        missedAfter
-    ))
-
-    // Calculate if it's currently late (only for pending medications)
-    val isLate = !isTaken && !isSkipped && !isMissed && isPassed && TimeCalculationUtils.isLate(
-        entry.scheduledDateTime,
-        currentDateTime,
-        lateAfter,
-        missedAfter
-    )
-
-    val orangeColor = Color(0xFFF97316)
-
-    // Determine button properties
-    val buttonText = when {
-        isTaken -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.home_action_taken)
-        isSkipped -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.home_action_skipped)
-        isMissed -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.home_action_missed)
-        isLate -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.home_action_mark_late)
-        else -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.home_action_take)
-    }
-
-    val buttonColor = when {
-        isTaken || isSkipped -> MaterialTheme.colorScheme.surfaceVariant
-        isMissed -> MaterialTheme.colorScheme.error
-        isLate -> orangeColor
-        else -> MaterialTheme.colorScheme.primary
-    }
-
-    val textColor = when {
-        isTaken || isSkipped -> MaterialTheme.colorScheme.onSurfaceVariant
-        isMissed -> MaterialTheme.colorScheme.onError
-        isLate -> Color.White
-        else -> MaterialTheme.colorScheme.onPrimary
-    }
-
-    // Guard: Support undo for missed doses when allowDoseUndo is true, or retroactive recording when allowCustomDoseTime is true
-    val enabled = when {
-        isTaken || isSkipped -> currentUser?.allowDoseUndo == true
-        isMissed -> currentUser?.allowDoseUndo == true || currentUser?.allowCustomDoseTime == true
-        else -> true
-    }
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 0.dp,
-        shadowElevation = 4.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Medicine icon with pill visual support
-            MedicineImage(
-                imageUri = medicine?.imageUri,
-                pillShape = medicine?.pillShape,
-                pillColor = medicine?.pillColor,
-                modifier = Modifier.size(64.dp)
-            )
-
-            Spacer(modifier = Modifier.width(16.dp))
-
-            // Medication info
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                // 1. Name
+    if (markAllConfirmSlot != null) {
+        val (slotTime, slotEntries) = markAllConfirmSlot!!
+        val medNamesSummary = slotEntries.joinToString(", ") { it.medicine?.medicationName ?: "" }
+        AlertDialog(
+            onDismissRequest = { markAllConfirmSlot = null },
+            title = {
                 Text(
-                    text = medicine?.medicationName ?: "Unknown Medicine",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    text = stringResource(R.string.dialog_take_all_title),
+                    fontWeight = FontWeight.Bold
                 )
-
-                // 2. Qty / Dosage
-                Text(
-                    text = medicine?.getDosageDisplay(entry.scheduledDateTime.toLocalTime()) ?: "Unknown dosage",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                // 3. Note
-                if (!medicine?.notes.isNullOrBlank()) {
+            },
+            text = {
+                Column {
                     Text(
-                        text = "📝 ${medicine?.notes}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFF59E0B),
-                        maxLines = 2
+                        text = stringResource(R.string.dialog_take_all_message, slotEntries.size, slotTime),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = medNamesSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-
-                // 3b. Skip reason if skipped
-                if (isSkipped && !entry.skipReason.isNullOrBlank()) {
-                    Text(
-                        text = "⏭️ ${androidx.compose.ui.res.stringResource(R.string.home_action_skipped)}: ${entry.skipReason}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2
-                    )
-                }
-
-                // 3c. Dose note if taken
-                if (isTaken) {
-                    if (!entry.doseNotes.isNullOrBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .then(
-                                    if (currentUser?.allowDoseNotes == true) {
-                                        Modifier.clickable { onEditNote(entry.entryId) }
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .padding(vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "💬 " + androidx.compose.ui.res.stringResource(R.string.home_dose_note_label, entry.doseNotes),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 2
-                            )
-                        }
-                    } else if (currentUser?.allowDoseNotes == true) {
-                        androidx.compose.material3.TextButton(
-                            onClick = { onEditNote(entry.entryId) },
-                            modifier = Modifier.height(24.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                        ) {
-                            Text(
-                                text = "💬 " + androidx.compose.ui.res.stringResource(R.string.btn_add_note),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                        }
-                    }
-                }
-
-                // 4. Refill warning / stock badge
-                medicine?.currentStock?.let { stock ->
-                    val isLow = medicine.refillThreshold != null && stock <= medicine.refillThreshold
-                    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-                    val containerBg = if (isLow) {
-                        if (isDark) Color(0xFF3F1313) else Color(0xFFFEE2E2)
-                    } else {
-                        if (isDark) Color(0xFF0F2D14) else Color(0xFFD1FAE5)
-                    }
-                    val contentColor = if (isLow) {
-                        if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
-                    } else {
-                        if (isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)
-                    }
-                    androidx.compose.material3.Surface(
-                        color = containerBg,
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                        modifier = Modifier.padding(top = 2.dp)
-                    ) {
-                        Text(
-                            text = if (isLow) {
-                                androidx.compose.ui.res.stringResource(R.string.med_stock_refill_warning_badge, stock)
-                            } else {
-                                androidx.compose.ui.res.stringResource(R.string.med_stock_badge, stock)
-                            },
-                            color = contentColor,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.width(16.dp))
-
-            // Action button area
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
+            },
+            confirmButton = {
                 Button(
                     onClick = {
-                        when {
-                            isTaken || isSkipped -> {
-                                if (currentUser?.allowDoseUndo == true) {
-                                    onUndo(entry.entryId)
-                                }
+                        val entryIds = slotEntries.map { it.scheduleEntry.entryId }
+                        val medNames = slotEntries.mapNotNull { it.medicine?.medicationName }
+                        val count = slotEntries.size
+                        val capturedSlot = markAllConfirmSlot
+                        markAllConfirmSlot = null
+
+                        val user = currentUser
+                        if (user?.allowCustomDoseTime == true) {
+                            // Guard: Route batch take through custom dose time dialog when user configured allowCustomDoseTime (#BUG-COHORT-CUSTOM-TIME)
+                            markAllRecordTimeSlot = capturedSlot
+                        } else if (user?.allowDoseNotes == true && user.promptDoseNotes) {
+                            // Guard: Route batch take through dose note dialog when user configured promptDoseNotes (#BUG-COHORT-DOSE-NOTES)
+                            markAllNotePromptSlot = capturedSlot
+                        } else if (user?.intakeSafeguardEnabled == true) {
+                            val compositeMedName = if (medNames.size > 1) {
+                                medNames.joinToString(", ")
+                            } else {
+                                medNames.firstOrNull() ?: "Medicine"
                             }
-                            isMissed -> {
-                                // Guard: If allowDoseUndo is enabled, prioritize undoing missed status back to pending; otherwise fallback to custom dose recording
-                                if (currentUser?.allowDoseUndo == true) {
-                                    onUndo(entry.entryId)
-                                } else if (currentUser?.allowCustomDoseTime == true) {
-                                    onMarkAsTaken(entry.entryId)
-                                }
+                            // Guard: Pass composite medication names to IntakeSafeguardManager so countdown banner, notifications, and confirmation toasts accurately reflect all cohort medicines (#BUG-SAFEGUARD-COHORT-NAMES)
+                            IntakeSafeguardManager.startCountdown(
+                                context = context,
+                                entryId = entryIds.first(),
+                                entryIds = entryIds,
+                                medicineName = compositeMedName,
+                                medicineNames = medNames,
+                                scheduledTime = slotTime,
+                                durationSeconds = user.intakeCountdownSeconds,
+                                userId = user.userId
+                            )
+                        } else {
+                            val now = LocalDateTime.now()
+                            val lateAfter = user?.lateAfterMinutes ?: 180
+                            scheduleViewModel.markCohortAsTaken(entryIds, now.toString(), lateAfter)
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar(
+                                    message = context.getString(R.string.take_all_success_toast, count),
+                                    duration = SnackbarDuration.Short
+                                )
                             }
-                            isLate -> onMarkAsLate(entry.entryId)
-                            else -> onMarkAsTaken(entry.entryId)
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = buttonColor,
-                        contentColor = textColor,
-                        disabledContainerColor = buttonColor.copy(alpha = 0.5f),
-                        disabledContentColor = textColor.copy(alpha = 0.5f)
-                    ),
-                    enabled = enabled,
-                    modifier = Modifier
-                        .height(44.dp)
-                        .width(120.dp)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
-                    Text(
-                        text = buttonText,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
+                    Text(stringResource(R.string.take_all))
                 }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { markAllConfirmSlot = null }
+                ) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
 
-                if (currentUser?.allowDoseSkipping == true && !isTaken && !isSkipped && !isMissed) {
-                    androidx.compose.material3.TextButton(
-                        onClick = { onSkip(entry.entryId) },
-                        modifier = Modifier.height(28.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                    ) {
-                        Text(
-                            text = androidx.compose.ui.res.stringResource(R.string.home_action_skip),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.outline
+    if (markAllRecordTimeSlot != null) {
+        val (slotTime, slotEntries) = markAllRecordTimeSlot!!
+        val entryIds = slotEntries.map { it.scheduleEntry.entryId }
+        val medNames = slotEntries.mapNotNull { it.medicine?.medicationName }
+        val compositeMedName = if (medNames.size > 1) medNames.joinToString(", ") else (medNames.firstOrNull() ?: "")
+        val firstEntry = slotEntries.first().scheduleEntry
+        val count = slotEntries.size
+
+        RecordDoseTimeDialog(
+            entry = firstEntry,
+            medicineName = compositeMedName,
+            timeFormat = timeFormat,
+            allowDoseNotes = currentUser?.allowDoseNotes == true,
+            onDismiss = { markAllRecordTimeSlot = null },
+            onConfirm = { resolvedDateTime, note ->
+                markAllRecordTimeSlot = null
+                val trimmedNote = note?.takeIf { it.isNotBlank() }
+                val isRecent = !resolvedDateTime.isBefore(LocalDateTime.now().minusMinutes(5))
+                if (currentUser?.intakeSafeguardEnabled == true && isRecent) {
+                    IntakeSafeguardManager.startCountdown(
+                        context = context,
+                        entryId = entryIds.first(),
+                        entryIds = entryIds,
+                        medicineName = compositeMedName,
+                        medicineNames = medNames,
+                        scheduledTime = slotTime,
+                        durationSeconds = currentUser?.intakeCountdownSeconds ?: 120,
+                        userId = currentUser?.userId,
+                        notes = trimmedNote
+                    )
+                } else {
+                    val lateAfter = currentUser?.lateAfterMinutes ?: 180
+                    scheduleViewModel.markCohortAsTaken(entryIds, resolvedDateTime.toString(), lateAfter, notes = trimmedNote)
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = context.getString(R.string.take_all_success_toast, count),
+                            duration = SnackbarDuration.Short
                         )
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun NoMedicationsState(onAddMedicineClick: () -> Unit = {}) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier
-                .size(96.dp)
-                .clip(MaterialTheme.shapes.extraLarge)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.Medication,
-                contentDescription = "No medications",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(48.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Title
-        Text(
-            text = androidx.compose.ui.res.stringResource(R.string.medicines_empty),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Description
-        Text(
-            text = androidx.compose.ui.res.stringResource(R.string.medicines_empty_sub),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Button(
-            onClick = onAddMedicineClick,
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF1193D4),
-                contentColor = Color.White
-            )
-        ) {
-            Icon(
-                imageVector = Icons.Default.Add,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = androidx.compose.ui.res.stringResource(R.string.form_add_medicine),
-                fontWeight = FontWeight.SemiBold
-            )
-        }
     }
-}
 
-@Composable
-private fun AllGoodBanner() {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 8.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(22.dp)
-                )
+    if (markAllNotePromptSlot != null) {
+        val (slotTime, slotEntries) = markAllNotePromptSlot!!
+        val entryIds = slotEntries.map { it.scheduleEntry.entryId }
+        val medNames = slotEntries.mapNotNull { it.medicine?.medicationName }
+        val compositeMedName = if (medNames.size > 1) medNames.joinToString(", ") else (medNames.firstOrNull() ?: "")
+        val count = slotEntries.size
+
+        DoseNoteDialog(
+            medicationName = compositeMedName,
+            isEditing = false,
+            onConfirm = { note ->
+                markAllNotePromptSlot = null
+                val trimmedNote = note.takeIf { it.isNotBlank() }
+                if (currentUser?.intakeSafeguardEnabled == true) {
+                    IntakeSafeguardManager.startCountdown(
+                        context = context,
+                        entryId = entryIds.first(),
+                        entryIds = entryIds,
+                        medicineName = compositeMedName,
+                        medicineNames = medNames,
+                        scheduledTime = slotTime,
+                        durationSeconds = currentUser?.intakeCountdownSeconds ?: 120,
+                        userId = currentUser?.userId,
+                        notes = trimmedNote
+                    )
+                } else {
+                    val lateAfter = currentUser?.lateAfterMinutes ?: 180
+                    scheduleViewModel.markCohortAsTaken(entryIds, LocalDateTime.now().toString(), lateAfter, notes = trimmedNote)
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = context.getString(R.string.take_all_success_toast, count),
+                            duration = SnackbarDuration.Short
+                        )
+                    }
+                }
+            },
+            onSkip = {
+                markAllNotePromptSlot = null
+                if (currentUser?.intakeSafeguardEnabled == true) {
+                    IntakeSafeguardManager.startCountdown(
+                        context = context,
+                        entryId = entryIds.first(),
+                        entryIds = entryIds,
+                        medicineName = compositeMedName,
+                        medicineNames = medNames,
+                        scheduledTime = slotTime,
+                        durationSeconds = currentUser?.intakeCountdownSeconds ?: 120,
+                        userId = currentUser?.userId,
+                        notes = null
+                    )
+                } else {
+                    val lateAfter = currentUser?.lateAfterMinutes ?: 180
+                    scheduleViewModel.markCohortAsTaken(entryIds, LocalDateTime.now().toString(), lateAfter, notes = null)
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = context.getString(R.string.take_all_success_toast, count),
+                            duration = SnackbarDuration.Short
+                        )
+                    }
+                }
+            },
+            onDismiss = {
+                markAllNotePromptSlot = null
             }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = androidx.compose.ui.res.stringResource(R.string.home_all_good),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = androidx.compose.ui.res.stringResource(R.string.home_all_good_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        )
     }
 }
 
@@ -1099,7 +1077,7 @@ private fun AllGoodBanner() {
 @Composable
 fun HomeScreenPreview() {
     DosezyTheme {
-        HomeScreen(navController = androidx.navigation.compose.rememberNavController())
+        HomeScreen(navController = rememberNavController())
     }
 }
 
@@ -1108,6 +1086,6 @@ fun HomeScreenPreview() {
 @Composable
 fun HomeScreenDarkPreview() {
     DosezyTheme {
-        HomeScreen(navController = androidx.navigation.compose.rememberNavController())
+        HomeScreen(navController = rememberNavController())
     }
 }

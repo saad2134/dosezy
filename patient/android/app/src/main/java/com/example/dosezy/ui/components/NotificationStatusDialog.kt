@@ -46,6 +46,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,7 +76,7 @@ fun NotificationStatusDialog(
 
     // Auto-refresh status every 2 seconds
     LaunchedEffect(refreshCounter) {
-        notificationStatuses = createNotificationStatuses(context, refreshCounter)
+        notificationStatuses = createNotificationStatuses(context)
     }
 
     // Auto-refresh loop
@@ -104,7 +107,7 @@ fun NotificationStatusDialog(
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.notif_check_title),
+                        text = stringResource(com.example.dosezy.R.string.notif_check_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -113,19 +116,72 @@ fun NotificationStatusDialog(
                     RotatingSyncIcon()
                 }
 
+                val totalChecks = notificationStatuses.size
+                val passedChecks = notificationStatuses.count { it.isPassed && !it.isWarning }
+                val needsFixing = notificationStatuses.filter { !it.isPassed || it.isWarning }
+                val allGood = notificationStatuses.filter { it.isPassed && !it.isWarning }
+
+                // Summary below the title (e.g., "2 of 6 checks passed")
+                if (totalChecks > 0) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(
+                            com.example.dosezy.R.string.notif_check_summary,
+                            passedChecks,
+                            totalChecks
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Status List
+                // Status List: split into Needs Fixing (red items first) and All Good (green items)
                 Column(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    notificationStatuses.forEach { status ->
-                        NotificationStatusItem(
-                            status = status,
-                            onClick = {
-                                status.onFixClick?.invoke()
-                            }
+                    if (needsFixing.isNotEmpty()) {
+                        Text(
+                            text = stringResource(com.example.dosezy.R.string.notif_status_group_needs_fixing),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 4.dp, top = 2.dp, bottom = 2.dp)
+                                .semantics { heading() }
                         )
+                        needsFixing.forEach { status ->
+                            NotificationStatusItem(
+                                status = status,
+                                onClick = {
+                                    status.onFixClick?.invoke()
+                                }
+                            )
+                        }
+                    }
+
+                    if (allGood.isNotEmpty()) {
+                        Text(
+                            text = stringResource(com.example.dosezy.R.string.notif_status_group_all_good),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 4.dp, top = if (needsFixing.isNotEmpty()) 10.dp else 2.dp, bottom = 2.dp)
+                                .semantics { heading() }
+                        )
+                        allGood.forEach { status ->
+                            NotificationStatusItem(
+                                status = status,
+                                onClick = {
+                                    status.onFixClick?.invoke()
+                                }
+                            )
+                        }
                     }
                 }
 
@@ -139,7 +195,8 @@ fun NotificationStatusDialog(
                         .height(52.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF2084E4)
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
                     Text(
@@ -155,18 +212,17 @@ fun NotificationStatusDialog(
 
 // Non-composable function to create notification statuses
 private fun createNotificationStatuses(
-    context: Context,
-    refreshCounter: Int
+    context: Context
 ): List<NotificationStatus> {
-    // Force recomputation by using refreshCounter
     val notificationPermStatus = NotificationUtils.hasNotificationPermission(context)
     val exactAlarmsStatus = NotificationUtils.canScheduleExactAlarms(context)
+    val fullScreenStatus = NotificationUtils.canUseFullScreenIntent(context)
     val overlayStatus = NotificationUtils.canDrawOverlays(context)
     val backgroundPermStatus = NotificationUtils.isIgnoringBatteryOptimizations(context)
     val soundStatus = NotificationUtils.isPhoneNotSilent(context)
     val batteryStatus = NotificationUtils.isBatterySufficient(context)
 
-    return listOf(
+    val statuses = mutableListOf(
         // Notification Permission Item
         NotificationStatus(
             title = context.getString(com.example.dosezy.R.string.notif_perm_title),
@@ -215,33 +271,68 @@ private fun createNotificationStatuses(
                     NotificationUtils.requestExactAlarmPermission(context)
                 }
             }
-        ),
+        )
+    )
 
-        // Display Over Apps
-        NotificationStatus(
-            title = context.getString(com.example.dosezy.R.string.notif_overlay_title),
-            description = if (overlayStatus) {
-                context.getString(com.example.dosezy.R.string.notif_overlay_granted)
-            } else {
-                context.getString(com.example.dosezy.R.string.notif_overlay_desc)
-            },
-            isPassed = overlayStatus,
-            isWarning = false,
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.WorkOutline,
-                    contentDescription = "Display Over Apps",
-                    modifier = Modifier.size(30.dp),
-                    tint = if (overlayStatus) Color(0xFF10B981) else Color(0xFFEF4444)
-                )
-            },
-            onFixClick = {
-                if (!overlayStatus) {
-                    NotificationUtils.requestOverlayPermission(context)
+    if (com.example.dosezy.BuildConfig.SUPPORTS_OVERLAY_PERMISSION) {
+        // Display Over Apps: Enables full-screen alarm popups over active apps and assists Xiaomi/HyperOS background window display
+        statuses.add(
+            NotificationStatus(
+                title = context.getString(com.example.dosezy.R.string.notif_overlay_title),
+                description = if (overlayStatus) {
+                    context.getString(com.example.dosezy.R.string.notif_overlay_granted)
+                } else {
+                    context.getString(com.example.dosezy.R.string.notif_overlay_desc)
+                },
+                isPassed = overlayStatus,
+                isWarning = false,
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.WorkOutline,
+                        contentDescription = "Display Over Apps",
+                        modifier = Modifier.size(30.dp),
+                        tint = if (overlayStatus) Color(0xFF10B981) else Color(0xFFEF4444)
+                    )
+                },
+                onFixClick = {
+                    if (!overlayStatus) {
+                        NotificationUtils.requestOverlayPermission(context)
+                    }
                 }
-            }
-        ),
+            )
+        )
+    }
 
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        // Full-Screen Intent: Android 14+ special app access to wake screen and show alarms over lock screen
+        statuses.add(
+            NotificationStatus(
+                title = context.getString(com.example.dosezy.R.string.notif_fullscreen_title),
+                description = if (fullScreenStatus) {
+                    context.getString(com.example.dosezy.R.string.notif_fullscreen_granted)
+                } else {
+                    context.getString(com.example.dosezy.R.string.notif_fullscreen_desc)
+                },
+                isPassed = fullScreenStatus,
+                isWarning = false,
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.WorkOutline,
+                        contentDescription = "Full-Screen Alarm Popups",
+                        modifier = Modifier.size(30.dp),
+                        tint = if (fullScreenStatus) Color(0xFF10B981) else Color(0xFFEF4444)
+                    )
+                },
+                onFixClick = {
+                    if (!fullScreenStatus) {
+                        NotificationUtils.requestFullScreenIntentPermission(context)
+                    }
+                }
+            )
+        )
+    }
+
+    statuses.addAll(listOf(
         // Battery Optimization / Background Settings (Takes user directly to OEM background settings if Samsung, etc.)
         NotificationStatus(
             title = context.getString(com.example.dosezy.R.string.notif_bg_title),
@@ -262,8 +353,9 @@ private fun createNotificationStatuses(
             },
             onFixClick = {
                 if (!backgroundPermStatus) {
-                    val directSuccess = NotificationUtils.requestBatteryOptimizationExemption(context)
-                    if (!directSuccess) {
+                    // Guard: Try OEM autostart/background screen before generic Android settings so openOemBackgroundSettings is reachable
+                    val oemSuccess = NotificationUtils.openOemBackgroundSettings(context)
+                    if (!oemSuccess && !NotificationUtils.requestBatteryOptimizationExemption(context)) {
                         NotificationUtils.openBatteryOptimizationSettings(context)
                     }
                 }
@@ -309,7 +401,9 @@ private fun createNotificationStatuses(
                 NotificationUtils.openBatteryOptimizationSettings(context)
             }
         )
-    )
+    ))
+
+    return statuses
 }
 
 @Composable
@@ -372,7 +466,9 @@ fun NotificationStatusItem(
                     imageVector = Icons.Default.ChevronRight,
                     contentDescription = "Fix issue",
                     tint = textColor,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier
+                        .size(24.dp)
+                        .mirrorInRtl()
                 )
             }
         }
@@ -397,6 +493,6 @@ fun RotatingSyncIcon() {
         modifier = Modifier
             .size(32.dp)
             .rotate(rotation),
-        tint = Color(0xFF2084E4)
+        tint = MaterialTheme.colorScheme.primary
     )
 }

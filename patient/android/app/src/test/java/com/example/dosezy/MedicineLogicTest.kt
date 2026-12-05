@@ -34,7 +34,7 @@ class MedicineLogicTest {
         freq: Frequency = Frequency(FrequencyPattern.DAILY),
         times: List<LocalTime> = listOf(LocalTime.of(8, 0)),
         customDosages: Map<String, Double>? = null,
-        stock: Int = 100
+        stock: Double = 100.0
     ) = Medicine(
         medicineId = "med_1",
         userId = "usr_1",
@@ -46,12 +46,12 @@ class MedicineLogicTest {
         scheduledTimes = times,
         customDosages = customDosages,
         currentStock = stock,
-        refillThreshold = 10,
+        refillThreshold = 10.0,
         autoDeductOnTake = true
     )
 
     // ───────────────────────────────────────────────────────────────
-    // 1. getDosageDisplay – formatting for all units
+    // 1. getDosageDisplay - formatting for all units
     // ───────────────────────────────────────────────────────────────
 
     @Test
@@ -59,15 +59,18 @@ class MedicineLogicTest {
         assertEquals("100 mg", med(100.0, DosageUnit.MG).getDosageDisplay())
         assertEquals("1 tablet", med(1.0, DosageUnit.TABLET).getDosageDisplay())
         assertEquals("5 mL", med(5.0, DosageUnit.ML).getDosageDisplay())
-        assertEquals("2 drop", med(2.0, DosageUnit.DROP).getDosageDisplay())
-        assertEquals("3 capsule", med(3.0, DosageUnit.CAPSULE).getDosageDisplay())
+        assertEquals("2 drops", med(2.0, DosageUnit.DROP).getDosageDisplay())
+        assertEquals("3 capsules", med(3.0, DosageUnit.CAPSULE).getDosageDisplay())
         assertEquals("50 mcg", med(50.0, DosageUnit.MCG).getDosageDisplay())
+        assertEquals("20 mEq", med(20.0, DosageUnit.MEQ).getDosageDisplay())
+        assertEquals("2 puffs", med(2.0, DosageUnit.PUFF).getDosageDisplay())
+        assertEquals("1 ampule", med(1.0, DosageUnit.AMPULE).getDosageDisplay())
     }
 
     @Test
     fun dosageDisplay_fractionalNumber_showsDecimal() {
         assertEquals("2.5 mg", med(2.5, DosageUnit.MG).getDosageDisplay())
-        assertEquals("0.5 tablet", med(0.5, DosageUnit.TABLET).getDosageDisplay())
+        assertEquals("½ tablet", med(0.5, DosageUnit.TABLET).getDosageDisplay())
     }
 
     @Test
@@ -88,7 +91,7 @@ class MedicineLogicTest {
     }
 
     // ───────────────────────────────────────────────────────────────
-    // 2. getDosageForTime – value resolution
+    // 2. getDosageForTime - value resolution
     // ───────────────────────────────────────────────────────────────
 
     @Test
@@ -111,8 +114,16 @@ class MedicineLogicTest {
         assertEquals(75.0, m.getDosageForTime(LocalTime.of(9, 5)), 0.001)
     }
 
+    @Test
+    fun getDosageForTime_matchesUnpaddedTimeKey() {
+        // Guard: Verify that time 8:00 matches unpadded single-digit key "8:00" from legacy or external custom maps
+        val custom = mapOf("8:00" to 25.0)
+        val m = med(dosage = 10.0, customDosages = custom)
+        assertEquals(25.0, m.getDosageForTime(LocalTime.of(8, 0)), 0.001)
+    }
+
     // ───────────────────────────────────────────────────────────────
-    // 3. getFrequencyDisplay – text output for all patterns
+    // 3. getFrequencyDisplay - text output for all patterns
     // ───────────────────────────────────────────────────────────────
 
     @Test
@@ -123,6 +134,13 @@ class MedicineLogicTest {
     @Test
     fun frequencyDisplay_asNeeded() {
         assertEquals("As Needed (PRN)", med(freq = Frequency(FrequencyPattern.AS_NEEDED)).getFrequencyDisplay())
+        assertEquals("As Needed (min 4 hrs)", med(freq = Frequency(FrequencyPattern.AS_NEEDED, asNeededIntervalHours = 4)).getFrequencyDisplay())
+    }
+
+    @Test
+    fun frequencyDisplay_cyclical() {
+        assertEquals("Cycle (21 on, 7 off)", med(freq = Frequency(FrequencyPattern.CYCLICAL, cycleActiveDays = 21, cycleRestDays = 7)).getFrequencyDisplay())
+        assertEquals("Cycle (24 on, 4 off)", med(freq = Frequency(FrequencyPattern.CYCLICAL, cycleActiveDays = 24, cycleRestDays = 4)).getFrequencyDisplay())
     }
 
     @Test
@@ -163,54 +181,82 @@ class MedicineLogicTest {
     }
 
     // ───────────────────────────────────────────────────────────────
-    // 4. getStockDeductionAmount – edge cases
+    // 4. getStockDeductionAmount - edge cases
     // ───────────────────────────────────────────────────────────────
 
     @Test
     fun stockDeduction_mgAlwaysOne() {
-        assertEquals(1, med(500.0, DosageUnit.MG).getStockDeductionAmount())
-        assertEquals(1, med(0.5, DosageUnit.MG).getStockDeductionAmount())
+        assertEquals(1.0, med(500.0, DosageUnit.MG).getStockDeductionAmount(), 0.001)
+        assertEquals(1.0, med(0.5, DosageUnit.MG).getStockDeductionAmount(), 0.001)
     }
 
     @Test
     fun stockDeduction_mcgAlwaysOne() {
-        assertEquals(1, med(100.0, DosageUnit.MCG).getStockDeductionAmount())
+        assertEquals(1.0, med(100.0, DosageUnit.MCG).getStockDeductionAmount(), 0.001)
     }
 
     @Test
     fun stockDeduction_tabletClampedTo1Through10() {
-        assertEquals(1, med(1.0, DosageUnit.TABLET).getStockDeductionAmount())
-        assertEquals(5, med(5.0, DosageUnit.TABLET).getStockDeductionAmount())
-        assertEquals(10, med(10.0, DosageUnit.TABLET).getStockDeductionAmount())
+        assertEquals(1.0, med(1.0, DosageUnit.TABLET).getStockDeductionAmount(), 0.001)
+        assertEquals(5.0, med(5.0, DosageUnit.TABLET).getStockDeductionAmount(), 0.001)
+        assertEquals(10.0, med(10.0, DosageUnit.TABLET).getStockDeductionAmount(), 0.001)
+        // Fractional half doses support (Issue #123)
+        assertEquals(0.5, med(0.5, DosageUnit.TABLET).getStockDeductionAmount(), 0.001)
+        assertEquals(1.5, med(1.5, DosageUnit.TABLET).getStockDeductionAmount(), 0.001)
         // > 10 falls back to 1
-        assertEquals(1, med(11.0, DosageUnit.TABLET).getStockDeductionAmount())
-        assertEquals(1, med(500.0, DosageUnit.TABLET).getStockDeductionAmount())
+        assertEquals(1.0, med(11.0, DosageUnit.TABLET).getStockDeductionAmount(), 0.001)
+        assertEquals(1.0, med(500.0, DosageUnit.TABLET).getStockDeductionAmount(), 0.001)
     }
 
     @Test
     fun stockDeduction_capsuleClampedTo1Through10() {
-        assertEquals(2, med(2.0, DosageUnit.CAPSULE).getStockDeductionAmount())
-        assertEquals(1, med(100.0, DosageUnit.CAPSULE).getStockDeductionAmount())
+        assertEquals(2.0, med(2.0, DosageUnit.CAPSULE).getStockDeductionAmount(), 0.001)
+        assertEquals(0.5, med(0.5, DosageUnit.CAPSULE).getStockDeductionAmount(), 0.001)
+        assertEquals(1.0, med(100.0, DosageUnit.CAPSULE).getStockDeductionAmount(), 0.001)
     }
 
     @Test
     fun stockDeduction_zeroDosageTabletDefaultsTo1() {
-        // dosage 0.0 → toInt() = 0, not in 1..10, falls back to 1
-        assertEquals(1, med(0.0, DosageUnit.TABLET).getStockDeductionAmount())
+        // dosage 0.0 not in 0.1..10.0, falls back to 1
+        assertEquals(1.0, med(0.0, DosageUnit.TABLET).getStockDeductionAmount(), 0.001)
     }
 
     @Test
     fun stockDeduction_liquidMinimumOne() {
-        assertEquals(1, med(0.5, DosageUnit.ML).getStockDeductionAmount()) // 0.5.toInt() = 0, coerced to 1
-        assertEquals(3, med(3.0, DosageUnit.DROP).getStockDeductionAmount())
+        assertEquals(0.5, med(0.5, DosageUnit.ML).getStockDeductionAmount(), 0.001)
+        assertEquals(3.0, med(3.0, DosageUnit.DROP).getStockDeductionAmount(), 0.001)
+    }
+
+    @Test
+    fun stockDeduction_meqAlwaysOne() {
+        assertEquals(1.0, med(10.0, DosageUnit.MEQ).getStockDeductionAmount(), 0.001)
+        assertEquals(1.0, med(20.0, DosageUnit.MEQ).getStockDeductionAmount(), 0.001)
+        assertEquals(1.0, med(40.0, DosageUnit.MEQ).getStockDeductionAmount(), 0.001)
+    }
+
+    @Test
+    fun stockDeduction_puffDeductsIntakeQuantity() {
+        assertEquals(2.0, med(2.0, DosageUnit.PUFF).getStockDeductionAmount(), 0.001)
+        assertEquals(1.0, med(1.0, DosageUnit.PUFF).getStockDeductionAmount(), 0.001)
+        assertEquals(4.0, med(4.0, DosageUnit.PUFF).getStockDeductionAmount(), 0.001)
+        assertEquals(0.5, med(0.5, DosageUnit.PUFF).getStockDeductionAmount(), 0.001)
+    }
+
+    @Test
+    fun stockDeduction_ampuleClampedTo1Through10() {
+        assertEquals(1.0, med(1.0, DosageUnit.AMPULE).getStockDeductionAmount(), 0.001)
+        assertEquals(2.0, med(2.0, DosageUnit.AMPULE).getStockDeductionAmount(), 0.001)
+        assertEquals(10.0, med(10.0, DosageUnit.AMPULE).getStockDeductionAmount(), 0.001)
+        // > 10 falls back to 1
+        assertEquals(1.0, med(20.0, DosageUnit.AMPULE).getStockDeductionAmount(), 0.001)
     }
 
     @Test
     fun stockDeduction_usesCustomDosageForSlot() {
         val custom = mapOf("08:00" to 3.0, "20:00" to 1.0)
         val m = med(dosage = 1.0, unit = DosageUnit.TABLET, customDosages = custom)
-        assertEquals(3, m.getStockDeductionAmount(LocalTime.of(8, 0)))
-        assertEquals(1, m.getStockDeductionAmount(LocalTime.of(20, 0)))
+        assertEquals(3.0, m.getStockDeductionAmount(LocalTime.of(8, 0)), 0.001)
+        assertEquals(1.0, m.getStockDeductionAmount(LocalTime.of(20, 0)), 0.001)
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -577,6 +623,28 @@ class MedicineLogicTest {
     }
 
     @Test
+    fun refillQuantity_weeklyMedicine_emptyDaysOfWeekFallsBackToDaysPerWeekOrDefault() {
+        // Empty selectedDaysOfWeek with daysPerWeek = 2 -> ceil(2/7 * 30) = 9 tablets
+        val m = med(dosage = 1.0, unit = DosageUnit.TABLET, freq = Frequency(FrequencyPattern.WEEKLY, daysPerWeek = 2, selectedDaysOfWeek = emptyList()))
+        assertEquals(9, m.calculateRefillQuantity(30))
+
+        // Empty selectedDaysOfWeek with no daysPerWeek -> falls back to 1 day per week -> ceil(1/7 * 30) = 5 tablets
+        val m2 = med(dosage = 1.0, unit = DosageUnit.TABLET, freq = Frequency(FrequencyPattern.WEEKLY, daysPerWeek = null, selectedDaysOfWeek = emptyList()))
+        assertEquals(5, m2.calculateRefillQuantity(30))
+    }
+
+    @Test
+    fun refillQuantity_monthlyMedicine_emptyDaysOfMonthFallsBackToDaysPerMonthOrDefault() {
+        // Empty selectedDaysOfMonth with daysPerMonth = 2 -> ceil(2/30 * 30) = 2 tablets
+        val m = med(dosage = 1.0, unit = DosageUnit.TABLET, freq = Frequency(FrequencyPattern.MONTHLY, daysPerMonth = 2, selectedDaysOfMonth = emptyList()))
+        assertEquals(2, m.calculateRefillQuantity(30))
+
+        // Empty selectedDaysOfMonth with no daysPerMonth -> falls back to 1 day per month -> ceil(1/30 * 30) = 1 tablet
+        val m2 = med(dosage = 1.0, unit = DosageUnit.TABLET, freq = Frequency(FrequencyPattern.MONTHLY, daysPerMonth = null, selectedDaysOfMonth = emptyList()))
+        assertEquals(1, m2.calculateRefillQuantity(30))
+    }
+
+    @Test
     fun refillQuantity_everyXDays_preventsOverdose() {
         // Every 3 days, 1 tablet, 30 days -> ceil(30 / 3) = 10 tablets (NOT 30!)
         val m = med(dosage = 1.0, unit = DosageUnit.TABLET, freq = Frequency(FrequencyPattern.EVERY_X_DAYS, intervalDays = 3))
@@ -592,6 +660,19 @@ class MedicineLogicTest {
         // Every 6 hours = 4 doses/day, 1 tablet, 30 days -> 120 tablets
         val m2 = med(dosage = 1.0, unit = DosageUnit.TABLET, freq = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 6))
         assertEquals(120, m2.calculateRefillQuantity(30))
+
+        // Non-divisor hourly intervals must use ceiling division:
+        // Every 16 hours for 30 days = ceil(720 / 16.0) = 45 doses (not 30!)
+        val m16 = med(dosage = 1.0, unit = DosageUnit.TABLET, freq = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 16))
+        assertEquals(45, m16.calculateRefillQuantity(30))
+
+        // Every 10 hours for 30 days = ceil(720 / 10.0) = 72 doses (not 60!)
+        val m10 = med(dosage = 1.0, unit = DosageUnit.TABLET, freq = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 10))
+        assertEquals(72, m10.calculateRefillQuantity(30))
+
+        // Every 24 hours must not clamp to 23 -> 30 doses
+        val m24 = med(dosage = 1.0, unit = DosageUnit.TABLET, freq = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 24))
+        assertEquals(30, m24.calculateRefillQuantity(30))
     }
 
     @Test
@@ -611,6 +692,116 @@ class MedicineLogicTest {
             times = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0))
         )
         assertEquals(3, m.calculateRefillQuantity(30))
+    }
+
+    @Test
+    fun refillQuantity_cyclicalCalculatesActiveDaysAccurately() {
+        // 21/7 birth control: 1 tablet daily
+        val bc21_7 = med(
+            dosage = 1.0,
+            unit = DosageUnit.TABLET,
+            freq = Frequency(FrequencyPattern.CYCLICAL, cycleActiveDays = 21, cycleRestDays = 7),
+            times = listOf(LocalTime.of(9, 0))
+        )
+        // Exactly 28 days = 1 cycle = 21 active tablets
+        assertEquals(21, bc21_7.calculateRefillQuantity(28))
+        // Exactly 56 days = 2 cycles = 42 active tablets
+        assertEquals(42, bc21_7.calculateRefillQuantity(56))
+        // 30 days = 1 cycle (21) + 2 days of cycle 2 = 23 tablets
+        assertEquals(23, bc21_7.calculateRefillQuantity(30))
+
+        // 24/4 extended regimen: 1 tablet daily
+        val bc24_4 = med(
+            dosage = 1.0,
+            unit = DosageUnit.TABLET,
+            freq = Frequency(FrequencyPattern.CYCLICAL, cycleActiveDays = 24, cycleRestDays = 4),
+            times = listOf(LocalTime.of(20, 0))
+        )
+        // Exactly 28 days = 1 cycle = 24 active tablets
+        assertEquals(24, bc24_4.calculateRefillQuantity(28))
+    }
+
+    @Test
+    fun refillQuantity_chemicalStrengthWithCustomDosages_anchorsToOneUnitPerIntake() {
+        // Guard: Chemical strength units (mg, mcg, mEq) represent active drug strength per pill/unit, not count.
+        // Even when customDosages map is present, daily requirement is 1 unit per slot (60 units for 30 days).
+        val customMg = mapOf("08:00" to 250.0, "20:00" to 500.0)
+        val mgMed = med(
+            dosage = 250.0,
+            unit = DosageUnit.MG,
+            freq = Frequency(FrequencyPattern.DAILY),
+            times = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
+            customDosages = customMg
+        )
+        assertEquals(60, mgMed.calculateRefillQuantity(30))
+
+        val customMcg = mapOf("08:00" to 50.0, "20:00" to 100.0)
+        val mcgMed = med(
+            dosage = 50.0,
+            unit = DosageUnit.MCG,
+            freq = Frequency(FrequencyPattern.DAILY),
+            times = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
+            customDosages = customMcg
+        )
+        assertEquals(60, mcgMed.calculateRefillQuantity(30))
+
+        val customMeq = mapOf("08:00" to 20.0, "20:00" to 40.0)
+        val meqMed = med(
+            dosage = 20.0,
+            unit = DosageUnit.MEQ,
+            freq = Frequency(FrequencyPattern.DAILY),
+            times = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
+            customDosages = customMeq
+        )
+        assertEquals(60, meqMed.calculateRefillQuantity(30))
+    }
+
+    @Test
+    fun refillQuantity_countableUnitsWithMilligramStrength_clampsToOneUnitPerIntake() {
+        // Guard: Prevent 500x inflation when users enter active chemical strength (e.g. 500) for countable units (#BUG-REFILL-STRENGTH-INFLATION)
+        val tabletMed = med(
+            dosage = 500.0,
+            unit = DosageUnit.TABLET,
+            freq = Frequency(FrequencyPattern.DAILY),
+            times = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0))
+        )
+        // 2 intakes per day * 30 days * 1 tablet per intake = 60 tablets (NOT 30,000 tablets)
+        assertEquals(60, tabletMed.calculateRefillQuantity(30))
+
+        val capsuleMed = med(
+            dosage = 250.0,
+            unit = DosageUnit.CAPSULE,
+            freq = Frequency(FrequencyPattern.DAILY),
+            times = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0))
+        )
+        assertEquals(60, capsuleMed.calculateRefillQuantity(30))
+
+        val ampuleMed = med(
+            dosage = 100.0,
+            unit = DosageUnit.AMPULE,
+            freq = Frequency(FrequencyPattern.DAILY),
+            times = listOf(LocalTime.of(8, 0))
+        )
+        assertEquals(30, ampuleMed.calculateRefillQuantity(30))
+
+        // Custom dosages with strength numbers (500mg morning, 1000mg night)
+        val customTabletMed = med(
+            dosage = 500.0,
+            unit = DosageUnit.TABLET,
+            freq = Frequency(FrequencyPattern.DAILY),
+            times = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
+            customDosages = mapOf("08:00" to 500.0, "20:00" to 1000.0)
+        )
+        assertEquals(60, customTabletMed.calculateRefillQuantity(30))
+
+        // Legitimate count within 1..10 range (e.g. 2 tablets per intake)
+        val twoTabletsMed = med(
+            dosage = 2.0,
+            unit = DosageUnit.TABLET,
+            freq = Frequency(FrequencyPattern.DAILY),
+            times = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0))
+        )
+        assertEquals(120, twoTabletsMed.calculateRefillQuantity(30))
     }
 
     // ───────────────────────────────────────────────────────────────

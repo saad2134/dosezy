@@ -81,6 +81,8 @@ import com.example.dosezy.data.DosezyDatabase
 import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.ui.theme.DosezyTheme
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import java.io.File
 
 class DosezyWidgetConfigureActivity : ComponentActivity() {
@@ -91,12 +93,15 @@ class DosezyWidgetConfigureActivity : ComponentActivity() {
     override fun applyOverrideConfiguration(overrideConfiguration: android.content.res.Configuration?) {
         if (overrideConfiguration != null) {
             val savedLanguage = com.example.dosezy.utils.LocaleHelper.getSavedLanguage(this)
-            val targetLocale = com.example.dosezy.utils.LocaleHelper.getLocale(savedLanguage)
-            overrideConfiguration.setLocale(targetLocale)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-                overrideConfiguration.setLocales(android.os.LocaleList(targetLocale))
+            // Guard: Skip overriding config when set to SYSTEM so OS locale applies natively across rotation/API 33+
+            if (savedLanguage != com.example.dosezy.data.model.Language.SYSTEM) {
+                val targetLocale = com.example.dosezy.utils.LocaleHelper.getLocale(savedLanguage, this)
+                overrideConfiguration.setLocale(targetLocale)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                    overrideConfiguration.setLocales(android.os.LocaleList(targetLocale))
+                }
+                overrideConfiguration.setLayoutDirection(targetLocale)
             }
-            overrideConfiguration.setLayoutDirection(targetLocale)
         }
         super.applyOverrideConfiguration(overrideConfiguration)
     }
@@ -132,33 +137,45 @@ class DosezyWidgetConfigureActivity : ComponentActivity() {
                 WidgetConfigureScreen(
                     appWidgetId = appWidgetId,
                     onDismiss = { finish() },
-                    onProfileConfirmed = { selectedUserId ->
-                        confirmWidgetProfile(selectedUserId)
+                    onProfileConfirmed = { selectedUserId, selectedTheme ->
+                        confirmWidgetProfile(selectedUserId, selectedTheme)
                     }
                 )
             }
         }
     }
 
-    private fun confirmWidgetProfile(selectedUserId: String) {
+    private fun confirmWidgetProfile(selectedUserId: String, selectedUserTheme: String? = null) {
         DosezyWidgetPrefs.saveWidgetProfile(this, appWidgetId, selectedUserId)
 
         try {
-            val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-            val spTheme = prefs.getString("theme", "system") ?: "system"
-            DosezyWidgetPrefs.saveWidgetProfileTheme(this, selectedUserId, spTheme)
+            // Guard: Resolve target user's configured theme when binding a specific profile so widget does not inherit active app's theme
+            val resolvedTheme = if (selectedUserId == DosezyWidgetPrefs.ACTIVE_PROFILE_ID) {
+                val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                prefs.getString("theme", "system") ?: "system"
+            } else {
+                selectedUserTheme ?: run {
+                    val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                    prefs.getString("theme", "system") ?: "system"
+                }
+            }
+            DosezyWidgetPrefs.saveWidgetProfileTheme(
+                this,
+                selectedUserId,
+                resolvedTheme,
+                isCurrentProfile = (selectedUserId == DosezyWidgetPrefs.ACTIVE_PROFILE_ID)
+            )
         } catch (_: Exception) {}
 
-        // Request widget manager update
-        val appWidgetManager = AppWidgetManager.getInstance(this)
-        DosezyAppWidgetProvider.updateWidget(this, appWidgetManager, appWidgetId)
-
-        // Pass success result back to launcher
-        val resultValue = Intent().apply {
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+        // Guard: Run widget update off the main thread before finishing configure activity to avoid SQLite UI stalls
+        lifecycleScope.launch {
+            DosezyAppWidgetProvider.updateWidgetImmediate(this@DosezyWidgetConfigureActivity, appWidgetId)
+            val resultValue = Intent().apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            }
+            setResult(RESULT_OK, resultValue)
+            finish()
         }
-        setResult(RESULT_OK, resultValue)
-        finish()
     }
 }
 
@@ -166,7 +183,7 @@ class DosezyWidgetConfigureActivity : ComponentActivity() {
 private fun WidgetConfigureScreen(
     appWidgetId: Int,
     onDismiss: () -> Unit,
-    onProfileConfirmed: (String) -> Unit
+    onProfileConfirmed: (String, String?) -> Unit
 ) {
     val context = LocalContext.current
     val db = remember { DosezyDatabase.getInstance(context) }
@@ -176,7 +193,7 @@ private fun WidgetConfigureScreen(
     val savedProfile = remember(appWidgetId) {
         DosezyWidgetPrefs.getWidgetProfile(context, appWidgetId)
     }
-    var selectedProfileId by remember(savedProfile) {
+    var selectedProfileId by androidx.compose.runtime.saveable.rememberSaveable(savedProfile) {
         mutableStateOf(savedProfile)
     }
 
@@ -239,13 +256,13 @@ private fun WidgetConfigureScreen(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF2084E4).copy(alpha = 0.12f)),
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_widget_medication),
                                 contentDescription = null,
-                                tint = Color(0xFF2084E4),
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -318,12 +335,19 @@ private fun WidgetConfigureScreen(
                         .padding(horizontal = 20.dp, vertical = 14.dp)
                 ) {
                     Button(
-                        onClick = { onProfileConfirmed(selectedProfileId) },
+                        onClick = {
+                            val selectedUser = users.find { it.userId == selectedProfileId }
+                            val selectedTheme = selectedUser?.theme?.name?.lowercase()
+                            onProfileConfirmed(selectedProfileId, selectedTheme)
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
                         shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2084E4))
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
                     ) {
                         Text(
                             text = stringResource(R.string.widget_configure_confirm),
@@ -370,13 +394,13 @@ private fun WidgetConfigureScreen(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF2084E4).copy(alpha = 0.15f)),
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Sync,
                                     contentDescription = null,
-                                    tint = Color(0xFF2084E4),
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(24.dp)
                                 )
                             }

@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.example.dosezy.BuildConfig
 import com.example.dosezy.R
 
 object NotificationUtils {
@@ -127,21 +128,27 @@ object NotificationUtils {
      * This shows a system dialog that returns immediately
      */
     fun requestBatteryOptimizationExemption(context: Context): Boolean {
+        // Guard: Use ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS instead of ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+        // to strictly comply with Google Play Device and Network Abuse policy without needing restricted permission
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             try {
-                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = Uri.parse("package:${context.packageName}")
+                val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK
                 }
-
-                // Check if the intent can be resolved
                 if (intent.resolveActivity(context.packageManager) != null) {
                     context.startActivity(intent)
                     return true
                 }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
+            } catch (_: Exception) {}
+
+            try {
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                context.startActivity(intent)
+                return true
+            } catch (_: Exception) {}
         }
         return false
     }
@@ -232,12 +239,23 @@ object NotificationUtils {
      * Check if core notification & alarm requirements are met
      */
     fun areAllNotificationRequirementsMet(context: Context): Boolean {
-        return hasNotificationPermission(context) &&
-                canScheduleExactAlarms(context) &&
-                canDrawOverlays(context) &&
-                isIgnoringBatteryOptimizations(context) &&
-                isPhoneNotSilent(context) &&
-                isBatterySufficient(context)
+        return getPendingNotificationIssuesCount(context) == 0
+    }
+
+    /**
+     * Get the count of pending notification & alarm checks that need fixing, aligned with NotificationStatusDialog items.
+     * Replaces ambiguous "x" icon with exact pending count in the top bar bell button badge.
+     */
+    fun getPendingNotificationIssuesCount(context: Context): Int {
+        var count = 0
+        if (!hasNotificationPermission(context)) count++
+        if (!canScheduleExactAlarms(context)) count++
+        if (com.example.dosezy.BuildConfig.SUPPORTS_OVERLAY_PERMISSION && !canDrawOverlays(context)) count++
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !canUseFullScreenIntent(context)) count++
+        if (!isIgnoringBatteryOptimizations(context)) count++
+        if (!isPhoneNotSilent(context)) count++
+        if (!isBatterySufficient(context)) count++
+        return count
     }
 
     /**
@@ -296,6 +314,11 @@ object NotificationUtils {
      * Check if app has permission to draw overlays / display over other apps (SYSTEM_ALERT_WINDOW)
      */
     fun canDrawOverlays(context: Context): Boolean {
+        // Guard: If current flavor does not declare or support overlay permission (Google Play),
+        // return true so reliability checklist passes and users are never prompted for undeclared permissions
+        if (!BuildConfig.SUPPORTS_OVERLAY_PERMISSION) {
+            return true
+        }
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Settings.canDrawOverlays(context)
         } else {
@@ -371,6 +394,7 @@ object NotificationUtils {
             manufacturer.contains("huawei") || manufacturer.contains("honor") -> "Huawei / Honor"
             manufacturer.contains("oppo") || manufacturer.contains("realme") || manufacturer.contains("oneplus") -> "OPPO / Realme / OnePlus"
             manufacturer.contains("vivo") || manufacturer.contains("iqoo") -> "Vivo / iQOO"
+            manufacturer.contains("motorola") || manufacturer.contains("moto") -> "Motorola"
             manufacturer.contains("transsion") || manufacturer.contains("infinix") || manufacturer.contains("tecno") || manufacturer.contains("itel") -> "Transsion / Infinix / Tecno"
             else -> Build.MANUFACTURER?.replaceFirstChar { it.uppercase() } ?: "Device"
         }
@@ -381,8 +405,9 @@ object NotificationUtils {
         return m.contains("xiaomi") || m.contains("redmi") || m.contains("poco") ||
                 m.contains("samsung") || m.contains("huawei") || m.contains("honor") ||
                 m.contains("oppo") || m.contains("realme") || m.contains("oneplus") ||
-                m.contains("vivo") || m.contains("iqoo") || m.contains("transsion") ||
-                m.contains("infinix") || m.contains("tecno")
+                m.contains("vivo") || m.contains("iqoo") || m.contains("motorola") ||
+                m.contains("moto") || m.contains("transsion") || m.contains("infinix") ||
+                m.contains("tecno")
     }
 
     /**
@@ -422,6 +447,11 @@ object NotificationUtils {
                 intentList.add(Intent().setComponent(android.content.ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK })
                 intentList.add(Intent().setComponent(android.content.ComponentName("com.iqoo.secure", "com.iqoo.secure.MainGuideActivity")).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK })
             }
+            m.contains("motorola") || m.contains("moto") -> {
+                // Guard: Direct Motorola users to High Power Applications or Battery Usage settings to set "Unrestricted" mode (#150)
+                intentList.add(Intent().setComponent(android.content.ComponentName("com.android.settings", "com.android.settings.Settings\$HighPowerApplicationsActivity")).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK })
+                intentList.add(Intent().setComponent(android.content.ComponentName("com.motorola.batterycare", "com.motorola.batterycare.MainActivity")).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK })
+            }
             m.contains("samsung") -> {
                 // Let Samsung fall back to standard ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS or ACTION_APPLICATION_DETAILS_SETTINGS
             }
@@ -436,7 +466,8 @@ object NotificationUtils {
 
         for (intent in intentList) {
             try {
-                if (intent.resolveActivity(context.packageManager) != null) {
+                // Guard: Attempt direct startActivity for explicit OEM component intents (since PackageManager visibility filtering on API 30+ can hide components even with <queries>)
+                if (intent.component != null || intent.resolveActivity(context.packageManager) != null) {
                     context.startActivity(intent)
                     return true
                 }

@@ -20,8 +20,10 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -91,6 +93,9 @@ class ScheduleViewModelTest {
         every { userRepository.getAllUsers() } returns flowOf(listOf(testUser))
         every { scheduleRepository.getScheduleForUser("user_123") } returns flowOf(listOf(testScheduleEntry))
         every { scheduleRepository.getScheduleWithMedicineForDate("user_123", any()) } returns flowOf(listOf(testScheduleWithMedicine))
+        coEvery { scheduleRepository.getScheduleEntryById("entry_1") } returns testScheduleEntry
+        coEvery { userRepository.getUserByIdSync("user_123") } returns testUser
+        coEvery { userRepository.getAllUsersList() } returns listOf(testUser)
     }
 
     @After
@@ -146,6 +151,25 @@ class ScheduleViewModelTest {
             )
         }
         coVerify(atLeast = 1) { scheduleRepository.getScheduleWithMedicineForDate("user_123", any()) }
+    }
+
+    @Test
+    fun markAsTaken_pastLateThreshold_recordsTakenLate() = runTest {
+        // Guard: Verify that doses taken past considerLateAfter threshold (3 hours) record TAKEN_LATE status (#BUG-VM-LATE-STATUS)
+        val viewModel = createViewModel()
+        val takenAt = "2026-09-21T12:15:00" // 4 hours 15 mins after 08:00 AM scheduled dose
+
+        viewModel.markAsTaken("entry_1", takenAt)
+
+        coVerify {
+            scheduleRepository.recordDoseTaken(
+                entryId = "entry_1",
+                status = "TAKEN_LATE",
+                takenAtStr = takenAt,
+                context = context,
+                notes = null
+            )
+        }
     }
 
     @Test
@@ -233,4 +257,351 @@ class ScheduleViewModelTest {
 
         coVerify(atLeast = 2) { scheduleRepository.getScheduleWithMedicineForDate("user_123", any()) }
     }
+
+    @Test
+    fun userLoggedOutOrDeleted_clearsScheduleAndStateFlows() = runTest {
+        // Guard: Verify schedule entries and flows are flushed and background jobs cancelled when user becomes null
+        val usersFlow = MutableStateFlow(listOf(testUser))
+        every { userRepository.getAllUsers() } returns usersFlow
+        val viewModel = createViewModel()
+
+        assertEquals(1, viewModel.todayScheduleWithMedicine.value.size)
+
+        // Simulate user logged out or profile deleted
+        usersFlow.value = emptyList()
+
+        assertEquals(0, viewModel.todayScheduleWithMedicine.value.size)
+        assertEquals(0, viewModel.scheduleWithMedicine.value.size)
+        assertEquals(0, viewModel.scheduleEntries.value.size)
+    }
+
+    @Test
+    fun markCohortAsTaken_fallbackBranch_forwardsNotesToRepository() = runTest {
+        // Guard: Verify markCohortAsTaken passes clinical dose notes to scheduleRepository in fallback branch (#BUG-COHORT-DOSE-NOTES)
+        val viewModel = createViewModel()
+        val takenAt = "2026-09-21T08:05:00"
+        val notes = "Took with breakfast and glass of water"
+
+        viewModel.markCohortAsTaken(listOf("entry_1"), takenAt, lateAfter = 3, notes = notes)
+
+        coVerify {
+            scheduleRepository.recordDoseTaken(
+                entryId = "entry_1",
+                status = "TAKEN_ON_TIME",
+                takenAtStr = takenAt,
+                context = context,
+                notes = notes,
+                syncSlotNotification = false
+            )
+        }
+    }
+
+    @Test
+    fun markCohortAsTaken_fallbackBranch_defersSlotNotificationSyncAndReconcilesOnce() = runTest {
+        // Guard: Verify markCohortAsTaken defers notification sync per dose and syncs once per distinct slot (#BUG-COHORT-VM-CHURN)
+        val viewModel = createViewModel()
+        val scheduledTime = LocalDateTime.parse("2026-09-21T08:00:00")
+        val entry1 = ScheduleEntry(entryId = "entry_1", userId = "user_123", medicineId = "med_1", scheduledDateTime = scheduledTime, status = MedicationStatus.PENDING, dosage = 1.0)
+        val entry2 = ScheduleEntry(entryId = "entry_2", userId = "user_123", medicineId = "med_2", scheduledDateTime = scheduledTime, status = MedicationStatus.PENDING, dosage = 2.0)
+        coEvery { scheduleRepository.getScheduleEntryById("entry_1") } returns entry1
+        coEvery { scheduleRepository.getScheduleEntryById("entry_2") } returns entry2
+
+        val takenAt = "2026-09-21T08:05:00"
+        viewModel.markCohortAsTaken(listOf("entry_1", "entry_2"), takenAt, lateAfter = 3)
+
+        coVerify(exactly = 1) {
+            scheduleRepository.recordDoseTaken(
+                entryId = "entry_1",
+                status = "TAKEN_ON_TIME",
+                takenAtStr = takenAt,
+                context = context,
+                notes = null,
+                syncSlotNotification = false
+            )
+        }
+        coVerify(exactly = 1) {
+            scheduleRepository.recordDoseTaken(
+                entryId = "entry_2",
+                status = "TAKEN_ON_TIME",
+                takenAtStr = takenAt,
+                context = context,
+                notes = null,
+                syncSlotNotification = false
+            )
+        }
+        coVerify(exactly = 1) {
+            scheduleRepository.syncSlotNotificationAndAlarms(entry1.entryId, entry1, context)
+        }
+    }
+
+    @Test
+    fun markCohortAsTaken_withUseCase_forwardsNotesToUseCase() = runTest {
+        // Guard: Verify markCohortAsTaken passes clinical dose notes to takeCohortUseCase (#BUG-COHORT-DOSE-NOTES)
+        val mockUseCase: com.example.dosezy.domain.usecases.TakeCohortUseCase = mockk(relaxed = true)
+        val viewModel = ScheduleViewModel(
+            scheduleRepository = scheduleRepository,
+            userRepository = userRepository,
+            context = context,
+            takeCohortUseCase = mockUseCase
+        )
+        val takenAt = "2026-09-21T08:05:00"
+        val notes = "Mild nausea observed"
+
+        viewModel.markCohortAsTaken(listOf("entry_1"), takenAt, lateAfter = 3, notes = notes)
+
+        coVerify {
+            mockUseCase.invoke(
+                entryIds = listOf("entry_1"),
+                customTakenAt = LocalDateTime.parse(takenAt),
+                notes = notes
+            )
+        }
+    }
+
+    @Test
+    fun logAsNeededDose_invokesRepositoryAndRefreshesCalendarIndicatorCache() = runTest {
+        // Guard: Verify that logging an as-needed dose re-queries schedule entries to update month-wide calendar indicators
+        val viewModel = createViewModel()
+        coEvery { scheduleRepository.logAsNeededDose(any(), any(), any(), any()) } returns mockk(relaxed = true)
+
+        viewModel.logAsNeededDose(testMedicine)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            scheduleRepository.logAsNeededDose(testMedicine, "user_123", any(), context)
+        }
+        verify(atLeast = 1) {
+            scheduleRepository.getScheduleForUser("user_123")
+        }
+    }
+
+    @Test
+    fun markAsTaken_onSelectedHistoricalDate_reloadsSelectedDateSchedule() = runTest {
+        // Guard: Verify marking a retrospective missed dose as taken refreshes schedule for the selected past calendar date (#109)
+        val viewModel = createViewModel()
+        val yesterday = LocalDate.now().minusDays(1)
+        viewModel.setSelectedDate(yesterday)
+
+        val scheduledTime = LocalDateTime.of(yesterday, LocalTime.of(8, 0)).toString()
+        val auditNote = "[Logged retrospectively] Took with breakfast"
+
+        viewModel.markAsTaken("entry_1", scheduledTime, auditNote)
+
+        coVerify {
+            scheduleRepository.recordDoseTaken(
+                entryId = "entry_1",
+                status = any(),
+                takenAtStr = scheduledTime,
+                context = context,
+                notes = auditNote
+            )
+        }
+        coVerify(atLeast = 1) {
+            scheduleRepository.getScheduleWithMedicineForDate("user_123", yesterday)
+        }
+    }
+
+    @Test
+    fun markAsSkipped_callsRecordDoseSkippedAndRefreshesSelectedDateSchedule() = runTest {
+        // Guard: Verify skipping a retrospective dose from calendar records skip reason and refreshes the selected date (#109)
+        val viewModel = createViewModel()
+        val yesterday = LocalDate.now().minusDays(1)
+        viewModel.setSelectedDate(yesterday)
+
+        viewModel.markAsSkipped("entry_1", "Doctor instructed to hold dose")
+
+        coVerify {
+            scheduleRepository.recordDoseSkipped(
+                entryId = "entry_1",
+                skipReason = "Doctor instructed to hold dose",
+                context = context
+            )
+        }
+        coVerify(atLeast = 1) {
+            scheduleRepository.getScheduleWithMedicineForDate("user_123", yesterday)
+        }
+    }
+
+    @Test
+    fun undoDoseTaken_onSelectedHistoricalDate_reloadsSelectedDateSchedule() = runTest {
+        // Guard: Verify reverting a historical dose triggers undo and reloads the active calendar date schedule (#109)
+        val viewModel = createViewModel()
+        val yesterday = LocalDate.now().minusDays(1)
+        viewModel.setSelectedDate(yesterday)
+
+        viewModel.undoDoseTaken("entry_1")
+
+        coVerify {
+            scheduleRepository.undoDoseTaken(
+                entryId = "entry_1",
+                context = context
+            )
+        }
+        coVerify(atLeast = 1) {
+            scheduleRepository.getScheduleWithMedicineForDate("user_123", yesterday)
+        }
+    }
+
+    @Test
+    fun markAsTaken_whenDoseTakenLate_recordsStatusAsTakenLate() = runTest {
+        // Guard: Verify overdue dose marked taken in ScheduleViewModel is recorded as TAKEN_LATE rather than TAKEN_ON_TIME (#BUG-SCHEDULE-LATE-STATUS)
+        val viewModel = createViewModel()
+        val scheduled = LocalDateTime.of(2026, 10, 30, 8, 0)
+        val overdueEntry = testScheduleEntry.copy(scheduledDateTime = scheduled)
+        coEvery { scheduleRepository.getScheduleEntryById("entry_1") } returns overdueEntry
+
+        val takenAtOverdue = "2026-10-30T14:00:00"
+        viewModel.markAsTaken("entry_1", takenAtOverdue, null)
+
+        coVerify {
+            scheduleRepository.recordDoseTaken(
+                entryId = "entry_1",
+                status = "TAKEN_LATE",
+                takenAtStr = takenAtOverdue,
+                context = context,
+                notes = null
+            )
+        }
+    }
+
+    @Test
+    fun markAsTaken_whenDoseTakenOnTime_recordsStatusAsTakenOnTime() = runTest {
+        // Guard: Verify on-time dose marked taken in ScheduleViewModel is recorded as TAKEN_ON_TIME (#BUG-SCHEDULE-LATE-STATUS)
+        val viewModel = createViewModel()
+        val scheduled = LocalDateTime.of(2026, 10, 30, 8, 0)
+        val onTimeEntry = testScheduleEntry.copy(scheduledDateTime = scheduled)
+        coEvery { scheduleRepository.getScheduleEntryById("entry_1") } returns onTimeEntry
+
+        val takenAtOnTime = "2026-10-30T08:30:00"
+        viewModel.markAsTaken("entry_1", takenAtOnTime, null)
+
+        coVerify {
+            scheduleRepository.recordDoseTaken(
+                entryId = "entry_1",
+                status = "TAKEN_ON_TIME",
+                takenAtStr = takenAtOnTime,
+                context = context,
+                notes = null
+            )
+        }
+    }
+
+    @Test
+    fun markAsMissed_whileSameEntryIsInFlightTaken_isSkippedSafely() = runTest {
+        val viewModel = createViewModel()
+        val overdueEntry = testScheduleEntry.copy(scheduledDateTime = LocalDateTime.now().minusHours(2))
+        coEvery { scheduleRepository.getPendingEntriesBefore(any(), any()) } returns listOf(overdueEntry)
+        coEvery { scheduleRepository.recordDoseTaken(any(), any(), any<String>(), any(), any(), any()) } coAnswers {
+            kotlinx.coroutines.delay(500L)
+        }
+
+        // Start in-flight markAsTaken
+        viewModel.markAsTaken("entry_1", LocalDateTime.now().toString(), null)
+        viewModel.autoMarkMissedMedications("user_123", 60)
+
+        coVerify(exactly = 0) {
+            scheduleRepository.recordDoseMissed("entry_1", any())
+        }
+    }
+
+    @Test
+    fun markAsTaken_and_logAsNeededDose_catchRepositoryExceptionsGracefully() = runTest {
+        val viewModel = createViewModel()
+        coEvery { scheduleRepository.recordDoseTaken(any(), any(), any<String>(), any(), any(), any()) } throws RuntimeException("DB write error")
+        coEvery { scheduleRepository.logAsNeededDose(any(), any(), any(), any()) } throws RuntimeException("PRN DB error")
+
+        viewModel.markAsTaken("entry_1", "2026-10-30T08:00:00", null)
+        viewModel.logAsNeededDose(
+            com.example.dosezy.data.model.Medicine(
+                medicineId = "med_prn_err",
+                userId = "user_123",
+                medicationName = "PRN",
+                dosage = 1.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                timesPerDay = 0,
+                frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED),
+                scheduledTimes = emptyList()
+            )
+        )
+        // Must not throw uncaught exceptions out of viewModelScope
+    }
+
+    @Test
+    fun loadCurrentUserAndSchedule_tracksLoadedTodayUserIdAcrossProfileSwitch() = runTest {
+        val user1 = testUser.copy(userId = "user_1", isCurrentUser = true)
+        val user2 = testUser.copy(userId = "user_2", isCurrentUser = false)
+        val usersFlow = kotlinx.coroutines.flow.MutableStateFlow(listOf(user1, user2))
+        every { userRepository.getAllUsers() } returns usersFlow
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_1", any()) } returns flowOf(emptyList())
+        val user2Flow = kotlinx.coroutines.flow.MutableSharedFlow<List<ScheduleWithMedicine>>()
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_2", any()) } returns user2Flow
+
+        val viewModel = ScheduleViewModel(scheduleRepository, userRepository, context)
+        assertEquals("user_1", viewModel.loadedTodayUserId.value)
+
+        // Switch active profile to user_2 -> before user_2 schedule emits, loadedTodayUserId must NOT equal "user_2"
+        usersFlow.value = listOf(user1.copy(isCurrentUser = false), user2.copy(isCurrentUser = true))
+        org.junit.Assert.assertNull("loadedTodayUserId must clear during switch until new user's schedule emits", viewModel.loadedTodayUserId.value)
+
+        user2Flow.emit(emptyList())
+        assertEquals("user_2", viewModel.loadedTodayUserId.value)
+    }
+
+    @Test
+    fun observeTodaySchedule_cancellationException_doesNotPolluteLoadedTodayUserId() = runTest {
+        val user1 = testUser.copy(userId = "user_c1", isCurrentUser = true)
+        val user2 = testUser.copy(userId = "user_c2", isCurrentUser = false)
+        val user3 = testUser.copy(userId = "user_c3", isCurrentUser = false)
+        val usersFlow = MutableStateFlow(listOf(user1, user2, user3))
+        every { userRepository.getAllUsers() } returns usersFlow
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_c1", any()) } returns flowOf(emptyList())
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_c2", any()) } returns kotlinx.coroutines.flow.flow {
+            kotlinx.coroutines.delay(5_000L)
+            emit(emptyList())
+        }
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_c3", any()) } returns flowOf(emptyList())
+
+        val viewModel = ScheduleViewModel(scheduleRepository, userRepository, context)
+        assertEquals("user_c1", viewModel.loadedTodayUserId.value)
+
+        // Rapidly switch c1 -> c2 (cancels mid-delay with CancellationException) -> c3
+        usersFlow.value = listOf(user1.copy(isCurrentUser = false), user2.copy(isCurrentUser = true), user3)
+        usersFlow.value = listOf(user1.copy(isCurrentUser = false), user2.copy(isCurrentUser = false), user3.copy(isCurrentUser = true))
+
+        assertEquals("user_c3", viewModel.loadedTodayUserId.value)
+        assertFalse(viewModel.isRefreshing.value)
+    }
+
+    @Test
+    fun logAsNeededDose_rejectsCrossProfileMedicine() = runTest {
+        val viewModel = ScheduleViewModel(scheduleRepository, userRepository, context)
+        val foreignMed = testMedicine.copy(medicineId = "med_foreign", userId = "user_other_profile")
+
+        viewModel.logAsNeededDose(foreignMed)
+
+        coVerify(exactly = 0) {
+            scheduleRepository.logAsNeededDose(any(), any(), any(), any())
+        }
+    }
+
+    @Test
+    fun logAsNeededDose_rapidDoubleCall_executesRepositoryOnlyOnce() = runTest {
+        val viewModel = createViewModel()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coEvery { scheduleRepository.logAsNeededDose(any(), any(), any(), any()) } coAnswers {
+            gate.await()
+            mockk(relaxed = true)
+        }
+
+        // First call enters in-flight lock; second immediate double-tap must be deduplicated
+        viewModel.logAsNeededDose(testMedicine)
+        viewModel.logAsNeededDose(testMedicine)
+        gate.complete(Unit)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            scheduleRepository.logAsNeededDose(testMedicine, "user_123", any(), context)
+        }
+    }
 }
+

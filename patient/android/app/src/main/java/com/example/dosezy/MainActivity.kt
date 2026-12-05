@@ -21,15 +21,22 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.createGraph
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
 import com.example.dosezy.ui.components.CustomNavigationBar
 import com.example.dosezy.ui.screens.DebugScreen
 import com.example.dosezy.ui.screens.HomeScreen
@@ -43,21 +50,22 @@ import com.example.dosezy.ui.subscreens.AddMedScreen
 import com.example.dosezy.ui.subscreens.EditMedScreen
 import com.example.dosezy.ui.subscreens.AnalyticsScreen
 import com.example.dosezy.ui.subscreens.BackupRestoreScreen
+import com.example.dosezy.ui.subscreens.CaregiverSharingScreen
+import com.example.dosezy.ui.subscreens.CloudSetupScreen
 import com.example.dosezy.ui.subscreens.EmergencyScreen
+import com.example.dosezy.ui.subscreens.FaqScreen
 import com.example.dosezy.ui.subscreens.HelpSupportScreen
 import com.example.dosezy.ui.subscreens.ManageProfileScreen
+import com.example.dosezy.ui.subscreens.PharmacyOrderScreen
 import com.example.dosezy.ui.subscreens.PreferencesScreen
 import com.example.dosezy.ui.subscreens.SwitchProfileScreen
+import com.example.dosezy.ui.components.AppPromptCoordinator
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.example.dosezy.data.model.Theme
+import com.example.dosezy.notifications.AlarmActivity
+import com.example.dosezy.notifications.AlarmAudioPlayer
 import com.example.dosezy.ui.theme.DosezyTheme
+import com.example.dosezy.utils.ReviewPreferences
 import com.example.dosezy.ui.viewmodels.UserViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -70,41 +78,94 @@ class MainActivity : ComponentActivity() {
     override fun applyOverrideConfiguration(overrideConfiguration: android.content.res.Configuration?) {
         if (overrideConfiguration != null) {
             val savedLanguage = com.example.dosezy.utils.LocaleHelper.getSavedLanguage(this)
-            val targetLocale = com.example.dosezy.utils.LocaleHelper.getLocale(savedLanguage)
-            overrideConfiguration.setLocale(targetLocale)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-                overrideConfiguration.setLocales(android.os.LocaleList(targetLocale))
+            // Guard: Only override configuration if user explicitly set a non-system language; let system-provided configuration pass through cleanly for Language.SYSTEM (#151)
+            if (savedLanguage != com.example.dosezy.data.model.Language.SYSTEM) {
+                val targetLocale = com.example.dosezy.utils.LocaleHelper.getLocale(savedLanguage, this)
+                overrideConfiguration.setLocale(targetLocale)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                    overrideConfiguration.setLocales(android.os.LocaleList(targetLocale))
+                }
+                overrideConfiguration.setLayoutDirection(targetLocale)
             }
-            overrideConfiguration.setLayoutDirection(targetLocale)
         }
         super.applyOverrideConfiguration(overrideConfiguration)
     }
 
     private val pendingRouteState = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private val pendingTargetEntryIdState = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private val pendingTargetTimeState = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private val pendingTargetUserIdState = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    private fun consumeLaunchIntentExtras(targetIntent: android.content.Intent, isNewIntent: Boolean) {
+        // Guard: Stop ringing alarm sound and vibration if launched from notification tap or while alarm is playing (#BUG-ALARM-TAP-STOP)
+        if (targetIntent.getBooleanExtra("from_alarm", false) || AlarmAudioPlayer.isPlaying()) {
+            AlarmActivity.stopActiveAlarm()
+        }
+        val targetUserId = targetIntent.getStringExtra("switch_to_user_id")
+        val switchedProfile = !targetUserId.isNullOrBlank()
+        if (switchedProfile) {
+            pendingTargetUserIdState.value = targetUserId
+            // Guard: Clear stale deep-link target state if notification/widget references a deleted user profile
+            userViewModel.setCurrentUserById(targetUserId!!) {
+                pendingTargetUserIdState.value = null
+                pendingTargetEntryIdState.value = null
+                pendingTargetTimeState.value = null
+            }
+        } else {
+            pendingTargetUserIdState.value = null
+        }
+        val targetEntryId = targetIntent.getStringExtra("target_entry_id")
+        val targetTime = targetIntent.getStringExtra("target_time")
+        if (!targetEntryId.isNullOrBlank()) {
+            pendingTargetEntryIdState.value = targetEntryId
+        }
+        if (!targetTime.isNullOrBlank()) {
+            pendingTargetTimeState.value = targetTime
+        }
+        val targetFragment = targetIntent.getStringExtra("fragment")
+        if (targetFragment in listOf("home", "schedule", "medicines")) {
+            pendingRouteState.value = targetFragment
+        } else if (isNewIntent && switchedProfile) {
+            pendingRouteState.value = "home"
+        }
+        // Guard: Clear consumed notification/widget extras so dark-mode, locale, or font-scale recreation never replays them
+        targetIntent.removeExtra("from_alarm")
+        targetIntent.removeExtra("switch_to_user_id")
+        targetIntent.removeExtra("target_entry_id")
+        targetIntent.removeExtra("target_time")
+        targetIntent.removeExtra("fragment")
+    }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val targetUserId = intent.getStringExtra("switch_to_user_id")
-        if (!targetUserId.isNullOrBlank()) {
-            userViewModel.setCurrentUserById(targetUserId)
-        }
-        // Guard: Route to schedule screen when tapped notification specifies fragment=schedule
-        val targetFragment = intent.getStringExtra("fragment")
-        if (targetFragment == "schedule") {
-            pendingRouteState.value = "schedule"
-        }
+        consumeLaunchIntentExtras(intent, isNewIntent = true)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Guard: Preserve unconsumed notification/widget deep-link extras across Activity recreation (e.g. API 33+ per-profile language switch)
+        pendingRouteState.value?.let { outState.putString("pending_route", it) }
+        pendingTargetEntryIdState.value?.let { outState.putString("pending_target_entry_id", it) }
+        pendingTargetTimeState.value?.let { outState.putString("pending_target_time", it) }
+        pendingTargetUserIdState.value?.let { outState.putString("pending_target_user_id", it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        // Guard: Do not programmatically lock portrait orientation so tablets, foldables, and desktop displays resize cleanly (#120)
 
-        // Guard: Parse initial launch intent extras to route directly to schedule screen on cold start
-        val targetFragment = intent.getStringExtra("fragment")
-        if (targetFragment == "schedule") {
-            pendingRouteState.value = "schedule"
+        // Guard: Record initial install epoch timestamp on cold start to gate review prompt eligibility (#146)
+        ReviewPreferences.recordAppLaunch(applicationContext)
+
+        if (savedInstanceState == null) {
+            consumeLaunchIntentExtras(intent, isNewIntent = false)
+        } else {
+            pendingRouteState.value = savedInstanceState.getString("pending_route")
+            pendingTargetEntryIdState.value = savedInstanceState.getString("pending_target_entry_id")
+            pendingTargetTimeState.value = savedInstanceState.getString("pending_target_time")
+            pendingTargetUserIdState.value = savedInstanceState.getString("pending_target_user_id")
         }
 
         // Safety fallback: if an uncaught locale/formatting error occurs, reset language to SYSTEM so app opens cleanly on next launch
@@ -118,10 +179,15 @@ class MainActivity : ComponentActivity() {
 
             if (isLocaleOrFormatError) {
                 try {
+                    // Guard: Use synchronous commit() and reset Android 13+ LocaleManager before process crash
                     getSharedPreferences("app_prefs", MODE_PRIVATE)
                         .edit()
                         .putString("selected_language", com.example.dosezy.data.model.Language.SYSTEM.name)
-                        .apply()
+                        .commit()
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                        getSystemService(android.app.LocaleManager::class.java)?.applicationLocales =
+                            android.os.LocaleList.getEmptyLocaleList()
+                    }
                     androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(androidx.core.os.LocaleListCompat.getEmptyLocaleList())
                 } catch (_: Throwable) {}
             }
@@ -132,13 +198,6 @@ class MainActivity : ComponentActivity() {
             val userViewModel: UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
             val currentUser by userViewModel.currentUser.collectAsState()
             val context = androidx.compose.ui.platform.LocalContext.current
-
-            LaunchedEffect(intent) {
-                val targetUserId = intent.getStringExtra("switch_to_user_id")
-                if (!targetUserId.isNullOrBlank()) {
-                    userViewModel.setCurrentUserById(targetUserId)
-                }
-            }
 
             // Read theme from SharedPreferences synchronously to prevent launch flash
             val prefs = remember { context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE) }
@@ -170,18 +229,31 @@ class MainActivity : ComponentActivity() {
                 currentUser?.language?.let { lang ->
                     val currentSaved = com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
                     if (currentSaved != lang) {
-                        com.example.dosezy.utils.LocaleHelper.applyLanguage(context, lang, forceRecreate = false)
+                        // Guard: Single authoritative locale application path so changing language never triggers double Activity recreation on API 33+ (#BUG-DOUBLE-LOCALE-RECREATE)
+                        com.example.dosezy.utils.LocaleHelper.applyLanguage(context, lang, forceRecreate = true)
                     }
                 }
             }
 
             val currentLang = currentUser?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
-            val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(currentLang)
+            val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(currentLang, context)
+            // Guard: Synchronize Locale.getDefault() on cold start and profile switch for API 24-32 ComponentActivity compatibility
+            LaunchedEffect(currentLocale) {
+                if (java.util.Locale.getDefault() != currentLocale) {
+                    java.util.Locale.setDefault(currentLocale)
+                }
+            }
             val isRtl = currentLocale.language == "ar"
             val layoutDirection = if (isRtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr
 
-            val localizedConfig = remember(currentLang) {
-                val config = android.content.res.Configuration(context.resources.configuration)
+            val localizedContext = remember(currentLang) {
+                com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, currentLang)
+            }
+
+            // Guard: Key localizedConfig on LocalConfiguration.current so orientation/split-screen changes propagate screenWidthDp to DosezyTheme
+            val baseConfig = LocalConfiguration.current
+            val localizedConfig = remember(currentLang, baseConfig) {
+                val config = android.content.res.Configuration(baseConfig)
                 config.setLocale(currentLocale)
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
                     config.setLocales(android.os.LocaleList(currentLocale))
@@ -190,21 +262,30 @@ class MainActivity : ComponentActivity() {
                 config
             }
 
-            androidx.compose.runtime.key(currentLang) {
-                androidx.compose.runtime.CompositionLocalProvider(
-                    androidx.compose.ui.platform.LocalLayoutDirection provides layoutDirection,
-                    androidx.compose.ui.platform.LocalConfiguration provides localizedConfig
+            // Guard: Omit key(currentLang) around DosezyApp so dynamic language or profile switches keep NavHost back stack intact (#BUG-KEY-NAV-WIPE)
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides layoutDirection,
+                androidx.compose.ui.platform.LocalContext provides localizedContext,
+                androidx.compose.ui.platform.LocalConfiguration provides localizedConfig
+            ) {
+                DosezyTheme(
+                    darkTheme = isDark,
+                    strongBorders = currentUser?.thickerCalendarDayHighlight == true
                 ) {
-                    DosezyTheme(darkTheme = isDark) {
-                        androidx.compose.material3.Surface(
-                            modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                            color = MaterialTheme.colorScheme.background
-                        ) {
-                            DosezyApp(
-                                pendingRouteState = pendingRouteState,
-                                onRouteConsumed = { pendingRouteState.value = null }
-                            )
-                        }
+                    androidx.compose.material3.Surface(
+                        modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background
+                    ) {
+                        DosezyApp(
+                            pendingRouteState = pendingRouteState,
+                            onRouteConsumed = { pendingRouteState.value = null },
+                            pendingTargetEntryIdState = pendingTargetEntryIdState,
+                            onTargetEntryIdConsumed = { pendingTargetEntryIdState.value = null },
+                            pendingTargetTimeState = pendingTargetTimeState,
+                            onTargetTimeConsumed = { pendingTargetTimeState.value = null },
+                            pendingTargetUserIdState = pendingTargetUserIdState,
+                            onTargetUserIdConsumed = { pendingTargetUserIdState.value = null }
+                        )
                     }
                 }
             }
@@ -212,248 +293,202 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun DosezyApp(
     pendingRouteState: androidx.compose.runtime.State<String?> = androidx.compose.runtime.mutableStateOf(null),
-    onRouteConsumed: () -> Unit = {}
+    onRouteConsumed: () -> Unit = {},
+    pendingTargetEntryIdState: androidx.compose.runtime.State<String?> = androidx.compose.runtime.mutableStateOf(null),
+    onTargetEntryIdConsumed: () -> Unit = {},
+    pendingTargetTimeState: androidx.compose.runtime.State<String?> = androidx.compose.runtime.mutableStateOf(null),
+    onTargetTimeConsumed: () -> Unit = {},
+    pendingTargetUserIdState: androidx.compose.runtime.State<String?> = androidx.compose.runtime.mutableStateOf(null),
+    onTargetUserIdConsumed: () -> Unit = {}
 ) {
-    val navController = rememberNavController()
-    val currentBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = currentBackStackEntry?.destination
-    val context = androidx.compose.ui.platform.LocalContext.current
-
     val userViewModel: UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
     val users by userViewModel.users.collectAsState()
     val currentUser by userViewModel.currentUser.collectAsState()
     val isViewModelLoading by userViewModel.isLoading.collectAsState()
+    val isOnboardingRestoreInProgress by userViewModel.isOnboardingRestoreInProgress.collectAsState()
 
-    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-        onResult = {}
-    )
+    // Guard: Persist initialization flag across Activity recreation (dark mode, font scale) so NavHost back stack is never overwritten with a duplicate home route
+    var isInitialized by rememberSaveable { mutableStateOf(false) }
 
-    val prefs = remember { context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE) }
-    var showBatteryPrompt by remember { mutableStateOf(false) }
-    var showOverlayPrompt by remember { mutableStateOf(false) }
-    var showLowStorageDialog by remember { mutableStateOf(false) }
-
-    LaunchedEffect(currentUser) {
-        if (com.example.dosezy.utils.StorageUtils.isStorageCriticallyLow(context)) {
-            showLowStorageDialog = true
-        }
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        }
-        if (currentUser != null) {
-            val batteryDismissed = prefs.getBoolean("battery_prompt_dismissed", false)
-            if (!batteryDismissed && !com.example.dosezy.utils.NotificationUtils.isIgnoringBatteryOptimizations(context)) {
-                kotlinx.coroutines.delay(1200)
-                showBatteryPrompt = true
-            } else if (!com.example.dosezy.utils.NotificationUtils.canDrawOverlays(context)) {
-                val dismissed = prefs.getBoolean("overlay_prompt_dismissed", false)
-                if (!dismissed) {
-                    kotlinx.coroutines.delay(1200)
-                    showOverlayPrompt = true
-                }
-            }
-        }
-    }
-
-    if (showBatteryPrompt) {
-        AlertDialog(
-            onDismissRequest = {
-                prefs.edit().putBoolean("battery_prompt_dismissed", true).apply()
-                showBatteryPrompt = false
-            },
-            title = {
-                Text(
-                    text = androidx.compose.ui.res.stringResource(R.string.notif_bg_title),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            },
-            text = {
-                Text(
-                    text = androidx.compose.ui.res.stringResource(R.string.notif_bg_desc),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        prefs.edit().putBoolean("battery_prompt_dismissed", true).apply()
-                        showBatteryPrompt = false
-                        com.example.dosezy.utils.NotificationUtils.requestBatteryOptimizationExemption(context)
-                    }
-                ) {
-                    Text(
-                        text = androidx.compose.ui.res.stringResource(R.string.dialog_enable),
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1193D4)
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        prefs.edit().putBoolean("battery_prompt_dismissed", true).apply()
-                        showBatteryPrompt = false
-                    }
-                ) {
-                    Text(androidx.compose.ui.res.stringResource(R.string.dialog_later))
-                }
-            },
-            shape = RoundedCornerShape(20.dp),
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    }
-
-    if (showOverlayPrompt) {
-        AlertDialog(
-            onDismissRequest = { showOverlayPrompt = false },
-            title = {
-                Text(
-                    text = androidx.compose.ui.res.stringResource(R.string.notif_overlay_prompt_title),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            },
-            text = {
-                Text(
-                    text = androidx.compose.ui.res.stringResource(R.string.notif_overlay_prompt_desc),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        prefs.edit().putBoolean("overlay_prompt_dismissed", true).apply()
-                        showOverlayPrompt = false
-                        com.example.dosezy.utils.NotificationUtils.requestOverlayPermission(context)
-                    }
-                ) {
-                    Text(
-                        text = androidx.compose.ui.res.stringResource(R.string.dialog_enable),
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1193D4)
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        prefs.edit().putBoolean("overlay_prompt_dismissed", true).apply()
-                        showOverlayPrompt = false
-                    }
-                ) {
-                    Text(androidx.compose.ui.res.stringResource(R.string.dialog_later))
-                }
-            },
-            shape = RoundedCornerShape(20.dp),
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    }
-
-    if (showLowStorageDialog) {
-        com.example.dosezy.ui.components.LowStorageDialog(
-            onDismiss = { showLowStorageDialog = false }
-        )
-    }
-
-
-    var isInitialized by remember { mutableStateOf(false) }
-
-    // Check user data on app start
+    // Check user data on app start without fixed-timeout false-positive routing to onboarding (#BUG-COLD-START-TIMEOUT)
     LaunchedEffect(users, currentUser, isViewModelLoading) {
         if (!isInitialized && !isViewModelLoading) {
             isInitialized = true
-            if (currentUser == null) {
-                navController.navigate("newuser/1") {
-                    popUpTo("loading") { inclusive = true }
-                }
-            } else {
-                val startRoute = if (pendingRouteState.value == "schedule") "schedule" else "home"
-                if (pendingRouteState.value != null) {
-                    onRouteConsumed()
-                }
-                navController.navigate(startRoute) {
-                    popUpTo("loading") { inclusive = true }
-                }
+        }
+    }
+
+    if (!isInitialized) {
+        androidx.compose.material3.Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            com.example.dosezy.ui.components.HomeSkeletonView(
+                modifier = Modifier.statusBarsPadding()
+            )
+        }
+        return
+    }
+
+    // Guard: Decouple initial onboarding from MainNavAppHost so the main NavGraph is always rooted at "home" and Scaffold innerPadding changes never trigger setGraph() back to onboarding (#BUG-ONBOARDING-SETGRAPH-RESET)
+    var isOnboardingComplete by rememberSaveable {
+        mutableStateOf(currentUser != null && !isOnboardingRestoreInProgress)
+    }
+
+    if (!isOnboardingComplete) {
+        OnboardingNavHost(
+            userViewModel = userViewModel,
+            onOnboardingComplete = { isOnboardingComplete = true }
+        )
+    } else {
+        MainNavAppHost(
+            userViewModel = userViewModel,
+            pendingRouteState = pendingRouteState,
+            onRouteConsumed = onRouteConsumed,
+            pendingTargetEntryIdState = pendingTargetEntryIdState,
+            onTargetEntryIdConsumed = onTargetEntryIdConsumed,
+            pendingTargetTimeState = pendingTargetTimeState,
+            onTargetTimeConsumed = onTargetTimeConsumed,
+            pendingTargetUserIdState = pendingTargetUserIdState,
+            onTargetUserIdConsumed = onTargetUserIdConsumed
+        )
+    }
+}
+
+@Composable
+private fun OnboardingNavHost(
+    userViewModel: UserViewModel,
+    onOnboardingComplete: () -> Unit
+) {
+    val navController = rememberNavController()
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentUser by userViewModel.currentUser.collectAsState()
+    val isOnboardingRestoreInProgress by userViewModel.isOnboardingRestoreInProgress.collectAsState()
+
+    // Guard: Exit onboarding if user data arrives while stranded on welcome step 1 outside backup restore
+    LaunchedEffect(currentUser?.userId, currentBackStackEntry, isOnboardingRestoreInProgress) {
+        val currentFrame = currentBackStackEntry?.arguments?.getString("frameNumber")?.toIntOrNull() ?: 1
+        if (currentUser != null &&
+            currentBackStackEntry?.destination?.route == "newuser/{frameNumber}" &&
+            currentFrame == 1 &&
+            !isOnboardingRestoreInProgress
+        ) {
+            onOnboardingComplete()
+        }
+    }
+
+    // Guard: Remember onboarding NavGraph once per controller so recompositions never recreate the graph mid-transition
+    val onboardingGraph = remember(navController) {
+        navController.createGraph(startDestination = "newuser/1") {
+            composable(
+                route = "newuser/{frameNumber}",
+                arguments = listOf(
+                    androidx.navigation.navArgument("frameNumber") {
+                        type = androidx.navigation.NavType.StringType
+                        defaultValue = "1"
+                    }
+                )
+            ) { backStackEntry ->
+                val frame = backStackEntry.arguments?.getString("frameNumber")?.toIntOrNull() ?: 1
+
+                NewUserScreen(
+                    navController = navController,
+                    currentFrame = frame,
+                    onNext = { nextFrame ->
+                        if (nextFrame <= 3) {
+                            navController.navigate("newuser/$nextFrame")
+                        } else {
+                            onOnboardingComplete()
+                        }
+                    },
+                    onSkip = onOnboardingComplete,
+                    onCompleteOnboarding = onOnboardingComplete,
+                    isCreatingNewProfile = false
+                )
+            }
+            composable("cloud_setup") {
+                CloudSetupScreen(navController)
             }
         }
     }
 
-    // Guard: Navigate to schedule screen dynamically when notification is tapped while MainActivity is in foreground
-    LaunchedEffect(pendingRouteState.value) {
+    NavHost(
+        navController = navController,
+        graph = onboardingGraph,
+        modifier = Modifier.fillMaxSize(),
+        enterTransition = { fadeIn(animationSpec = tween(140, easing = LinearEasing)) },
+        exitTransition = { fadeOut(animationSpec = tween(140, easing = LinearEasing)) },
+        popEnterTransition = { fadeIn(animationSpec = tween(140, easing = LinearEasing)) },
+        popExitTransition = { fadeOut(animationSpec = tween(140, easing = LinearEasing)) }
+    )
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun MainNavAppHost(
+    userViewModel: UserViewModel,
+    pendingRouteState: androidx.compose.runtime.State<String?>,
+    onRouteConsumed: () -> Unit,
+    pendingTargetEntryIdState: androidx.compose.runtime.State<String?>,
+    onTargetEntryIdConsumed: () -> Unit,
+    pendingTargetTimeState: androidx.compose.runtime.State<String?>,
+    onTargetTimeConsumed: () -> Unit,
+    pendingTargetUserIdState: androidx.compose.runtime.State<String?>,
+    onTargetUserIdConsumed: () -> Unit
+) {
+    val navController = rememberNavController()
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = currentBackStackEntry?.destination
+    val currentUser by userViewModel.currentUser.collectAsState()
+
+    // Guard: Render AppPromptCoordinator only inside MainNavAppHost after active profile exists so POST_NOTIFICATIONS never fires over loading skeleton or onboarding
+    if (currentUser != null) {
+        AppPromptCoordinator(
+            currentUser = currentUser,
+            preferencesDataStore = userViewModel.preferencesDataStore
+        )
+    }
+
+    // Guard: Navigate to target screen on cold-start deep links or foreground notification taps onto the "home"-rooted graph (#137)
+    LaunchedEffect(pendingRouteState.value, currentUser?.userId) {
         val target = pendingRouteState.value
-        if (target != null && isInitialized && currentUser != null) {
+        if (target != null && currentUser != null) {
             onRouteConsumed()
-            navController.navigate(target) {
-                launchSingleTop = true
-            }
-        }
-    }
-
-    // Timeout fallback - if loading takes too long and no user, go to onboarding
-    LaunchedEffect(Unit) {
-        if (!isInitialized) {
-            kotlinx.coroutines.delay(2000)
-            if (!isInitialized) {
-                isInitialized = true
-                if (currentUser == null) {
-                    navController.navigate("newuser/1") {
-                        popUpTo("loading") { inclusive = true }
+            if (target in listOf("home", "schedule", "medicines")) {
+                navController.navigate(target) {
+                    if (target == "home") {
+                        popUpTo("home") { inclusive = false }
+                    } else {
+                        popUpTo("home") { saveState = true }
+                        restoreState = true
                     }
-                } else {
-                    val startRoute = if (pendingRouteState.value == "schedule") "schedule" else "home"
-                    if (pendingRouteState.value != null) {
-                        onRouteConsumed()
-                    }
-                    navController.navigate(startRoute) {
-                        popUpTo("loading") { inclusive = true }
-                    }
+                    launchSingleTop = true
                 }
             }
         }
     }
 
-    // Show navigation bar only for main screens, not for loading or onboarding
+    // Show navigation bar only for main screens
     val showBottomBar = currentDestination?.route in listOf("home", "schedule", "medicines", "menu")
 
-    androidx.compose.material3.Scaffold(
-        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            if (showBottomBar) {
-                CustomNavigationBar(
-                    navController = navController,
-                    currentDestination = currentDestination,
-                    hideAddButton = currentUser?.hideAddMedicineNavButton == true
-                )
-            }
-        }
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = "loading",
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding()),
-            enterTransition = { EnterTransition.None },
-            exitTransition = { ExitTransition.None },
-            popEnterTransition = { EnterTransition.None },
-            popExitTransition = { ExitTransition.None }
-        ) {
+    // Guard: Remember mainNavGraph once per navController so Scaffold innerPadding changes never allocate a new builder or trigger setGraph() (#BUG-ONBOARDING-SETGRAPH-RESET)
+    val mainNavGraph = remember(navController) {
+        navController.createGraph(startDestination = "home") {
             // Main Screens
-            composable("loading") {
-                com.example.dosezy.ui.components.HomeSkeletonView(
-                    modifier = Modifier.statusBarsPadding()
-                )
-            }
             composable("home") {
                 HomeScreen(
                     navController = navController,
-                    shouldRefresh = true
+                    shouldRefresh = false,
+                    targetEntryId = pendingTargetEntryIdState.value,
+                    targetTime = pendingTargetTimeState.value,
+                    targetUserId = pendingTargetUserIdState.value,
+                    onTargetScrolled = {
+                        onTargetEntryIdConsumed()
+                        onTargetTimeConsumed()
+                        onTargetUserIdConsumed()
+                    }
                 )
             }
             composable("schedule") {
@@ -503,6 +538,9 @@ fun DosezyApp(
             composable("help_support") {
                 HelpSupportScreen(navController)
             }
+            composable("faq") {
+                FaqScreen(navController)
+            }
             composable("about") {
                 AboutScreen(navController)
             }
@@ -513,32 +551,16 @@ fun DosezyApp(
             composable("backup_restore") {
                 BackupRestoreScreen(navController)
             }
+            composable("cloud_setup") {
+                CloudSetupScreen(navController)
+            }
+            composable("caregiver_sharing") {
+                CaregiverSharingScreen(navController)
+            }
 
-            // New User Onboarding Flow
-            composable("newuser/{frameNumber}") { backStackEntry ->
-                val frame = backStackEntry.arguments?.getString("frameNumber")?.toIntOrNull() ?: 1
-
-                NewUserScreen(
-                    navController = navController,
-                    currentFrame = frame,
-                    onNext = { nextFrame ->
-                        if (nextFrame <= 3) {
-                            navController.navigate("newuser/$nextFrame")
-                        } else {
-                            // Onboarding complete - go to home
-                            navController.navigate("home") {
-                                popUpTo("newuser/1") { inclusive = true }
-                            }
-                        }
-                    },
-                    onSkip = {
-                        // Skip onboarding - go to home
-                        navController.navigate("home") {
-                            popUpTo("newuser/1") { inclusive = true }
-                        }
-                    },
-                    isCreatingNewProfile = false // This is regular onboarding
-                )
+            // Dedicated Pharmacy Refill Order Subscreen (#155)
+            composable("pharmacy_order") {
+                PharmacyOrderScreen(navController)
             }
 
             // Create New Profile Flow (from Switch Profile screen)
@@ -564,5 +586,33 @@ fun DosezyApp(
                 )
             }
         }
+    }
+
+    androidx.compose.material3.Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (showBottomBar) {
+                CustomNavigationBar(
+                    navController = navController,
+                    currentDestination = currentDestination,
+                    hideAddButton = currentUser?.hideAddMedicineNavButton == true
+                )
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            graph = mainNavGraph,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = innerPadding.calculateBottomPadding())
+                // Guard: Consume Scaffold bottomBar insets so child screens using imePadding()/navigationBarsPadding() do not double-pad (#BUG-INSET-DOUBLE-PAD)
+                .consumeWindowInsets(innerPadding),
+            // Guard: 140ms lightweight micro-fade provides buttery-smooth page switches and masks composition measurement hitches on older devices
+            enterTransition = { fadeIn(animationSpec = tween(140, easing = LinearEasing)) },
+            exitTransition = { fadeOut(animationSpec = tween(140, easing = LinearEasing)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(140, easing = LinearEasing)) },
+            popExitTransition = { fadeOut(animationSpec = tween(140, easing = LinearEasing)) }
+        )
     }
 }

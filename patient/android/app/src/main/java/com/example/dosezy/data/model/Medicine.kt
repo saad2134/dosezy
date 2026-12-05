@@ -25,6 +25,8 @@ import java.time.LocalTime
     indices = [Index("userId")]
 )
 @TypeConverters(Converters::class)
+// Guard: Mark Immutable so Compose skips recomposing unchanged items in LazyColumn on slower devices
+@androidx.compose.runtime.Immutable
 data class Medicine(
     @PrimaryKey val medicineId: String,
     val userId: String, // Foreign key to User
@@ -35,8 +37,8 @@ data class Medicine(
     val frequency: Frequency,
     val scheduledTimes: List<LocalTime>, // Multiple times per day
     val imageUri: String? = null,
-    val currentStock: Int? = null,
-    val refillThreshold: Int? = null,
+    val currentStock: Double? = null,
+    val refillThreshold: Double? = null,
     val autoDeductOnTake: Boolean = true,
     val notes: String? = null,
     val pillShape: PillShape = PillShape.ROUND,
@@ -45,7 +47,9 @@ data class Medicine(
     val endDate: LocalDate? = null,
     val durationDays: Int? = null,
     val isArchived: Boolean = false,
-    val customDosages: Map<String, Double>? = null
+    val customDosages: Map<String, Double>? = null,
+    // Guard: Per-medication reminder type override; null inherits user profile default (#111)
+    val reminderType: ReminderType? = null
 ) {
 
     /**
@@ -58,177 +62,64 @@ data class Medicine(
         val directMatch = customDosages[key]
         if (directMatch != null) return directMatch
 
+        // Guard: Support unpadded single-digit hours ("H:mm", e.g. "8:00") to prevent falling back to base dosage on legacy or imported keys
+        val unpaddedKey = String.format(java.util.Locale.US, "%d:%02d", time.hour, time.minute)
+        val unpaddedMatch = customDosages[unpaddedKey]
+        if (unpaddedMatch != null) return unpaddedMatch
+
         // Backward-compatibility fallback if medicine was saved previously with localized Arabic-Indic numerals
         val normalizedMap = customDosages.entries.associate { (k, v) ->
             k.normalizeArabicDigits() to v
         }
-        return normalizedMap[key] ?: dosage
+        return normalizedMap[key] ?: normalizedMap[unpaddedKey] ?: dosage
     }
 
     /**
-     * Generates schedule entries for this medicine for a given date range
-     * @param startDateRange The start date for generating schedule entries
-     * @param days Number of days to generate entries for (default: 30 days)
-     * @return List of ScheduleEntry objects
+     * Generates schedule entries for this medicine for a given date range.
+     * Delegated to [com.example.dosezy.domain.ScheduleRecurrenceEngine] for clean domain separation.
      */
     @RequiresApi(Build.VERSION_CODES.O)
     fun generateScheduleEntries(startDateRange: LocalDate, days: Int = 30): List<ScheduleEntry> {
-        // As-needed (PRN) and archived medications do not generate automated scheduled reminder slots
-        if (frequency.pattern == FrequencyPattern.AS_NEEDED || isArchived) {
-            return emptyList()
-        }
-
-        val entries = mutableListOf<ScheduleEntry>()
-        val effectiveStart = if (startDate != null && startDate.isAfter(startDateRange)) startDate else startDateRange
-        val effectiveEnd = if (endDate != null && endDate.isBefore(startDateRange.plusDays(days.toLong()))) endDate else startDateRange.plusDays(days.toLong())
-
-        if (effectiveStart.isAfter(effectiveEnd)) return emptyList()
-
-        var currentDate = effectiveStart
-        while (currentDate.isBefore(effectiveEnd) || currentDate.isEqual(effectiveEnd)) {
-            // Check if medicine should be taken on this day based on frequency
-            if (shouldTakeOnDate(currentDate)) {
-                val now = LocalDateTime.now()
-                val effectiveTimes = if (frequency.pattern == FrequencyPattern.EVERY_X_HOURS) {
-                    val interval = (frequency.intervalHours ?: 4).coerceIn(1, 23)
-                    val startTime = scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0)
-                    val generated = mutableListOf<LocalTime>()
-                    var t = startTime
-                    while (true) {
-                        generated.add(t)
-                        val nextHour = t.hour + interval
-                        if (nextHour >= 24) break
-                        t = t.plusHours(interval.toLong())
-                    }
-                    generated
-                } else {
-                    scheduledTimes
-                }
-
-                effectiveTimes.forEach { time ->
-                    val cleanTime = time.withSecond(0).withNano(0)
-                    val scheduledDateTime = LocalDateTime.of(currentDate, cleanTime)
-
-                    // Skip past reminder times on the current day to avoid immediate missed status
-                    if (currentDate.isEqual(now.toLocalDate()) && scheduledDateTime.isBefore(now.minusMinutes(15))) {
-                        return@forEach
-                    }
-
-                    val entryId = "${medicineId}_${currentDate}_${cleanTime}".replace(":", "_").replace("-", "_")
-                    val entry = ScheduleEntry(
-                        entryId = entryId,
-                        userId = userId,
-                        medicineId = medicineId,
-                        scheduledDateTime = scheduledDateTime,
-                        status = MedicationStatus.PENDING,
-                        dosage = getDosageForTime(cleanTime)
-                    )
-                    entries.add(entry)
-                }
-            }
-            currentDate = currentDate.plusDays(1)
-        }
-
-        return entries
+        return com.example.dosezy.domain.ScheduleRecurrenceEngine.generateScheduleEntries(this, startDateRange, days)
     }
 
     /**
-     * Determines if the medicine should be taken on the given date based on frequency pattern
+     * Determines if the medicine should be taken on the given date based on frequency pattern.
+     * Delegated to [com.example.dosezy.domain.ScheduleRecurrenceEngine].
      */
     @RequiresApi(Build.VERSION_CODES.O)
     internal fun shouldTakeOnDate(date: LocalDate): Boolean {
-        // Verify within finite course bounds
-        if (startDate != null && date.isBefore(startDate)) return false
-        if (endDate != null && date.isAfter(endDate)) return false
-
-        return when (frequency.pattern) {
-            FrequencyPattern.DAILY -> true
-            FrequencyPattern.AS_NEEDED -> false
-            FrequencyPattern.EVERY_X_HOURS -> true
-            FrequencyPattern.EVERY_X_DAYS -> {
-                val interval = (frequency.intervalDays ?: 2).coerceAtLeast(1)
-                val baseDate = startDate ?: LocalDate.of(2020, 1, 1)
-                val daysDiff = java.time.temporal.ChronoUnit.DAYS.between(baseDate, date)
-                daysDiff % interval == 0L
-            }
-            FrequencyPattern.WEEKLY -> {
-                val selectedDays = frequency.selectedDaysOfWeek
-                if (!selectedDays.isNullOrEmpty()) {
-                    // Use explicitly selected days (1=Mon ... 7=Sun, ISO standard)
-                    date.dayOfWeek.value in selectedDays
-                } else {
-                    // Fallback: treat daysPerWeek as "first N days of the week"
-                    val daysPerWeek = frequency.daysPerWeek ?: 7
-                    date.dayOfWeek.value <= daysPerWeek
-                }
-            }
-            FrequencyPattern.MONTHLY -> {
-                val selectedDays = frequency.selectedDaysOfMonth
-                if (!selectedDays.isNullOrEmpty()) {
-                    // Use explicitly selected days of month
-                    val maxDayInMonth = date.lengthOfMonth()
-                    selectedDays.any { targetDay ->
-                        val effectiveDay = targetDay.coerceAtMost(maxDayInMonth)
-                        date.dayOfMonth == effectiveDay
-                    }
-                } else {
-                    // Fallback: treat daysPerMonth as "first N days of the month"
-                    val daysPerMonth = frequency.daysPerMonth ?: 30
-                    date.dayOfMonth <= daysPerMonth
-                }
-            }
-            FrequencyPattern.CUSTOM -> {
-                val intervalWks = (frequency.intervalWeeks ?: 1).coerceAtLeast(1)
-                val baseDate = startDate ?: LocalDate.of(2020, 1, 6) // Jan 6, 2020 was Monday
-                val baseMonday = baseDate.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
-                val dateMonday = date.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
-                val weeksDiff = java.time.temporal.ChronoUnit.WEEKS.between(baseMonday, dateMonday)
-                val isIntervalWeek = weeksDiff >= 0 && (weeksDiff % intervalWks == 0L)
-
-                val selectedDays = frequency.selectedDaysOfWeek
-                val isDayMatch = if (!selectedDays.isNullOrEmpty()) {
-                    date.dayOfWeek.value in selectedDays
-                } else {
-                    if (frequency.intervalWeeks != null && frequency.intervalWeeks > 1) {
-                        date.dayOfWeek == baseDate.dayOfWeek
-                    } else {
-                        true
-                    }
-                }
-                isIntervalWeek && isDayMatch
-            }
-        }
+        return com.example.dosezy.domain.ScheduleRecurrenceEngine.shouldTakeOnDate(this, date)
     }
 
     /**
-     * Gets a display string for the dosage (e.g., "100 mg", "5 mL"), optionally for a specific scheduled time.
+     * Gets a display string for the dosage (e.g., "100 mg", "½ tablet", "1½ tablets"), optionally for a specific scheduled time or override.
      */
-    fun getDosageDisplay(time: LocalTime? = null): String {
-        val targetDosage = getDosageForTime(time)
-        val unitAbbr = when (dosageUnit) {
-            DosageUnit.MG -> "mg"
-            DosageUnit.MCG -> "mcg"
-            DosageUnit.ML -> "mL"
-            DosageUnit.DROP -> "drop"
-            DosageUnit.TABLET -> "tablet"
-            DosageUnit.CAPSULE -> "capsule"
-        }
-
-        // Remove decimal if it's a whole number
-        return if (targetDosage % 1 == 0.0) {
-            "${targetDosage.toInt()} $unitAbbr"
-        } else {
-            "$targetDosage $unitAbbr"
-        }
+    fun getDosageDisplay(time: LocalTime? = null, dosageOverride: Double? = null): String {
+        // Guard: Use dosageOverride if provided (e.g. from ScheduleEntry) to reflect actual logged intake (#123)
+        val targetDosage = dosageOverride ?: getDosageForTime(time)
+        return com.example.dosezy.utils.DosageFormatUtils.formatDosageDisplay(targetDosage, dosageUnit)
     }
 
     /**
      * Gets a display string for the frequency (e.g., "Daily", "3 times per week")
      */
     fun getFrequencyDisplay(): String {
-        return when (frequency.pattern) {
+        val base = when (frequency.pattern) {
             FrequencyPattern.DAILY -> if (timesPerDay > 1) "${timesPerDay}x Daily" else "Daily"
-            FrequencyPattern.AS_NEEDED -> "As Needed (PRN)"
+            FrequencyPattern.AS_NEEDED -> {
+                val interval = frequency.asNeededIntervalHours
+                if (interval != null && interval > 0) {
+                    "As Needed (min $interval hrs)"
+                } else {
+                    "As Needed (PRN)"
+                }
+            }
+            FrequencyPattern.CYCLICAL -> {
+                val active = frequency.cycleActiveDays ?: 21
+                val rest = frequency.cycleRestDays ?: 7
+                "Cycle ($active on, $rest off)"
+            }
             FrequencyPattern.EVERY_X_HOURS -> "Every ${frequency.intervalHours ?: 4} Hours"
             FrequencyPattern.EVERY_X_DAYS -> "Every ${frequency.intervalDays ?: 2} Days"
             FrequencyPattern.WEEKLY -> {
@@ -260,6 +151,7 @@ data class Medicine(
                 }
             }
         }
+        return if (frequency.isRollingInterval) "$base (Rolling)" else base
     }
 
     /**
@@ -282,20 +174,23 @@ data class Medicine(
      *
      * - For solid medications measured by chemical strength (MG, MCG): physical stock is tracked
      *   in count of units/pills (e.g. 150 pills in a bottle). Taking a dose consumes 1 unit (not 150/500 units).
-     * - For TABLET / CAPSULE: deducts the tablet/capsule quantity (defaulting to 1 if dosage is <= 0 or
-     *   if an unusually large number like 500 was entered representing mg strength).
-     * - For liquid / drops (ML, DROP): deducts the specified dose quantity (at least 1).
+     * - For TABLET / CAPSULE / AMPULE: deducts the exact tablet/capsule quantity (supporting half doses e.g. 0.5, 1.5;
+     *   defaulting to 1.0 if dosage is outside 0.1..10.0 or if an unusually large number like 500 was entered representing mg strength).
+     * - For liquid / drops (ML, DROP, PUFF, SPRAY): deducts the specified dose quantity (at least 0.1).
      */
-    fun getStockDeductionAmount(time: LocalTime? = null): Int {
-        val targetDosage = getDosageForTime(time)
+    fun getStockDeductionAmount(time: LocalTime? = null, dosageOverride: Double? = null): Double {
+        // Guard: Use dosageOverride if provided to prevent stock deduction and restoration drift when a schedule entry has custom dosage (#123)
+        val targetDosage = dosageOverride ?: getDosageForTime(time)
         return when (dosageUnit) {
-            DosageUnit.MG, DosageUnit.MCG -> 1
-            DosageUnit.TABLET, DosageUnit.CAPSULE -> {
-                val count = targetDosage.toInt()
-                if (count in 1..10) count else 1
+            // Chemical strength units (MG, MCG, MEQ): stock is counted in physical dosage units (1 per intake)
+            DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> 1.0
+            // Unit containers/discrete items: deduct exact dose count if in reasonable single intake range (supporting fractional half doses e.g. 0.5, 1.5)
+            DosageUnit.TABLET, DosageUnit.CAPSULE, DosageUnit.AMPULE, DosageUnit.SACHET, DosageUnit.SCOOP -> {
+                if (targetDosage in 0.1..10.0) targetDosage else 1.0
             }
-            DosageUnit.DROP, DosageUnit.ML -> {
-                targetDosage.toInt().coerceAtLeast(1)
+            // Continuous/metered quantities (drops, liquid mL, inhaler puffs, spray): deduct specified dose count
+            DosageUnit.DROP, DosageUnit.ML, DosageUnit.PUFF, DosageUnit.SPRAY -> {
+                targetDosage.coerceAtLeast(0.1)
             }
         }
     }
@@ -306,19 +201,22 @@ data class Medicine(
      */
     fun calculateRefillQuantity(supplyDays: Int): Int {
         val days = supplyDays.coerceAtLeast(1)
-        val isDrop = dosageUnit == DosageUnit.DROP || pillShape == PillShape.DROPS
+        // Guard: Exclude nasal/oral sprays from bottle drop defaults even when PillShape.DROPS is selected
+        val isDrop = dosageUnit == DosageUnit.DROP || (dosageUnit != DosageUnit.SPRAY && pillShape == PillShape.DROPS)
 
         val totalIntakes: Double = when (frequency.pattern) {
             FrequencyPattern.DAILY -> {
                 (timesPerDay.coerceAtLeast(1) * days).toDouble()
             }
             FrequencyPattern.WEEKLY -> {
-                val daysPerWk = frequency.selectedDaysOfWeek?.size ?: frequency.daysPerWeek ?: 1
+                // Guard: Use takeIf to ensure empty day collections fall back to daysPerWeek or 1 to prevent 0 refill calculation (#BUG-REFILL-EMPTY-DAYS)
+                val daysPerWk = frequency.selectedDaysOfWeek?.takeIf { it.isNotEmpty() }?.size ?: frequency.daysPerWeek ?: 1
                 val totalDoseDays = kotlin.math.ceil((daysPerWk.toDouble() / 7.0) * days)
                 totalDoseDays * timesPerDay.coerceAtLeast(1)
             }
             FrequencyPattern.MONTHLY -> {
-                val daysPerMo = frequency.selectedDaysOfMonth?.size ?: frequency.daysPerMonth ?: 1
+                // Guard: Use takeIf to ensure empty day collections fall back to daysPerMonth or 1 to prevent 0 refill calculation (#BUG-REFILL-EMPTY-DAYS)
+                val daysPerMo = frequency.selectedDaysOfMonth?.takeIf { it.isNotEmpty() }?.size ?: frequency.daysPerMonth ?: 1
                 val totalDoseDays = kotlin.math.ceil((daysPerMo.toDouble() / 30.0) * days)
                 totalDoseDays * timesPerDay.coerceAtLeast(1)
             }
@@ -328,14 +226,27 @@ data class Medicine(
                 totalDoseDays * timesPerDay.coerceAtLeast(1)
             }
             FrequencyPattern.EVERY_X_HOURS -> {
-                val interval = (frequency.intervalHours ?: 4).coerceIn(1, 23)
-                val dosesPerDay = (24 / interval).coerceAtLeast(1)
-                (dosesPerDay * days).toDouble()
+                // Guard: Use continuous ceiling division across hours in window so non-divisors of 24 (e.g. 5h, 10h, 16h, 24h) do not underestimate supply
+                val interval = (frequency.intervalHours ?: 4).coerceIn(1, 24)
+                kotlin.math.ceil((days.toDouble() * 24.0) / interval.toDouble())
             }
             FrequencyPattern.AS_NEEDED -> {
                 // PRN estimate: safe non-overdose estimate (~1 dose per 3 days)
                 val estimatedDays = kotlin.math.ceil(days.toDouble() / 3.0)
                 estimatedDays.coerceAtLeast(1.0)
+            }
+            FrequencyPattern.CYCLICAL -> {
+                // Guard: Cyclical calculation for active vs rest days (#141)
+                val active = (frequency.cycleActiveDays ?: 21).coerceAtLeast(1)
+                val rest = (frequency.cycleRestDays ?: 7).coerceAtLeast(0)
+                val cycleLength = active + rest
+                val effectiveTimes = timesPerDay.coerceAtLeast(1)
+                val totalDoseDays = if (cycleLength > 0) {
+                    val fullCycles = days / cycleLength
+                    val remainder = days % cycleLength
+                    (fullCycles * active) + minOf(remainder, active)
+                } else days
+                (totalDoseDays * effectiveTimes).toDouble()
             }
             FrequencyPattern.CUSTOM -> {
                 val interval = (frequency.intervalWeeks ?: 1).coerceAtLeast(1)
@@ -352,17 +263,40 @@ data class Medicine(
             }
         }
 
-        if (isDrop) {
-            val dropsPerIntake = if (dosage > 0) dosage.toInt().coerceAtLeast(1) else 1
-            val totalDrops = totalIntakes * dropsPerIntake
-            return kotlin.math.ceil(totalDrops / 100.0).toInt().coerceAtLeast(1)
+        // Guard: Calculate unit consumption respecting customDosages for countable units while anchoring chemical strength (MG, MCG, MEQ) to 1.0 unit per intake
+        val dosesPerIntake: Double = when (dosageUnit) {
+            DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> 1.0
+            DosageUnit.DROP -> 1.0
+            // Guard: Clamp countable units (TABLET, CAPSULE, AMPULE, SACHET, SCOOP) to 0.1..10.0 range to preserve decimal doses (e.g. 0.5, 1.5, 2.5) while preventing 500x inflation when milligram strength is entered (#BUG-REFILL-STRENGTH-INFLATION)
+            DosageUnit.TABLET, DosageUnit.CAPSULE, DosageUnit.AMPULE, DosageUnit.SACHET, DosageUnit.SCOOP -> {
+                if (!customDosages.isNullOrEmpty() && scheduledTimes.isNotEmpty()) {
+                    val totalCustom = scheduledTimes.sumOf {
+                        val d = getDosageForTime(it)
+                        if (d in 0.1..10.0) d else 1.0
+                    }
+                    totalCustom / scheduledTimes.size.toDouble()
+                } else {
+                    if (dosage in 0.1..10.0) dosage else 1.0
+                }
+            }
+            DosageUnit.ML, DosageUnit.PUFF, DosageUnit.SPRAY -> {
+                if (!customDosages.isNullOrEmpty() && scheduledTimes.isNotEmpty()) {
+                    val totalCustom = scheduledTimes.sumOf { getDosageForTime(it) }
+                    totalCustom / scheduledTimes.size.toDouble()
+                } else {
+                    if (dosage > 0) dosage else 1.0
+                }
+            }
         }
 
-        val dosesPerIntake = when (dosageUnit) {
-            DosageUnit.TABLET, DosageUnit.CAPSULE, DosageUnit.ML -> {
-                if (dosage > 0) dosage.toInt().coerceAtLeast(1) else 1
-            }
-            DosageUnit.MG, DosageUnit.MCG, DosageUnit.DROP -> 1
+        if (isDrop) {
+            val dropsPerIntake = if (dosage > 0) dosage else 1.0
+            val effectiveDropsPerIntake = if (!customDosages.isNullOrEmpty() && scheduledTimes.isNotEmpty()) {
+                val totalCustom = scheduledTimes.sumOf { getDosageForTime(it) }
+                totalCustom / scheduledTimes.size.toDouble()
+            } else dropsPerIntake
+            val totalDrops = totalIntakes * effectiveDropsPerIntake
+            return kotlin.math.ceil(totalDrops / 100.0).toInt().coerceAtLeast(1)
         }
 
         return kotlin.math.ceil(totalIntakes * dosesPerIntake).toInt().coerceAtLeast(1)
@@ -370,34 +304,46 @@ data class Medicine(
 }
 
 enum class DosageUnit {
-    MG, MCG, ML, DROP, TABLET, CAPSULE
+    MG, MCG, ML, DROP, TABLET, CAPSULE, MEQ, PUFF, AMPULE, SPRAY, SACHET, SCOOP
 }
 
 @androidx.compose.runtime.Composable
-fun DosageUnit.getLocalizedName(): String {
+fun DosageUnit.getLocalizedName(isPlural: Boolean = false): String {
     return when (this) {
         DosageUnit.MG -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.unit_mg)
         DosageUnit.MCG -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.unit_mcg)
         DosageUnit.ML -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.unit_ml)
-        DosageUnit.DROP -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.unit_drop)
-        DosageUnit.TABLET -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.unit_tablet)
-        DosageUnit.CAPSULE -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.unit_capsule)
+        DosageUnit.DROP -> androidx.compose.ui.res.stringResource(if (isPlural) com.example.dosezy.R.string.unit_drops else com.example.dosezy.R.string.unit_drop)
+        DosageUnit.TABLET -> androidx.compose.ui.res.stringResource(if (isPlural) com.example.dosezy.R.string.unit_tablets else com.example.dosezy.R.string.unit_tablet)
+        DosageUnit.CAPSULE -> androidx.compose.ui.res.stringResource(if (isPlural) com.example.dosezy.R.string.unit_capsules else com.example.dosezy.R.string.unit_capsule)
+        DosageUnit.MEQ -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.unit_meq)
+        DosageUnit.PUFF -> androidx.compose.ui.res.stringResource(if (isPlural) com.example.dosezy.R.string.unit_puffs else com.example.dosezy.R.string.unit_puff)
+        DosageUnit.AMPULE -> androidx.compose.ui.res.stringResource(if (isPlural) com.example.dosezy.R.string.unit_ampules else com.example.dosezy.R.string.unit_ampule)
+        DosageUnit.SPRAY -> androidx.compose.ui.res.stringResource(if (isPlural) com.example.dosezy.R.string.unit_sprays else com.example.dosezy.R.string.unit_spray)
+        DosageUnit.SACHET -> androidx.compose.ui.res.stringResource(if (isPlural) com.example.dosezy.R.string.unit_sachets else com.example.dosezy.R.string.unit_sachet)
+        DosageUnit.SCOOP -> androidx.compose.ui.res.stringResource(if (isPlural) com.example.dosezy.R.string.unit_scoops else com.example.dosezy.R.string.unit_scoop)
     }
 }
 
-fun DosageUnit.getLocalizedName(context: android.content.Context): String {
+fun DosageUnit.getLocalizedName(context: android.content.Context, isPlural: Boolean = false): String {
     return when (this) {
         DosageUnit.MG -> context.getString(com.example.dosezy.R.string.unit_mg)
         DosageUnit.MCG -> context.getString(com.example.dosezy.R.string.unit_mcg)
         DosageUnit.ML -> context.getString(com.example.dosezy.R.string.unit_ml)
-        DosageUnit.DROP -> context.getString(com.example.dosezy.R.string.unit_drop)
-        DosageUnit.TABLET -> context.getString(com.example.dosezy.R.string.unit_tablet)
-        DosageUnit.CAPSULE -> context.getString(com.example.dosezy.R.string.unit_capsule)
+        DosageUnit.DROP -> context.getString(if (isPlural) com.example.dosezy.R.string.unit_drops else com.example.dosezy.R.string.unit_drop)
+        DosageUnit.TABLET -> context.getString(if (isPlural) com.example.dosezy.R.string.unit_tablets else com.example.dosezy.R.string.unit_tablet)
+        DosageUnit.CAPSULE -> context.getString(if (isPlural) com.example.dosezy.R.string.unit_capsules else com.example.dosezy.R.string.unit_capsule)
+        DosageUnit.MEQ -> context.getString(com.example.dosezy.R.string.unit_meq)
+        DosageUnit.PUFF -> context.getString(if (isPlural) com.example.dosezy.R.string.unit_puffs else com.example.dosezy.R.string.unit_puff)
+        DosageUnit.AMPULE -> context.getString(if (isPlural) com.example.dosezy.R.string.unit_ampules else com.example.dosezy.R.string.unit_ampule)
+        DosageUnit.SPRAY -> context.getString(if (isPlural) com.example.dosezy.R.string.unit_sprays else com.example.dosezy.R.string.unit_spray)
+        DosageUnit.SACHET -> context.getString(if (isPlural) com.example.dosezy.R.string.unit_sachets else com.example.dosezy.R.string.unit_sachet)
+        DosageUnit.SCOOP -> context.getString(if (isPlural) com.example.dosezy.R.string.unit_scoops else com.example.dosezy.R.string.unit_scoop)
     }
 }
 
 enum class PillShape {
-    ROUND, CAPSULE, OVAL, LIQUID, INHALER, INJECTION, DROPS, PATCH
+    ROUND, CAPSULE, OVAL, LIQUID, INHALER, INJECTION, DROPS, PATCH, SPRAY, SACHET
 }
 
 @androidx.compose.runtime.Composable
@@ -411,6 +357,8 @@ fun PillShape.getLocalizedName(): String {
         PillShape.INJECTION -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.pill_shape_injection)
         PillShape.DROPS -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.pill_shape_drops)
         PillShape.PATCH -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.pill_shape_patch)
+        PillShape.SPRAY -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.pill_shape_spray)
+        PillShape.SACHET -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.pill_shape_sachet)
     }
 }
 
@@ -422,11 +370,16 @@ data class Frequency(
     val selectedDaysOfMonth: List<Int>? = null,  // 1-31
     val intervalHours: Int? = null,              // for EVERY_X_HOURS (e.g. 4, 6, 8, 12)
     val intervalDays: Int? = null,               // for EVERY_X_DAYS (e.g. 2, 3, 5)
-    val intervalWeeks: Int? = null               // for CUSTOM (e.g. 2 for every 2 weeks)
+    val intervalWeeks: Int? = null,              // for CUSTOM (e.g. 2 for every 2 weeks)
+    val isRollingInterval: Boolean = false,      // for DAILY, EVERY_X_HOURS, EVERY_X_DAYS (#119)
+    val cycleActiveDays: Int? = null,            // for CYCLICAL (e.g. 21) (#141)
+    val cycleRestDays: Int? = null,              // for CYCLICAL (e.g. 7) (#141)
+    val asNeededIntervalHours: Int? = null,      // for AS_NEEDED minimum interval (#142)
+    val asNeededNotifyEligible: Boolean = true   // for AS_NEEDED alert when next dose eligible (#142)
 )
 
 enum class FrequencyPattern {
-    DAILY, WEEKLY, MONTHLY, EVERY_X_HOURS, EVERY_X_DAYS, CUSTOM, AS_NEEDED
+    DAILY, WEEKLY, MONTHLY, EVERY_X_HOURS, EVERY_X_DAYS, CUSTOM, AS_NEEDED, CYCLICAL
 }
 
 @androidx.compose.runtime.Composable
@@ -439,20 +392,33 @@ fun FrequencyPattern.getLocalizedName(): String {
         FrequencyPattern.AS_NEEDED -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_as_needed)
         FrequencyPattern.EVERY_X_HOURS -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_every_x_hours)
         FrequencyPattern.EVERY_X_DAYS -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_every_x_days)
+        FrequencyPattern.CYCLICAL -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_cyclical)
     }
 }
 
 @androidx.compose.runtime.Composable
-fun Medicine.getLocalizedDosageDisplay(): String {
-    val countStr = if (dosage % 1.0 == 0.0) dosage.toInt().toString() else dosage.toString()
-    return "$countStr ${dosageUnit.getLocalizedName()}"
+fun Medicine.getLocalizedDosageDisplay(time: LocalTime? = null, dosageOverride: Double? = null): String {
+    val targetDosage = dosageOverride ?: getDosageForTime(time)
+    return com.example.dosezy.utils.DosageFormatUtils.formatLocalizedDosageDisplay(targetDosage, dosageUnit)
 }
 
 @androidx.compose.runtime.Composable
 fun Medicine.getLocalizedFrequencyDisplay(): String {
-    return when (frequency.pattern) {
+    val base = when (frequency.pattern) {
         FrequencyPattern.DAILY -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_daily)
-        FrequencyPattern.AS_NEEDED -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_as_needed)
+        FrequencyPattern.AS_NEEDED -> {
+            val interval = frequency.asNeededIntervalHours
+            if (interval != null && interval > 0) {
+                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_as_needed_interval_format, interval)
+            } else {
+                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_as_needed)
+            }
+        }
+        FrequencyPattern.CYCLICAL -> {
+            val active = frequency.cycleActiveDays ?: 21
+            val rest = frequency.cycleRestDays ?: 7
+            androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_cycle_format, active, rest)
+        }
         FrequencyPattern.EVERY_X_HOURS -> {
             val hours = frequency.intervalHours ?: 4
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_every_hours_format, hours)
@@ -477,6 +443,11 @@ fun Medicine.getLocalizedFrequencyDisplay(): String {
                 androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_custom)
             }
         }
+    }
+    return if (frequency.isRollingInterval) {
+        "$base (${androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_rolling_badge)})"
+    } else {
+        base
     }
 }
 

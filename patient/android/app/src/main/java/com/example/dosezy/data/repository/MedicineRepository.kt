@@ -5,8 +5,12 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.room.withTransaction
 import com.example.dosezy.data.DosezyDatabase
+import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.Medicine
+import com.example.dosezy.data.model.ScheduleEffectiveDate
+import com.example.dosezy.data.model.ScheduleEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -18,7 +22,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 class MedicineRepository @Inject constructor(
     private val database: DosezyDatabase,
     private val scheduleRepository: ScheduleRepository,
-    @ApplicationContext val context: Context
+    @ApplicationContext internal val context: Context
 ) {
 
     companion object {
@@ -37,9 +41,9 @@ class MedicineRepository @Inject constructor(
     fun getArchivedMedicinesByUser(userId: String): Flow<List<Medicine>> =
         database.medicineDao().getArchivedMedicinesByUser(userId)
 
-    // Get active medicines as list (not Flow)
+    // Guard: Use getActiveMedicinesByUserDirect to execute one-shot query without InvalidationTracker Flow observer overhead
     suspend fun getMedicinesByUserSync(userId: String): List<Medicine> =
-        database.medicineDao().getActiveMedicinesByUser(userId).first()
+        database.medicineDao().getActiveMedicinesByUserDirect(userId)
 
     // Get all medicines (active + archived) directly for cleanup / export
     suspend fun getMedicinesByUserDirect(userId: String): List<Medicine> =
@@ -50,17 +54,13 @@ class MedicineRepository @Inject constructor(
     suspend fun insertMedicine(medicine: Medicine, context: Context? = null) {
         Log.d(TAG, "Inserting medicine: ${medicine.medicationName} for user: ${medicine.userId}")
 
-        // First insert the medicine
-        database.medicineDao().insertMedicine(medicine)
-        Log.d(TAG, "Medicine inserted successfully")
-
-        // Then generate and insert schedule entries for the next 30 days
-        val scheduleEntries = medicine.generateScheduleEntries(LocalDate.now(), 30)
-        Log.d(TAG, "Generated ${scheduleEntries.size} schedule entries")
-
-        // Guard: Batch insert schedule entries in a single Room transaction to eliminate 120+ sequential SQLite fsync operations and UI frame drops
-        database.scheduleDao().insertScheduleEntries(scheduleEntries)
-        Log.d(TAG, "All ${scheduleEntries.size} schedule entries inserted in batch")
+        // Guard: Atomically insert medicine and initial 30-day schedule entries in a single Room transaction
+        database.withTransaction {
+            database.medicineDao().insertMedicine(medicine)
+            val scheduleEntries = medicine.generateScheduleEntries(LocalDate.now(), 30)
+            database.scheduleDao().insertScheduleEntries(scheduleEntries)
+            Log.d(TAG, "Generated and batch inserted ${scheduleEntries.size} schedule entries")
+        }
 
         // SCHEDULE ALARMS IMMEDIATELY
         scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
@@ -80,11 +80,19 @@ class MedicineRepository @Inject constructor(
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    suspend fun updateMedicine(medicine: Medicine) {
+    suspend fun updateMedicine(
+        medicine: Medicine,
+        effectiveDate: ScheduleEffectiveDate = ScheduleEffectiveDate.TODAY
+    ) {
         val oldMedicine = database.medicineDao().getMedicineByIdDirect(medicine.medicineId)
 
-        // Update the medicine metadata
-        database.medicineDao().updateMedicine(medicine)
+        // Guard: Dismiss active refill warning notification from shade when stock is replenished above refill threshold
+        val currentStock = medicine.currentStock
+        val threshold = medicine.refillThreshold ?: 0.0
+        if (currentStock != null && currentStock > threshold) {
+            val nManager = this.context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+            nManager?.cancel((medicine.medicineId + "_refill").hashCode())
+        }
 
         if (oldMedicine != null) {
             val scheduleChanged = oldMedicine.scheduledTimes != medicine.scheduledTimes ||
@@ -97,32 +105,69 @@ class MedicineRepository @Inject constructor(
                     oldMedicine.durationDays != medicine.durationDays
 
             if (scheduleChanged) {
-                // Cancel existing alarms for this medicine BEFORE modifying or deleting schedule entries
-                scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context)
+                val today = LocalDate.now()
+                val now = LocalDateTime.now()
+                val tomorrowStart = today.plusDays(1).atStartOfDay()
+                val affectedDueSlots = if (effectiveDate == ScheduleEffectiveDate.TODAY) {
+                    database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
+                        .filter { !it.entryId.startsWith("PRN_") && it.scheduledDateTime.toLocalDate() == today && !it.scheduledDateTime.isAfter(now) }
+                        .map { it.scheduledDateTime }
+                } else {
+                    emptyList()
+                }
 
-                // Guard: Align deletion cutoff with generateScheduleEntries (now - 15m) so untaken doses from earlier today are not deleted and lost from adherence history
-                val cutoff = LocalDateTime.now().minusMinutes(15)
-                val cutoffEpochMillis = cutoff.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                val preserveRollingAnchor = medicine.frequency.isRollingInterval &&
+                    oldMedicine.frequency.isRollingInterval &&
+                    oldMedicine.scheduledTimes == medicine.scheduledTimes
 
-                // Delete untaken schedule entries from cutoff onwards for this medicine
-                database.scheduleDao().deleteUntakenScheduleEntriesFrom(medicine.medicineId, cutoffEpochMillis)
+                // Guard: When applying schedule change from TOMORROW, scope alarm cancellation to >= tomorrowStart so today's snoozes/nagging/safeguards remain intact
+                if (effectiveDate == ScheduleEffectiveDate.TOMORROW) {
+                    scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context, tomorrowStart)
+                    // Guard: Wrap medicine metadata update and schedule regeneration atomically in withTransaction (#BUG-ATOMIC-MED-UPDATE)
+                    database.withTransaction {
+                        database.medicineDao().updateMedicine(medicine)
+                        val existingEntries = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
+                        val tomorrowEpochMillis = tomorrowStart.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                        database.scheduleDao().deleteUntakenScheduleEntriesFrom(medicine.medicineId, tomorrowEpochMillis)
 
-                // Generate new schedule entries starting from today for 30 days
-                val newEntries = medicine.generateScheduleEntries(LocalDate.now(), 30)
+                        // Guard: Preserve takenAt-anchored rolling schedule when editing non-anchor fields across tomorrow boundary (#BUG-ROLLING-EDIT-RESET)
+                        val newEntries = generateUpdatedScheduleEntries(
+                            medicine = medicine,
+                            windowStart = tomorrowStart,
+                            fallbackStartDate = today.plusDays(1),
+                            existingEntries = existingEntries,
+                            preserveRollingAnchor = preserveRollingAnchor
+                        )
+                        database.scheduleDao().insertScheduleEntries(newEntries)
+                    }
+                } else {
+                    // Cancel existing alarms for this medicine BEFORE modifying or deleting schedule entries
+                    scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context)
+                    // Guard: Wrap medicine metadata update and schedule regeneration atomically in withTransaction (#BUG-ATOMIC-MED-UPDATE)
+                    database.withTransaction {
+                        database.medicineDao().updateMedicine(medicine)
+                        regenerateTodaySchedulePreservingHistory(medicine, preserveRollingAnchor = preserveRollingAnchor)
+                    }
+                }
 
-                // Insert the new entries (already taken entries are preserved by OnConflictStrategy.IGNORE)
-                database.scheduleDao().insertScheduleEntries(newEntries)
+                scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
+                if (affectedDueSlots.isNotEmpty()) {
+                    scheduleRepository.resyncDueCohortNotificationsForSlots(medicine.userId, affectedDueSlots, this.context)
+                }
+            } else {
+                database.medicineDao().updateMedicine(medicine)
+                scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
             }
         } else {
             // Fallback if old medicine wasn't in DB: cancel existing alarms first
             scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context)
-            val scheduleEntries = medicine.generateScheduleEntries(LocalDate.now(), 30)
-            database.scheduleDao().deleteScheduleEntriesByMedicine(medicine.medicineId)
-            database.scheduleDao().insertScheduleEntries(scheduleEntries)
+            // Guard: Atomically update medicine metadata, delete untaken entries, and insert new entries (#BUG-ATOMIC-MED-UPDATE)
+            database.withTransaction {
+                database.medicineDao().updateMedicine(medicine)
+                regenerateTodaySchedulePreservingHistory(medicine)
+            }
+            scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
         }
-
-        // Reschedule alarms for user (reconstructs grouped alarms for all active medications)
-        scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
 
         // Update home screen widget
         try {
@@ -130,18 +175,150 @@ class MedicineRepository @Inject constructor(
         } catch (_: Exception) {}
     }
 
+    /**
+     * Regenerates today's-onward schedule entries inside an active transaction while preserving
+     * earlier-today MISSED records and overdue (< now - 15m) PENDING slots that remain active.
+     */
+    @RequiresApi(Build.VERSION_CODES.O)
+    private suspend fun regenerateTodaySchedulePreservingHistory(
+        medicine: Medicine,
+        preserveRollingAnchor: Boolean = false
+    ) {
+        val now = LocalDateTime.now()
+        val today = now.toLocalDate()
+        // Guard: Keep earlier-today MISSED history and overdue (< cutoff) PENDING slots because generateScheduleEntries skips < now - 15m
+        val cutoff = now.minusMinutes(15)
+        val cutoffEpochMillis = cutoff.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        val existingEntries = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
+
+        database.scheduleDao().deleteUntakenScheduleEntriesFrom(medicine.medicineId, cutoffEpochMillis)
+
+        val shouldTakeToday = !medicine.isArchived &&
+            medicine.frequency.pattern != com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED &&
+            com.example.dosezy.domain.ScheduleRecurrenceEngine.shouldTakeOnDate(medicine, today)
+        val activeCleanTimes = medicine.scheduledTimes.map { it.withSecond(0).withNano(0) }.toSet()
+
+        existingEntries
+            .filter {
+                it.status == MedicationStatus.PENDING &&
+                    it.scheduledDateTime.toLocalDate() == today &&
+                    it.scheduledDateTime.isBefore(cutoff)
+            }
+            .forEach { entry ->
+                val slotTime = entry.scheduledDateTime.toLocalTime().withSecond(0).withNano(0)
+                val slotStillActive = shouldTakeToday &&
+                    (medicine.frequency.isRollingInterval || medicine.scheduledTimes.isEmpty() || slotTime in activeCleanTimes)
+                if (!slotStillActive) {
+                    database.scheduleDao().deleteScheduleEntry(entry.entryId)
+                } else {
+                    val expectedDosage = medicine.getDosageForTime(slotTime)
+                    if (entry.dosage != expectedDosage) {
+                        database.scheduleDao().updateScheduleEntry(entry.copy(dosage = expectedDosage))
+                    }
+                }
+            }
+
+        val newEntries = generateUpdatedScheduleEntries(
+            medicine = medicine,
+            windowStart = cutoff,
+            fallbackStartDate = today,
+            existingEntries = existingEntries,
+            preserveRollingAnchor = preserveRollingAnchor
+        )
+        database.scheduleDao().insertScheduleEntries(newEntries)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun generateUpdatedScheduleEntries(
+        medicine: Medicine,
+        windowStart: LocalDateTime,
+        fallbackStartDate: LocalDate,
+        existingEntries: List<ScheduleEntry>,
+        preserveRollingAnchor: Boolean
+    ): List<ScheduleEntry> {
+        if (preserveRollingAnchor) {
+            // Guard: Re-project rolling doses from latest taken dose timestamp instead of resetting to static scheduledTimes when cadence anchor did not change (#BUG-ROLLING-EDIT-RESET)
+            val latestTaken = existingEntries
+                .filter {
+                    !it.entryId.startsWith("PRN_") &&
+                        (it.status == MedicationStatus.TAKEN_ON_TIME || it.status == MedicationStatus.TAKEN_LATE)
+                }
+                .maxByOrNull { it.takenAt ?: it.scheduledDateTime }
+            val intervalMinutes = com.example.dosezy.domain.ScheduleRecurrenceEngine.getRollingIntervalMinutes(medicine)
+            if (latestTaken != null && intervalMinutes != null && intervalMinutes > 0) {
+                var anchor = (latestTaken.takenAt ?: latestTaken.scheduledDateTime)
+                    .plusMinutes(intervalMinutes)
+                    .withSecond(0)
+                    .withNano(0)
+                val startBoundary = medicine.startDate?.atStartOfDay()
+                val effectiveWindowStart = if (startBoundary != null && startBoundary.isAfter(windowStart)) startBoundary else windowStart
+                if (anchor.isBefore(effectiveWindowStart)) {
+                    val diffMinutes = java.time.Duration.between(anchor, effectiveWindowStart).toMinutes()
+                    val steps = (diffMinutes + intervalMinutes - 1) / intervalMinutes
+                    anchor = anchor.plusMinutes(steps * intervalMinutes)
+                }
+                return com.example.dosezy.domain.ScheduleRecurrenceEngine.generateRollingScheduleEntries(
+                    medicine = medicine,
+                    anchorDateTime = anchor,
+                    daysCount = 30
+                )
+            }
+        }
+        return medicine.generateScheduleEntries(fallbackStartDate, 30)
+    }
+
+    /**
+     * Atomically replenishes medicine inventory from fresh database state inside a Room transaction
+     * and rounds to 2 decimals to prevent stale-UI-snapshot overwrites and IEEE 754 float drift.
+     */
+    suspend fun refillMedicineStock(medicineId: String, addedQuantity: Double): Double? {
+        if (addedQuantity <= 0.0 || !addedQuantity.isFinite()) return null
+        var updatedMedicine: Medicine? = null
+        database.withTransaction {
+            val fresh = database.medicineDao().getMedicineByIdDirect(medicineId) ?: return@withTransaction
+            val newStock = kotlin.math.round(((fresh.currentStock ?: 0.0) + addedQuantity) * 100.0) / 100.0
+            val nextMed = fresh.copy(currentStock = newStock)
+            database.medicineDao().updateMedicine(nextMed)
+            updatedMedicine = nextMed
+        }
+        val persisted = updatedMedicine ?: return null
+        val threshold = persisted.refillThreshold ?: 0.0
+        if ((persisted.currentStock ?: 0.0) > threshold) {
+            try {
+                val nManager = this.context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+                nManager?.cancel((medicineId + "_refill").hashCode())
+            } catch (_: Exception) {}
+        }
+        try {
+            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(this.context)
+        } catch (_: Exception) {}
+        return persisted.currentStock
+    }
+
 
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun archiveMedicine(medicine: Medicine) {
+        // Capture due today slot times before cancelling/deleting so surviving cohort notifications can be restored
+        val today = LocalDate.now()
+        val now = LocalDateTime.now()
+        val affectedDueSlots = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
+            .filter { !it.entryId.startsWith("PRN_") && it.scheduledDateTime.toLocalDate() == today && !it.scheduledDateTime.isAfter(now) }
+            .map { it.scheduledDateTime }
+
         // 1. Cancel future alarms for this medicine
         scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context)
-        // 2. Delete only future pending schedule entries (preserves all past taken/missed records!)
+        // Guard: Dismiss active refill warning notification from shade when medicine is archived
+        val nManager = this.context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+        nManager?.cancel((medicine.medicineId + "_refill").hashCode())
+        // Guard: Atomically delete future pending entries and update archived status in a single Room transaction
         val nowMillis = java.time.LocalDateTime.now().atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-        database.scheduleDao().deleteFuturePendingScheduleEntries(medicine.medicineId, nowMillis)
-        // 3. Mark medicine as archived
-        database.medicineDao().setArchivedStatus(medicine.medicineId, true)
-        // 4. Reschedule remaining active alarms for user to ensure sibling medicines in slots are preserved
+        database.withTransaction {
+            database.scheduleDao().deleteFuturePendingScheduleEntries(medicine.medicineId, nowMillis)
+            database.medicineDao().setArchivedStatus(medicine.medicineId, true)
+        }
+        // 4. Reschedule remaining active alarms and restore surviving due cohort shade notifications
         scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
+        scheduleRepository.resyncDueCohortNotificationsForSlots(medicine.userId, affectedDueSlots, this.context)
         // 5. Update home widget
         try {
             com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(this.context)
@@ -150,11 +327,34 @@ class MedicineRepository @Inject constructor(
 
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun unarchiveMedicine(medicine: Medicine) {
-        // 1. Mark medicine as active (unarchived)
-        database.medicineDao().setArchivedStatus(medicine.medicineId, false)
+        val today = LocalDate.now()
+        // Guard: If unarchiving a finite course with an expired endDate, reset dates starting from today (inclusive duration - 1) to match form end-date semantics
+        val isExpiredFiniteCourse = medicine.endDate != null && medicine.endDate.isBefore(today)
+        val activeMedicine = if (isExpiredFiniteCourse) {
+            val duration = medicine.durationDays?.toLong()?.coerceAtLeast(1L)
+                ?: if (medicine.startDate != null) (java.time.temporal.ChronoUnit.DAYS.between(medicine.startDate, medicine.endDate) + 1L).coerceAtLeast(1L)
+                else 30L
+            medicine.copy(
+                isArchived = false,
+                startDate = today,
+                endDate = today.plusDays((duration - 1L).coerceAtLeast(0L)),
+                durationDays = duration.toInt()
+            )
+        } else {
+            medicine.copy(isArchived = false)
+        }
+
         // 2. Generate new schedule entries starting from today for 30 days
-        val newEntries = medicine.copy(isArchived = false).generateScheduleEntries(LocalDate.now(), 30)
-        database.scheduleDao().insertScheduleEntries(newEntries)
+        val newEntries = activeMedicine.generateScheduleEntries(today, 30)
+        // Guard: Atomically update medicine and insert regenerated schedule entries in a Room transaction
+        database.withTransaction {
+            if (isExpiredFiniteCourse) {
+                database.medicineDao().updateMedicine(activeMedicine)
+            } else {
+                database.medicineDao().setArchivedStatus(medicine.medicineId, false)
+            }
+            database.scheduleDao().insertScheduleEntries(newEntries)
+        }
         // 3. Reschedule all alarms for user so grouped slots are safely reconstructed
         scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
         // 4. Update home widget
@@ -165,12 +365,28 @@ class MedicineRepository @Inject constructor(
 
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun deleteMedicinePermanently(medicine: Medicine) {
+        // Capture due today slot times before deleting so surviving cohort notifications can be restored
+        val today = LocalDate.now()
+        val now = LocalDateTime.now()
+        val affectedDueSlots = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
+            .filter { !it.entryId.startsWith("PRN_") && it.scheduledDateTime.toLocalDate() == today && !it.scheduledDateTime.isAfter(now) }
+            .map { it.scheduledDateTime }
+
         // Cancel alarms first
         scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context)
-        // Delete all schedule entries
-        database.scheduleDao().deleteScheduleEntriesByMedicine(medicine.medicineId)
-        // Then delete the medicine
-        database.medicineDao().deleteMedicine(medicine)
+        // Guard: Dismiss active refill warning notification from shade when medicine is permanently deleted
+        val nManager = this.context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+        nManager?.cancel((medicine.medicineId + "_refill").hashCode())
+        // Guard: Atomically delete schedule entries and medicine entity in a single Room transaction to prevent orphaned records
+        database.withTransaction {
+            database.scheduleDao().deleteScheduleEntriesByMedicine(medicine.medicineId)
+            database.medicineDao().deleteMedicine(medicine)
+        }
+
+        // Guard: Prune deleted medicine ID from custom order sequence to prevent orphaned preference leaks in storage (#BUG-MED-REPO-DELETE-ORDER)
+        try {
+            MedicineOrderPreferences.removeMedicine(this.context, medicine.userId, medicine.medicineId)
+        } catch (_: Exception) {}
 
         // Guard: Delete internal storage medicine photo and verify canonicalPath to prevent storage leaks and path traversal
         medicine.imageUri?.let { uriStr ->
@@ -184,8 +400,9 @@ class MedicineRepository @Inject constructor(
             } catch (_: Exception) {}
         }
 
-        // Reschedule remaining active alarms for user to preserve sibling medicines
+        // Reschedule remaining active alarms and restore surviving due cohort shade notifications
         scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
+        scheduleRepository.resyncDueCohortNotificationsForSlots(medicine.userId, affectedDueSlots, this.context)
 
         // Update home screen widget
         try {
@@ -203,6 +420,20 @@ class MedicineRepository @Inject constructor(
         val med = database.medicineDao().getMedicineByIdDirect(medicineId)
         if (med != null) {
             deleteMedicinePermanently(med)
+        } else {
+            // Guard: Retrieve userId from orphaned entries before deletion to reschedule sibling alarms for shared time slots
+            val orphanedEntries = database.scheduleDao().getScheduleEntriesByMedicine(medicineId)
+            val affectedUserId = orphanedEntries.firstOrNull()?.userId
+            val nManager = this.context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+            nManager?.cancel((medicineId + "_refill").hashCode())
+            scheduleRepository.cancelAlarmsForMedicine(medicineId, this.context)
+            database.scheduleDao().deleteScheduleEntriesByMedicine(medicineId)
+            if (affectedUserId != null) {
+                try {
+                    MedicineOrderPreferences.removeMedicine(this.context, affectedUserId, medicineId)
+                } catch (_: Exception) {}
+                scheduleRepository.rescheduleAllAlarms(affectedUserId, this.context)
+            }
         }
     }
 
@@ -216,21 +447,33 @@ class MedicineRepository @Inject constructor(
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    suspend fun updateMedicineWithAlarms(medicine: Medicine, context: Context) {
-        // Update the medicine
-        updateMedicine(medicine)
-
-        // Cancel existing alarms and reschedule
-        scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, context)
-        scheduleRepository.scheduleAlarmsForMedicine(medicine.medicineId, context)
+    suspend fun updateMedicineWithAlarms(
+        medicine: Medicine,
+        @Suppress("UNUSED_PARAMETER") context: Context,
+        effectiveDate: ScheduleEffectiveDate = ScheduleEffectiveDate.TODAY
+    ) {
+        // Guard: Delegate solely to updateMedicine so today's alarms/snoozes/safeguards are not wiped after TOMORROW updates
+        updateMedicine(medicine, effectiveDate)
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun deleteMedicineWithAlarms(medicineId: String, context: Context) {
-        // Cancel alarms first
-        scheduleRepository.cancelAlarmsForMedicine(medicineId, context)
-
-        // Then delete the medicine (which will cascade delete schedule entries)
-        deleteMedicine(medicineId) // uses the overloaded method
+        val med = database.medicineDao().getMedicineByIdDirect(medicineId)
+        if (med != null) {
+            // Guard: Delegate to deleteMedicinePermanently to ensure alarms are rescheduled for remaining sibling medications
+            deleteMedicinePermanently(med)
+        } else {
+            // Guard: Retrieve userId from orphaned entries to reschedule sibling alarms for shared time slots before deleting
+            val orphanedEntries = database.scheduleDao().getScheduleEntriesByMedicine(medicineId)
+            val affectedUserId = orphanedEntries.firstOrNull()?.userId
+            scheduleRepository.cancelAlarmsForMedicine(medicineId, context)
+            database.scheduleDao().deleteScheduleEntriesByMedicine(medicineId)
+            if (affectedUserId != null) {
+                try {
+                    MedicineOrderPreferences.removeMedicine(context, affectedUserId, medicineId)
+                } catch (_: Exception) {}
+                scheduleRepository.rescheduleAllAlarms(affectedUserId, context)
+            }
+        }
     }
 }

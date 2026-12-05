@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -47,7 +48,8 @@ data class RangeAdherenceData(
     val takenCount: Int,
     val decidedCount: Int,
     val totalEntries: Int,
-    val rate: Int
+    val rate: Int,
+    val breakdown: AnalyticsBreakdown = AnalyticsBreakdown()
 )
 
 data class DayStat(
@@ -55,7 +57,8 @@ data class DayStat(
     val dayLabel: String,
     val total: Int,
     val taken: Int,
-    val rate: Int
+    val rate: Int,
+    val decided: Int = 0
 )
 
 data class AnalyticsBreakdown(
@@ -98,40 +101,53 @@ class AnalyticsViewModel @Inject constructor(
     private val _currentUser = MutableStateFlow<User?>(null)
     val currentUser: StateFlow<User?> = _currentUser.asStateFlow()
 
+    // Guard: Trigger in-memory recalculation when opening AnalyticsScreen across midnight or overdue boundaries without DB emissions
+    private val _refreshTrigger = MutableStateFlow(0L)
+
     private val _uiState = MutableStateFlow(AnalyticsUiState())
     val uiState: StateFlow<AnalyticsUiState> = _uiState.asStateFlow()
 
+    fun refresh() {
+        _refreshTrigger.value += 1L
+    }
+
     init {
+        val currentUserFlow = userRepository.getAllUsers()
+            .map { users -> users.firstOrNull { it.isCurrentUser } }
+            .distinctUntilChanged()
+
         viewModelScope.launch {
-            userRepository.getAllUsers()
-                .distinctUntilChanged()
-                .collect { users ->
-                    val user = users.firstOrNull { it.isCurrentUser }
-                    _currentUser.value = user
-                }
+            currentUserFlow.collect { user ->
+                _currentUser.value = user
+            }
         }
 
         viewModelScope.launch {
-            combine(_currentUser, _selectedRange) { user, range ->
-                user to range
-            }.flatMapLatest { (user, range) ->
-                if (user == null) {
-                    flowOf(AnalyticsUiState(isLoading = false, isEmpty = true, selectedRange = range))
-                } else {
-                    scheduleRepository.getScheduleForUser(user.userId).combine(flowOf(range)) { entries, r ->
-                        calculateAnalytics(entries, user, r)
+            // Guard: Drive analytics directly from currentUserFlow so Room startup does not flash isEmpty = true before the active user loads
+            kotlinx.coroutines.flow.combine(currentUserFlow, _refreshTrigger) { user, _ -> user }
+                .flatMapLatest { user ->
+                    if (user == null) {
+                        flowOf(AnalyticsUiState(isLoading = false, isEmpty = true, selectedRange = _selectedRange.value))
+                    } else {
+                        scheduleRepository.getScheduleForUser(user.userId).map { entries ->
+                            calculateAnalytics(entries, user, _selectedRange.value)
+                        }
                     }
-                }
-            }.flowOn(Dispatchers.Default)
+                }.flowOn(Dispatchers.Default)
             .collect { state ->
-                _uiState.value = state
+                // Guard: Retain active range selection when fresh schedule entries are emitted by Room
+                val currentRange = _selectedRange.value
+                val matchingBreakdown = state.rangeDataList.find { it.range == currentRange }?.breakdown ?: state.breakdown
+                _uiState.value = state.copy(selectedRange = currentRange, breakdown = matchingBreakdown)
             }
         }
     }
 
     fun selectRange(range: AdherenceRange) {
         _selectedRange.value = range
-        _uiState.value = _uiState.value.copy(selectedRange = range)
+        // Guard: Synchronously update selectedRange and matching breakdown from precomputed rangeDataList without re-querying SQLite
+        val matchingBreakdown = _uiState.value.rangeDataList.find { it.range == range }?.breakdown ?: _uiState.value.breakdown
+        _uiState.value = _uiState.value.copy(selectedRange = range, breakdown = matchingBreakdown)
     }
 
     private fun calculateAnalytics(
@@ -141,14 +157,14 @@ class AnalyticsViewModel @Inject constructor(
     ): AnalyticsUiState {
         val today = LocalDate.now()
         val now = LocalDateTime.now()
-        val missedAfterHours = user.considerMissedAfter
+        val missedAfterMinutes = user.missedAfterMinutes
         val targetLocale = LocaleHelper.getLocale(user.language)
 
         // Guard: Dynamic adherence evaluation for PENDING doses exceeding considerMissedAfter threshold
         fun isEntryMissed(entry: ScheduleEntry): Boolean =
             entry.status == MedicationStatus.MISSED ||
             (entry.status == MedicationStatus.PENDING && now.isAfter(entry.scheduledDateTime) &&
-                TimeCalculationUtils.isMissed(entry.scheduledDateTime, now, missedAfterHours))
+                TimeCalculationUtils.isMissed(entry.scheduledDateTime, now, missedAfterMinutes))
 
         fun getRangeEntries(range: AdherenceRange): List<ScheduleEntry> {
             return when (range) {
@@ -180,11 +196,30 @@ class AnalyticsViewModel @Inject constructor(
             // Guard: Exclude ad-hoc PRN doses from scheduled adherence calculation to prevent skewing compliance
             val entries = getRangeEntries(range).filter { !it.entryId.startsWith("PRN_") }
             val total = entries.size
-            val taken = entries.count { it.status == MedicationStatus.TAKEN_ON_TIME || it.status == MedicationStatus.TAKEN_LATE }
+            val takenOnTime = entries.count { it.status == MedicationStatus.TAKEN_ON_TIME }
+            val takenLate = entries.count { it.status == MedicationStatus.TAKEN_LATE }
+            val taken = takenOnTime + takenLate
             val missed = entries.count { isEntryMissed(it) }
-            val decided = taken + missed
+            val skipped = entries.count { it.status == MedicationStatus.SKIPPED }
+            // Guard: Factor overdue pending doses on or before today into range adherence decided count without double-counting missed entries (#BUG-ANALYTICS-RANGE-OVERDUE)
+            val overduePending = entries.count {
+                it.status == MedicationStatus.PENDING &&
+                it.scheduledDateTime.isBefore(now) &&
+                !isEntryMissed(it)
+            }
+            val decided = taken + missed + overduePending
             val rate = if (decided > 0) ((taken.toDouble() / decided.toDouble()) * 100).toInt() else 0
-            return RangeAdherenceData(range, taken, decided, total, rate)
+            // Guard: Compute range-specific breakdown so metric cards dynamically match the selected time window
+            val rangeBreakdown = AnalyticsBreakdown(
+                totalEntries = total,
+                takenOnTime = takenOnTime,
+                takenLate = takenLate,
+                missed = missed,
+                skipped = skipped,
+                totalTaken = taken,
+                totalDecided = decided
+            )
+            return RangeAdherenceData(range, taken, decided, total, rate, rangeBreakdown)
         }
 
         val rangeDataList = listOf(
@@ -196,26 +231,9 @@ class AnalyticsViewModel @Inject constructor(
             computeAdherence(AdherenceRange.TOTAL)
         )
 
-        val pastAndTodayEntries = scheduleEntries.filter {
-            it.scheduledDateTime.toLocalDate() <= today && !it.entryId.startsWith("PRN_")
-        }
-        val totalEntries = pastAndTodayEntries.size
-        val takenOnTime = pastAndTodayEntries.count { it.status == MedicationStatus.TAKEN_ON_TIME }
-        val takenLate = pastAndTodayEntries.count { it.status == MedicationStatus.TAKEN_LATE }
-        val missed = pastAndTodayEntries.count { isEntryMissed(it) }
-        val skipped = pastAndTodayEntries.count { it.status == MedicationStatus.SKIPPED }
-        val totalTaken = takenOnTime + takenLate
-        val totalDecided = totalTaken + missed
-
-        val breakdown = AnalyticsBreakdown(
-            totalEntries = totalEntries,
-            takenOnTime = takenOnTime,
-            takenLate = takenLate,
-            missed = missed,
-            skipped = skipped,
-            totalTaken = totalTaken,
-            totalDecided = totalDecided
-        )
+        val activeBreakdown = rangeDataList.find { it.range == selectedRange }?.breakdown
+            ?: rangeDataList.firstOrNull()?.breakdown
+            ?: AnalyticsBreakdown()
 
         val earliestDate = scheduleEntries.minByOrNull { it.scheduledDateTime }?.scheduledDateTime?.toLocalDate()
 
@@ -228,23 +246,35 @@ class AnalyticsViewModel @Inject constructor(
                 it.status == MedicationStatus.TAKEN_ON_TIME || it.status == MedicationStatus.TAKEN_LATE
             }
             val dayMissed = dayEntries.count { isEntryMissed(it) }
-            val dayDecided = dayTaken + dayMissed
+            // Guard: Factor overdue pending doses into daily decided counts without double-counting entries already in dayMissed (#BUG-ANALYTICS-OVERDUE)
+            val dayOverduePending = dayEntries.count {
+                it.status == MedicationStatus.PENDING &&
+                it.scheduledDateTime.isBefore(now) &&
+                !isEntryMissed(it)
+            }
+            val dayDecided = dayTaken + dayMissed + dayOverduePending
             val dayRate = if (dayDecided > 0) ((dayTaken.toDouble() / dayDecided.toDouble()) * 100).toInt() else 0
+            // Guard: Track dayDecided so weekly trend bar displays placeholder '-' when no doses have come due yet rather than false 0% (#BUG-ANALYTICS-DECIDED)
             DayStat(
                 date = date,
                 dayLabel = date.dayOfWeek.getDisplayName(TextStyle.SHORT, targetLocale).uppercase(targetLocale),
                 total = dayEntries.size,
                 taken = dayTaken,
-                rate = dayRate
+                rate = dayRate,
+                decided = dayDecided
             )
+        }
+
+        val totalAllTimeEntries = scheduleEntries.count {
+            it.scheduledDateTime.toLocalDate() <= today && !it.entryId.startsWith("PRN_")
         }
 
         return AnalyticsUiState(
             isLoading = false,
-            isEmpty = totalEntries == 0,
+            isEmpty = totalAllTimeEntries == 0,
             selectedRange = selectedRange,
             rangeDataList = rangeDataList,
-            breakdown = breakdown,
+            breakdown = activeBreakdown,
             past7Days = past7Days,
             earliestDate = earliestDate,
             currentUser = user

@@ -15,8 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Edit
@@ -42,6 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
@@ -62,16 +65,22 @@ enum class DoseTimeSelectionMode {
 fun RecordDoseTimeDialog(
     entry: ScheduleEntry,
     medicineName: String,
-    timeFormat: TimeFormat = TimeFormat.HOUR_12,
+    timeFormat: TimeFormat = TimeFormat.SYSTEM,
     allowDoseNotes: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (LocalDateTime, String?) -> Unit
 ) {
-    var selectedMode by remember { mutableStateOf(DoseTimeSelectionMode.JUST_NOW) }
-    var doseNote by remember { mutableStateOf("") }
-
     val now = remember { LocalDateTime.now() }
     val scheduledTime = entry.scheduledDateTime
+    // Guard: Past entries default to scheduled time rather than current time to prevent accidental distortion of historical records (#109)
+    val isPastEntry = remember { scheduledTime.toLocalDate().isBefore(java.time.LocalDate.now()) }
+
+    var selectedMode by remember {
+        mutableStateOf(
+            if (isPastEntry) DoseTimeSelectionMode.SCHEDULED_TIME else DoseTimeSelectionMode.JUST_NOW
+        )
+    }
+    var doseNote by remember { mutableStateOf("") }
 
     var customTime by remember {
         mutableStateOf(
@@ -85,9 +94,14 @@ fun RecordDoseTimeDialog(
         showGridTimePicker = true
     }
 
-    val formattedNow = TimeFormatUtils.formatTime(now, timeFormat)
-    val formattedScheduled = TimeFormatUtils.formatTime(scheduledTime, timeFormat)
-    val formattedCustom = TimeFormatUtils.formatLocalTime(customTime, timeFormat)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val resolvedTimeFormat = TimeFormatUtils.resolve(timeFormat, context)
+    val activeLocale = androidx.core.os.ConfigurationCompat.getLocales(
+        androidx.compose.ui.platform.LocalConfiguration.current
+    )[0] ?: java.util.Locale.getDefault()
+    val formattedNow = TimeFormatUtils.formatTime(now, resolvedTimeFormat, activeLocale, context)
+    val formattedScheduled = TimeFormatUtils.formatTime(scheduledTime, resolvedTimeFormat, activeLocale, context)
+    val formattedCustom = TimeFormatUtils.formatLocalTime(customTime, resolvedTimeFormat, activeLocale, context)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -99,10 +113,11 @@ fun RecordDoseTimeDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                // Header icon (Squircle frame)
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -131,15 +146,19 @@ fun RecordDoseTimeDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Option 1: Just Now
-                DoseTimeOptionCard(
-                    title = stringResource(R.string.record_dose_time_just_now, formattedNow),
-                    isSelected = selectedMode == DoseTimeSelectionMode.JUST_NOW,
-                    onClick = { selectedMode = DoseTimeSelectionMode.JUST_NOW }
-                )
+                // Option 1: Just Now (only valid for current/today's doses)
+                if (!isPastEntry) {
+                    DoseTimeOptionCard(
+                        title = stringResource(R.string.record_dose_time_just_now, formattedNow),
+                        isSelected = selectedMode == DoseTimeSelectionMode.JUST_NOW,
+                        onClick = { selectedMode = DoseTimeSelectionMode.JUST_NOW }
+                    )
+                }
 
                 // Option 2: Scheduled Time
                 DoseTimeOptionCard(
@@ -156,14 +175,11 @@ fun RecordDoseTimeDialog(
                     } else {
                         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
                     },
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        if (selectedMode == DoseTimeSelectionMode.CUSTOM_TIME) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        }
-                    ),
+                    border = if (selectedMode == DoseTimeSelectionMode.CUSTOM_TIME) {
+                        androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                    } else {
+                        dosezyStrongBorder(width = 1.dp)
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { selectedMode = DoseTimeSelectionMode.CUSTOM_TIME }
@@ -228,7 +244,11 @@ fun RecordDoseTimeDialog(
                         shape = RoundedCornerShape(12.dp),
                         minLines = 2,
                         maxLines = 3,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
+                        )
                     )
                 }
             }
@@ -240,7 +260,12 @@ fun RecordDoseTimeDialog(
                         DoseTimeSelectionMode.JUST_NOW -> LocalDateTime.now()
                         DoseTimeSelectionMode.SCHEDULED_TIME -> entry.scheduledDateTime
                         DoseTimeSelectionMode.CUSTOM_TIME -> {
-                            entry.scheduledDateTime.toLocalDate().atTime(customTime)
+                            // Guard: Resolve post-midnight late intake cleanly onto today's date rather than backdating ~24h (#BUG-CUSTOM-MIDNIGHT)
+                            com.example.dosezy.utils.FormStateSavers.resolveCustomDoseDateTime(
+                                scheduledDateTime = entry.scheduledDateTime,
+                                customTime = customTime,
+                                now = now
+                            )
                         }
                     }
                     onConfirm(resolvedDateTime, doseNote.trim().takeIf { it.isNotBlank() })
@@ -291,14 +316,11 @@ private fun DoseTimeOptionCard(
         } else {
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
         },
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (isSelected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            }
-        ),
+        border = if (isSelected) {
+            androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            dosezyStrongBorder(width = 1.dp)
+        },
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }

@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,6 +61,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.example.dosezy.ui.components.mirrorInRtl
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -82,6 +85,7 @@ import com.example.dosezy.data.export.DataExporter
 import com.example.dosezy.data.model.Gender
 import com.example.dosezy.data.model.User
 import com.example.dosezy.ui.components.TopBar
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.ui.viewmodels.UserViewModel
 import com.example.dosezy.utils.InstallSourceUtils
 import kotlinx.coroutines.launch
@@ -90,11 +94,8 @@ import java.io.File
 @Composable
 fun MenuScreen(navController: NavController) {
     val userViewModel: UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
-    val medicineViewModel: com.example.dosezy.ui.viewmodels.MedicineViewModel = com.example.dosezy.utils.sharedMedicineViewModel()
-    val medicines by medicineViewModel.medicines.collectAsState()
     val users by userViewModel.users.collectAsState()
     val currentUser by userViewModel.currentUser.collectAsState()
-    var showPharmacyOrderDialog by remember { mutableStateOf(false) }
     var showExportFormatDialog by remember { mutableStateOf(false) }
     var selectedExportFormat by remember { mutableStateOf(com.example.dosezy.ui.components.ExportFormat.CSV) }
     var shouldShareDirectly by remember { mutableStateOf(false) }
@@ -206,43 +207,47 @@ fun MenuScreen(navController: NavController) {
                 )
             }
 
-            // 1. Cloud Setup (Disabled, Optional, Soon)
+            // 1. Cloud Setup
             item {
                 MenuItem(
                     icon = Icons.Default.Cloud,
                     title = androidx.compose.ui.res.stringResource(R.string.menu_cloud_setup),
                     color = MaterialTheme.colorScheme.onSurface,
-                    enabled = false,
                     badges = listOf(
                         stringResource(R.string.optional),
                         stringResource(R.string.coming_soon)
                     ),
-                    onClick = {}
+                    onClick = { navController.navigate("cloud_setup") }
                 )
             }
 
-            // 2. Caregiver Sharing (Disabled, Coming Soon)
+            // 2 & 3. Caregiver Sharing and Backup & Restore (split equally in a single row)
             item {
-                MenuItem(
-                    icon = Icons.Default.People,
-                    title = androidx.compose.ui.res.stringResource(R.string.menu_sharing),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    enabled = false,
-                    badge = stringResource(R.string.coming_soon),
-                    onClick = {}
-                )
-            }
-
-            // 3. Backup & Restore
-            item {
-                MenuItem(
-                    icon = Icons.Default.Loop,
-                    title = androidx.compose.ui.res.stringResource(R.string.menu_backup_restore),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    onClick = {
-                        navController.navigate("backup_restore")
-                    }
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CompactMenuTile(
+                        icon = Icons.Default.People,
+                        title = androidx.compose.ui.res.stringResource(R.string.menu_sharing),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        onClick = { navController.navigate("caregiver_sharing") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    CompactMenuTile(
+                        icon = Icons.Default.Loop,
+                        title = androidx.compose.ui.res.stringResource(R.string.menu_backup_restore),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        onClick = { navController.navigate("backup_restore") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
             }
 
             // 4. Export Data
@@ -264,7 +269,7 @@ fun MenuScreen(navController: NavController) {
                     title = androidx.compose.ui.res.stringResource(R.string.menu_pharmacy_order),
                     color = MaterialTheme.colorScheme.onSurface,
                     onClick = {
-                        showPharmacyOrderDialog = true
+                        navController.navigate("pharmacy_order")
                     }
                 )
             }
@@ -394,16 +399,6 @@ fun MenuScreen(navController: NavController) {
         )
     }
 
-    if (showPharmacyOrderDialog && currentUser != null) {
-        com.example.dosezy.ui.components.PharmacyOrderDialog(
-            user = currentUser!!,
-            allUsers = users,
-            medicines = medicines,
-            dataExporter = dataExporter,
-            onDismiss = { showPharmacyOrderDialog = false }
-        )
-    }
-
     // Export Progress Dialog
     if (showExportProgress) {
         Dialog(onDismissRequest = { showExportProgress = false }) {
@@ -417,7 +412,7 @@ fun MenuScreen(navController: NavController) {
                 ) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(48.dp),
-                        color = Color(0xFF2084E4)
+                        color = MaterialTheme.colorScheme.primary
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -469,10 +464,10 @@ fun MenuScreen(navController: NavController) {
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Error",
+                        contentDescription = stringResource(R.string.cd_error),
                         modifier = Modifier
                             .size(48.dp)
-                            .background(Color(0xFFFEE2E2), RoundedCornerShape(24.dp))
+                            .background(Color(0xFFFEE2E2), RoundedCornerShape(14.dp))
                             .padding(12.dp),
                         tint = Color(0xFFDC2626)
                     )
@@ -504,7 +499,8 @@ fun MenuScreen(navController: NavController) {
                             .height(56.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF2084E4)
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         )
                     ) {
                         Text(
@@ -532,7 +528,8 @@ fun ProfileCard(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 2.dp
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
     ) {
         Column(
             modifier = Modifier.padding(16.dp)
@@ -633,7 +630,8 @@ fun ProfileActionButton(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.background,
-        shadowElevation = 1.dp
+        shadowElevation = 1.dp,
+        border = dosezyStrongBorder(width = 1.dp)
     ) {
         Row(
             modifier = Modifier
@@ -646,7 +644,7 @@ fun ProfileActionButton(
                 imageVector = icon,
                 contentDescription = text,
                 modifier = Modifier.size(24.dp),
-                tint = Color(0xFF2084E4)
+                tint = MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
@@ -679,7 +677,8 @@ fun MenuItem(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = if (enabled) 1f else 0.7f),
         tonalElevation = 0.dp,
-        shadowElevation = if (enabled) 2.dp else 0.dp
+        shadowElevation = if (enabled) 2.dp else 0.dp,
+        border = if (enabled) dosezyStrongBorder() else dosezyStrongBorder(alpha = 0.3f)
     ) {
         Row(
             modifier = Modifier
@@ -753,10 +752,64 @@ fun MenuItem(
                         imageVector = Icons.Default.ChevronRight,
                         contentDescription = "Navigate",
                         tint = Color(0xFF9CA3AF),
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(24.dp).mirrorInRtl()
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun CompactMenuTile(
+    icon: ImageVector,
+    title: String,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shadowElevation = 2.dp,
+        border = dosezyStrongBorder()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    modifier = Modifier.size(28.dp),
+                    tint = color
+                )
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = "Navigate",
+                    tint = Color(0xFF9CA3AF),
+                    modifier = Modifier.size(20.dp).mirrorInRtl()
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = color,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                maxLines = 2
+            )
         }
     }
 }
@@ -782,15 +835,15 @@ fun ExportDataDialog(
                 Box(
                     modifier = Modifier
                         .size(64.dp)
-                        .clip(RoundedCornerShape(32.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .background(Color(0xFFDBEAFE)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Download,
-                        contentDescription = "Success",
+                        contentDescription = stringResource(R.string.cd_success),
                         modifier = Modifier.size(32.dp),
-                        tint = Color(0xFF2084E4)
+                        tint = MaterialTheme.colorScheme.primary
                     )
                 }
 
@@ -820,7 +873,7 @@ fun ExportDataDialog(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        border = dosezyStrongBorder(),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -856,7 +909,8 @@ fun ExportDataDialog(
                         .height(56.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF2084E4)
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
                     Icon(
@@ -881,8 +935,10 @@ fun ExportDataDialog(
                         .fillMaxWidth()
                         .height(56.dp),
                     shape = RoundedCornerShape(16.dp),
+                    border = dosezyStrongBorder(),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = Color(0xFF6B7280)
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 ) {
                     Icon(

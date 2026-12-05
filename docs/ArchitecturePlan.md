@@ -1,52 +1,50 @@
-# 🏛️ Dosezy Architecture & F-Droid Compliance Plan
+# 🏛️ Dosezy Architecture & Distribution Compliance Guide
 
-> **Document Status:** Draft / Planned Roadmap  
-> **Target Version:** v2.3.0+  
+> **Document Status:** Implemented Architecture (`patient/android` v2.5.14)  
 > **Domain Alignment:** `dosezy.app`, `api.dosezy.app`, `patient.dosezy.app`, `caregiver.dosezy.app`, `status.dosezy.app`, `docs.dosezy.app`
 
 ---
 
-## 1. 🛡️ F-Droid Compliance & Anti-Feature Management
+## 1. 🛡️ F-Droid & Google Play Distribution Separation (`build.gradle.kts`)
 
-To preserve Dosezy's zero-anti-feature standing on F-Droid (`Pass` on all network connection, tracking, `NonFreeNet`, and `TetheredNet` checks), the app strictly adheres to local-first principles:
+To satisfy strict F-Droid open-source policies (`Pass` with zero tracking/non-free dependencies) alongside Google Play Store policies, the Android app compiles two separate flavors on the `distribution` dimension at build time (zero runtime installer cloaking):
 
-### A. Flavor-Based Build System (`build.gradle.kts`)
-- **`fdroid` Flavor:**
-  - Zero background network pings or auto-updater engines compiled in (`BuildConfig.ENABLE_AUTO_UPDATE = false`).
-  - `INTERNET` permission disabled by default or restricted to explicit user opt-in sync.
-  - Check for updates button opens the native F-Droid app client page or web fallback.
-- **`github` / `play` Flavor:**
-  - Includes direct GitHub Release update checker and optional Play Store In-App Updates API.
+### A. Flavor-Based Source Sets (`patient/android/app/src/`)
+- **`foss` Flavor** (GitHub Releases, F-Droid, IzzyOnDroid):
+  - Includes voluntary developer support options (`BuildConfig.SHOW_DONATIONS = true`) and localized sponsorship resources in `src/foss/`.
+  - `INTERNET` permission omitted; zero network SDKs, zero analytics, and external store links open in the system browser.
+- **`play` Flavor** (Google Play Store `.aab`):
+  - Excludes donation links/wallets from compiled bytecode (`BuildConfig.SHOW_DONATIONS = false`, `src/play/`) and uses optional Play In-App Review.
 
 ### B. Core Offline Rules
 1. **Zero Startup Network Requests:** Cold starts and navigation execute zero network calls.
-2. **External System Browser for All Links:** FAQs, manuals, support pages, and missing store fallbacks open via system browser intents (`Intent.ACTION_VIEW`), keeping zero WebViews inside the application binary.
+2. **External System Browser for All Links:** FAQs (`Help & Support` also bundles a 100% offline 12-language FAQ screen), manuals, support pages, and missing store fallbacks open via system browser intents (`Intent.ACTION_VIEW`), keeping zero WebViews inside the application binary.
 
 ---
 
-## 2. 📱 Updated Menu Screen Layout
+## 2. 📱 Menu & Offline Feature Layout
 
-The **Menu Screen** is structured with distinct **Network** and **Data** sections:
+The **Menu Screen** organizes core utilities alongside upcoming optional sync modules:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│ 🌐 NETWORK                                                  │
+│ 🩺 CARE & UTILITIES                                         │
 ├─────────────────────────────────────────────────────────────┤
-│ • Dosezy Cloud Configuration               [ Optional ]     │
-│   (Coming Soon)                                             │
-│                                                             │
-│ • Caregiver Sharing                                         │
-│   (Coming Soon)                                             │
-│                                                             │
-│ • Check for Updates                                         │
-└─────────────────────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────────────────────┐
-│ 📄 DATA                                                     │
+│ • Analytics, Preferences (Searchable), Emergency Contacts   │
 ├─────────────────────────────────────────────────────────────┤
+│ ☁️ DATA & SHARING                                           │
+├─────────────────────────────────────────────────────────────┤
+│ • Dosezy Cloud Setup                        [ Optional ]    │
+│   (Coming Soon)                                             │
+│ • Caregiver Sharing                         [ Soon ]        │
+│ • Backup & Restore (.dosezy Encrypted Archive)              │
+│ • Pharmacy Refill Order                     [ 1-365 Days ]  │
 │ • Export Data (PDF Report, JSON Backup, CSV)                │
-│ • Backup & Restore                                          │
-│   (Coming Soon)                                             │
+├─────────────────────────────────────────────────────────────┤
+│ ℹ️ HELP & INFO                                              │
+├─────────────────────────────────────────────────────────────┤
+│ • Help & Support (Bundled Offline 12-Language FAQs)         │
+│ • About Dosezy                                              │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -145,7 +143,7 @@ fun launchStoreOrFallback(context: Context, sourceDetails: InstallSourceDetails)
         }
         context.startActivity(intent)
     } catch (e: ActivityNotFoundException) {
-        // Native store app is uninstalled or missing — fallback to web store URL in default browser
+        // Native store app is uninstalled or missing: fallback to web store URL in default browser
         val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse(sourceDetails.webFallbackUrl)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -39,7 +41,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,6 +63,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,6 +75,8 @@ import com.example.dosezy.data.export.DataExporter
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.getLocalizedName
+import com.example.dosezy.data.model.normalizeArabicDigits
+import com.example.dosezy.ui.subscreens.PharmacySegmentedOptionButton
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -81,12 +91,20 @@ fun PharmacyOrderDialog(
     val context = LocalContext.current
     val selectedUserIds = remember { mutableStateListOf(user.userId) }
 
+    // Guard: Reset selected profile list when active user changes so prior profile medicines never linger
+    androidx.compose.runtime.LaunchedEffect(user.userId) {
+        if (selectedUserIds.toList() != listOf(user.userId)) {
+            selectedUserIds.clear()
+            selectedUserIds.add(user.userId)
+        }
+    }
+
     // Map of userId -> list of active medicines
     var allProfilesMedicines by remember {
         mutableStateOf<Map<String, List<Medicine>>>(mapOf(user.userId to medicines.filter { !it.isArchived }))
     }
 
-    androidx.compose.runtime.LaunchedEffect(selectedUserIds.toList(), allUsers) {
+    androidx.compose.runtime.LaunchedEffect(selectedUserIds.toList(), allUsers, medicines, user.userId) {
         val map = mutableMapOf<String, List<Medicine>>()
         selectedUserIds.forEach { uid ->
             if (uid == user.userId) {
@@ -109,13 +127,24 @@ fun PharmacyOrderDialog(
     val lowStockMedicines = remember(activeMedicines) {
         activeMedicines.filter { med ->
             val stock = med.currentStock ?: return@filter false
-            val threshold = med.refillThreshold ?: 0
-            stock <= threshold || stock <= 5
+            val threshold = med.refillThreshold ?: 0.0
+            stock <= threshold || stock <= 5.0
         }
     }
 
-    var onlyLowStock by remember { mutableStateOf(lowStockMedicines.isNotEmpty()) }
+    // Guard: By default the filter opens on a list that already has items (#155 Idea 4)
+    var onlyLowStock by remember(user.userId) { mutableStateOf(false) }
+    var hasAutoSelectedFilter by remember(user.userId) { mutableStateOf(false) }
+
+    androidx.compose.runtime.LaunchedEffect(activeMedicines, lowStockMedicines) {
+        if (!hasAutoSelectedFilter && activeMedicines.isNotEmpty()) {
+            onlyLowStock = lowStockMedicines.isNotEmpty()
+            hasAutoSelectedFilter = true
+        }
+    }
     var supplyDays by remember { mutableIntStateOf(30) }
+    var isCustomDays by remember { mutableStateOf(false) }
+    var customDaysInput by remember { mutableStateOf("28") }
     var includeStockInOrder by remember { mutableStateOf(false) }
     var includeDosageInOrder by remember { mutableStateOf(true) }
 
@@ -162,13 +191,18 @@ fun PharmacyOrderDialog(
         displayedMedicines.filter { it.medicineId in selectedMedicineIds }
     }
 
-    val orderText = remember(allProfilesMedicines, selectedMedicinesList, supplyDays, customQuantities.toMap(), includeStockInOrder, includeDosageInOrder) {
+    val isCustomDaysValid = !isCustomDays ||
+        (customDaysInput.normalizeArabicDigits().toIntOrNull()?.let { it in 1..365 } == true)
+
+    val orderText = remember(allProfilesMedicines, displayedMedicines, selectedMedicinesList, supplyDays, customQuantities.toMap(), includeStockInOrder, includeDosageInOrder) {
         if (selectedMedicinesList.isEmpty()) ""
         else {
             val selectedUsers = allUsers.filter { it.userId in selectedUserIds }
+            // Guard: Restrict generated order text strictly to currently filtered/displayed medicines so Low-Stock filter matches exported lines
+            val displayedIds = displayedMedicines.map { it.medicineId }.toSet()
             val profilesWithMeds = selectedUsers.map { u ->
                 val userMeds = (allProfilesMedicines[u.userId] ?: emptyList()).filter { med ->
-                    med.medicineId in selectedMedicineIds
+                    med.medicineId in selectedMedicineIds && med.medicineId in displayedIds
                 }
                 u to userMeds
             }.filter { it.second.isNotEmpty() }
@@ -249,7 +283,24 @@ fun PharmacyOrderDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Guard: Non-clinical estimation notice to prevent clinical dosage assumptions (#FDA, #MDR)
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = stringResource(R.string.pharmacy_refill_estimation_disclaimer),
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // Multi-Profile Selection (if multiple users exist)
                 if (allUsers.size > 1) {
@@ -317,37 +368,23 @@ fun PharmacyOrderDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilterChip(
+                    PharmacySegmentedOptionButton(
+                        text = "${stringResource(R.string.pharmacy_order_scope_low_stock)} (${lowStockMedicines.size})",
                         selected = onlyLowStock,
                         onClick = { onlyLowStock = true },
-                        label = {
-                            Text(
-                                text = "${stringResource(R.string.pharmacy_order_scope_low_stock)} (${lowStockMedicines.size})",
-                                fontSize = 12.sp,
-                                maxLines = 1
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
+                        height = 44.dp,
+                        fontSize = 13.sp,
+                        horizontalPadding = 8.dp,
                         modifier = Modifier.weight(1f)
                     )
 
-                    FilterChip(
+                    PharmacySegmentedOptionButton(
+                        text = "${stringResource(R.string.pharmacy_order_scope_all)} (${activeMedicines.size})",
                         selected = !onlyLowStock,
                         onClick = { onlyLowStock = false },
-                        label = {
-                            Text(
-                                text = "${stringResource(R.string.pharmacy_order_scope_all)} (${activeMedicines.size})",
-                                fontSize = 12.sp,
-                                maxLines = 1
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
+                        height = 44.dp,
+                        fontSize = 13.sp,
+                        horizontalPadding = 8.dp,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -362,35 +399,157 @@ fun PharmacyOrderDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(6.dp))
+                val presetDays = listOf(15, 30, 60, 90)
+                val isCustomSelected = isCustomDays || supplyDays !in presetDays
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val daysOptions = listOf(15, 30, 60, 90)
-                    daysOptions.forEach { days ->
-                        val isSelected = supplyDays == days
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    presetDays.forEach { days ->
+                        val isSelected = !isCustomSelected && supplyDays == days
+                        PharmacySegmentedOptionButton(
+                            text = stringResource(R.string.pharmacy_order_days_format_short, days),
+                            selected = isSelected,
+                            onClick = {
+                                isCustomDays = false
+                                supplyDays = days
+                            },
+                            height = 36.dp,
+                            fontSize = 11.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    // Guard: Custom supply days chip allows patient or caregiver to specify non-standard order durations (e.g. 7, 14, 21, 28 days) (#128)
+                    PharmacySegmentedOptionButton(
+                        text = if (isCustomSelected && isCustomDaysValid && supplyDays !in presetDays) {
+                            stringResource(R.string.pharmacy_order_days_format_short, supplyDays)
+                        } else {
+                            stringResource(R.string.pharmacy_order_days_custom)
+                        },
+                        selected = isCustomSelected,
+                        onClick = {
+                            isCustomDays = true
+                            val parsed = customDaysInput.normalizeArabicDigits().filter { it.isDigit() }.toIntOrNull()
+                            if (parsed != null && parsed in 1..365) {
+                                supplyDays = parsed
+                            } else {
+                                customDaysInput = "28"
+                                supplyDays = 28
+                            }
+                        },
+                        height = 36.dp,
+                        fontSize = 11.sp,
+                        horizontalPadding = 2.dp,
+                        modifier = Modifier.weight(1.15f)
+                    )
+                }
+
+                if (isCustomSelected) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = customDaysInput,
+                            onValueChange = { newVal ->
+                                val normalized = newVal.normalizeArabicDigits().filter { it.isDigit() }
+                                if (normalized.length <= 3) {
+                                    customDaysInput = normalized
+                                    val parsed = normalized.toIntOrNull()
+                                    if (parsed != null && parsed in 1..365) {
+                                        supplyDays = parsed
+                                    }
+                                }
+                            },
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.pharmacy_order_custom_days_label),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            placeholder = { Text(stringResource(R.string.pharmacy_order_custom_days_placeholder)) },
+                            singleLine = true,
+                            isError = isCustomDays && !isCustomDaysValid,
+                            supportingText = if (isCustomDays && !isCustomDaysValid) {
+                                { Text("1 - 365") }
+                            } else null,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Done
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = if (isCustomDays && !isCustomDaysValid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isCustomDays && !isCustomDaysValid),
+                                errorBorderColor = MaterialTheme.colorScheme.error
+                            ),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(36.dp)
-                                .clickable { supplyDays = days }
+                                .defaultMinSize(minHeight = 56.dp),
+                            trailingIcon = {
+                                Text(
+                                    text = stringResource(R.string.unit_days_suffix),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(end = 12.dp)
+                                )
+                            }
+                        )
+
+                        // Decrement button (-)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clickable {
+                                    // Guard: Clamp both stepper bounds within 1..365 so manual >365 input cannot remain out of range
+                                    val current = customDaysInput.normalizeArabicDigits().toIntOrNull() ?: supplyDays
+                                    val next = (current - 1).coerceIn(1, 365)
+                                    customDaysInput = next.toString()
+                                    supplyDays = next
+                                }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = stringResource(R.string.pharmacy_order_days_format_short, days),
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = "-",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 22.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        // Increment button (+)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clickable {
+                                    val current = customDaysInput.normalizeArabicDigits().toIntOrNull() ?: supplyDays
+                                    val next = (current + 1).coerceIn(1, 365)
+                                    customDaysInput = next.toString()
+                                    supplyDays = next
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "+",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 20.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
-
+                // Guard: Single 14dp vertical spacer; duplicate spacer caused layout overflow on smaller viewports
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Options: Dosage & Stock privacy toggles
@@ -463,7 +622,7 @@ fun PharmacyOrderDialog(
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        border = dosezyStrongBorder(),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -473,12 +632,12 @@ fun PharmacyOrderDialog(
                             @Composable
                             fun MedicineItemRow(med: Medicine) {
                                 val isChecked = med.medicineId in selectedMedicineIds
-                                val isDrop = med.dosageUnit == com.example.dosezy.data.model.DosageUnit.DROP ||
-                                        med.pillShape == com.example.dosezy.data.model.PillShape.DROPS
                                 val currentQty = customQuantities[med.medicineId] ?: calculateDefaultQty(med, supplyDays)
-                                val unitSuffix = if (isDrop) {
-                                    if (currentQty > 1) " ${stringResource(R.string.unit_bottles)}" else " ${stringResource(R.string.unit_bottle)}"
-                                } else ""
+                                val unitSuffix = com.example.dosezy.utils.DosageFormatUtils.formatPharmacyRowContainerSuffix(
+                                    med.dosageUnit,
+                                    med.pillShape,
+                                    currentQty
+                                )
 
                                 Row(
                                     modifier = Modifier
@@ -525,13 +684,15 @@ fun PharmacyOrderDialog(
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                overflow = TextOverflow.Ellipsis,
+                                                // Guard: Allow dosage suffix space so long medicine names ellipsize instead of clipping dosage off-screen
+                                                modifier = Modifier.weight(1f, fill = false)
                                             )
                                             if (includeDosageInOrder && med.dosage > 0) {
                                                 val dStr = if (med.dosage % 1.0 == 0.0) "${med.dosage.toInt()}" else "${med.dosage}"
-                                                // Guard: Use localized dosage unit name instead of raw enum name to avoid hardcoded English strings in localized environments
+                                                // Guard: Use localized dosage unit name and pluralize only strictly above 1.0 (e.g. "0.5 spray")
                                                 Text(
-                                                    text = " ($dStr ${med.dosageUnit.getLocalizedName()})",
+                                                    text = " ($dStr ${med.dosageUnit.getLocalizedName(isPlural = med.dosage > 1.0)})",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     maxLines = 1,
@@ -540,14 +701,15 @@ fun PharmacyOrderDialog(
                                             }
                                         }
                                         if (includeStockInOrder && med.currentStock != null) {
-                                            // Guard: Use localized unit strings instead of hardcoded English words to ensure full localization coverage
-                                            val stockUnitStr = if (isDrop) {
-                                                if (med.currentStock > 1) stringResource(R.string.unit_bottles) else stringResource(R.string.unit_bottle)
-                                            } else {
-                                                med.dosageUnit.getLocalizedName()
-                                            }
+                                            // Guard: Use DosageFormatUtils.formatLocalizedStockUnit to display countable units instead of chemical strengths (MG, MCG, MEQ) for stock (#129)
+                                            val stockUnitStr = com.example.dosezy.utils.DosageFormatUtils.formatLocalizedStockUnit(
+                                                unit = med.dosageUnit,
+                                                shape = med.pillShape,
+                                                quantity = med.currentStock
+                                            )
+                                            val stockStr = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(med.currentStock)
                                             Text(
-                                                text = stringResource(R.string.pharmacy_order_current_stock, med.currentStock, stockUnitStr),
+                                                text = stringResource(R.string.pharmacy_order_current_stock, stockStr, stockUnitStr),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.outline
                                             )
@@ -588,8 +750,11 @@ fun PharmacyOrderDialog(
                                                 text = "$currentQty$unitSuffix",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier
-                                                    .widthIn(min = 28.dp)
+                                                    .widthIn(min = 28.dp, max = 96.dp)
                                                     .padding(horizontal = 4.dp),
                                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                                 color = MaterialTheme.colorScheme.primary
@@ -623,8 +788,8 @@ fun PharmacyOrderDialog(
                                     val profileMeds = (allProfilesMedicines[profileUser.userId] ?: emptyList()).filter { med ->
                                         if (onlyLowStock) {
                                             val stock = med.currentStock ?: return@filter false
-                                            val threshold = med.refillThreshold ?: 0
-                                            stock <= threshold || stock <= 5
+                                            val threshold = med.refillThreshold ?: 0.0
+                                            stock <= threshold || stock <= 5.0
                                         } else true
                                     }
                                     if (profileMeds.isNotEmpty()) {
@@ -698,7 +863,7 @@ fun PharmacyOrderDialog(
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    border = dosezyStrongBorder(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Box(
@@ -718,19 +883,25 @@ fun PharmacyOrderDialog(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // Bottom Action Buttons
+                // Bottom Action Buttons with consistent grayed-out disabled states (#155 Idea 3)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
+                    Button(
                         onClick = {
-                            if (orderText.isNotBlank()) {
+                            if (orderText.isNotBlank() && isCustomDaysValid) {
                                 dataExporter.copyToClipboard(orderText)
                             }
                         },
-                        enabled = orderText.isNotBlank(),
-                        shape = RoundedCornerShape(14.dp),
+                        enabled = orderText.isNotBlank() && isCustomDaysValid,
+                        shape = RoundedCornerShape(14.dp), // Squircle per Rule 12
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
@@ -751,15 +922,18 @@ fun PharmacyOrderDialog(
 
                     Button(
                         onClick = {
-                            if (orderText.isNotBlank()) {
+                            if (orderText.isNotBlank() && isCustomDaysValid) {
                                 dataExporter.shareText(orderText, context.getString(R.string.pharmacy_order_title))
                                 onDismiss()
                             }
                         },
-                        enabled = orderText.isNotBlank(),
-                        shape = RoundedCornerShape(14.dp),
+                        enabled = orderText.isNotBlank() && isCustomDaysValid,
+                        shape = RoundedCornerShape(14.dp), // Squircle per Rule 12
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                         ),
                         modifier = Modifier
                             .weight(1.3f)

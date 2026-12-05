@@ -25,32 +25,40 @@ class Converters {
     @TypeConverter
     fun fromGender(gender: Gender): String = gender.name
 
+    // Guard: Prevent IllegalArgumentException crash on legacy, malformed, or whitespace-padded enum strings; normalize with Locale.ROOT (#BUG-CONVERTER-ENUM-FALLBACK)
     @TypeConverter
-    fun toGender(gender: String): Gender = enumValueOf(gender)
+    fun toGender(gender: String): Gender = runCatching { enumValueOf<Gender>(gender.trim().uppercase(java.util.Locale.ROOT)) }.getOrDefault(Gender.DO_NOT_SPECIFY)
 
     // DosageUnit converters
     @TypeConverter
     fun fromDosageUnit(unit: DosageUnit): String = unit.name
 
+    // Guard: Prevent IllegalArgumentException crash on legacy, malformed, or whitespace-padded enum strings; fallback to TABLET
     @TypeConverter
-    fun toDosageUnit(unit: String): DosageUnit = enumValueOf(unit)
+    fun toDosageUnit(unit: String): DosageUnit = runCatching { enumValueOf<DosageUnit>(unit.trim().uppercase(java.util.Locale.ROOT)) }.getOrDefault(DosageUnit.TABLET)
 
     // MedicationStatus converters
     @TypeConverter
     fun fromMedicationStatus(status: MedicationStatus): String = status.name
 
+    // Guard: Prevent IllegalArgumentException crash on legacy, malformed, or whitespace-padded enum strings (#BUG-CONVERTER-ENUM-FALLBACK)
     @TypeConverter
-    fun toMedicationStatus(status: String): MedicationStatus = enumValueOf(status)
+    fun toMedicationStatus(status: String): MedicationStatus = runCatching { enumValueOf<MedicationStatus>(status.trim().uppercase(java.util.Locale.ROOT)) }.getOrDefault(MedicationStatus.PENDING)
 
     // LocalDateTime converters
     @RequiresApi(Build.VERSION_CODES.O)
     @TypeConverter
     fun fromLocalDateTime(dateTime: LocalDateTime?): Long? = dateTime?.atZone(java.time.ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
 
+    // Guard: Wrap Instant conversion in try/catch to prevent DateTimeException crashing Room queries on out-of-range epoch millis (#BUG-CONVERTER-RANGE)
     @RequiresApi(Build.VERSION_CODES.O)
     @TypeConverter
     fun toLocalDateTime(value: Long?): LocalDateTime? = value?.let {
-        java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDateTime()
+        try {
+            java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDateTime()
+        } catch (_: Exception) {
+            null
+        }
     }
 
     // LocalDate converters
@@ -58,14 +66,19 @@ class Converters {
     @TypeConverter
     fun fromLocalDate(date: LocalDate?): Long? = date?.atStartOfDay(java.time.ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
 
+    // Guard: Wrap Instant conversion in try/catch to prevent DateTimeException crashing Room queries on out-of-range epoch millis (#BUG-CONVERTER-RANGE)
     @RequiresApi(Build.VERSION_CODES.O)
     @TypeConverter
     fun toLocalDate(value: Long?): LocalDate? = value?.let { millis ->
-        if (millis % 86400000L == 0L) {
-            java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneOffset.UTC).toLocalDate()
-        } else {
-            // Legacy pre-v2.5.2 timestamp stored with ZoneId.systemDefault()
-            java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        try {
+            if (millis % 86400000L == 0L) {
+                java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+            } else {
+                // Legacy pre-v2.5.2 timestamp stored with ZoneId.systemDefault()
+                java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -74,9 +87,16 @@ class Converters {
     @TypeConverter
     fun fromLocalTime(time: LocalTime?): String? = time?.format(DateTimeFormatter.ISO_LOCAL_TIME)
 
+    // Guard: Guard against empty strings and parse exceptions to prevent DateTimeParseException crashing Room queries on malformed time strings
     @RequiresApi(Build.VERSION_CODES.O)
     @TypeConverter
-    fun toLocalTime(value: String?): LocalTime? = value?.let { LocalTime.parse(it, DateTimeFormatter.ISO_LOCAL_TIME) }
+    fun toLocalTime(value: String?): LocalTime? = value?.takeIf { it.isNotBlank() }?.let {
+        try {
+            LocalTime.parse(it.trim(), DateTimeFormatter.ISO_LOCAL_TIME)
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     // List<LocalTime> converters
     @RequiresApi(Build.VERSION_CODES.O)
@@ -91,19 +111,27 @@ class Converters {
         }
     }
 
+    // Guard: Return emptyList() for null/blank input because Medicine.scheduledTimes is non-nullable in Room schemas; prevents DAO NPE crashes
     @RequiresApi(Build.VERSION_CODES.O)
     @TypeConverter
-    fun toLocalTimeList(value: String?): List<LocalTime>? {
-        return if (value == null) {
-            null
-        } else {
+    fun toLocalTimeList(value: String?): List<LocalTime> {
+        if (value.isNullOrBlank()) return emptyList()
+        return try {
             val jsonArray = JSONArray(value)
             val list = mutableListOf<LocalTime>()
             for (i in 0 until jsonArray.length()) {
-                val timeString = jsonArray.getString(i)
-                list.add(LocalTime.parse(timeString, DateTimeFormatter.ISO_LOCAL_TIME))
+                val timeString = jsonArray.optString(i)
+                if (!timeString.isNullOrBlank()) {
+                    try {
+                        list.add(LocalTime.parse(timeString.trim(), DateTimeFormatter.ISO_LOCAL_TIME))
+                    } catch (_: Exception) {
+                        // Skip malformed individual time entries
+                    }
+                }
             }
             list
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 
@@ -111,9 +139,10 @@ class Converters {
     @TypeConverter
     fun fromPillShape(shape: com.example.dosezy.data.model.PillShape?): String = (shape ?: com.example.dosezy.data.model.PillShape.ROUND).name
 
+    // Guard: Prevent IllegalArgumentException fallback to ROUND on legacy, malformed, or lowercased pill shape strings
     @TypeConverter
     fun toPillShape(value: String?): com.example.dosezy.data.model.PillShape = try {
-        if (value != null) com.example.dosezy.data.model.PillShape.valueOf(value) else com.example.dosezy.data.model.PillShape.ROUND
+        if (value != null) com.example.dosezy.data.model.PillShape.valueOf(value.trim().uppercase(java.util.Locale.ROOT)) else com.example.dosezy.data.model.PillShape.ROUND
     } catch (_: Exception) {
         com.example.dosezy.data.model.PillShape.ROUND
     }
@@ -129,6 +158,15 @@ class Converters {
             freq.intervalHours?.let { jsonObject.put("intervalHours", it) }
             freq.intervalDays?.let { jsonObject.put("intervalDays", it) }
             freq.intervalWeeks?.let { jsonObject.put("intervalWeeks", it) }
+            freq.cycleActiveDays?.let { jsonObject.put("cycleActiveDays", it) }
+            freq.cycleRestDays?.let { jsonObject.put("cycleRestDays", it) }
+            freq.asNeededIntervalHours?.let { jsonObject.put("asNeededIntervalHours", it) }
+            if (!freq.asNeededNotifyEligible) {
+                jsonObject.put("asNeededNotifyEligible", false)
+            }
+            if (freq.isRollingInterval) {
+                jsonObject.put("isRollingInterval", true)
+            }
             freq.selectedDaysOfWeek?.let { days ->
                 val arr = JSONArray()
                 days.forEach { arr.put(it) }
@@ -150,8 +188,9 @@ class Converters {
         } else {
             try {
                 val jsonObject = JSONObject(value)
+                // Guard: Trim and uppercase pattern with Locale.ROOT to prevent Turkish/Azerbaijani dotted-I fallback to DAILY
                 val pattern = try {
-                    FrequencyPattern.valueOf(jsonObject.getString("pattern"))
+                    FrequencyPattern.valueOf(jsonObject.getString("pattern").trim().uppercase(java.util.Locale.ROOT))
                 } catch (_: Exception) {
                     FrequencyPattern.DAILY
                 }
@@ -168,7 +207,26 @@ class Converters {
                     val arr = jsonObject.getJSONArray("selectedDaysOfMonth")
                     (0 until arr.length()).map { arr.getInt(it) }
                 } else null
-                Frequency(pattern, daysPerWeek, daysPerMonth, selectedDaysOfWeek, selectedDaysOfMonth, intervalHours, intervalDays, intervalWeeks)
+                val isRollingInterval = if (jsonObject.has("isRollingInterval") && !jsonObject.isNull("isRollingInterval")) jsonObject.getBoolean("isRollingInterval") else false
+                val cycleActiveDays = if (jsonObject.has("cycleActiveDays") && !jsonObject.isNull("cycleActiveDays")) jsonObject.getInt("cycleActiveDays") else null
+                val cycleRestDays = if (jsonObject.has("cycleRestDays") && !jsonObject.isNull("cycleRestDays")) jsonObject.getInt("cycleRestDays") else null
+                val asNeededIntervalHours = if (jsonObject.has("asNeededIntervalHours") && !jsonObject.isNull("asNeededIntervalHours")) jsonObject.getInt("asNeededIntervalHours") else null
+                val asNeededNotifyEligible = if (jsonObject.has("asNeededNotifyEligible") && !jsonObject.isNull("asNeededNotifyEligible")) jsonObject.getBoolean("asNeededNotifyEligible") else true
+                Frequency(
+                    pattern = pattern,
+                    daysPerWeek = daysPerWeek,
+                    daysPerMonth = daysPerMonth,
+                    selectedDaysOfWeek = selectedDaysOfWeek,
+                    selectedDaysOfMonth = selectedDaysOfMonth,
+                    intervalHours = intervalHours,
+                    intervalDays = intervalDays,
+                    intervalWeeks = intervalWeeks,
+                    isRollingInterval = isRollingInterval,
+                    cycleActiveDays = cycleActiveDays,
+                    cycleRestDays = cycleRestDays,
+                    asNeededIntervalHours = asNeededIntervalHours,
+                    asNeededNotifyEligible = asNeededNotifyEligible
+                )
             } catch (_: Exception) {
                 Frequency(FrequencyPattern.DAILY)
             }
@@ -179,21 +237,24 @@ class Converters {
     @TypeConverter
     fun fromTheme(theme: Theme): String = theme.name
 
+    // Guard: Prevent IllegalArgumentException crash on legacy, malformed, or whitespace-padded enum strings (#BUG-CONVERTER-ENUM-FALLBACK)
     @TypeConverter
-    fun toTheme(themeString: String): Theme = Theme.valueOf(themeString)
+    fun toTheme(themeString: String): Theme = runCatching { Theme.valueOf(themeString.trim().uppercase(java.util.Locale.ROOT)) }.getOrDefault(Theme.SYSTEM)
 
     @TypeConverter
     fun fromTimeFormat(timeFormat: TimeFormat): String = timeFormat.name
 
+    // Guard: Prevent IllegalArgumentException crash on legacy, malformed, or whitespace-padded enum strings (#BUG-CONVERTER-ENUM-FALLBACK)
     @TypeConverter
-    fun toTimeFormat(timeFormatString: String): TimeFormat = TimeFormat.valueOf(timeFormatString)
+    fun toTimeFormat(timeFormatString: String): TimeFormat = runCatching { TimeFormat.valueOf(timeFormatString.trim().uppercase(java.util.Locale.ROOT)) }.getOrDefault(TimeFormat.HOUR_12)
 
     @TypeConverter
     fun fromLanguage(language: Language): String = language.name
 
+    // Guard: Trim whitespace before Locale.ROOT uppercase to prevent resetting user language to SYSTEM under Turkish/Azerbaijani locales
     @TypeConverter
     fun toLanguage(languageString: String): Language = try {
-        Language.valueOf(languageString)
+        Language.valueOf(languageString.trim().uppercase(java.util.Locale.ROOT))
     } catch (e: Exception) {
         Language.SYSTEM
     }
@@ -201,9 +262,10 @@ class Converters {
     @TypeConverter
     fun fromAlarmSound(alarmSound: com.example.dosezy.data.model.AlarmSound): String = alarmSound.name
 
+    // Guard: Trim whitespace before Locale.ROOT uppercase to prevent resetting user alarm sound on padded strings
     @TypeConverter
     fun toAlarmSound(alarmSoundString: String): com.example.dosezy.data.model.AlarmSound = try {
-        com.example.dosezy.data.model.AlarmSound.valueOf(alarmSoundString)
+        com.example.dosezy.data.model.AlarmSound.valueOf(alarmSoundString.trim().uppercase(java.util.Locale.ROOT))
     } catch (_: Exception) {
         com.example.dosezy.data.model.AlarmSound.SYSTEM_DEFAULT
     }
@@ -217,6 +279,7 @@ class Converters {
         return obj.toString()
     }
 
+    // Guard: Parse each custom dosage entry defensively with optDouble so a single corrupt or non-numeric slot does not discard all valid dosages (#BUG-CONVERTER-CUSTOM-DOSAGE-ROBUST)
     @TypeConverter
     fun toCustomDosagesMap(value: String?): Map<String, Double>? {
         if (value.isNullOrEmpty()) return null
@@ -227,11 +290,25 @@ class Converters {
             while (keys.hasNext()) {
                 val rawKey = keys.next()
                 val normalizedKey = rawKey.normalizeArabicDigits()
-                map[normalizedKey] = obj.getDouble(rawKey)
+                val dosage = obj.optDouble(rawKey, Double.NaN)
+                if (!dosage.isNaN() && !dosage.isInfinite() && dosage > 0.0) {
+                    map[normalizedKey] = dosage
+                }
             }
             map
         } catch (_: Exception) {
             null
         }
+    }
+
+    // ReminderType converters (#111)
+    @TypeConverter
+    fun fromReminderType(reminderType: com.example.dosezy.data.model.ReminderType?): String? = reminderType?.name
+
+    @TypeConverter
+    fun toReminderType(value: String?): com.example.dosezy.data.model.ReminderType? = try {
+        if (!value.isNullOrBlank()) com.example.dosezy.data.model.ReminderType.valueOf(value.trim().uppercase(java.util.Locale.ROOT)) else null
+    } catch (_: Exception) {
+        null
     }
 }

@@ -14,7 +14,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import android.content.Context
+import com.example.dosezy.data.preferences.UserPreferencesDataStore
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
 @HiltViewModel
@@ -22,8 +27,33 @@ class UserViewModel @Inject constructor(
     private val userRepository: UserRepository,
     private val medicineRepository: MedicineRepository,
     private val scheduleRepository: ScheduleRepository,
-    private val medicineNotificationManager: MedicineNotificationManager
+    private val medicineNotificationManager: MedicineNotificationManager,
+    @ApplicationContext private val appContext: Context? = null,
+    private val userPreferencesDataStore: UserPreferencesDataStore? = null
 ) : ViewModel() {
+
+    // Context resolution: uses injected ApplicationContext with fallback for testing
+    private val context: Context
+        get() = appContext ?: medicineRepository.context
+
+    private val preferencesStore: UserPreferencesDataStore by lazy {
+        userPreferencesDataStore ?: UserPreferencesDataStore(context)
+    }
+
+    val preferencesDataStore: UserPreferencesDataStore
+        get() = preferencesStore
+
+    private suspend fun syncAppTheme(themeName: String) {
+        try {
+            preferencesStore.setTheme(themeName)
+        } catch (_: Exception) {
+            // Guard: Fallback to SharedPreferences if DataStore is uninitialized or in mock context
+            try {
+                val prefs = context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
+                prefs.edit().putString("theme", themeName).apply()
+            } catch (_: Exception) {}
+        }
+    }
 
     // debouncing to prevent rapid updates
     private val _users = MutableStateFlow<List<User>>(emptyList())
@@ -34,6 +64,17 @@ class UserViewModel @Inject constructor(
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    // Guard: Suppress automatic onboarding redirect in MainActivity while NewUserScreen multi-profile restore is still running
+    private val _isOnboardingRestoreInProgress = MutableStateFlow(false)
+    val isOnboardingRestoreInProgress: StateFlow<Boolean> = _isOnboardingRestoreInProgress.asStateFlow()
+
+    fun setOnboardingRestoreInProgress(inProgress: Boolean) {
+        _isOnboardingRestoreInProgress.value = inProgress
+    }
+
+    // Guard: Serialize profile switches, insertions, updates, and deletions so concurrent coroutines never interleave DB/prefs/alarm state
+    private val profileMutationMutex = Mutex()
 
     init {
         loadAllUsers()
@@ -59,9 +100,27 @@ class UserViewModel @Inject constructor(
                         _currentUser.value = current
                         if (current != null) {
                             try {
-                                val prefs = medicineRepository.context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
-                                prefs.edit().putString("theme", current.theme.name.lowercase()).apply()
-                                com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(medicineRepository.context, current.userId, current.theme.name.lowercase())
+                                // Guard: Persist lock screen privacy toggle off the Main thread to prevent ANR/StrictMode fsync jank (#BUG-MAIN-COMMIT)
+                                val lockscreenEnabled = current.lockscreenDetailsEnabled
+                                withContext(Dispatchers.IO) {
+                                    val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                                    if (!prefs.contains("lockscreen_details_enabled") || prefs.getBoolean("lockscreen_details_enabled", true) != lockscreenEnabled) {
+                                        prefs.edit().putBoolean("lockscreen_details_enabled", lockscreenEnabled).commit()
+                                    }
+                                }
+                            } catch (_: Exception) {}
+                            try {
+                                syncAppTheme(current.theme.name.lowercase())
+                                com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, current.userId, current.theme.name.lowercase(), isCurrentProfile = true)
+                            } catch (_: Exception) {}
+                        } else if (userList.isEmpty()) {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                                    if (!prefs.contains("lockscreen_details_enabled") || !prefs.getBoolean("lockscreen_details_enabled", true)) {
+                                        prefs.edit().putBoolean("lockscreen_details_enabled", true).commit()
+                                    }
+                                }
                             } catch (_: Exception) {}
                         }
 
@@ -77,199 +136,374 @@ class UserViewModel @Inject constructor(
     }
 
     fun setCurrentUser(user: User) {
-        viewModelScope.launch {
-            _isLoading.value = true
-            try {
-                // coroutine scope to run in background
-                withContext(Dispatchers.IO) {
-                    // Clear current user flag from all users
-                    val allUsers = userRepository.getAllUsersList()
-                    allUsers.forEach { existingUser ->
-                        if (existingUser.isCurrentUser && existingUser.userId != user.userId) {
-                            userRepository.updateUser(existingUser.copy(isCurrentUser = false))
-                        }
-                    }
-
-                    // Set new current user
-                    val updatedUser = user.copy(isCurrentUser = true)
-                    userRepository.updateUser(updatedUser)
-
-                    // Update state on main thread
-                    withContext(Dispatchers.Main) {
-                        _currentUser.value = updatedUser
-                    }
-
-                    // Guard: Core library desugaring supports API 24+; schedule alarms across all supported OS versions
-                    medicineNotificationManager.scheduleAlarmsForUser(updatedUser.userId)
-
-                    try {
-                        val prefs = medicineRepository.context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
-                        prefs.edit().putString("theme", updatedUser.theme.name.lowercase()).apply()
-                        com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(medicineRepository.context, updatedUser.userId, updatedUser.theme.name.lowercase())
-                    } catch (_: Exception) {}
-
-                    // Update home screen widget for the new current user
-                    try {
-                        com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(medicineRepository.context)
-                    } catch (_: Exception) {}
-                }
-                _isLoading.value = false
-            } catch (e: Exception) {
-                _isLoading.value = false
-                android.util.Log.e("UserViewModel", "Error setting current user", e)
-            }
-        }
+        switchToProfile(targetUserId = user.userId, fallbackUser = user, onUserNotFound = null)
     }
 
-    fun setCurrentUserById(userId: String) {
-        viewModelScope.launch {
-            val user = userRepository.getUserByIdSync(userId)
-            if (user != null) {
-                setCurrentUser(user)
-            }
-        }
+    @JvmOverloads
+    fun setCurrentUserById(userId: String, onUserNotFound: (() -> Unit)? = null) {
+        switchToProfile(targetUserId = userId, fallbackUser = null, onUserNotFound = onUserNotFound)
     }
 
-    fun addUser(user: User) {
+    private fun switchToProfile(
+        targetUserId: String,
+        fallbackUser: User?,
+        onUserNotFound: (() -> Unit)?
+    ) {
         viewModelScope.launch {
-            _isLoading.value = true
-            try {
-                withContext(Dispatchers.IO) {
-                    val allUsers = userRepository.getAllUsersList()
-                    val shouldBeCurrent = user.isCurrentUser || allUsers.isEmpty() || allUsers.none { it.isCurrentUser }
-
-                    if (shouldBeCurrent) {
-                        // Demote existing users to maintain the single current user invariant
-                        allUsers.forEach { existingUser ->
-                            if (existingUser.isCurrentUser) {
-                                userRepository.updateUser(existingUser.copy(isCurrentUser = false))
+            var switchedUser: User? = null
+            var userMissing = false
+            // Guard: Lookup, switch SQLite active flag, and update _currentUser under one profileMutationMutex lock to eliminate out-of-order profile switch races
+            profileMutationMutex.withLock {
+                _isLoading.value = true
+                try {
+                    val freshUser = withContext(Dispatchers.IO) {
+                        userRepository.getUserByIdSync(targetUserId) ?: fallbackUser
+                    }
+                    if (freshUser == null) {
+                        userMissing = true
+                    } else {
+                        val updatedUser = withContext(Dispatchers.IO) {
+                            userRepository.setCurrentUser(freshUser.userId)
+                            freshUser.copy(isCurrentUser = true).also { next ->
+                                try {
+                                    // Guard: Persist lock screen privacy toggle synchronously to app_prefs on profile switch (#BUG-LOCKSCREEN-PROFILE-SWITCH)
+                                    context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                                        .edit()
+                                        .putBoolean("lockscreen_details_enabled", next.lockscreenDetailsEnabled)
+                                        .commit()
+                                } catch (_: Exception) {}
                             }
                         }
+                        _currentUser.value = updatedUser
+                        switchedUser = updatedUser
                     }
-
-                    val userToInsert = user.copy(isCurrentUser = shouldBeCurrent)
-                    userRepository.insertUser(userToInsert)
-
-                    if (shouldBeCurrent) {
-                        withContext(Dispatchers.Main) {
-                            _currentUser.value = userToInsert
-                        }
-                        // Guard: Core library desugaring supports API 24+; schedule alarms for new profile across all supported OS versions
-                        medicineNotificationManager.scheduleAlarmsForUser(userToInsert.userId)
-                        try {
-                            val prefs = medicineRepository.context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
-                            prefs.edit().putString("theme", userToInsert.theme.name.lowercase()).apply()
-                            com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(medicineRepository.context, userToInsert.userId, userToInsert.theme.name.lowercase())
-                        } catch (_: Exception) {}
-                        try {
-                            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(medicineRepository.context)
-                        } catch (_: Exception) {}
-                    }
+                } catch (e: Exception) {
+                    android.util.Log.e("UserViewModel", "Error setting current user", e)
+                } finally {
+                    _isLoading.value = false
                 }
-                _isLoading.value = false
-            } catch (e: Exception) {
-                _isLoading.value = false
-                android.util.Log.e("UserViewModel", "Error adding user", e)
+            }
+            if (userMissing) {
+                onUserNotFound?.invoke()
+            }
+            switchedUser?.let { updatedUser ->
+                // Guard: Core library desugaring supports API 24+; schedule alarms across all supported OS versions
+                medicineNotificationManager.scheduleAlarmsForUser(updatedUser.userId)
+                try {
+                    syncAppTheme(updatedUser.theme.name.lowercase())
+                    com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, updatedUser.userId, updatedUser.theme.name.lowercase(), isCurrentProfile = true)
+                } catch (_: Exception) {}
+                try {
+                    com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
+                } catch (_: Exception) {}
             }
         }
     }
 
-    fun updateUser(user: User) {
+    @JvmOverloads
+    fun addUser(
+        user: User,
+        onComplete: (() -> Unit)? = null,
+        onError: ((Throwable) -> Unit)? = null
+    ) {
         viewModelScope.launch {
-            userRepository.updateUser(user)
-            // Update current user state if this is the current user
-            if (user.isCurrentUser) {
-                _currentUser.value = user
+            var currentInsertedUser: User? = null
+            profileMutationMutex.withLock {
+                _isLoading.value = true
                 try {
-                    val prefs = medicineRepository.context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
-                    prefs.edit().putString("theme", user.theme.name.lowercase()).apply()
+                    val resultPair = withContext(Dispatchers.IO) {
+                        val allUsers = userRepository.getAllUsersList()
+                        val shouldBeCurrent = user.isCurrentUser || allUsers.isEmpty() || allUsers.none { it.isCurrentUser }
+
+                        val userToInsert = user.copy(isCurrentUser = shouldBeCurrent)
+                        userRepository.insertUser(userToInsert)
+
+                        if (shouldBeCurrent) {
+                            // Guard: Atomically ensure only the newly added profile is current without intermediate 0-active states
+                            userRepository.setCurrentUser(userToInsert.userId)
+                            try {
+                                // Guard: Persist lock screen privacy toggle synchronously to app_prefs for newly added active profile (#BUG-LOCKSCREEN-PROFILE-SWITCH)
+                                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                                    .edit()
+                                    .putBoolean("lockscreen_details_enabled", userToInsert.lockscreenDetailsEnabled)
+                                    .commit()
+                            } catch (_: Exception) {}
+                        }
+                        userToInsert to shouldBeCurrent
+                    }
+                    if (resultPair.second) {
+                        _currentUser.value = resultPair.first
+                        currentInsertedUser = resultPair.first
+                    }
+                    _isLoading.value = false
+                    onComplete?.invoke()
+                } catch (e: Exception) {
+                    _isLoading.value = false
+                    android.util.Log.e("UserViewModel", "Error adding user", e)
+                    onError?.invoke(e)
+                }
+            }
+            currentInsertedUser?.let { userToInsert ->
+                // Guard: Core library desugaring supports API 24+; schedule alarms for new profile across all supported OS versions
+                medicineNotificationManager.scheduleAlarmsForUser(userToInsert.userId)
+                try {
+                    syncAppTheme(userToInsert.theme.name.lowercase())
+                    com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, userToInsert.userId, userToInsert.theme.name.lowercase(), isCurrentProfile = true)
+                } catch (_: Exception) {}
+                try {
+                    com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
                 } catch (_: Exception) {}
             }
+        }
+    }
+
+    fun updateUser(user: User, onComplete: (() -> Unit)? = null) {
+        // Guard: Update _currentUser optimistically on Main before IO write so rapid back-to-back updates/recreates see updated state
+        if (user.isCurrentUser && _currentUser.value?.userId == user.userId) {
+            _currentUser.value = user
+        }
+        viewModelScope.launch {
             try {
-                com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(medicineRepository.context, user.userId, user.theme.name.lowercase())
-                com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(medicineRepository.context)
-            } catch (_: Exception) {}
+                val effectiveUser = profileMutationMutex.withLock {
+                    val resolved = withContext(Dispatchers.IO) {
+                        // Guard: Preserve latest persisted isCurrentUser under mutex so concurrent profile switches cannot be reverted by a stale UI snapshot
+                        val latest = userRepository.getUserByIdSync(user.userId)
+                        val mergedUser = if (latest != null) user.copy(isCurrentUser = latest.isCurrentUser) else user
+                        userRepository.updateUser(mergedUser)
+                        if (mergedUser.isCurrentUser) {
+                            try {
+                                // Guard: Persist lock screen privacy toggle synchronously to app_prefs for receivers
+                                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                                    .edit()
+                                    .putBoolean("lockscreen_details_enabled", mergedUser.lockscreenDetailsEnabled)
+                                    .commit()
+                            } catch (_: Exception) {}
+                        }
+                        mergedUser
+                    }
+                    if (resolved.isCurrentUser) {
+                        _currentUser.value = resolved
+                    }
+                    onComplete?.invoke()
+                    resolved
+                }
+                // Guard: Run alarm rescheduling, DataStore theme sync, and widget refresh outside mutex lock
+                medicineNotificationManager.scheduleAlarmsForUser(effectiveUser.userId)
+                if (effectiveUser.isCurrentUser) {
+                    try {
+                        syncAppTheme(effectiveUser.theme.name.lowercase())
+                    } catch (_: Exception) {}
+                }
+                try {
+                    com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, effectiveUser.userId, effectiveUser.theme.name.lowercase(), isCurrentProfile = effectiveUser.isCurrentUser)
+                    com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
+                } catch (_: Exception) {}
+            } catch (e: Exception) {
+                android.util.Log.e("UserViewModel", "Error updating user profile", e)
+            }
+        }
+    }
+
+    // Guard: Functional transform update prevents rapid preference toggles from overwriting prior mutations using stale Compose snapshots
+    fun updateCurrentUser(onComplete: (() -> Unit)? = null, transform: (User) -> User) {
+        val snapshot = _currentUser.value ?: return
+        val optimistic = transform(snapshot)
+        _currentUser.value = optimistic
+        viewModelScope.launch {
+            try {
+                val updated = profileMutationMutex.withLock {
+                    val resolved = withContext(Dispatchers.IO) {
+                        val latest = userRepository.getUserByIdSync(snapshot.userId) ?: snapshot
+                        val transformed = transform(latest)
+                        userRepository.updateUser(transformed)
+                        if (transformed.isCurrentUser) {
+                            try {
+                                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                                    .edit()
+                                    .putBoolean("lockscreen_details_enabled", transformed.lockscreenDetailsEnabled)
+                                    .commit()
+                            } catch (_: Exception) {}
+                        }
+                        transformed
+                    }
+                    if (resolved.isCurrentUser) {
+                        _currentUser.value = resolved
+                    }
+                    onComplete?.invoke()
+                    resolved
+                }
+                medicineNotificationManager.scheduleAlarmsForUser(updated.userId)
+                if (updated.isCurrentUser) {
+                    try {
+                        syncAppTheme(updated.theme.name.lowercase())
+                    } catch (_: Exception) {}
+                }
+                try {
+                    com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, updated.userId, updated.theme.name.lowercase(), isCurrentProfile = updated.isCurrentUser)
+                    com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
+                } catch (_: Exception) {}
+            } catch (e: Exception) {
+                // Guard: Revert optimistic state only if active profile did not switch concurrently to another user
+                if (_currentUser.value?.userId == snapshot.userId) {
+                    _currentUser.value = snapshot
+                }
+                android.util.Log.e("UserViewModel", "Error updating current user profile", e)
+            }
         }
     }
 
     fun deleteUser(user: User, onNextUserSelected: ((User?) -> Unit)? = null) {
         viewModelScope.launch {
-            _isLoading.value = true
-            try {
-                withContext(Dispatchers.IO) {
-                    // Guard: Cancel alarms across all supported versions (API 24+) to prevent orphaned alarms ringing after user deletion
-                    medicineNotificationManager.cancelAllAlarmsForUser(user.userId)
+            var promotedForSideEffects: User? = null
+            var noUsersLeft = false
+            profileMutationMutex.withLock {
+                _isLoading.value = true
+                try {
+                    val resultTriple = withContext(Dispatchers.IO) {
+                        // Guard: Cancel alarms across all supported versions (API 24+) to prevent orphaned alarms ringing after user deletion
+                        medicineNotificationManager.cancelAllAlarmsForUser(user.userId)
 
-                    // Delete user's profile picture from internal storage if it exists
-                    user.profilePicPath?.let { path ->
+                        // Guard: Dismiss active ADHD intake countdown notification only if active countdown belongs to deleted user to prevent cancelling other profiles' active safeguards (#BUG-SAFEGUARD-MULTIUSER)
                         try {
-                            val cleanPath = path.removePrefix("file://")
-                            val file = java.io.File(cleanPath)
-                            val filesDir = medicineRepository.context.filesDir
-                            if (file.exists() && (file.parentFile?.canonicalPath == filesDir.canonicalPath || file.canonicalPath.startsWith(filesDir.canonicalPath + java.io.File.separator))) {
-                                file.delete()
+                            val activeCountdown = com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
+                                ?: com.example.dosezy.notifications.IntakeSafeguardManager.getPersistedState(context)
+                            if (activeCountdown != null) {
+                                val entry = scheduleRepository.getScheduleEntryById(activeCountdown.entryId)
+                                if (activeCountdown.userId == user.userId || entry?.userId == user.userId) {
+                                    com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+                                }
                             }
                         } catch (_: Exception) {}
-                    }
 
-                    // Clean up associated medicine images before database cascade deletion
-                    try {
-                        val meds = medicineRepository.getMedicinesByUserDirect(user.userId)
-                        val filesDir = medicineRepository.context.filesDir
-                        meds.forEach { med ->
-                            med.imageUri?.let { uriStr ->
-                                val cleanPath = uriStr.removePrefix("file://")
+                        // Delete user's profile picture from internal storage if it exists
+                        user.profilePicPath?.let { path ->
+                            try {
+                                val cleanPath = path.removePrefix("file://")
                                 val file = java.io.File(cleanPath)
+                                val filesDir = context.filesDir
                                 if (file.exists() && (file.parentFile?.canonicalPath == filesDir.canonicalPath || file.canonicalPath.startsWith(filesDir.canonicalPath + java.io.File.separator))) {
                                     file.delete()
                                 }
+                            } catch (_: Exception) {}
+                        }
+
+                        // Guard: Unlink custom alarm sound from internal storage upon profile deletion to prevent disk leakage
+                        com.example.dosezy.utils.SoundUtils.deleteCustomAudio(context, user.customAlarmSoundPath)
+
+                        // Clean up associated medicine images before database cascade deletion
+                        try {
+                            val meds = medicineRepository.getMedicinesByUserDirect(user.userId)
+                            val filesDir = context.filesDir
+                            meds.forEach { med ->
+                                med.imageUri?.let { uriStr ->
+                                    val cleanPath = uriStr.removePrefix("file://")
+                                    val file = java.io.File(cleanPath)
+                                    if (file.exists() && (file.parentFile?.canonicalPath == filesDir.canonicalPath || file.canonicalPath.startsWith(filesDir.canonicalPath + java.io.File.separator))) {
+                                        file.delete()
+                                    }
+                                }
                             }
+                        } catch (_: Exception) {}
+
+                        // Guard: Scrub orphaned emergency contacts, emergency preferences, and widget profile preferences for the deleted profile to prevent SharedPreferences leakage
+                        try {
+                            val emPrefs = context.getSharedPreferences("emergency_contacts", android.content.Context.MODE_PRIVATE)
+                            emPrefs.edit().remove("contacts_json_${user.userId}").apply()
+                        } catch (_: Exception) {}
+
+                        try {
+                            val emergencyPrefs = context.getSharedPreferences("emergency_prefs", android.content.Context.MODE_PRIVATE)
+                            emergencyPrefs.edit().remove("selected_country_code_${user.userId}").apply()
+                        } catch (_: Exception) {}
+
+                        try {
+                            // Guard: Scrub orphaned widget preferences and unbind widgets from deleted user to prevent SharedPreferences leakage and stale widget bindings
+                            com.example.dosezy.widget.DosezyWidgetPrefs.deleteWidgetPreferencesForUser(context, user.userId)
+                        } catch (_: Exception) {}
+
+                        try {
+                            // Guard: Scrub orphaned medicine sorting and custom order preferences for the deleted profile to prevent SharedPreferences leakage
+                            com.example.dosezy.data.repository.MedicineOrderPreferences.clearPreferencesForUser(context, user.userId)
+                        } catch (_: Exception) {}
+
+                        // Determine next profile upfront so delete + promotion happen atomically inside one SQLite transaction
+                        val remainingUsers = userRepository.getAllUsersList().filter { it.userId != user.userId }
+                        val promoteCandidate = if (user.isCurrentUser && remainingUsers.isNotEmpty()) {
+                            remainingUsers.first().copy(isCurrentUser = true)
+                        } else null
+                        // Guard: Atomic delete + active profile promotion prevents Room from emitting a 0-active-user list mid-deletion
+                        userRepository.deleteUserAndPromoteNext(user, promoteCandidate?.userId)
+
+                        if (promoteCandidate != null) {
+                            // Guard: Synchronize lockscreen privacy setting to app_prefs for promoted active profile (#BUG-USER-DELETE-LOCKSCREEN-SYNC)
+                            try {
+                                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                                    .edit()
+                                    .putBoolean("lockscreen_details_enabled", promoteCandidate.lockscreenDetailsEnabled)
+                                    .commit()
+                            } catch (_: Exception) {}
+                        } else if (remainingUsers.isEmpty()) {
+                            // Guard: Reset ACTIVE_PROFILE widget theme and lockscreen privacy synchronously inside IO before notification/unlock triggers
+                            try {
+                                com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(
+                                    context,
+                                    com.example.dosezy.widget.DosezyWidgetPrefs.ACTIVE_PROFILE_ID,
+                                    "system",
+                                    isCurrentProfile = true
+                                )
+                                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                                    .edit()
+                                    .putBoolean("lockscreen_details_enabled", true)
+                                    .commit()
+                            } catch (_: Exception) {}
                         }
-                    } catch (_: Exception) {}
 
-                    // Delete the user from DB (cascades to medicines & schedules)
-                    userRepository.deleteUser(user)
-
-                    // Guard: Scrub orphaned emergency contacts and widget profile preferences for the deleted profile to prevent SharedPreferences leakage
-                    try {
-                        val emPrefs = medicineRepository.context.getSharedPreferences("emergency_contacts", android.content.Context.MODE_PRIVATE)
-                        emPrefs.edit().remove("contacts_json_${user.userId}").apply()
-                    } catch (_: Exception) {}
-
-                    try {
-                        com.example.dosezy.widget.DosezyWidgetPrefs.deleteWidgetProfileTheme(medicineRepository.context, user.userId)
-                    } catch (_: Exception) {}
-
-                    // Fetch remaining users directly from DB
-                    val remainingUsers = userRepository.getAllUsersList().filter { it.userId != user.userId }
-                    if (user.isCurrentUser && remainingUsers.isNotEmpty()) {
-                        // Pick next available user and set as current
-                        val nextUser = remainingUsers.first().copy(isCurrentUser = true)
-                        userRepository.updateUser(nextUser)
-
-                        withContext(Dispatchers.Main) {
-                            _currentUser.value = nextUser
-                            onNextUserSelected?.invoke(nextUser)
-                        }
-
-                        // Guard: Core library desugaring supports API 24+; schedule alarms for next active profile across all OS versions
-                        medicineNotificationManager.scheduleAlarmsForUser(nextUser.userId)
-                    } else if (remainingUsers.isEmpty()) {
-                        withContext(Dispatchers.Main) {
-                            _currentUser.value = null
-                            onNextUserSelected?.invoke(null)
-                        }
+                        Triple(promoteCandidate, remainingUsers.isEmpty(), remainingUsers)
                     }
 
-                    try {
-                        com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(medicineRepository.context)
-                    } catch (_: Exception) {}
+                    val (promoteCandidate, isEmpty, _) = resultTriple
+                    noUsersLeft = isEmpty
+                    if (promoteCandidate != null) {
+                        promotedForSideEffects = promoteCandidate
+                        _currentUser.value = promoteCandidate
+                        onNextUserSelected?.invoke(promoteCandidate)
+                    } else if (isEmpty) {
+                        _currentUser.value = null
+                        onNextUserSelected?.invoke(null)
+                    } else {
+                        // Guard: When deleting a secondary profile, notify completion with the unchanged active current profile
+                        onNextUserSelected?.invoke(_currentUser.value)
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.e("UserViewModel", "Error deleting user", e)
+                } finally {
+                    _isLoading.value = false
                 }
-            } catch (e: Exception) {
-                android.util.Log.e("UserViewModel", "Error deleting user", e)
-            } finally {
-                _isLoading.value = false
             }
+
+            if (promotedForSideEffects != null) {
+                val nextUser = promotedForSideEffects!!
+                try {
+                    syncAppTheme(nextUser.theme.name.lowercase())
+                    com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, nextUser.userId, nextUser.theme.name.lowercase(), isCurrentProfile = true)
+                } catch (_: Exception) {}
+                // Guard: Core library desugaring supports API 24+; schedule alarms for next active profile across all OS versions
+                medicineNotificationManager.scheduleAlarmsForUser(nextUser.userId)
+            } else if (noUsersLeft) {
+                try {
+                    syncAppTheme("system")
+                    // Guard: Reset ACTIVE_PROFILE widget theme to system so home screen widgets do not retain deleted profile's dark/light theme
+                    com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(
+                        context,
+                        com.example.dosezy.widget.DosezyWidgetPrefs.ACTIVE_PROFILE_ID,
+                        "system",
+                        isCurrentProfile = true
+                    )
+                } catch (_: Exception) {}
+            }
+            try {
+                com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
+            } catch (_: Exception) {}
         }
     }
 

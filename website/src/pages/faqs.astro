@@ -2,9 +2,83 @@
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+
+const faqSchema = {
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What is Dosezy?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Dosezy is a simple, friendly, and smart medication reminder app. It helps you, your family members, and caregivers manage daily medicines, set alarms, track pill inventory, monitor adherence progress, and ensure no dose is ever missed."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Do I need to create an account or have internet?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No! Dosezy is 100% local-first and offline. You do not need to register, log in, or have an internet connection. All your health data and reminders stay safely stored directly on your phone in an offline database."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens when I travel across time zones?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Dosezy automatically keeps your scheduled medication routine anchored to your daily local routine without time distortion. Your dose reminders shift seamlessly with your active timezone so you never need to manually recalibrate schedules while traveling."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens if I take multiple medicines at the same time?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Dosezy automatically combines all medicines scheduled for the exact same minute into a single high-priority grouped alarm screen with an interactive checklist, meal instructions, a Take All button, and customizable snooze intervals."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I choose between full-screen alarms and standard notifications?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes! You can easily toggle between high-priority full-screen alarms and standard Android status bar notifications directly within Preferences."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How does the Notification Reliability Shield work?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The built-in Reliability Shield diagnoses OEM battery killers, power management restrictions, and exact alarm permissions with 1-tap manufacturer setup guides to guarantee 100% alarm reliability."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How does Dosezy protect my health privacy?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Dosezy requests zero internet permissions (PERMISSION_NETWORK = NONE). All medication names, schedules, notes, and doctor details remain encrypted in your local device storage with zero tracking or telemetry."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I export my medical records for my doctor?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes! You can export clean, print-ready PDF doctor reports with adherence percentages and missed dose logs, as well as CSV spreadsheets and full encrypted JSON archives anytime."
+      }
+    }
+  ]
+};
 ---
 
-<Layout title="FAQs ✦ Dosezy Frequently Asked Questions">
+<Layout 
+	title="FAQs ✦ Dosezy Frequently Asked Questions"
+	description="Find answers to frequently asked questions about Dosezy: 100% offline privacy, battery optimization, alarm reliability, data backups, and medication schedules."
+	extraSchema={faqSchema}
+>
 	<Header />
 	<main class="flex-grow pt-28 sm:pt-32 pb-16 bg-[#030407] bg-grid-pattern">
 		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -93,7 +167,23 @@ import Footer from '../components/Footer.astro';
 					</div>
 				</details>
 
-				<!-- Question: Physical Controls & Custom Alarms -->
+								<!-- Question: Reminder Style (Alarm vs Gentle Notification) -->
+				<details class="faq-item vercel-card rounded-2xl border border-white/10 bg-[#0a0c10]/95 group overflow-hidden">
+					<summary class="flex items-center justify-between p-6 cursor-pointer font-bold text-white text-base hover:text-sky-300 transition-colors list-none">
+						<span>Can I choose between full-screen alarms and standard notifications?</span>
+						<svg class="w-5 h-5 text-neutral-500 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+						</svg>
+					</summary>
+					<div class="px-6 pb-6 text-xs text-neutral-300 leading-relaxed border-t border-white/5 pt-4 space-y-2">
+						<p>Yes! In <strong>Menu &gt; Preferences &gt; Notifications &amp; Alarms &gt; Reminder Style</strong>, you can configure your alerts:</p>
+						<p><strong class="text-white">Full-Screen Alarm:</strong> High-priority full-screen alerts that ring aloud, support sliding gesture confirmation, and bypass Do Not Disturb so critical medications are never missed.</p>
+						<p><strong class="text-white">Gentle Notification:</strong> Standard status bar notifications with customizable chime sounds that do not take over your screen, ideal for non-critical supplements.</p>
+						<p>You can also set this preference individually per medication when adding or editing a prescription.</p>
+					</div>
+				</details>
+
+<!-- Question: Physical Controls & Custom Alarms -->
 				<details class="faq-item vercel-card rounded-2xl border border-white/10 bg-[#0a0c10]/95 group overflow-hidden">
 					<summary class="flex items-center justify-between p-6 cursor-pointer font-bold text-white text-base hover:text-sky-300 transition-colors list-none">
 						<span>Can I silence alarms with volume buttons or pick custom ringtones?</span>
@@ -104,7 +194,50 @@ import Footer from '../components/Footer.astro';
 					<div class="px-6 pb-6 text-xs text-neutral-300 leading-relaxed border-t border-white/5 pt-4 space-y-2">
 						<p><strong class="text-white">Hardware Volume Silence:</strong> Press Volume Up or Down while an alarm rings to immediately silence the audio tone and stop vibration without dismissing the alert or unlocking your device.</p>
 						<p><strong class="text-white">Back-Gesture Snooze:</strong> Pressing your device's physical or gesture Back button automatically triggers a safe snooze for your configured duration.</p>
+						<p><strong class="text-white">Slide-to-Confirm Actions:</strong> Alarms feature separate sliding tracks: slide left to take doses (or Take All), and slide right to snooze, preventing accidental dismissals while half-asleep. You can switch to standard 1-tap buttons in Preferences.</p>
 						<p><strong class="text-white">Custom Tones &amp; Duration:</strong> In <em>Menu &gt; Preferences &gt; Notifications &amp; Alarms</em>, choose from built-in alert chimes, system alarms, or custom device ringtones with in-app audio preview playback. You can also configure alarm duration (30s, 1m, 2m, 3m, 5m, or continuous loop) and dedicated alarm volume.</p>
+					</div>
+				</details>
+
+				<!-- Question: Nagging Reminders -->
+				<details class="faq-item vercel-card rounded-2xl border border-white/10 bg-[#0a0c10]/95 group overflow-hidden">
+					<summary class="flex items-center justify-between p-6 cursor-pointer font-bold text-white text-base hover:text-sky-300 transition-colors list-none">
+						<span>What are Nagging Reminders and how do they work?</span>
+						<svg class="w-5 h-5 text-neutral-500 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+						</svg>
+					</summary>
+					<div class="px-6 pb-6 text-xs text-neutral-300 leading-relaxed border-t border-white/5 pt-4 space-y-2">
+						<p>If you tend to sleep through alarms or get sidetracked, turn on <strong>Nagging Reminders</strong> in <strong>Menu &gt; Preferences &gt; Notifications &amp; Alarms</strong>.</p>
+						<p>Dosezy will repeat periodic reminder alarms every 5, 10, or 15 minutes up to 1, 2, 3, 5, or 10 times, or continuously until you confirm the dose as taken.</p>
+					</div>
+				</details>
+
+				<!-- Question: ADHD Intake Safeguard -->
+				<details class="faq-item vercel-card rounded-2xl border border-white/10 bg-[#0a0c10]/95 group overflow-hidden">
+					<summary class="flex items-center justify-between p-6 cursor-pointer font-bold text-white text-base hover:text-sky-300 transition-colors list-none">
+						<span>What is the ADHD / Distraction Intake Safeguard?</span>
+						<svg class="w-5 h-5 text-neutral-500 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+						</svg>
+					</summary>
+					<div class="px-6 pb-6 text-xs text-neutral-300 leading-relaxed border-t border-white/5 pt-4 space-y-2">
+						<p>Designed for busy routines and ADHD focus, the <strong>Intake Countdown Safeguard</strong> starts a timer (60s, 120s, 180s, or 300s) when you tap "Take".</p>
+						<p>If you get distracted or interrupted before actually swallowing your medication, Dosezy triggers an automatic re-alert so no dose is forgotten.</p>
+					</div>
+				</details>
+
+				<!-- Question: Lock Screen Privacy -->
+				<details class="faq-item vercel-card rounded-2xl border border-white/10 bg-[#0a0c10]/95 group overflow-hidden">
+					<summary class="flex items-center justify-between p-6 cursor-pointer font-bold text-white text-base hover:text-sky-300 transition-colors list-none">
+						<span>Can I protect my medical privacy on the Android lock screen?</span>
+						<svg class="w-5 h-5 text-neutral-500 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+						</svg>
+					</summary>
+					<div class="px-6 pb-6 text-xs text-neutral-300 leading-relaxed border-t border-white/5 pt-4 space-y-2">
+						<p>Yes! In <strong>Menu &gt; Preferences &gt; Notifications &amp; Alarms</strong>, turn on <strong>Mask Details on Lock Screen</strong>.</p>
+						<p>The notification alerts you that it is time for your medicine, while keeping specific medication names and dosages concealed until you unlock your phone.</p>
 					</div>
 				</details>
 
@@ -165,6 +298,22 @@ import Footer from '../components/Footer.astro';
 					</div>
 				</details>
 
+				
+
+				<!-- Question: Retrospective Past Dose Logging -->
+				<details class="faq-item vercel-card rounded-2xl border border-white/10 bg-[#0a0c10]/95 group overflow-hidden">
+					<summary class="flex items-center justify-between p-6 cursor-pointer font-bold text-white text-base hover:text-sky-300 transition-colors list-none">
+						<span>Can I mark a dose from yesterday or a previous day as taken?</span>
+						<svg class="w-5 h-5 text-neutral-500 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+						</svg>
+					</summary>
+					<div class="px-6 pb-6 text-xs text-neutral-300 leading-relaxed border-t border-white/5 pt-4 space-y-2">
+						<p>Yes! On the <strong>Schedule</strong> screen, navigate to the past date on the calendar. Dosezy allows you to tap any missed dose within a 48-hour clinical window (yesterday or today) to record it as taken or skipped with an explanation.</p>
+						<p>When recorded, your pill inventory stock is automatically decremented and an audit note is attached to ensure transparency in reports for your doctor. Entries older than 48 hours are permanently locked to preserve clinical authenticity.</p>
+					</div>
+				</details>
+
 				<!-- Question 5: Completion Banner -->
 				<details class="faq-item vercel-card rounded-2xl border border-white/10 bg-[#0a0c10]/95 group overflow-hidden">
 					<summary class="flex items-center justify-between p-6 cursor-pointer font-bold text-white text-base hover:text-sky-300 transition-colors list-none">
@@ -192,6 +341,20 @@ import Footer from '../components/Footer.astro';
 					</div>
 				</details>
 
+				<!-- Question: Sorting & Custom Reordering -->
+				<details class="faq-item vercel-card rounded-2xl border border-white/10 bg-[#0a0c10]/95 group overflow-hidden">
+					<summary class="flex items-center justify-between p-6 cursor-pointer font-bold text-white text-base hover:text-sky-300 transition-colors list-none">
+						<span>Can I sort or rearrange the order of my medications?</span>
+						<svg class="w-5 h-5 text-neutral-500 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+						</svg>
+					</summary>
+					<div class="px-6 pb-6 text-xs text-neutral-300 leading-relaxed border-t border-white/5 pt-4 space-y-2">
+						<p>Yes! On the <strong>Medicines</strong> screen, tap the <strong>Sort</strong> button next to the search bar.</p>
+						<p>You can sort prescriptions by <strong>Default</strong> (order added), <strong>Name (A-Z or Z-A)</strong>, <strong>Scheduled Time</strong>, or choose <strong>Custom Reorder</strong> to drag medications up and down into your preferred personal order.</p>
+					</div>
+				</details>
+
 				<!-- Question 7: Notification Reliability Shield -->
 				<details class="faq-item vercel-card rounded-2xl border border-white/10 bg-[#0a0c10]/95 group overflow-hidden">
 					<summary class="flex items-center justify-between p-6 cursor-pointer font-bold text-white text-base hover:text-sky-300 transition-colors list-none">
@@ -202,7 +365,7 @@ import Footer from '../components/Footer.astro';
 					</summary>
 					<div class="px-6 pb-6 text-xs text-neutral-300 leading-relaxed border-t border-white/5 pt-4 space-y-2">
 						<p>The shield icon on the top bar is the <strong>Notification Reliability Status</strong> button, accessible from main screens and subpages. When green, all system permissions required for exact alarms are verified.</p>
-						<p>Tapping the shield opens a live diagnostic checklist covering Exact Alarms, Notifications, and Battery Optimization bypass, with 1-tap links directly to your OEM settings (Samsung, Xiaomi, etc.) so alarms are never suppressed by battery savers.</p>
+						<p>Tapping the shield opens a live diagnostic checklist covering Exact Alarms, Notifications, and Battery Optimization bypass, with 1-tap links directly to your OEM settings (Samsung, Xiaomi, Motorola, etc.) so alarms are never suppressed by battery savers.</p>
 					</div>
 				</details>
 
@@ -233,6 +396,22 @@ import Footer from '../components/Footer.astro';
 					</div>
 				</details>
 
+				
+
+				<!-- Question: Spray Formulations -->
+				<details class="faq-item vercel-card rounded-2xl border border-white/10 bg-[#0a0c10]/95 group overflow-hidden">
+					<summary class="flex items-center justify-between p-6 cursor-pointer font-bold text-white text-base hover:text-sky-300 transition-colors list-none">
+						<span>Does Dosezy support sprays or inhalers?</span>
+						<svg class="w-5 h-5 text-neutral-500 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+						</svg>
+					</summary>
+					<div class="px-6 pb-6 text-xs text-neutral-300 leading-relaxed border-t border-white/5 pt-4 space-y-2">
+						<p>Yes! Dosezy includes dedicated support for spray medications with a convenient <strong>spray</strong> dosage unit and an intuitive spray bottle icon.</p>
+						<p>This is perfect for nasal sprays, throat sprays, and topical medicinal mists, with full stock tracking and refill reminders.</p>
+					</div>
+				</details>
+
 				<!-- Question 9: Stock Tracking -->
 				<details class="faq-item vercel-card rounded-2xl border border-white/10 bg-[#0a0c10]/95 group overflow-hidden">
 					<summary class="flex items-center justify-between p-6 cursor-pointer font-bold text-white text-base hover:text-sky-300 transition-colors list-none">
@@ -256,9 +435,9 @@ import Footer from '../components/Footer.astro';
 						</svg>
 					</summary>
 					<div class="px-6 pb-6 text-xs text-neutral-300 leading-relaxed border-t border-white/5 pt-4 space-y-2">
-						<p>Open <strong>Menu &gt; Data Management &gt; Pharmacy Refill Order</strong> to quickly compile a formatted medication reorder list.</p>
-						<p>You can combine prescriptions for multiple family members into a single unified order or generate an order for an individual profile. Filter by <strong class="text-white">Low Stock Only</strong> (medicines at or below their refill warning threshold) or select <strong class="text-white">All Active</strong> medications.</p>
-						<p>Choose your desired supply duration (<strong>15, 30, 60, or 90 Days</strong>). For liquid medications and eye drops, Dosezy automatically computes orders in whole bottles rather than raw drops or milliliters. Inspect the live formatted preview, then tap <strong class="text-emerald-400">Share via Chat</strong> to send directly to your pharmacist via WhatsApp, Telegram, or SMS, or tap <strong class="text-sky-400">Copy to Clipboard</strong> to paste into any app.</p>
+						<p>Open <strong>Menu &gt; Pharmacy Refill Order</strong> (or open it from the <strong>Medicines</strong> screen) to quickly generate a formatted medication order list.</p>
+						<p>You can combine prescriptions for multiple family members into a single unified order or generate an order for an individual profile. Filter by <strong class="text-white">Low Stock Only</strong> (medicines at or below their refill threshold) or <strong class="text-white">All Active Medicines</strong>.</p>
+						<p>Choose preset durations (<strong>15, 30, 60, or 90 Days</strong>) or enter custom <strong>1-365 days</strong> with quick steppers. Liquids compute automatically into whole bottles, and current stock displays cleanly in countable units. Check the live preview, then tap <strong class="text-emerald-400">Share</strong> to send to your Pharmacist or Chemist over email or chat (WhatsApp, etc.), or tap <strong class="text-sky-400">Copy Text</strong> to paste anywhere.</p>
 					</div>
 				</details>
 
@@ -294,6 +473,23 @@ import Footer from '../components/Footer.astro';
 					</div>
 				</details>
 
+				<!-- Question: Late & Missed Thresholds -->
+				<details class="faq-item vercel-card rounded-2xl border border-white/10 bg-[#0a0c10]/95 group overflow-hidden">
+					<summary class="flex items-center justify-between p-6 cursor-pointer font-bold text-white text-base hover:text-sky-300 transition-colors list-none">
+						<span>Can I customize when a dose is considered "Late" or "Missed"?</span>
+						<svg class="w-5 h-5 text-neutral-500 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+						</svg>
+					</summary>
+					<div class="px-6 pb-6 text-xs text-neutral-300 leading-relaxed border-t border-white/5 pt-4 space-y-2">
+						<p>Yes! Under <strong>Menu &gt; Preferences &gt; Dose Tracking</strong>, you can fine-tune both time boundaries:</p>
+						<ul class="list-disc list-inside space-y-1 text-neutral-300 text-[11px] pl-1">
+							<li><strong class="text-white">Consider Late After:</strong> Options from 15, 30, 45, 60 minutes up to 4 hours (default is 3 hours).</li>
+							<li><strong class="text-white">Consider Missed After:</strong> Options from 30 minutes up to 12 hours (default is 6 hours).</li>
+						</ul>
+					</div>
+				</details>
+
 				<!-- Question: Schedule Calendar & TalkBack -->
 				<details class="faq-item vercel-card rounded-2xl border border-white/10 bg-[#0a0c10]/95 group overflow-hidden">
 					<summary class="flex items-center justify-between p-6 cursor-pointer font-bold text-white text-base hover:text-sky-300 transition-colors list-none">
@@ -307,6 +503,20 @@ import Footer from '../components/Footer.astro';
 						<p>Instead of generic status labels, TalkBack audibly announces the exact clinical status of each dose (*"Taken"*, *"Late"*, *"Skipped"*, *"Missed"*, or *"Pending"*), allowing visually impaired users to navigate their full medication history with ease.</p>
 					</div>
 				</details>
+ 
+ 				<!-- Question: Timeline Mode & Strong Borders -->
+ 				<details class="faq-item vercel-card rounded-2xl border border-white/10 bg-[#0a0c10]/95 group overflow-hidden">
+ 					<summary class="flex items-center justify-between p-6 cursor-pointer font-bold text-white text-base hover:text-sky-300 transition-colors list-none">
+ 						<span>Can I use a timeline view on Home or make borders and calendar days easier to see?</span>
+ 						<svg class="w-5 h-5 text-neutral-500 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+ 							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+ 						</svg>
+ 					</summary>
+ 					<div class="px-6 pb-6 text-xs text-neutral-300 leading-relaxed border-t border-white/5 pt-4 space-y-2">
+ 						<p><strong class="text-white">Home Timeline View &amp; Collapsible Time Slots:</strong> Tap the timeline toggle icon in the top bar of Home or turn on <em>Timeline View</em> in <strong>Menu &gt; Preferences &gt; Appearance</strong> to view today's doses along a vertical progress line. You can also turn on <em>Collapsible Time Slots</em> to collapse or expand time groups cleanly.</p>
+ 						<p><strong class="text-white">Strong Borders Accessibility:</strong> In <strong>Menu &gt; Preferences &gt; Appearance</strong>, turn on <em>Strong Borders</em> to draw crisp high-contrast border frames around cards, input fields, buttons, and scheduled calendar days.</p>
+ 					</div>
+ 				</details>
 
 				<!-- Question 12: Emergency Contacts & Backup -->
 				<details class="faq-item vercel-card rounded-2xl border border-white/10 bg-[#0a0c10]/95 group overflow-hidden">
