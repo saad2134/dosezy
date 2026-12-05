@@ -28,17 +28,17 @@ Dosezy automatically keeps your scheduled medication routine anchored to your da
 ### How do I add a new medicine?
 1. Open the app and tap **Medicines** in the bottom navigation bar.
 2. Tap **"+ Add Medicine"** (or **"Add Your First Medication"** if your list is empty).
-3. Enter your medicine name and select your dose unit (`tablet`, `capsule`, `mg`, `mcg`, `g`, `mL`, `drops`, `puffs`, `units`).
+3. Enter your medicine name and select your dose unit (`tablet`, `capsule`, `sachet`, `scoop`, `mg`, `mcg`, `mEq`, `mL`, `drop`, `puff`, `ampule`, `spray`). Supports fractional doses (e.g., `0.5` or `1.5`) as well as different dosages per scheduled time.
 4. (Optional) Tap the camera icon to photograph your pill box or choose an image from your gallery.
 5. Select a meal instruction (🍽️ *Before Food*, 🍲 *With Food*, 🥗 *After Food*, or ⏱️ *No Food Instructions*).
-6. Choose your frequency: **Daily**, **Weekly** (select specific days), or **Monthly** (select dates).
+6. Choose your schedule pattern: **Daily**, **Weekly**, **Monthly**, **Every X Hours**, **Every X Days**, **Every X Weeks (Custom)**, **Cyclical** (e.g., 21 active days / 7 rest days), or **As Needed (PRN)**, with optional **Rolling Intake Intervals** that dynamically shift the next due time from when you actually took the dose.
 7. Tap on **1x, 2x, 3x, or 4x Daily** quick preset chips to automatically populate multiple dose times.
 8. Tap any time chip to adjust it with the **12-First Grid Time Picker** (where 12 is placed at the top for natural morning/night selection).
 9. (Optional) Enter your current tablet count and low-stock refill threshold under **Track Stock Inventory**.
 10. Tap **Save Medicine**.
 
 ### How do I search or find a medicine if I take many prescriptions?
-On the **Medicines** screen, use the search bar at the top. Simply type the name of your medication or instructions to instantly filter your roster in real-time. If no items match, tap "Clear search" to reset the list.
+On the **Medicines** screen, use the search bar at the top. Type any medicine name or doctor note to filter active medications in real time, and search inside your expanded **Discontinued Medications** section too. If no items match, tap "Clear search" to reset the list.
 
 ### Can I sort or rearrange the order of my medications?
 Yes! On the **Medicines** screen, tap the **Sort** button next to search. You can sort prescriptions by Default (order added), Name (A-Z or Z-A), Scheduled Time, or choose Custom Reorder to move medicines up and down into your preferred personal order.
@@ -49,11 +49,11 @@ Rather than deleting the medicine and losing past compliance history, open the m
 ### Can I customize the bottom navigation bar or hide the '+' button?
 Yes! In **Menu > Preferences > Appearance**, turn on **Hide Navigation Add Button**. The 4 main tabs (`Home`, `Schedule`, `Medicines`, `Menu`) expand symmetrically across the bar (25% width each), and a convenient **"Add Medicine"** button appears cleanly directly below your active medications on the Medicines screen.
 
-### Does Dosezy support sprays or inhalers?
-Yes! Dosezy supports spray formulations with a dedicated `spray` dosage unit and an intuitive `Spray` bottle shape icon, ideal for nasal, throat, and topical spray medications.
+### Does Dosezy support sprays, sachets, scoops, or inhalers?
+Yes! Dosezy supports 12 dosage units (including `spray`, `puff`, `sachet`, and `scoop`) alongside 10 distinct visual icons (Round, Capsule, Oval, Liquid, Inhaler, Injection, Drops, Patch, Spray, and Sachet).
 
 ### Can I view today's medication schedule as a timeline?
-Yes! Dosezy offers an optional vertical **Timeline Mode** that displays the day's medications sequentially along a continuous progress line with color-coded status nodes. You can switch between the standard card layout and timeline mode anytime by tapping the timeline icon on the Home top bar or toggling **Timeline Mode** in **Menu > Preferences > Appearance**.
+Yes! Dosezy offers an optional vertical **Timeline View** displaying your day along a progress line with color-coded status nodes. Toggle it anytime via the Home top bar icon or in **Menu > Preferences > Appearance** (where you can also enable **Collapsible Time Slots** to collapse or expand time groups safely).
 
 ---
 
@@ -113,18 +113,17 @@ Yes! Dosezy provides an opt-in **Clinical Dose Skipping** feature:
    - *Nausea / vomiting / illness*
    - *Ran out of medicine*
    - *Other reason*
-4. Skipped doses display an informative `📝 Skipped: <Reason>` badge and do **not** penalize your compliance streak in Analytics adherence calculations.
+4. Tap **Confirm Skip**. The card shows **Skipped** with your selected reason clearly underneath. Clinically skipped doses do **not** penalize your compliance streak in Analytics adherence calculations.
 
 ### What if I accidentally tap "Take" or "Skip" by mistake?
 Dosezy provides a configurable **Dose Undo** safety feature:
 1. To enable undo, go to **Menu > Preferences > Dose Tracking** and switch on **Allow Dose Undo** (disabled by default to prevent accidental reversals).
-2. When enabled, if you mark a dose as taken or late, you can tap **"Undo"** on the 5-second reminder snackbar or directly on the dose card.
-3. Dosezy displays a quick confirmation prompt asking you to confirm the undo. Once confirmed, your dose reverts back to Pending and any deducted pills are safely returned to your stock inventory.
+2. When enabled, tapping **Undo** on the 5-second reminder bar or opening the dose's action dialog (via **Taken** or **Skipped** buttons) lets you revert the dose back to Pending and safely return deducted stock.
 
 ### Can I add a note or record symptoms when taking a dose?
 Yes! Dosezy lets you record meal details, symptoms, or side effects for every dose:
-1. Go to **Menu > Preferences** and turn on **Dose Notes**. (When turned off, notes are completely disabled and "+ Add Note" is hidden).
-2. With Dose Notes enabled, a **"+ Add Note"** button appears on taken doses. You can also turn on **Prompt on Dose Taken** if you want Dosezy to automatically open the note prompt whenever you mark a dose as Taken or Late.
+1. Go to **Menu > Preferences > Dose Tracking** and turn on **Dose Notes**. (When turned off, dose notes stay hidden for a cleaner card layout).
+2. With Dose Notes enabled, tapping a dose's **Taken** or **Skipped** button on **Home** or **Schedule** opens the dose action dialog so you can add or edit notes (or opens the note prompt directly if only Dose Notes is enabled). You can also enable **Prompt on Dose Taken** to ask for notes immediately upon marking a dose.
 3. You can quickly tap suggested tags (like *"With food"*, *"Empty stomach"*, *"Before meal"*, *"Mild nausea"*, *"Headache"*, *"Dizziness"*) or type your own custom notes.
 4. If you do not need a note for that dose, simply tap **Skip** to continue without saving notes.
 5. Your notes appear directly on the dose card and schedule calendar. You can also tap the note text anytime on a taken card or calendar item to view or update your note later.
@@ -144,7 +143,7 @@ The shield on the top bar is the **Notification Reliability Status** button. It 
 - **Notifications**: Checks if notifications are permitted.
 - **Battery Optimization**: Checks if background power restrictions are disabled so Android does not sleep Dosezy when your screen is turned off.
 
-If any system setting is preventing alarms, the shield displays a warning color and provides 1-tap links directly to your device settings (including manufacturer-specific guides for Samsung, Xiaomi, Motorola, etc.).
+If any system setting is preventing alarms, the shield displays a warning color and provides 1-tap links directly to your device settings (including manufacturer-specific guides for Samsung, Xiaomi, Motorola, Huawei, OnePlus, and Oppo).
 
 ---
 
@@ -153,32 +152,31 @@ If any system setting is preventing alarms, the shield displays a warning color 
 ### How does tablet stock tracking work?
 When adding or editing a medicine:
 1. Turn on **Track Stock Inventory**.
-2. Enter your **Current Stock** (e.g., `60` pills) and **Refill Warning Threshold** (e.g., `10` pills).
+2. Enter your **Current Stock** (supports whole or fractional amounts like `12.5`) and **Refill Warning Threshold**.
 3. Every time you mark a dose as **Taken**, Dosezy automatically deducts your dosage count from your stock.
 4. When stock reaches or falls below your threshold, an orange **⚠️ Refill Warning: X left** badge appears on your Home screen and Medicines list so you remember to refill your prescription.
 
-### Can I compile and send prescription refill orders to my pharmacy?
-Yes! Dosezy includes a built-in **Pharmacy Refill Order Generator**:
-1. Open the **Menu** tab and select **Pharmacy Refill Order** under Data Management.
-2. **Multi-Profile Family Consolidation**: Combine prescriptions for multiple family members into a single unified refill order, or generate an order for an individual profile.
-3. Filter by **Low Stock Only** (prescriptions at or under warning threshold) or **All Active** medications.
-4. Select your desired supply duration (**15 Days**, **30 Days**, **60 Days**, or **90 Days**).
-5. **Smart Bottle Supply**: For liquids and eye drops, Dosezy automatically computes orders in whole bottles rather than raw drops or milliliters, accounting for standard bottle volumes.
-6. Review the formatted checklist in the live preview box with clean WhatsApp markdown formatting.
-7. Tap **Share via Chat** to instantly send the formatted order to your pharmacist via WhatsApp, Telegram, or SMS, or tap **Copy to Clipboard** to paste it anywhere.
+### Can I generate a medicine order list for my Pharmacist or Chemist?
+Yes! Dosezy helps you generate a **Medicine Order List** to send to your **Pharmacist or Chemist** over email or chat (WhatsApp, etc.):
+1. Open **Menu > Pharmacy Refill Order** (or open it directly from the **Medicines** screen).
+2. **Multi-Profile Family Consolidation**: Combine prescriptions for multiple family members into a single order list, or select an individual profile.
+3. Choose **Low Stock Only** (medicines at or below threshold) or **All Active Medicines**.
+4. Select preset supply durations (**15d**, **30d**, **60d**, **90d**) or tap **Custom** for any duration from **1 to 365 days** with quick `-` / `+` steppers.
+5. **Smart Bottle & Countable Unit Supply**: Computes liquids and eye drops into whole bottles and shows current stock clearly in countable inventory units (`tablets`, `capsules`, `bottles`, etc.).
+6. Fine-tune quantities if needed, check the **Message Preview**, and tap **Share** to send via email or chat (WhatsApp, Telegram, SMS), or **Copy Text** to paste anywhere.
 
 ---
 
 ## 📊 Calendar & Adherence Analytics
 
 ### How do I check past days or upcoming schedules?
-Tap the **Schedule** tab at the bottom to view the interactive day and month calendar. Colored adherence dots on each calendar day indicate whether past doses were taken on time (green), late (orange), missed (red), or skipped (blue). Tapping any day instantly displays the chronological schedule for that date.
+Tap the **Schedule** tab at the bottom to switch between the compact **Week** strip and full **Month** calendar grid. Colored adherence dots on each calendar day indicate whether past doses were taken on time (green), late (orange), missed (red), or skipped (blue). Each schedule item shows its medication name, dosage, note, and status action controls.
 
 ### Is the schedule calendar accessible with TalkBack screen readers?
 Yes! Dosezy provides full accessibility support on the calendar. TalkBack announces the exact status of each dose (*"Taken"*, *"Late"*, *"Skipped"*, *"Missed"*, *"Pending"*) rather than generic status indicators.
 
-### Can I make scheduled days more visible on the calendar?
-Yes! In **Menu > Preferences > Appearance**, turn on **Thicker Calendar Day Highlight**. This outlines every day that has scheduled doses with a full color-coded border frame and subtle container tint instead of only displaying an underline, making active medication days stand out immediately.
+### Can I make borders, cards, and scheduled calendar days easier to see?
+Yes! In **Menu > Preferences > Appearance**, turn on **Strong Borders**. This shows crisp high-contrast border frames around cards, input fields, buttons, and scheduled calendar days so active medications and tap targets stand out clearly.
 
 ### Where can I see my adherence percentage score?
 Go to **Menu > Analytics**. You will see your overall adherence percentage ring (e.g., `94% Adherence`), multi-ring comparisons, and total breakdowns of on-time, late, skipped, and missed doses across **Today**, **7 Days**, **30 Days**, **90 Days**, and **All Time**.
@@ -203,9 +201,9 @@ Yes! Tap **Menu > Switch Profile** to create separate profiles for parents, chil
 
 ### How do I back up my data or transfer it to a new phone?
 1. Go to **Menu > Backup & Restore**.
-2. Tap **Export Backup** to generate a complete encrypted backup ZIP archive containing all your profiles, medications, logs, and emergency contacts.
-3. Save the file or share it directly to Google Drive, internal storage, or email.
-4. On your new phone, install Dosezy, open **Menu > Backup & Restore**, tap **Restore Backup**, and select your ZIP file.
+2. Tap **Create Backup** to generate a complete encrypted `.dosezy` backup archive containing all your profiles, medications, logs, and emergency contacts.
+3. Save the file locally or share it directly to your preferred storage or email app.
+4. On your new phone, install Dosezy, open **Menu > Backup & Restore**, tap **Restore Backup**, and select your `.dosezy` file.
 
 ### What happens if the backup contains profiles that already exist on my phone?
 Dosezy includes an intelligent **Profile Import Dialog** with granular conflict resolution:
@@ -229,4 +227,4 @@ Yes! Dosezy includes an interactive home screen widget:
 ---
 
 ### Need further assistance?
-Contact support from **Menu > More > Help & Support** inside the app or email **reach.saad@outlook.com**.
+Browse the searchable offline **Frequently Asked Questions** anytime under **Menu > Help & Support**, or email **reach.saad@outlook.com**.

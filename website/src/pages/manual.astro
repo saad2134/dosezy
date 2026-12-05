@@ -450,15 +450,15 @@ import Footer from '../components/Footer.astro';
 
 						<div class="bg-[#030407] p-3.5 rounded-2xl border border-white/10 space-y-2 mt-2">
 							<strong class="text-sky-300 block text-xs">Pharmacy Refill Order Generator:</strong>
-							<p class="text-[11px] text-neutral-300 leading-relaxed">
-								Under <strong class="text-white">Menu &gt; Data Management &gt; Pharmacy Refill Order</strong>, compile clean prescription refill orders:
-							</p>
-							<ul class="list-disc list-inside space-y-1 text-neutral-300 text-[11px]">
-								<li><strong class="text-white">Multi-Profile Consolidation:</strong> Combine prescription refills for multiple family members into a single unified order, or generate an order for an individual profile.</li>
-								<li><strong class="text-white">Filter Modes:</strong> Select <strong class="text-white">Low Stock Only</strong> (items needing replenishment) or <strong class="text-white">All Active</strong> medications.</li>
-								<li><strong class="text-white">Supply Durations &amp; Smart Bottles:</strong> Choose 15, 30, 60, or 90 days. For liquid medicines and eye drops, Dosezy automatically calculates whole bottles needed rather than raw drops or milliliters.</li>
-								<li><strong class="text-white">Share via Chat &amp; Copy:</strong> Preview the formatted WhatsApp markdown text, then tap <strong class="text-white">Share via Chat</strong> or copy to clipboard in 1 tap.</li>
-							</ul>
+						<p class="text-[11px] text-neutral-300 leading-relaxed">
+							Open <strong class="text-white">Menu &gt; Pharmacy Refill Order</strong> (or open it from <strong class="text-white">Medicines</strong>) to generate a Medicine Order List to send to your Pharmacist or Chemist over email or chat (WhatsApp, etc.):
+						</p>
+						<ul class="list-disc list-inside space-y-1 text-neutral-300 text-[11px]">
+							<li><strong class="text-white">Multi-Profile Consolidation:</strong> Combine prescription refills for multiple family members into a single unified order, or generate an order for an individual profile.</li>
+							<li><strong class="text-white">Refill Filter:</strong> Switch cleanly between <strong class="text-white">Low Stock Only</strong> (items needing replenishment) and <strong class="text-white">All Active Medicines</strong>.</li>
+							<li><strong class="text-white">Supply Durations &amp; Smart Bottles:</strong> Choose presets (15, 30, 60, or 90 days) or enter custom 1-365 days. Liquids compute into whole bottles, and stock uses countable inventory units.</li>
+							<li><strong class="text-white">Share &amp; Copy:</strong> Preview the order, then tap <strong class="text-white">Share</strong> to send by email or chat, or tap <strong class="text-white">Copy Text</strong> in 1 tap.</li>
+						</ul>
 						</div>
 					</article>
 
@@ -541,13 +541,13 @@ import Footer from '../components/Footer.astro';
 						<div class="bg-[#030407] p-4 rounded-2xl border border-white/10 text-xs text-neutral-300 space-y-2">
 							<p>Preferences are organized into clean, focused sections in <strong class="text-white">Menu &gt; Preferences</strong>:</p>
 							<ul class="list-disc list-inside space-y-1.5 text-neutral-300">
-								<li><strong class="text-white">General:</strong> App language (12 languages) and 12h/24h time format.</li>
-								<li><strong class="text-white">Appearance:</strong> Light/Dark theme, Home vertical Timeline Mode, Thicker Calendar Day Highlights, and <em>Hide Navigation Add Button</em> (hides the center '+' button for a symmetrical 4-tab bar and places an "Add Medicine" button on the Medicines screen).</li>
+								<li><strong class="text-white">General:</strong> App language (12 languages) and time format (System Default, 12-Hour, or 24-Hour).</li>
+								<li><strong class="text-white">Appearance:</strong> Light/Dark theme, Home Timeline View with optional <em>Collapsible Time Slots</em>, <em>Strong Borders</em> for high-contrast cards and calendar days, and <em>Hide Navigation Add Button</em> (moves "Add Medicine" onto the Medicines screen).</li>
 								<li><strong class="text-white">Notifications &amp; Alarms:</strong> Reminder Style (Full-Screen Alarm vs Gentle Notification), Slide to Take &amp; Snooze gestures, default snooze interval (5-30 min), Nagging Reminders, ADHD Intake Safeguard, Mask Details on Lock Screen, custom ringtone selection, volume slider, and alarm sound duration (30s-5m/loop).</li>
 								<li><strong class="text-white">Dose Tracking:</strong>
 									<ul class="list-disc list-inside ml-3 mt-1 space-y-1 text-[11px] text-neutral-300">
-										<li><strong class="text-white">Allow Dose Undo:</strong> Toggle whether doses can be undone from cards or snackbars, with a safety confirmation dialog before restoring stock counts (default off).</li>
-										<li><strong class="text-white">Dose Notes:</strong> Master toggle to allow attaching meal context and symptom notes to doses, with optional <em>Prompt on Dose Taken</em> automation (default off; hides "+ Add Note" when disabled).</li>
+										<li><strong class="text-white">Allow Dose Undo:</strong> Toggle whether doses can be undone from snackbars or card action dialogs, with confirmation before restoring stock counts (default off).</li>
+										<li><strong class="text-white">Dose Notes:</strong> Tap Taken or Skipped on Home or Schedule cards to attach meal context and symptom notes (or open the full action sheet when Skipping or Undo are also enabled), with optional <em>Prompt on Dose Taken</em> automation.</li>
 										<li><strong class="text-white">Allow Dose Skipping:</strong> Opt-in secondary "Skip" button with mandatory clinical reasons that protect your compliance streak.</li>
 										<li><strong class="text-white">Late &amp; Missed Windows:</strong> Adjust <em>Consider Late After</em> (15m to 4h, default 3h) and <em>Consider Missed After</em> (30m to 12h, default 6h).</li>
 									</ul>

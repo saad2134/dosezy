@@ -788,7 +788,7 @@
     <string name="pharmacy_order_footer_confirm">请确认药品库存及配送安排，十分感谢！</string>
     <string name="pharmacy_order_footer_brand">由 Dosezy 生成 (您的贴身用药管家)</string>
     <string name="menu_pharmacy_order">药店补药清单</string>
-    <string name="menu_pharmacy_order_desc">生成药品订单并通过微信或WhatsApp分享</string>
+    <string name="menu_pharmacy_order_desc">生成补购清单，通过邮件或聊天应用发送给您的药师或药房</string>
     <string name="pharmacy_order_markdown_preview">消息预览</string>
 
     <string name="about_community_open_source">社区与开源</string>

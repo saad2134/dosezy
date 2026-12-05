@@ -1,4 +1,3 @@
-* Added rolling intake intervals dynamically adjusting future reminders from actual dose times.
-* Added custom supply days selector for pharmacy refill orders with quick increment steppers.
-* Fixed pharmacy refill order stock display to show countable inventory units instead of dosage strength units.
-
+﻿* Added rolling intake intervals, Week and Month calendar view, Strong Borders accessibility, and Sachet and Scoop forms.
+* Added 100% offline 12-language FAQs, collapsible Timeline slots, unified Home and Schedule dose actions, and Motorola battery guides.
+* Upgraded Pharmacy Order into a full screen with custom 1-365 supply days, accurate unit stock, and Pharmacist or Chemist sharing via email or chat.

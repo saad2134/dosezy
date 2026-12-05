@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -214,13 +215,13 @@ fun BottomVersion() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Dosezy v$versionName",
+            text = stringResource(R.string.app_name),
             fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Medium
         )
         Text(
-            text = "Build $versionCode",
+            text = stringResource(R.string.about_version_build, versionName, versionCode.toInt()),
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

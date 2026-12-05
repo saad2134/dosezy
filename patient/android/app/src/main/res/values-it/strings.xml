@@ -772,7 +772,7 @@ Vuoi continuare?</string>
     <string name="pharmacy_order_footer_confirm">Si prega di confermare disponibilità e consegna. Grazie!</string>
     <string name="pharmacy_order_footer_brand">Generato tramite Dosezy (Il tuo assistente terapeutico)</string>
     <string name="menu_pharmacy_order">Ordine farmacia</string>
-    <string name="menu_pharmacy_order_desc">Genera e condividi ordini di farmaci su WhatsApp</string>
+    <string name="menu_pharmacy_order_desc">Crea e invia ordini di farmaci alla tua farmacia via e-mail o chat</string>
     <string name="pharmacy_order_markdown_preview">Anteprima del messaggio</string>
 
     <string name="about_community_open_source">Comunità e open source</string>

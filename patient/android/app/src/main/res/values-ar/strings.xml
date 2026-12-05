@@ -772,7 +772,7 @@
     <string name="pharmacy_order_footer_confirm">يرجى تأكيد التوفر وإمكانية التوصيل. شكراً لك!</string>
     <string name="pharmacy_order_footer_brand">تم الإنشاء عبر Dosezy (رفيقك الدوائي)</string>
     <string name="menu_pharmacy_order">طلب إعادة تعبئة الصيدلية</string>
-    <string name="menu_pharmacy_order_desc">إنشاء ومشاركة طلبات الأدوية عبر واتساب</string>
+    <string name="menu_pharmacy_order_desc">إنشاء وإرسال طلبات الأدوية إلى الصيدلي عبر البريد الإلكتروني أو الدردشة</string>
     <string name="pharmacy_order_markdown_preview">معاينة الرسالة</string>
 
     <string name="about_community_open_source">المجتمع والمصدر المفتوح</string>

@@ -768,7 +768,7 @@
     <string name="pharmacy_order_footer_confirm">দয়া করে প্রাপ্যতা এবং ডেলিভারি নিশ্চিত করুন। ধন্যবাদ!</string>
     <string name="pharmacy_order_footer_brand">Dosezy দ্বারা প্রস্তুতকৃত (আপনার ওষুধের সঙ্গী)</string>
     <string name="menu_pharmacy_order">ফার্মেসি রিফিল অর্ডার</string>
-    <string name="menu_pharmacy_order_desc">হোয়াটসঅ্যাপের মাধ্যমে ওষুধের অর্ডার তৈরি ও শেয়ার করুন</string>
+    <string name="menu_pharmacy_order_desc">ইমেল বা চ্যাটের মাধ্যমে আপনার ফার্মাসিস্ট বা ওষুধের দোকানে অর্ডার তৈরি ও পাঠান</string>
     <string name="pharmacy_order_markdown_preview">মেসেজ প্রিভিউ</string>
 
     <string name="about_community_open_source">কমিউনিটি ও ওপেন সোর্স</string>

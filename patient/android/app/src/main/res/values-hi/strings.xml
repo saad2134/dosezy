@@ -788,7 +788,7 @@
     <string name="pharmacy_order_footer_confirm">कृपया दवाओं की उपलब्धता और डिलीवरी की पुष्टि करें। धन्यवाद!</string>
     <string name="pharmacy_order_footer_brand">Dosezy द्वारा तैयार (आपका दवा साथी)</string>
     <string name="menu_pharmacy_order">फार्मेसी रीफ़िल ऑर्डर</string>
-    <string name="menu_pharmacy_order_desc">व्हाट्सएप के ज़रिये दवा ऑर्डर बनाएं और शेयर करें</string>
+    <string name="menu_pharmacy_order_desc">ईमेल या चैट के माध्यम से अपने फार्मासिस्ट या केमिस्ट को दवा ऑर्डर बनाएं और भेजें</string>
     <string name="pharmacy_order_markdown_preview">संदेश पूर्वावलोकन</string>
 
     <string name="about_community_open_source">समुदाय और ओपन सोर्स</string>

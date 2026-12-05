@@ -771,7 +771,7 @@ Deseja continuar?</string>
     <string name="pharmacy_order_footer_confirm">Por favor, confirme a disponibilidade e a entrega. Obrigado!</string>
     <string name="pharmacy_order_footer_brand">Gerado via Dosezy (Seu companheiro de medicação)</string>
     <string name="menu_pharmacy_order">Pedido para farmácia</string>
-    <string name="menu_pharmacy_order_desc">Gerar e compartilhar pedidos de medicamentos pelo WhatsApp</string>
+    <string name="menu_pharmacy_order_desc">Crie e envie pedidos de medicamentos para sua farmácia por e-mail ou chat</string>
     <string name="pharmacy_order_markdown_preview">Prévia da mensagem</string>
 
     <string name="about_community_open_source">Comunidade e Código Aberto</string>

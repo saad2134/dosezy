@@ -1,60 +1,60 @@
 <en-IN>
-* Added rolling intake intervals dynamically adjusting future reminders from actual dose times.
-* Added custom supply days selector for pharmacy refill orders with quick increment steppers.
-* Fixed pharmacy refill order stock display to show countable inventory units instead of dosage strength units.
+* Added rolling intake intervals, Week/Month calendar view, Strong Borders accessibility, and Sachet & Scoop forms.
+* Added 100% offline 12-language FAQs, collapsible Timeline slots, unified Home/Schedule dose actions, and Motorola battery guides.
+* Upgraded Pharmacy Order into a full screen with custom 1-365 supply days, accurate unit stock, and multi-channel Pharmacist/Chemist sharing.
 </en-IN>
 <en-US>
-* Added rolling intake intervals dynamically adjusting future reminders from actual dose times.
-* Added custom supply days selector for pharmacy refill orders with quick increment steppers.
-* Fixed pharmacy refill order stock display to show countable inventory units instead of dosage strength units.
+* Added rolling intake intervals, Week/Month calendar view, Strong Borders accessibility, and Sachet & Scoop forms.
+* Added 100% offline 12-language FAQs, collapsible Timeline slots, unified Home/Schedule dose actions, and Motorola battery guides.
+* Upgraded Pharmacy Order into a full screen with custom 1-365 supply days, accurate unit stock, and multi-channel Pharmacist/Chemist sharing.
 </en-US>
 <ar>
-* إضافة فترات تناول دورية تعيد ضبط التذكيرات القادمة تلقائياً حسب الوقت الفعلي للجرعة.
-* إضافة خيار مخصص لعدد أيام الإمداد في طلبات صيدلية إعادة الصرف مع أزرار زيادة ونقصان سريعة.
-* تصحيح عرض المخزون في طلبات إعادة صرف الدواء ليظهر بالوحدات الفعلية بدلاً من وحدات قوة الجرعة.
+* إضافة فترات الجرعات الدورية وتقويم الأسبوع والشهر والحدود البارزة وأشكال الأكياس والمكاييل.
+* إضافة الأسئلة الشائعة دون إنترنت بـ12 لغة وطيّ مجموعات الجدول الزمني وإجراءات الجرعات الموحدة وإرشادات بطارية موتورولا.
+* ترقية طلب الصيدلية إلى شاشة مخصصة مع أيام إمداد 1-365 ووحدات مخزون دقيقة ومشاركة سهلة مع الصيدلي بالبريد أو الدردشة.
 </ar>
 <de-DE>
-* Dynamische rollierende Einnahmeintervalle hinzugefügt, die zukünftige Erinnerungen anpassen.
-* Benutzerdefinierte Tagesanzahl für Apotheken-Nachbestellungen mit schnellen Schritt-Tasten hinzugefügt.
-* Korrektur der Bestandsanzeige bei Apotheken-Nachbestellungen: Zeigt nun zählbare Einheiten statt Dosierungsstärken an.
+* Rollierende Intervalle, Wochen-/Monatskalender, starke Rahmen und Beutel-/Messlöffel-Einheiten hinzugefügt.
+* Offline-FAQs in 12 Sprachen, einklappbare Timeline-Gruppen, einheitliche Dosis-Aktionen und Motorola-Akkuhinweise integriert.
+* Apothekenbestellung als eigene Ansicht mit 1-365 Tagen, genauen Bestandseinheiten und Versand per E-Mail oder Chat verbessert.
 </de-DE>
 <es-419>
-* Se agregaron intervalos móviles que ajustan los recordatorios según la hora real de la toma.
-* Se agregó selección de días personalizados para pedidos de farmacia con botones de ajuste rápido.
-* Se corrigió la visualización del stock en pedidos de farmacia para mostrar unidades contables en lugar de dosis.
+* Nuevos intervalos móviles, vista semanal del calendario, bordes marcados y unidades de sobre y cucharada.
+* Preguntas frecuentes 100% sin conexión en 12 idiomas, grupos plegables en línea de tiempo, acciones unificadas y guías de batería Motorola.
+* Nueva pantalla de Pedido a Farmacia con 1-365 días, unidades reales de stock y envío a su farmacia por correo o chat.
 </es-419>
 <fr-FR>
-* Ajout d'intervalles mobiles ajustant automatiquement les rappels selon l'heure de prise réelle.
-* Ajout de la sélection personnalisée du nombre de jours pour les commandes de pharmacie avec boutons d'incrémentation.
-* Correction de l'affichage du stock dans les commandes de pharmacie pour afficher des unités comptables au lieu du dosage.
+* Ajout des intervalles mobiles, de la vue semaine du calendrier, des bordures renforcées et des formats sachet et cuillère.
+* FAQ hors ligne en 12 langues, groupes chronologiques repliables, actions unifiées et guides batterie Motorola.
+* Nouvel écran de commande pharmacie avec durée personnalisée (1-365 j), unités de stock réelles et envoi par e-mail ou chat.
 </fr-FR>
 <hi-IN>
-* वास्तविक खुराक समय के अनुसार आगामी अनुस्मारकों को समायोजित करने वाले रोलिंग अंतराल जोड़े गए।
-* त्वरित वृद्धि बटन के साथ फ़ार्मेसी रीफ़िल ऑर्डर के लिए कस्टम आपूर्ति दिनों का चयन जोड़ा गया।
-* फ़ार्मेसी रीफ़िल ऑर्डर में स्टॉक प्रदर्शन को खुराक शक्ति के बजाय गणनीय इन्वेंट्री इकाइयों में दिखाने के लिए ठीक किया गया।
+* रोलिंग खुराक अंतराल, साप्ताहिक कैलेंडर, हाई-कंट्रास्ट बॉर्डर और सैशे व स्कूप इकाइयां जोड़ी गईं।
+* 12 भाषाओं में ऑफलाइन FAQ, फोल्डेबल टाइमलाइन स्लॉट, होम व शेड्यूल पर एकीकृत डोज़ विकल्प और मोटोरोला बैटरी गाइड जोड़े गए।
+* 1-365 कस्टम दिनों, सटीक स्टॉक इकाइयों और ईमेल या चैट शेयरिंग के साथ समर्पित फ़ार्मेसी ऑर्डर स्क्रीन।
 </hi-IN>
 <it-IT>
-* Aggiunti intervalli mobili che regolano automaticamente i promemoria dall'orario di assunzione.
-* Aggiunta la selezione dei giorni di fornitura personalizzati per gli ordini farmacia con pulsanti rapidi.
-* Corretta la visualizzazione delle scorte negli ordini farmacia per mostrare le unità effettive anziché il dosaggio.
+* Aggiunti intervalli mobili, vista calendario settimanale, bordi ad alto contrasto e formati bustina e misurino.
+* FAQ offline in 12 lingue, gruppi timeline comprimibili, azioni dose unificate e guide batteria Motorola.
+* Schermata dedicata Ordine Farmacia con 1-365 giorni personalizzati, unità di scorta reali e invio al farmacista via e-mail o chat.
 </it-IT>
 <ja-JP>
-* 実際の服薬時間から次回の通知時刻を自動再計算するローリング服用間隔を追加しました。
-* 薬局への処方箋・補充注文で、希望の日数を自由に入力・調整できるカスタム日数選択を追加しました。
-* 薬局への処方箋・補充注文メッセージで、在庫の単位が用量（mg等）ではなく個数（単位・本など）で正しく表示されるよう修正しました。
+* ローリング服用間隔、週・月カレンダー表示、高コントラスト枠線、分包・計量スプーン形式を追加。
+* 12言語オフラインFAQ、折りたたみタイムライン、統一された服用/スキップ操作、Motorola省電力ガイドを追加。
+* 薬局注文を専用画面化し、1-365日のカスタム日数・正確な在庫単位・メールやチャット共有に対応。
 </ja-JP>
 <pt-BR>
-* Adicionados intervalos móveis que ajustam os lembretes a partir do horário real da dose.
-* Adicionada seleção de dias personalizados para pedidos de farmácia com botões de ajuste rápido.
-* Corrigida a exibição do estoque nos pedidos de farmácia para mostrar unidades contáveis em vez da dosagem.
+* Novos intervalos móveis, visualização semanal no calendário, bordas reforçadas e formatos sachê e colher medidora.
+* Perguntas frequentes offline em 12 idiomas, grupos recolhíveis na linha do tempo, ações unificadas e guias de bateria Motorola.
+* Nova tela de Pedido na Farmácia com 1-365 dias personalizados, estoque em unidades reais e envio por e-mail ou chat.
 </pt-BR>
 <ru-RU>
-* Добавлены скользящие интервалы, автоматически сдвигающие напоминания от времени приема.
-* Добавлен выбор произвольного количества дней поставки для заказов в аптеку с кнопками быстрой настройки.
-* Исправлено отображение текущего остатка в заказах аптеки: теперь отображаются штучные единицы вместо дозировки.
+* Добавлены скользящие интервалы, календарь по неделям, контрастные рамки, саше и мерные ложки.
+* Оффлайн-FAQ на 12 языках, сворачиваемые слоты времени, единые действия для доз и подсказки по батарее Motorola.
+* Выделенный экран заказа в аптеку: выбор 1-365 дней, точный учет единиц и отправка фармацевту по почте или в чате.
 </ru-RU>
 <zh-CN>
-* 新增循环服药间隔功能，根据实际服药时间自动顺延后续用药提醒。
-* 药房补药订单新增自定义备药天数选择，支持快速增减微调。
-* 修复药房补药订单中的库存单位显示，准确展示实际库存单位而非药物规格剂量。
+* 新增循环服药间隔、周/月日历视图、高对比度边框及袋剂/量勺剂型单位。
+* 新增12种语言离线常见问题、可折叠时间轴分组、统一的首页与日程操作及摩托罗拉省电指南。
+* 药房补药升级为独立页面，支持1-365天自定义、精准库存单位及邮件或聊天分享给药师。
 </zh-CN>

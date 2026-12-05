@@ -121,4 +121,47 @@ class PreferencesScreenOrganizationTest {
         )
         assertEquals(com.example.dosezy.data.model.TimeFormat.SYSTEM, defaultUser.timeFormat)
     }
+
+    @Test
+    fun testAll12LocalesHaveExactStringResourceParityAndZeroDonationLeaksInMain() {
+        val locales = listOf("ar", "bn", "de", "es", "fr", "hi", "it", "ja", "pt", "ru", "zh")
+        val docBuilder = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+
+        fun extractKeys(file: java.io.File): Set<String> {
+            assertTrue("Missing strings.xml: ${file.path}", file.exists())
+            val doc = docBuilder.parse(file)
+            val nodes = doc.getElementsByTagName("string")
+            val keys = mutableSetOf<String>()
+            for (i in 0 until nodes.length) {
+                val el = nodes.item(i) as org.w3c.dom.Element
+                keys.add(el.getAttribute("name"))
+            }
+            return keys
+        }
+
+        // Resolve app module root cleanly whether Gradle runs from repo root or patient/android/app
+        val appDir = listOf(java.io.File("."), java.io.File("app"), java.io.File("patient/android/app"))
+            .first { java.io.File(it, "src/main/res/values/strings.xml").exists() }
+
+        val mainEnKeys = extractKeys(java.io.File(appDir, "src/main/res/values/strings.xml"))
+        val fossEnKeys = extractKeys(java.io.File(appDir, "src/foss/res/values/strings.xml"))
+
+        for (lang in locales) {
+            val mainKeys = extractKeys(java.io.File(appDir, "src/main/res/values-$lang/strings.xml"))
+            val missingMain = mainEnKeys - mainKeys
+            val extraMain = mainKeys - mainEnKeys
+            assertTrue("values-$lang missing main keys: $missingMain", missingMain.isEmpty())
+            assertTrue("values-$lang extra main keys: $extraMain", extraMain.isEmpty())
+
+            val fossKeys = extractKeys(java.io.File(appDir, "src/foss/res/values-$lang/strings.xml"))
+            val missingFoss = fossEnKeys - fossKeys
+            val extraFoss = fossKeys - fossEnKeys
+            assertTrue("foss values-$lang missing keys: $missingFoss", missingFoss.isEmpty())
+            assertTrue("foss values-$lang extra keys: $extraFoss", extraFoss.isEmpty())
+        }
+
+        // Guard: Ensure FOSS donation keys never leak into src/main/res
+        val leakedDonationKeys = mainEnKeys.intersect(fossEnKeys)
+        assertTrue("FOSS donation keys leaked into main strings.xml: $leakedDonationKeys", leakedDonationKeys.isEmpty())
+    }
 }

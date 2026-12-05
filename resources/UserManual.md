@@ -67,14 +67,15 @@ Dosezy is fully translated across all screens, notification actions, alarms, and
 ### Changing Language, Theme, or Time Format:
 1. Tap the **Menu** tab at the bottom right.
 2. Tap **Preferences**.
-3. Under the **General** section:
-   - **Language**: Select your preferred language.
-   - **Time Format**: Select **12-Hour (AM/PM)** or **24-Hour** display.
-4. Under the **Appearance** section:
+3. Under **General**:
+   - **Language**: Choose from 12 supported languages (or System Default).
+   - **Time Format**: Choose **System Default**, **12-Hour (AM/PM)**, or **24-Hour**.
+4. Under **Appearance**:
    - **Theme**: Choose between **System Default**, **Light Mode**, or sleek **Dark Mode**.
-   - **Timeline Mode**: Toggle the vertical progress timeline mode on the Home screen.
-   - **Thicker Calendar Day Highlight**: Toggle full-frame outlines for scheduled calendar days.
-   - **Hide Navigation Add Button**: Symmetrically distribute bottom navigation tabs and place the Add button on the Medicines screen.
+   - **Timeline View**: Toggle the vertical progress timeline mode on the Home screen.
+   - **Strong Borders**: Show crisp high-contrast borders around cards, input fields, buttons, and scheduled calendar days for easier visibility.
+   - **Hide Navigation Add Button**: Symmetrically distribute bottom navigation tabs and place the Add button directly on the Medicines screen.
+   - **Collapsible Time Slots**: Allow expanding and collapsing time groups when Timeline View is enabled.
 
 ---
 
@@ -96,27 +97,23 @@ Each medicine card displays its pill visual, name, dosage, meal instructions, st
 - ⚪ **Take**: Primary action button for due or upcoming medications.
 - 🟧 **Mark Late**: Appears when a dose is past due but within your configured late window.
 - 🔴 **Missed**: Indicates a dose that passed your missed window.
-- 📝 **Skipped**: Shows when a dose was paused for clinical reasons with its recorded explanation (e.g., `Skipped: Doctor advised pause`).
+- 📝 **Skipped**: Displays directly inside the Skipped button along with the recorded explanation underneath (e.g., `Doctor advised pause`).
 
 ### Configurable Dose Undo with Safety Confirmation:
 To prevent accidental reversals, Dosezy includes an optional Dose Undo safety setting:
 1. Enable **Allow Dose Undo** under **Menu > Preferences > Dose Tracking** (disabled by default to protect your stock counts and compliance logs).
-2. When enabled, if you mark a dose as Taken or Late:
-   - A 5-second snackbar appears at the bottom with an **"Undo"** button.
-   - The medication card also displays an interactive **"Undo"** button.
+2. When enabled, if you mark a dose as Taken or Late, a 5-second snackbar appears at the bottom with an **"Undo"** option, and tapping the **Taken** / **Skipped** status button lets you undo cleanly.
 3. Tapping Undo displays a confirmation dialog asking you to confirm the reversal. Once confirmed, Dosezy resets the dose status back to **Pending** and safely returns any deducted tablet counts to your inventory.
 4. When disabled, recorded doses remain safely locked to prevent inadvertent taps.
 
-### Per-Dose Notes & Meal Logging:
+### Per-Dose Notes, Action Menu & Meal Logging:
 Track how your medications affect you or record meal conditions at intake:
-1. Enable **Dose Notes** in **Menu > Preferences**. When turned off, note-taking is completely disabled and "+ Add Note" is hidden for a clean, distraction-free home screen.
-2. When Dose Notes is enabled:
-   - A **"+ Add Note"** button appears beneath taken doses, allowing you to attach notes or symptoms whenever you want.
-   - You can also toggle **Prompt on Dose Taken** to automatically open the note prompt whenever a dose is marked as Taken or Late.
-3. Tap quick suggestion tags (such as *"With food"*, *"Empty stomach"*, *"Before meal"*, *"After meal"*, *"Mild nausea"*, *"Headache"*, *"Dizziness"*) or type custom symptoms and notes.
-4. Tap **Save Note** to log the note with your dose, or tap **Skip** if you do not need to add notes.
-5. Recorded notes appear directly on the dose card and in your schedule calendar.
-6. **View & Edit Anytime**: Tap the note text or icon on any taken card or calendar item to update your notes whenever needed.
+1. Enable **Dose Notes** in **Menu > Preferences > Dose Tracking**. When turned off, notes stay hidden for a clean, clutter-free Home screen.
+2. When you tap a recorded **Taken** or **Skipped** status button on either **Home** or **Schedule**, Dosezy opens a clean dose action sheet if both **Dose Notes** and **Allow Dose Undo** (or **Edit Time / Skip**) are active, or opens the active option directly when only one is turned on.
+3. You can also toggle **Prompt on Dose Taken** to automatically open the note prompt whenever a dose is marked as Taken or Late.
+4. Tap quick suggestion tags (such as *"With food"*, *"Empty stomach"*, *"Before meal"*, *"After meal"*, *"Mild nausea"*, *"Headache"*, *"Dizziness"*) or type custom symptoms and notes.
+5. Tap **Save Note** to log the note with your dose, or tap **Skip** if you do not need to add notes.
+6. Recorded notes appear neatly in compact chips on the dose card and inside your schedule calendar. Tap any card action or note to update it anytime.
 
 ### Manually Record Dose Time:
 If you took a medication earlier but forgot to mark it on time, you can record the exact past time you took the dose:
@@ -150,9 +147,9 @@ Patients occasionally need to pause medications due to adverse reactions, doctor
    - 🤢 **Nausea / vomiting / illness**: Acute sickness preventing oral intake.
    - 📦 **Ran out of medicine**: Awaiting pharmacy refills.
    - 💬 **Other reason**: Freeform clinical notes.
-4. Tap **Confirm Skip**. The dose card is marked with a clear `📝 Skipped: <Reason>` badge.
+4. Tap **Confirm Skip**. The card shows **Skipped** with your selected reason clearly underneath.
 5. **Adherence Protection**: Clinically skipped doses are intentionally excluded from missed penalties in your Analytics compliance score.
-6. **Reversible Undo**: If taken later or logged in error, tap **Undo** on the skipped card to reset status back to Pending.
+6. **Reversible Undo**: Tap the **Skipped** button (with Allow Dose Undo enabled) to reverse a skip back to Pending.
 
 ---
 
@@ -173,7 +170,7 @@ When all medications scheduled for today are logged:
 3. Enter the **Medicine Name** (e.g., *Metformin*, *Atorvastatin*, *Lisinopril*).
 
 ### Live Medication Search & Instant Feedback:
-At the top of the **Medicines** screen, an instant search bar filters large prescription lists in real time by medicine name or instructions. If no medications match your query, Dosezy presents an encouraging empty state with a 1-tap **"Clear search"** action button.
+At the top of the **Medicines** screen, an instant search bar filters your active roster in real time by medicine name or doctor notes, and searches inside **Discontinued Medications** when expanded. If no medications match your query, Dosezy presents an encouraging empty state with a 1-tap **"Clear search"** button.
 
 ### Medicine Photos & Food Instructions:
 - **Medicine Photo**: Tap the camera icon to photograph your pill box or choose an image from your gallery with built-in cropping.
@@ -184,14 +181,17 @@ At the top of the **Medicines** screen, an instant search bar filters large pres
   - ⏱️ *No Food Instructions*
 
 ### Dosage Units & Frequency Patterns:
-- **Dosage**: Enter the quantity (e.g., `1`, `500`) and select the unit:
-  - `tablet`, `capsule`, `mg`, `mcg`, `g`, `mL`, `drops`, `puffs`, `spray`, or `units`.
-- **Pill Shape Icons**: Choose from 9 distinct medication shapes: Round, Capsule, Oval, Liquid, Inhaler, Injection, Drops, Patch, and Spray bottle.
+- **Dosage**: Enter the quantity (supports whole or fractional amounts like `0.5` or `1.5`, plus optional different dosages per time slot) and select the unit:
+  - `tablet`, `capsule`, `mg`, `mcg`, `mEq`, `mL`, `drop`, `puff`, `ampule`, `spray`, `sachet`, or `scoop`.
+- **Pill Shape Icons**: Choose from 10 distinct medication visuals: Round, Capsule, Oval, Liquid, Inhaler, Injection, Drops, Patch, Spray, and Sachet.
 - **Frequency Pattern**:
   - **Daily**: Every day.
   - **Weekly**: Choose specific days of the week (e.g., Mon, Wed, Fri).
-  - **Monthly**: Choose specific dates of the month (e.g., 1st, 15th).
-  - **As Needed (PRN)**: For pain relievers or temporary medications taken only when needed.
+  - **Monthly**: Choose specific calendar dates (e.g., 1st, 15th).
+  - **Every X Hours** / **Every X Days** / **Every X Weeks (Custom)**: Flexible spacing tailored to your prescription.
+  - **Cyclical**: Active days followed by pause days (e.g., 21 days on, 7 days off).
+  - **As Needed (PRN)**: For rescue or symptom medications taken when needed, with optional minimum safe interval eligibility alerts.
+  - **Rolling Intake Intervals**: Optional dynamic scheduling where taking a dose shifts the next due dose automatically from your actual intake time (`taken time + interval`) to maintain safe spacing.
 
 ### Multi-Dose Quick Presets (1x, 2x, 3x, 4x):
 Populate standard time intervals with a single tap:
@@ -315,35 +315,31 @@ Dosezy includes automatic inventory management and prescription refill order gen
 5. **Low Stock Alerts**: When remaining stock reaches or drops below your threshold, an orange **`⚠️ Refill Warning: X left`** badge is displayed on your Home screen and Medicines list.
 
 ### Dosezy Pharmacy Refill Order:
-When you need to reorder medicines from your local pharmacy or doctor:
-1. Tap the **Menu** tab at the bottom right.
-2. Under the **Data Management** section, tap **Pharmacy Refill Order**.
-3. **Multi-Profile Family Consolidation**: Combine prescriptions for multiple family members into a single unified refill order, or generate an order for a single profile.
-4. Choose your filter:
-   - **Low Stock Only**: Quickly displays only medications currently at or below their refill warning threshold.
-   - **All Active**: Displays all currently active prescriptions in your profile.
-5. Select your **Supply Duration**:
-   - Choose `15 Days`, `30 Days`, `60 Days`, or `90 Days`.
-   - **Smart Bottle Supply**: For liquid medications and eye drops, Dosezy automatically computes orders in whole bottles rather than raw drops or milliliters, accounting for standard bottle volumes.
-6. Review individual medications using checkboxes, or tap **Select All / Deselect All**.
-7. **Live Preview**: Check the formatted prescription order in the preview box with clean WhatsApp markdown formatting (patient name, date, required supplies, current stock, and dosage instructions).
-8. Tap **Share via Chat** to instantly send the order via WhatsApp, Telegram, SMS, or any installed messaging app, or tap **Copy to Clipboard** to paste it anywhere.
+Generate a Medicine Order List to send to your Pharmacist or Chemist over email or chat (WhatsApp, etc.):
+1. Tap **Menu > Pharmacy Refill Order** (or open it directly from the **Medicines** screen).
+2. **Multi-Profile Family Consolidation**: Combine prescriptions for multiple family members into one order list, or select a single profile.
+3. **Refill Filter**: Switch between **Low Stock Only** (medicines at or below their warning threshold) and **All Active Medicines**.
+4. **Select Supply Duration**:
+   - Choose presets (`15d`, `30d`, `60d`, `90d`) or tap **Custom** to enter any duration from **1 to 365 days** with `+` / `-` quick steppers.
+   - **Smart Bottle & Countable Unit Supply**: Computes liquids and drops into whole bottles and shows current stock cleanly in countable inventory units (`tablets`, `capsules`, `bottles`, `sachets`, etc.) rather than milligram strength.
+5. **Custom Quantities & Privacy Toggle**: Fine-tune each medicine's order count with `-` / `+` steppers and choose whether to include dosage details or your remaining home stock.
+6. **Message Preview, Share & Copy**: Check the live formatted order preview, then tap **Share** to send it to your pharmacist or chemist via email or chat (WhatsApp, Telegram, SMS), or **Copy Text** to paste anywhere.
 
 ---
 
 ## 9. Interactive Schedule Calendar & TalkBack Accessibility
 
 Tap **Schedule** in the bottom navigation bar to view your full medication calendar:
-- **Week & Month Views**: Tap any day (Mon-Sun) or date on the calendar to view past or future schedules.
-- **Retrospective Missed Dose Logging & 48-Hour Clinical Guard**: Missed doses from yesterday or earlier within a 48-hour clinical window can be tapped directly on the calendar to open an interactive action sheet. You can mark the dose as taken (which automatically decrements medicine stock and tags the dose note with `[Logged retrospectively]` for physician audit transparency) or skipped with an explanation. Entries older than 48 hours are permanently locked to preserve clinical authenticity and prevent record tampering.
+- **Week & Month Views**: Switch smoothly between the compact **Week** strip and full **Month** calendar grid. Tap any date to inspect past or future doses.
+- **Clear Dosage & Action Controls**: Every schedule item displays medication name, dosage, time, any recorded note, and status buttons (including recorded skip reasons) for easy one-tap management.
+- **Retrospective Missed Dose Logging & 48-Hour Clinical Guard**: Missed doses from yesterday or earlier within a 48-hour clinical window can be tapped directly on the calendar to open the dose action dialog. You can mark the dose as taken (which automatically deducts stock and tags `[Logged retrospectively]` for physician audit transparency) or skipped with an explanation. Entries older than 48 hours are locked to preserve clinical integrity.
 - **Color-Coded Adherence Dots**:
   - 🟢 **Green**: All scheduled doses taken on time.
   - 🟧 **Orange**: Taken late.
   - 🔴 **Red**: Missed doses.
   - 🔵 **Blue**: Clinically skipped doses.
 - **Fast Date Switching**: Tapping any day instantly loads that date's chronological schedule.
-- **Dose Notes in Schedule View**: Taken medications display their recorded meal and symptom notes directly under each entry. Tap any entry or note to review or update notes for that day.
-- **Thicker Calendar Day Highlight**: In **Menu > Preferences > Appearance**, turn on **Thicker Calendar Day Highlight** to display a full color-coded border frame around every calendar day with scheduled medications, rather than only bottom underlines.
+- **Strong Borders Accessibility**: In **Menu > Preferences > Appearance**, turn on **Strong Borders** to draw high-contrast border frames around scheduled calendar days, cards, buttons, and fields.
 - **TalkBack Screen Reader Support**: For visually impaired users, every status badge and icon announces its exact status (e.g., *"Taken"*, *"Late"*, *"Skipped"*, *"Missed"*, *"Pending"*), rather than generic labels.
 
 ---
@@ -361,15 +357,16 @@ Tap **Analytics** from the Menu to view comprehensive compliance charts:
 
 ## 11. Structured Preferences & Dose Tracking Settings
 
-The **Preferences** screen is organized into dedicated categories:
+The **Preferences** screen is organized into searchable sections (`General`, `Appearance`, `Notifications & Alarms`, `Dose Tracking`):
 - **General**:
-  - **Language**: Selection across 12 languages.
-  - **Time Format**: 12-Hour (AM/PM) or 24-Hour.
+  - **Language**: Selection across 12 languages (or System Default).
+  - **Time Format**: System Default, 12-Hour (AM/PM), or 24-Hour.
 - **Appearance**:
   - **Theme**: System Default, Light Mode, or Dark Mode.
-  - **Timeline Mode**: Clean vertical progress timeline for daily medications on the Home screen (can also be toggled from the Home top bar).
-  - **Thicker Calendar Day Highlight**: Outlines all days with scheduled doses on the calendar with full color-coded frames instead of only bottom underlines.
-  - **Hide Navigation Add Button**: Toggle to hide the center '+' button from the bottom navigation bar. When enabled, the remaining 4 tabs (`Home`, `Schedule`, `Medicines`, `Menu`) expand symmetrically across the bar (25% each), and an "Add Medicine" button is cleanly placed on the Medicines screen below your active prescriptions.
+  - **Timeline View**: Vertical progress timeline for daily medications on the Home screen (also toggleable from the Home top bar).
+  - **Collapsible Time Slots**: Allow collapsing and expanding time groups in Timeline View (off by default to prevent missed doses).
+  - **Strong Borders**: Show crisp uniform borders around cards, fields, buttons, and scheduled calendar days for high-contrast clarity.
+  - **Hide Navigation Add Button**: Hide the center '+' button for a balanced 4-tab bar and place **"Add Medicine"** directly on the Medicines screen.
 - **Notifications & Alarms**:
   - **Reminder Style**: Choose between Full-Screen Alarms (continuous ringtones bypassing Do Not Disturb) and standard Notifications (alert tone respecting Do Not Disturb), with per-medication overrides.
   - **Slide to Take & Snooze**: Dedicated sliding action tracks on full-screen alarms to prevent accidental dismissals (enabled by default; turn off for standard tap buttons).
