@@ -23,7 +23,7 @@ import com.example.dosezy.data.model.User
 @Database(
     entities = [User::class, Medicine::class, ScheduleEntry::class],
     version = 23,
-    exportSchema = false
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class DosezyDatabase : RoomDatabase() {
@@ -189,6 +189,29 @@ abstract class DosezyDatabase : RoomDatabase() {
             }
         }
 
+        // Guard: Single authoritative migration list shared by DosezyDatabase.getInstance and cross-version migration tests
+        internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+            MIGRATION_7_8,
+            MIGRATION_8_9,
+            MIGRATION_9_10,
+            MIGRATION_10_11,
+            MIGRATION_11_12,
+            MIGRATION_12_13,
+            MIGRATION_13_14,
+            MIGRATION_14_15,
+            MIGRATION_15_16,
+            MIGRATION_16_17,
+            MIGRATION_17_18,
+            MIGRATION_18_19,
+            MIGRATION_19_20,
+            MIGRATION_20_21,
+            MIGRATION_21_22,
+            MIGRATION_22_23
+        )
+
         // Guard: Visible for testing to inject in-memory database instance into broadcast receivers and static managers
         @androidx.annotation.VisibleForTesting
         fun setInstance(db: DosezyDatabase?) {
@@ -202,7 +225,7 @@ abstract class DosezyDatabase : RoomDatabase() {
                     DosezyDatabase::class.java,
                     "dosezy_database"
                 )
-                    .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23)
+                    .addMigrations(*ALL_MIGRATIONS)
                     .addCallback(object : RoomDatabase.Callback() {
                         override fun onOpen(db: SupportSQLiteDatabase) {
                             super.onOpen(db)
