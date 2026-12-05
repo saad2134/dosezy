@@ -61,8 +61,9 @@ The repository enforces strict naming conventions depending on the target branch
      * `RELEASE v2.5.13`
    * **Scope**: Strictly mandatory for every release pull request promoting the finalized `develop` branch into `main`.
 
-## Production Release Gate: Zero Open PRs Pointed at develop
+## Production Release Gate: Allowed Sources (develop & website) and Zero Open PRs
 
-* **Mandatory Merge Precondition**: Pull requests merging `develop` into `main` (`RELEASE v<version>`) **MUST ONLY** be mergeable when there are **zero open pull requests pointed at `develop`**.
+* **Allowed Direct Sources into `main`**: Strictly **two** branches may directly target `main`: `develop` and `website`. All other branches (feature, fix, and Dependabot branches) must route through `develop` or `website`.
+* **Mandatory Merge Precondition**: Pull requests merging `develop` or `website` into `main` (`RELEASE v<version>`) **MUST ONLY** be mergeable when there are **zero open pull requests pointed at that source branch** (`develop` or `website`).
 * **Rationale**: Ensures all active feature, improvement, fix, and alignment branches targeting the release have been fully reviewed, merged, or closed before promoting code into production.
-* **Automated CI Enforcement**: Enforced by the `Main Branch Source Guard` workflow (`.github/workflows/main-branch-guard.yml`), which queries open PRs targeting `develop` via `gh pr list --base develop --state open`. If any PR remains open against `develop`, the check fails and blocks merging `develop` into `main`.
+* **Automated CI Enforcement**: Enforced by the `Main Branch Source Guard` workflow (`.github/workflows/main-branch-guard.yml`), which rejects any PR to `main` not originating from `develop` or `website` and queries open PRs targeting that source branch via `gh pr list --base <source> --state open`. If any PR remains open against the source branch, the check fails and blocks merging into `main`.
