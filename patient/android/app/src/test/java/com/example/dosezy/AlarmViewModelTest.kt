@@ -327,18 +327,20 @@ class AlarmViewModelTest {
         val viewModel = AlarmViewModel(database, scheduleRepository, context, testDispatcher)
 
         var completed = false
+        var countdownStarted = false
         // Invoke before loadCohort completes so _uiState.value.user is still null
         viewModel.confirmTakeWithSafeguardOrComplete(
             entryIds = listOf("entry_123"),
             fallbackMedName = "Aspirin",
-            scheduledTime = "08:00 AM",
-            isIntakeReAlert = false
-        ) {
+            scheduledTime = "08:00 AM"
+        ) { started ->
             completed = true
+            countdownStarted = started
         }
         advanceUntilIdle()
 
         assertTrue(completed)
+        assertTrue("Alarm screen must be told to switch to the countdown view", countdownStarted)
         assertNotNull(
             "Safeguard countdown must start even when confirm Take is tapped before loadCohort populates user",
             com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
@@ -347,6 +349,25 @@ class AlarmViewModelTest {
             scheduleRepository.recordDoseTaken(any(), any(), any<String>(), any(), any(), any())
         }
         com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+    }
+
+    @Test
+    fun checkCohortStillPending_distinguishesExpiredCountdownFromConfirmedElsewhere() = runTest(testDispatcher) {
+        val takenEntry = testEntry.copy(entryId = "entry_taken", status = MedicationStatus.TAKEN_ON_TIME)
+        coEvery { scheduleDao.getScheduleEntryById("entry_123") } returns testEntry
+        coEvery { scheduleDao.getScheduleEntryById("entry_taken") } returns takenEntry
+
+        val viewModel = AlarmViewModel(database, scheduleRepository, context, testDispatcher)
+
+        var pendingResult: Boolean? = null
+        viewModel.checkCohortStillPending(listOf("entry_123", "entry_taken")) { pendingResult = it }
+        advanceUntilIdle()
+        assertEquals("Unconfirmed cohort must re-show the alarm after countdown expiry", true, pendingResult)
+
+        var takenResult: Boolean? = null
+        viewModel.checkCohortStillPending(listOf("entry_taken")) { takenResult = it }
+        advanceUntilIdle()
+        assertEquals("Cohort confirmed from shade/Home must close the countdown screen", false, takenResult)
     }
 
     @Test
