@@ -69,6 +69,7 @@ import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.ui.components.MedicationNoteChip
+import com.example.dosezy.ui.components.MedicationStockBadge
 import com.example.dosezy.ui.components.SkipReasonDialog
 import com.example.dosezy.ui.screens.MedicineImage
 import com.example.dosezy.ui.theme.dosezyStrongBorder
@@ -476,40 +477,14 @@ fun AlarmScreenContent(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     med.currentStock?.let { stock ->
-                                        val stockFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(stock)
                                         val doseAmount = med.getStockDeductionAmount(entry.scheduledDateTime.toLocalTime(), entry.dosage)
-                                        val threshold = med.refillThreshold
-                                        // Guard: Match Medicines/Home stock badge colors and warning thresholds (#144)
-                                        val isLowStock = (threshold != null && stock <= threshold) || stock < doseAmount || stock <= 0.0
-                                        val containerBg = if (isLowStock) {
-                                            if (isDarkTheme) Color(0xFF3F1313) else Color(0xFFFEE2E2)
-                                        } else {
-                                            if (isDarkTheme) Color(0xFF0F2D14) else Color(0xFFD1FAE5)
-                                        }
-                                        val contentColor = if (isLowStock) {
-                                            if (isDarkTheme) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
-                                        } else {
-                                            if (isDarkTheme) Color(0xFFA7F3D0) else Color(0xFF065F46)
-                                        }
-                                        val badgeBorderColor = if (isLowStock) Color(0xFFEF4444) else Color(0xFF10B981)
-                                        Surface(
-                                            color = containerBg,
-                                            shape = RoundedCornerShape(8.dp),
-                                            border = dosezyStrongBorder(color = badgeBorderColor, width = 1.dp),
+                                        MedicationStockBadge(
+                                            currentStock = stock,
+                                            doseAmount = doseAmount,
+                                            refillThreshold = med.refillThreshold,
+                                            isDarkTheme = isDarkTheme,
                                             modifier = Modifier.padding(top = 4.dp)
-                                        ) {
-                                            Text(
-                                                text = if (isLowStock) {
-                                                    stringResource(R.string.med_stock_refill_warning_badge, stockFmt)
-                                                } else {
-                                                    stringResource(R.string.med_stock_badge, stockFmt)
-                                                },
-                                                color = contentColor,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
+                                        )
                                     }
                                 }
                             }

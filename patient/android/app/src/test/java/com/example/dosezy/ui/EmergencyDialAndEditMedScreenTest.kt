@@ -1222,6 +1222,18 @@ class EmergencyDialAndEditMedScreenTest {
         assertEquals("112", com.example.dosezy.ui.subscreens.formatEmergencyPhoneForDisplay("112"))
         assertEquals("+91 98765 43210", com.example.dosezy.ui.subscreens.formatEmergencyPhoneForDisplay("+91  98765   43210"))
     }
+
+    @Test
+    fun medicationStockBadge_usesCompactLineHeightAndAccurateLowStockThresholds() {
+        assertEquals(11, com.example.dosezy.ui.components.STOCK_BADGE_FONT_SIZE_SP)
+        assertEquals(13, com.example.dosezy.ui.components.STOCK_BADGE_LINE_HEIGHT_SP)
+
+        assertTrue(com.example.dosezy.ui.components.isStockBadgeLow(0.0, 1.0, null))
+        assertTrue(com.example.dosezy.ui.components.isStockBadgeLow(0.5, 1.0, null))
+        assertTrue(com.example.dosezy.ui.components.isStockBadgeLow(5.0, 1.0, 5.0))
+        assertFalse(com.example.dosezy.ui.components.isStockBadgeLow(6.0, 1.0, 5.0))
+        assertFalse(com.example.dosezy.ui.components.isStockBadgeLow(2.0, 1.0, null))
+    }
 }
 
 

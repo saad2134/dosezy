@@ -19,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.dosezy.ui.components.MedicationNoteChip
+import com.example.dosezy.ui.components.MedicationStockBadge
 import com.example.dosezy.ui.components.mirrorInRtl
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -1002,38 +1003,13 @@ fun MedicineItem(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             val doseAmount = medicine.getStockDeductionAmount()
-                            val threshold = medicine.refillThreshold
-                            // Guard: Trigger low-stock warning if stock is at or below refill threshold, lower than required dose, or depleted (#144)
-                            val isLow = (threshold != null && stock <= threshold) || stock < doseAmount || stock <= 0.0
-                            val containerBg = if (isLow) {
-                                if (isDark) Color(0xFF3F1313) else Color(0xFFFEE2E2)
-                            } else {
-                                if (isDark) Color(0xFF0F2D14) else Color(0xFFD1FAE5)
-                            }
-                            val contentColor = if (isLow) {
-                                if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
-                            } else {
-                                if (isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)
-                            }
-                            val stockBorderColor = if (isLow) Color(0xFFEF4444) else Color(0xFF10B981)
-                            Surface(
-                                color = containerBg,
-                                shape = RoundedCornerShape(8.dp),
-                                border = dosezyStrongBorder(color = stockBorderColor, width = 1.dp)
-                            ) {
-                                val stockFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(stock)
-                                Text(
-                                    text = if (isLow) {
-                                        stringResource(R.string.med_stock_refill_warning_badge, stockFmt)
-                                    } else {
-                                        stringResource(R.string.med_stock_badge, stockFmt)
-                                    },
-                                    color = contentColor,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
+                            MedicationStockBadge(
+                                currentStock = stock,
+                                doseAmount = doseAmount,
+                                refillThreshold = medicine.refillThreshold,
+                                isDarkTheme = isDark,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 3.dp)
+                            )
 
                             if (onRefillClick != null) {
                                 Surface(
@@ -1041,10 +1017,12 @@ fun MedicineItem(
                                     shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier.clickable { onRefillClick(medicine) }
                                 ) {
+                                    // Guard: Match stock/note badge compact lineHeight so multi-word localized Refill labels stay tight on wrap
                                     Text(
                                         text = stringResource(R.string.btn_quick_refill_action),
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                                         fontSize = 11.sp,
+                                        lineHeight = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
