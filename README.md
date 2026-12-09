@@ -20,7 +20,7 @@
 
 ### 💊 Patient App (Free, Open-source, Offline & Private by Default)
 
-> 💡 **Note:** New releases may take 2-5 days to appear on stores like F-Droid. Get the latest version directly from [GitHub Releases](https://github.com/saad2134/dosezy/releases). For automatic updates when sideloading, try [ObtainX](https://bikram-agarwal.github.io/obtainx/).
+> 💡 **Note:** New releases may take 2-5 days to appear on stores like F-Droid. Get the latest version directly from [GitHub Releases](https://github.com/saad2134/dosezy/releases). For automatic updates when sideloading, try [Obtainium](https://github.com/ImranR98/Obtainium).
 >
 > **Official Publication Partner:** [Attenomy](https://attenomy.com).
 
