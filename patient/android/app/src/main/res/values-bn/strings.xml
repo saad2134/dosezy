@@ -1067,4 +1067,15 @@
     <string name="cd_error">ত্রুটি</string>
     <string name="backup_no_connected_instances">এখনো কোনো সংযুক্ত ইনস্ট্যান্স নেই</string>
     <string name="backup_connect_instance_btn">একটি ইনস্ট্যান্স সংযুক্ত করুন</string>
+    <string name="pref_reset_all">সব পছন্দ রিসেট করুন</string>
+    <string name="pref_reset_all_desc">সব বিভাগ ডিফল্ট সেটিংসে ফিরিয়ে আনুন</string>
+    <string name="pref_reset_category">%1$s রিসেট করুন</string>
+    <string name="pref_reset_category_desc">এই বিভাগের সেটিংস ডিফল্টে ফিরিয়ে আনুন</string>
+    <string name="pref_reset_already_default">ইতিমধ্যেই ডিফল্ট সেটিংস ব্যবহৃত হচ্ছে</string>
+    <string name="pref_reset_all_confirm_title">সব পছন্দ রিসেট করবেন?</string>
+    <string name="pref_reset_category_confirm_title">%1$s পছন্দ রিসেট করবেন?</string>
+    <string name="pref_reset_all_confirm_msg">সাধারণ, চেহারা, বিজ্ঞপ্তি ও অ্যালার্ম এবং ডোজ ট্র্যাকিং-এর সব সেটিংস ডিফল্টে ফিরে যাবে। আপনার প্রোফাইল, ওষুধ এবং ডোজের লগ অপরিবর্তিত থাকবে।</string>
+    <string name="pref_reset_category_confirm_msg">%1$s-এর সব সেটিংস ডিফল্টে ফিরে যাবে। আপনার প্রোফাইল, ওষুধ এবং ডোজের লগ অপরিবর্তিত থাকবে।</string>
+    <string name="pref_reset_confirm_btn">রিসেট</string>
+    <string name="pref_reset_done">পছন্দগুলো ডিফল্টে রিসেট হয়েছে</string>
 </resources>

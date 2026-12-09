@@ -1084,4 +1084,15 @@
     <string name="cd_error">错误</string>
     <string name="backup_no_connected_instances">尚无已连接的实例</string>
     <string name="backup_connect_instance_btn">连接实例</string>
+    <string name="pref_reset_all">重置所有偏好设置</string>
+    <string name="pref_reset_all_desc">将所有类别恢复为默认设置</string>
+    <string name="pref_reset_category">重置%1$s</string>
+    <string name="pref_reset_category_desc">将此类别的设置恢复为默认值</string>
+    <string name="pref_reset_already_default">已使用默认设置</string>
+    <string name="pref_reset_all_confirm_title">重置所有偏好设置？</string>
+    <string name="pref_reset_category_confirm_title">重置%1$s偏好设置？</string>
+    <string name="pref_reset_all_confirm_msg">常规、外观、通知与闹钟以及服药追踪中的所有设置都将恢复为默认值。您的个人资料、药物和服药记录不会受到影响。</string>
+    <string name="pref_reset_category_confirm_msg">%1$s中的所有设置都将恢复为默认值。您的个人资料、药物和服药记录不会受到影响。</string>
+    <string name="pref_reset_confirm_btn">重置</string>
+    <string name="pref_reset_done">偏好设置已恢复为默认值</string>
 </resources>

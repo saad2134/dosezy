@@ -1068,4 +1068,15 @@ Möchten Sie fortfahren?</string>
     <string name="cd_error">Fehler</string>
     <string name="backup_no_connected_instances">Noch keine verbundenen Instanzen</string>
     <string name="backup_connect_instance_btn">Instanz verbinden</string>
+    <string name="pref_reset_all">Alle Einstellungen zurücksetzen</string>
+    <string name="pref_reset_all_desc">Alle Kategorien auf Standardwerte zurücksetzen</string>
+    <string name="pref_reset_category">%1$s zurücksetzen</string>
+    <string name="pref_reset_category_desc">Einstellungen dieser Kategorie auf Standardwerte zurücksetzen</string>
+    <string name="pref_reset_already_default">Standardeinstellungen sind bereits aktiv</string>
+    <string name="pref_reset_all_confirm_title">Alle Einstellungen zurücksetzen?</string>
+    <string name="pref_reset_category_confirm_title">Einstellungen für %1$s zurücksetzen?</string>
+    <string name="pref_reset_all_confirm_msg">Alle Einstellungen unter Allgemein, Darstellung, Benachrichtigungen &amp; Wecker und Einnahmeverfolgung werden auf die Standardwerte zurückgesetzt. Ihr Profil, Ihre Medikamente und Einnahmeprotokolle bleiben unverändert.</string>
+    <string name="pref_reset_category_confirm_msg">Alle Einstellungen in %1$s werden auf die Standardwerte zurückgesetzt. Ihr Profil, Ihre Medikamente und Einnahmeprotokolle bleiben unverändert.</string>
+    <string name="pref_reset_confirm_btn">Zurücksetzen</string>
+    <string name="pref_reset_done">Einstellungen auf Standardwerte zurückgesetzt</string>
 </resources>

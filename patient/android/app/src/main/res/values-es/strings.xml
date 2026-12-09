@@ -1085,4 +1085,15 @@
     <string name="cd_error">Error</string>
     <string name="backup_no_connected_instances">Aún no hay instancias conectadas</string>
     <string name="backup_connect_instance_btn">Conectar una instancia</string>
+    <string name="pref_reset_all">Restablecer todas las preferencias</string>
+    <string name="pref_reset_all_desc">Restaurar todas las categorías a valores predeterminados</string>
+    <string name="pref_reset_category">Restablecer %1$s</string>
+    <string name="pref_reset_category_desc">Restaurar la configuración de esta categoría a valores predeterminados</string>
+    <string name="pref_reset_already_default">Ya se están usando los valores predeterminados</string>
+    <string name="pref_reset_all_confirm_title">¿Restablecer todas las preferencias?</string>
+    <string name="pref_reset_category_confirm_title">¿Restablecer las preferencias de %1$s?</string>
+    <string name="pref_reset_all_confirm_msg">Se restaurarán los valores predeterminados de General, Apariencia, Notificaciones y alarmas y Seguimiento de dosis. Tu perfil, medicamentos y registros de dosis no se verán afectados.</string>
+    <string name="pref_reset_category_confirm_msg">Se restaurarán los valores predeterminados de %1$s. Tu perfil, medicamentos y registros de dosis no se verán afectados.</string>
+    <string name="pref_reset_confirm_btn">Restablecer</string>
+    <string name="pref_reset_done">Preferencias restablecidas a valores predeterminados</string>
 </resources>

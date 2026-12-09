@@ -1068,4 +1068,15 @@
     <string name="cd_error">エラー</string>
     <string name="backup_no_connected_instances">接続されたインスタンスはまだありません</string>
     <string name="backup_connect_instance_btn">インスタンスを接続</string>
+    <string name="pref_reset_all">すべての設定をリセット</string>
+    <string name="pref_reset_all_desc">すべてのカテゴリを初期設定に戻します</string>
+    <string name="pref_reset_category">%1$sをリセット</string>
+    <string name="pref_reset_category_desc">このカテゴリの設定を初期設定に戻します</string>
+    <string name="pref_reset_already_default">すでに初期設定が使用されています</string>
+    <string name="pref_reset_all_confirm_title">すべての設定をリセットしますか？</string>
+    <string name="pref_reset_category_confirm_title">%1$sの設定をリセットしますか？</string>
+    <string name="pref_reset_all_confirm_msg">一般、外観、通知とアラーム、服用記録のすべての設定が初期値に戻ります。プロフィール、お薬、服用記録のデータには影響しません。</string>
+    <string name="pref_reset_category_confirm_msg">%1$sのすべての設定が初期値に戻ります。プロフィール、お薬、服用記録のデータには影響しません。</string>
+    <string name="pref_reset_confirm_btn">リセット</string>
+    <string name="pref_reset_done">設定を初期値にリセットしました</string>
 </resources>

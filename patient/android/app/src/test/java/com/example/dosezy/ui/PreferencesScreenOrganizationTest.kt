@@ -8,9 +8,20 @@ package com.example.dosezy.ui
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
+import com.example.dosezy.data.model.AlarmSound
+import com.example.dosezy.data.model.Gender
+import com.example.dosezy.data.model.Language
+import com.example.dosezy.data.model.ReminderType
+import com.example.dosezy.data.model.Theme
+import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.data.model.User
 import com.example.dosezy.ui.subscreens.preferences.PreferenceSection
+import com.example.dosezy.ui.subscreens.preferences.hasModifiedPreferences
+import com.example.dosezy.ui.subscreens.preferences.withResetPreferences
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -163,5 +174,134 @@ class PreferencesScreenOrganizationTest {
         // Guard: Ensure FOSS donation keys never leak into src/main/res
         val leakedDonationKeys = mainEnKeys.intersect(fossEnKeys)
         assertTrue("FOSS donation keys leaked into main strings.xml: $leakedDonationKeys", leakedDonationKeys.isEmpty())
+    }
+
+    @Test
+    fun testWithResetPreferencesPerCategoryIsolatesOtherCategoriesAndProfileFields() {
+        val customized = User(
+            userId = "profile_123",
+            profilePicPath = "/tmp/avatar.png",
+            fullName = "Alice Doe",
+            age = 42,
+            gender = Gender.FEMALE,
+            contactNumber = "555-0199",
+            isCurrentUser = true,
+            allergies = "Penicillin",
+            medicalConditions = "Hypertension",
+            language = Language.FRENCH,
+            timeFormat = TimeFormat.HOUR_24,
+            theme = Theme.DARK,
+            timelineModeEnabled = true,
+            thickerCalendarDayHighlight = true,
+            hideAddMedicineNavButton = true,
+            slotRollupEnabled = true,
+            reminderType = ReminderType.NOTIFICATION,
+            slideActionsEnabled = false,
+            lockscreenDetailsEnabled = false,
+            alarmSound = AlarmSound.CUSTOM,
+            customAlarmSoundPath = "/data/user/0/custom.mp3",
+            customAlarmSoundTitle = "My Tone",
+            alarmDurationSeconds = 60,
+            snoozeDuration = 20,
+            customSnoozePopupEnabled = true,
+            naggingRemindersEnabled = true,
+            naggingIntervalMinutes = 15,
+            naggingMaxRepeats = 5,
+            allowDoseSkipping = true,
+            allowCustomDoseTime = true,
+            allowDoseUndo = true,
+            allowDoseNotes = true,
+            promptDoseNotes = true,
+            intakeSafeguardEnabled = true,
+            intakeCountdownSeconds = 300,
+            considerLateAfter = 60,
+            considerMissedAfter = 240
+        )
+
+        // Reset GENERAL only
+        val afterGeneral = customized.withResetPreferences(PreferenceSection.GENERAL)
+        assertEquals(Language.SYSTEM, afterGeneral.language)
+        assertEquals(TimeFormat.SYSTEM, afterGeneral.timeFormat)
+        assertEquals(Theme.DARK, afterGeneral.theme)
+        assertEquals(ReminderType.NOTIFICATION, afterGeneral.reminderType)
+        assertTrue(afterGeneral.allowDoseSkipping)
+
+        // Reset APPEARANCE only
+        val afterAppearance = customized.withResetPreferences(PreferenceSection.APPEARANCE)
+        assertEquals(Theme.SYSTEM, afterAppearance.theme)
+        assertFalse(afterAppearance.timelineModeEnabled)
+        assertFalse(afterAppearance.thickerCalendarDayHighlight)
+        assertFalse(afterAppearance.hideAddMedicineNavButton)
+        assertFalse(afterAppearance.slotRollupEnabled)
+        assertEquals(Language.FRENCH, afterAppearance.language)
+        assertTrue(afterAppearance.naggingRemindersEnabled)
+
+        // Reset NOTIFICATIONS only
+        val afterNotifications = customized.withResetPreferences(PreferenceSection.NOTIFICATIONS)
+        assertEquals(ReminderType.ALARM, afterNotifications.reminderType)
+        assertTrue(afterNotifications.slideActionsEnabled)
+        assertTrue(afterNotifications.lockscreenDetailsEnabled)
+        assertEquals(AlarmSound.SYSTEM_DEFAULT, afterNotifications.alarmSound)
+        assertNull(afterNotifications.customAlarmSoundPath)
+        assertNull(afterNotifications.customAlarmSoundTitle)
+        assertEquals(0, afterNotifications.alarmDurationSeconds)
+        assertEquals(10, afterNotifications.snoozeDuration)
+        assertFalse(afterNotifications.customSnoozePopupEnabled)
+        assertFalse(afterNotifications.naggingRemindersEnabled)
+        assertEquals(5, afterNotifications.naggingIntervalMinutes)
+        assertEquals(3, afterNotifications.naggingMaxRepeats)
+        assertEquals(Theme.DARK, afterNotifications.theme)
+        assertTrue(afterNotifications.intakeSafeguardEnabled)
+
+        // Reset DOSE_TRACKING only
+        val afterDoseTracking = customized.withResetPreferences(PreferenceSection.DOSE_TRACKING)
+        assertFalse(afterDoseTracking.allowDoseSkipping)
+        assertFalse(afterDoseTracking.allowCustomDoseTime)
+        assertFalse(afterDoseTracking.allowDoseUndo)
+        assertFalse(afterDoseTracking.allowDoseNotes)
+        assertFalse(afterDoseTracking.promptDoseNotes)
+        assertFalse(afterDoseTracking.intakeSafeguardEnabled)
+        assertEquals(120, afterDoseTracking.intakeCountdownSeconds)
+        assertEquals(180, afterDoseTracking.considerLateAfter)
+        assertEquals(360, afterDoseTracking.considerMissedAfter)
+        assertEquals(AlarmSound.CUSTOM, afterDoseTracking.alarmSound)
+
+        // Reset ALL and verify profile & medical fields remain untouched
+        val afterAll = customized.withResetPreferences(null)
+        assertEquals("profile_123", afterAll.userId)
+        assertEquals("/tmp/avatar.png", afterAll.profilePicPath)
+        assertEquals("Alice Doe", afterAll.fullName)
+        assertEquals(42, afterAll.age)
+        assertEquals(Gender.FEMALE, afterAll.gender)
+        assertEquals("555-0199", afterAll.contactNumber)
+        assertTrue(afterAll.isCurrentUser)
+        assertEquals("Penicillin", afterAll.allergies)
+        assertEquals("Hypertension", afterAll.medicalConditions)
+        assertFalse(afterAll.hasModifiedPreferences(null))
+        PreferenceSection.entries.forEach { section ->
+            assertFalse("Section $section should be clean after full reset", afterAll.hasModifiedPreferences(section))
+        }
+    }
+
+    @Test
+    fun testHasModifiedPreferencesDetectsChangesPerSectionAndOverall() {
+        val defaultUser = User(
+            userId = "u_default",
+            fullName = "Default User",
+            age = 30,
+            gender = Gender.MALE,
+            contactNumber = ""
+        )
+        assertFalse(defaultUser.hasModifiedPreferences(null))
+        PreferenceSection.entries.forEach { section ->
+            assertFalse(defaultUser.hasModifiedPreferences(section))
+        }
+
+        val modifiedNotifications = defaultUser.copy(snoozeDuration = 20)
+        assertTrue(modifiedNotifications.hasModifiedPreferences(null))
+        assertTrue(modifiedNotifications.hasModifiedPreferences(PreferenceSection.NOTIFICATIONS))
+        assertFalse(modifiedNotifications.hasModifiedPreferences(PreferenceSection.GENERAL))
+        assertFalse(modifiedNotifications.hasModifiedPreferences(PreferenceSection.APPEARANCE))
+        assertFalse(modifiedNotifications.hasModifiedPreferences(PreferenceSection.DOSE_TRACKING))
     }
 }

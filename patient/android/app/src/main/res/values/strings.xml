@@ -1097,4 +1097,17 @@ Do you want to continue?</string>
     <string name="cd_error">Error</string>
     <string name="backup_no_connected_instances">No connected instances yet</string>
     <string name="backup_connect_instance_btn">Connect an Instance</string>
+
+    <!-- Preference Reset (#170) -->
+    <string name="pref_reset_all">Reset All Preferences</string>
+    <string name="pref_reset_all_desc">Restore all categories to factory defaults</string>
+    <string name="pref_reset_category">Reset %1$s</string>
+    <string name="pref_reset_category_desc">Restore settings in this category to defaults</string>
+    <string name="pref_reset_already_default">Already using default settings</string>
+    <string name="pref_reset_all_confirm_title">Reset all preferences?</string>
+    <string name="pref_reset_category_confirm_title">Reset %1$s preferences?</string>
+    <string name="pref_reset_all_confirm_msg">All settings across General, Appearance, Notifications &amp; Alarms, and Dose Tracking will be restored to defaults. Your profile, medications, and dose logs will not be affected.</string>
+    <string name="pref_reset_category_confirm_msg">All settings in %1$s will be restored to defaults. Your profile, medications, and dose logs will not be affected.</string>
+    <string name="pref_reset_confirm_btn">Reset</string>
+    <string name="pref_reset_done">Preferences reset to defaults</string>
 </resources>

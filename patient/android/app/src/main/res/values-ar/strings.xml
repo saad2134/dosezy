@@ -1068,4 +1068,15 @@
     <string name="cd_error">خطأ</string>
     <string name="backup_no_connected_instances">لا توجد خوادم متصلة بعد</string>
     <string name="backup_connect_instance_btn">ربط خادم</string>
+    <string name="pref_reset_all">إعادة تعيين جميع التفضيلات</string>
+    <string name="pref_reset_all_desc">استعادة جميع الفئات إلى الإعدادات الافتراضية</string>
+    <string name="pref_reset_category">إعادة تعيين %1$s</string>
+    <string name="pref_reset_category_desc">استعادة إعدادات هذه الفئة إلى الوضع الافتراضي</string>
+    <string name="pref_reset_already_default">تُستخدم الإعدادات الافتراضية بالفعل</string>
+    <string name="pref_reset_all_confirm_title">إعادة تعيين جميع التفضيلات؟</string>
+    <string name="pref_reset_category_confirm_title">إعادة تعيين تفضيلات %1$s؟</string>
+    <string name="pref_reset_all_confirm_msg">ستتم استعادة جميع الإعدادات في عام والمظهر والإشعارات والمنبهات وتتبع الجرعات إلى الإعدادات الافتراضية. لن يتأثر ملفك الشخصي وأدويتك وسجلات الجرعات.</string>
+    <string name="pref_reset_category_confirm_msg">ستتم استعادة جميع الإعدادات في %1$s إلى الوضع الافتراضي. لن يتأثر ملفك الشخصي وأدويتك وسجلات الجرعات.</string>
+    <string name="pref_reset_confirm_btn">إعادة تعيين</string>
+    <string name="pref_reset_done">تمت إعادة تعيين التفضيلات إلى الوضع الافتراضي</string>
 </resources>

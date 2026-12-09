@@ -1084,4 +1084,15 @@
     <string name="cd_error">त्रुटि</string>
     <string name="backup_no_connected_instances">अभी कोई कनेक्टेड इंस्टेंस नहीं है</string>
     <string name="backup_connect_instance_btn">इंस्टेंस कनेक्ट करें</string>
+    <string name="pref_reset_all">सभी प्राथमिकताएँ रीसेट करें</string>
+    <string name="pref_reset_all_desc">सभी श्रेणियों को डिफ़ॉल्ट सेटिंग पर वापस लाएँ</string>
+    <string name="pref_reset_category">%1$s रीसेट करें</string>
+    <string name="pref_reset_category_desc">इस श्रेणी की सेटिंग डिफ़ॉल्ट पर वापस लाएँ</string>
+    <string name="pref_reset_already_default">पहले से ही डिफ़ॉल्ट सेटिंग उपयोग में हैं</string>
+    <string name="pref_reset_all_confirm_title">सभी प्राथमिकताएँ रीसेट करें?</string>
+    <string name="pref_reset_category_confirm_title">%1$s की प्राथमिकताएँ रीसेट करें?</string>
+    <string name="pref_reset_all_confirm_msg">सामान्य, स्वरूप, सूचनाएँ व अलार्म और खुराक ट्रैकिंग की सभी सेटिंग डिफ़ॉल्ट पर वापस आ जाएँगी। आपकी प्रोफ़ाइल, दवाइयाँ और खुराक लॉग प्रभावित नहीं होंगे।</string>
+    <string name="pref_reset_category_confirm_msg">%1$s की सभी सेटिंग डिफ़ॉल्ट पर वापस आ जाएँगी। आपकी प्रोफ़ाइल, दवाइयाँ और खुराक लॉग प्रभावित नहीं होंगे।</string>
+    <string name="pref_reset_confirm_btn">रीसेट करें</string>
+    <string name="pref_reset_done">प्राथमिकताएँ डिफ़ॉल्ट पर रीसेट हो गईं</string>
 </resources>

@@ -1068,4 +1068,15 @@
     <string name="cd_error">Ошибка</string>
     <string name="backup_no_connected_instances">Пока нет подключённых серверов</string>
     <string name="backup_connect_instance_btn">Подключить сервер</string>
+    <string name="pref_reset_all">Сбросить все настройки</string>
+    <string name="pref_reset_all_desc">Восстановить значения по умолчанию для всех категорий</string>
+    <string name="pref_reset_category">Сбросить: %1$s</string>
+    <string name="pref_reset_category_desc">Восстановить настройки этой категории по умолчанию</string>
+    <string name="pref_reset_already_default">Уже используются настройки по умолчанию</string>
+    <string name="pref_reset_all_confirm_title">Сбросить все настройки?</string>
+    <string name="pref_reset_category_confirm_title">Сбросить настройки категории «%1$s»?</string>
+    <string name="pref_reset_all_confirm_msg">Все параметры в разделах Общие, Внешний вид, Уведомления и будильники и Отслеживание приёма будут сброшены. Ваш профиль, лекарства и журналы приёма не изменятся.</string>
+    <string name="pref_reset_category_confirm_msg">Все параметры в разделе «%1$s» будут сброшены. Ваш профиль, лекарства и журналы приёма не изменятся.</string>
+    <string name="pref_reset_confirm_btn">Сбросить</string>
+    <string name="pref_reset_done">Настройки сброшены до значений по умолчанию</string>
 </resources>

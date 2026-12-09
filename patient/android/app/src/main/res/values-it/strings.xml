@@ -1068,4 +1068,15 @@ Vuoi continuare?</string>
     <string name="cd_error">Errore</string>
     <string name="backup_no_connected_instances">Nessuna istanza ancora connessa</string>
     <string name="backup_connect_instance_btn">Collega un\'istanza</string>
+    <string name="pref_reset_all">Ripristina tutte le preferenze</string>
+    <string name="pref_reset_all_desc">Ripristina tutte le categorie ai valori predefiniti</string>
+    <string name="pref_reset_category">Ripristina %1$s</string>
+    <string name="pref_reset_category_desc">Ripristina le impostazioni di questa categoria ai valori predefiniti</string>
+    <string name="pref_reset_already_default">Impostazioni predefinite già in uso</string>
+    <string name="pref_reset_all_confirm_title">Ripristinare tutte le preferenze?</string>
+    <string name="pref_reset_category_confirm_title">Ripristinare le preferenze di %1$s?</string>
+    <string name="pref_reset_all_confirm_msg">Tutte le impostazioni di Generali, Aspetto, Notifiche e sveglie e Monitoraggio dosi verranno ripristinate ai valori predefiniti. Il profilo, i farmaci e i registri delle dosi non verranno modificati.</string>
+    <string name="pref_reset_category_confirm_msg">Tutte le impostazioni di %1$s verranno ripristinate ai valori predefiniti. Il profilo, i farmaci e i registri delle dosi non verranno modificati.</string>
+    <string name="pref_reset_confirm_btn">Ripristina</string>
+    <string name="pref_reset_done">Preferenze ripristinate ai valori predefiniti</string>
 </resources>

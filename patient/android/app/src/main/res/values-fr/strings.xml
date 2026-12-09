@@ -1068,4 +1068,15 @@ Voulez-vous continuer ?</string>
     <string name="cd_error">Erreur</string>
     <string name="backup_no_connected_instances">Aucune instance connectée pour l\'instant</string>
     <string name="backup_connect_instance_btn">Connecter une instance</string>
+    <string name="pref_reset_all">Réinitialiser toutes les préférences</string>
+    <string name="pref_reset_all_desc">Restaurer toutes les catégories par défaut</string>
+    <string name="pref_reset_category">Réinitialiser %1$s</string>
+    <string name="pref_reset_category_desc">Restaurer les paramètres de cette catégorie par défaut</string>
+    <string name="pref_reset_already_default">Les paramètres par défaut sont déjà utilisés</string>
+    <string name="pref_reset_all_confirm_title">Réinitialiser toutes les préférences ?</string>
+    <string name="pref_reset_category_confirm_title">Réinitialiser les préférences de %1$s ?</string>
+    <string name="pref_reset_all_confirm_msg">Tous les paramètres de Général, Apparence, Notifications et alarmes et Suivi des prises seront réinitialisés. Votre profil, vos médicaments et vos journaux de prises resteront intacts.</string>
+    <string name="pref_reset_category_confirm_msg">Tous les paramètres de %1$s seront réinitialisés. Votre profil, vos médicaments et vos journaux de prises resteront intacts.</string>
+    <string name="pref_reset_confirm_btn">Réinitialiser</string>
+    <string name="pref_reset_done">Préférences réinitialisées par défaut</string>
 </resources>
