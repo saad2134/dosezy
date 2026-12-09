@@ -112,8 +112,6 @@ class AlarmActivity : ComponentActivity() {
     private val isCountdownModeState = mutableStateOf(false)
     // Guard: Entry IDs this alarm started a countdown for, so a countdown started elsewhere for other medicines is never mistaken for ours
     private val countdownEntryIdsState = mutableStateOf<List<String>>(emptyList())
-    // Guard: Last known re-alert target of our countdown, used to tell an expiry (re-alert) from an early cancel/confirm done outside this screen
-    private var countdownLastTargetTimestamp: Long = 0L
     // Guard: Suppress the external-end watcher while this screen is itself confirming intake
     private val countdownResolvingLocallyState = mutableStateOf(false)
     // Incremented on every switch into countdown view so countdown action locks reset
@@ -121,7 +119,6 @@ class AlarmActivity : ComponentActivity() {
 
     private fun enterCountdownMode(entryIds: List<String>) {
         countdownEntryIdsState.value = entryIds
-        countdownLastTargetTimestamp = IntakeSafeguardManager.activeCountdown.value?.targetTimestamp ?: 0L
         countdownResolvingLocallyState.value = false
         countdownSessionState.value += 1
         isCountdownModeState.value = true
@@ -133,27 +130,25 @@ class AlarmActivity : ComponentActivity() {
         isCountdownModeState.value = false
         countdownResolvingLocallyState.value = false
         countdownEntryIdsState.value = emptyList()
-        countdownLastTargetTimestamp = 0L
     }
 
     // Guard: Countdown ended without this screen confirming it (expired, confirmed/cancelled from shade or Home, or replaced by another countdown)
     private fun handleCountdownEndedExternally() {
         val ids = countdownEntryIdsState.value
-        val endedEarly = countdownLastTargetTimestamp > 0L &&
-            System.currentTimeMillis() < countdownLastTargetTimestamp - 1_500L
+        val endReason = IntakeSafeguardManager.getLastEndReason(ids)
         alarmViewModel.checkCohortStillPending(ids) { stillPending ->
             // A re-alert intent may already have switched this screen back to the alarm view
             if (!isCountdownModeState.value || isFinishing || isDestroyed) return@checkCohortStillPending
-            if (!stillPending || endedEarly) {
-                stopAlarm()
-                finish()
-            } else {
-                // Guard: Countdown expired unconfirmed; show the alarm again so swiping Take restarts the countdown (audio is started by the re-alert broadcast)
+            if (endReason == IntakeSafeguardManager.CountdownEndReason.EXPIRED && stillPending) {
+                // Guard: Only reopen re-alert UI when the countdown actually expired unconfirmed; Cancelled/Confirmed/Preempted closes cleanly
                 exitCountdownMode()
                 isIntakeReAlertState.value = true
                 activeEntryIdsState.value = ids
                 resetLegacyUnlockState()
                 alarmViewModel.loadCohort(ids)
+            } else {
+                stopAlarm()
+                finish()
             }
         }
     }
@@ -161,12 +156,14 @@ class AlarmActivity : ComponentActivity() {
     // Guard: Back from the countdown returns to Dosezy's Home screen for the right profile; the countdown keeps running with its shade notification
     private fun openHomeAndFinish() {
         val state = IntakeSafeguardManager.activeCountdown.value
+        val targetEntryId = state?.entryId ?: countdownEntryIdsState.value.firstOrNull()
+        val targetTime = state?.scheduledTime ?: activeScheduledTimeState.value
         val mainIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("fragment", "home")
-            state?.let {
-                putExtra("target_entry_id", it.entryId)
-                putExtra("target_time", it.scheduledTime)
+            if (!targetEntryId.isNullOrEmpty()) {
+                putExtra("target_entry_id", targetEntryId)
+                putExtra("target_time", targetTime)
             }
             (state?.userId ?: activeUserIdState.value)?.let { putExtra("switch_to_user_id", it) }
         }
@@ -492,13 +489,12 @@ class AlarmActivity : ComponentActivity() {
                 cd.entryIds.any { it in countdownEntryIds } || cd.entryId in countdownEntryIds
             }
             val countdownLock = remember(countdownSession) { java.util.concurrent.atomic.AtomicBoolean(false) }
+            val backLock = remember(countdownSession) { java.util.concurrent.atomic.AtomicBoolean(false) }
             var isCountdownBusy by remember(countdownSession) { mutableStateOf(false) }
 
             LaunchedEffect(isCountdownMode, ownedCountdown?.targetTimestamp, countdownResolvingLocally) {
                 if (!isCountdownMode || countdownResolvingLocally) return@LaunchedEffect
-                if (ownedCountdown != null) {
-                    countdownLastTargetTimestamp = ownedCountdown.targetTimestamp
-                } else {
+                if (ownedCountdown == null) {
                     handleCountdownEndedExternally()
                 }
             }
@@ -554,10 +550,16 @@ class AlarmActivity : ComponentActivity() {
                                 if (isDetailsMasked) requestDeviceUnlock { runConfirm() } else runConfirm()
                             },
                             onBack = {
-                                if (isKeyguardLocked) {
-                                    requestDeviceUnlock { openHomeAndFinish() }
-                                } else {
-                                    openHomeAndFinish()
+                                if (!isCountdownBusy && backLock.compareAndSet(false, true)) {
+                                    if (isKeyguardLocked) {
+                                        requestDeviceUnlock {
+                                            openHomeAndFinish()
+                                        }
+                                        // Release lock if keyguard dismissal was cancelled/deferred so user can retry Back
+                                        backLock.set(false)
+                                    } else {
+                                        openHomeAndFinish()
+                                    }
                                 }
                             }
                         )
