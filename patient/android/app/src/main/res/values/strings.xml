@@ -1110,4 +1110,33 @@ Do you want to continue?</string>
     <string name="pref_reset_category_confirm_msg">All settings in %1$s will be restored to defaults. Your profile, medications, and dose logs will not be affected.</string>
     <string name="pref_reset_confirm_btn">Reset</string>
     <string name="pref_reset_done">Preferences reset to defaults</string>
+
+    <!-- Medicine Consumption History (#171) -->
+    <string name="history_screen_title">Consumption History</string>
+    <string name="history_section_title">Medicine Consumption History</string>
+    <string name="history_status_active">Active</string>
+    <string name="history_status_discontinued">Discontinued</string>
+    <string name="history_view_details_cd">View consumption history</string>
+    <string name="history_duration_today">Today</string>
+    <string name="history_year_single">1 year</string>
+    <string name="history_years_plural">%1$d years</string>
+    <string name="history_month_single">1 month</string>
+    <string name="history_months_plural">%1$d months</string>
+    <string name="history_day_single">1 day</string>
+    <string name="history_days_plural">%1$d days</string>
+    <string name="history_taking_for_since">Taking for %1$s · Since %2$s</string>
+    <string name="history_started_today">Started today (%1$s)</string>
+    <string name="history_scheduled_since_none">Since %1$s · No doses taken yet</string>
+    <string name="history_no_doses_yet">No doses logged yet</string>
+    <string name="history_taken_for_range">Taken for %1$s (%2$s - %3$s)</string>
+    <string name="history_taken_on_date">Taken on %1$s</string>
+    <string name="history_discontinued_none">Discontinued · No doses taken</string>
+    <string name="history_dose_single">1 dose</string>
+    <string name="history_doses_logged_count">%1$d doses</string>
+    <string name="history_last_taken">Last taken: %1$s</string>
+    <string name="history_total_doses_taken">Doses Taken</string>
+    <string name="history_dose_timeline_title">Dose History Log</string>
+    <string name="history_no_matching_logs">No logged doses match this filter</string>
+    <string name="history_medicine_not_found">Medication record not found</string>
+    <string name="history_scheduled_at">Scheduled %1$s</string>
 </resources>

@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Medication
@@ -126,6 +127,11 @@ fun MedicinesScreen(
     val archivedMedicines by medicineViewModel.archivedMedicines.collectAsState()
     val isLoading by medicineViewModel.isLoading.collectAsState()
     val sortMode by medicineViewModel.sortMode.collectAsState()
+    val analyticsViewModel = com.example.dosezy.utils.sharedAnalyticsViewModel()
+    val analyticsUiState by analyticsViewModel.uiState.collectAsState()
+    val historyByMedicineId = remember(analyticsUiState.medicineHistories) {
+        analyticsUiState.medicineHistories.associateBy { it.medicine.medicineId }
+    }
 
     LaunchedEffect(currentUser) {
         currentUser?.let { user ->
@@ -178,6 +184,9 @@ fun MedicinesScreen(
                     onMedicineClick = { medicine ->
                         navController.navigate("edit_med/${medicine.medicineId}")
                     },
+                    onHistoryClick = { medicine ->
+                        navController.navigate("medicine_history/${medicine.medicineId}")
+                    },
                     onRefillClick = { medicine ->
                         medicineToRefill = medicine
                     },
@@ -191,6 +200,7 @@ fun MedicinesScreen(
                         navController.navigate("add_med")
                     },
                     currentUser = currentUser,
+                    historyByMedicineId = historyByMedicineId,
                     sortMode = sortMode,
                     onSortModeChange = { medicineViewModel.setSortMode(it) },
                     onMoveUp = { medicineViewModel.moveMedicineUp(it) },
@@ -307,11 +317,13 @@ fun MedicinesContent(
     medicines: List<Medicine>,
     archivedMedicines: List<Medicine> = emptyList(),
     onMedicineClick: (Medicine) -> Unit,
+    onHistoryClick: ((Medicine) -> Unit)? = null,
     onRefillClick: (Medicine) -> Unit,
     onReactivateClick: (Medicine) -> Unit = {},
     onPermanentDeleteClick: (Medicine) -> Unit = {},
     onAddMedicineClick: () -> Unit = {},
     currentUser: com.example.dosezy.data.model.User? = null,
+    historyByMedicineId: Map<String, com.example.dosezy.domain.MedicineConsumptionSummary> = emptyMap(),
     sortMode: MedicineSortMode = MedicineSortMode.DEFAULT,
     onSortModeChange: (MedicineSortMode) -> Unit = {},
     onMoveUp: (String) -> Unit = {},
@@ -574,10 +586,13 @@ fun MedicinesContent(
                 }
             } else {
                 items(filteredMedicines, key = { it.medicineId }) { medicine ->
+                    val historySummary = historyByMedicineId[medicine.medicineId]
                     MedicineItem(
                         medicine = medicine,
                         onClick = { onMedicineClick(medicine) },
+                        onHistoryClick = onHistoryClick?.let { handler -> { handler(medicine) } },
                         onRefillClick = onRefillClick,
+                        historySummary = historySummary,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
@@ -674,6 +689,8 @@ fun MedicinesContent(
                             medicine = medicine,
                             onReactivate = { onReactivateClick(medicine) },
                             onDeletePermanently = { onPermanentDeleteClick(medicine) },
+                            onHistoryClick = onHistoryClick?.let { handler -> { handler(medicine) } },
+                            historySummary = historyByMedicineId[medicine.medicineId],
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
@@ -813,10 +830,18 @@ fun ArchivedMedicineItem(
     medicine: Medicine,
     onReactivate: () -> Unit,
     onDeletePermanently: () -> Unit,
+    onHistoryClick: (() -> Unit)? = null,
+    historySummary: com.example.dosezy.domain.MedicineConsumptionSummary? = null,
     modifier: Modifier = Modifier
 ) {
+    val activeLocale = androidx.core.os.ConfigurationCompat.getLocales(
+        androidx.compose.ui.platform.LocalConfiguration.current
+    )[0] ?: java.util.Locale.getDefault()
+
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (onHistoryClick != null) Modifier.clickable { onHistoryClick() } else Modifier),
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         border = dosezyStrongBorder()
@@ -864,9 +889,38 @@ fun ArchivedMedicineItem(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (historySummary != null && historySummary.takenCount > 0) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = com.example.dosezy.ui.subscreens.formatConsumptionHeadline(historySummary, activeLocale),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))
+
+            if (onHistoryClick != null) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                        .clickable(onClick = onHistoryClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.History,
+                        contentDescription = stringResource(R.string.history_view_details_cd),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+            }
 
             // Reactivate Button
             FilledTonalButton(
@@ -912,9 +966,14 @@ fun MedicineItem(
     medicine: Medicine,
     onClick: () -> Unit,
     onRefillClick: ((Medicine) -> Unit)? = null,
+    onHistoryClick: (() -> Unit)? = null,
+    historySummary: com.example.dosezy.domain.MedicineConsumptionSummary? = null,
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val activeLocale = androidx.core.os.ConfigurationCompat.getLocales(
+        androidx.compose.ui.platform.LocalConfiguration.current
+    )[0] ?: java.util.Locale.getDefault()
 
     Surface(
         modifier = modifier
@@ -982,9 +1041,6 @@ fun MedicineItem(
                     // Finite course end date indicator
                     if (medicine.endDate != null) {
                         val isFinished = java.time.LocalDate.now().isAfter(medicine.endDate)
-                        val activeLocale = androidx.core.os.ConfigurationCompat.getLocales(
-                            androidx.compose.ui.platform.LocalConfiguration.current
-                        )[0] ?: java.util.Locale.getDefault()
                         val formattedEndDate = com.example.dosezy.utils.TimeFormatUtils.formatStandardDate(medicine.endDate, activeLocale)
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -992,6 +1048,19 @@ fun MedicineItem(
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isFinished) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    // Consumption duration badge when intake history exists (#171)
+                    if (historySummary != null && historySummary.takenCount > 0) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = com.example.dosezy.ui.subscreens.formatConsumptionHeadline(historySummary, activeLocale),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF10B981),
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -1034,6 +1103,25 @@ fun MedicineItem(
             }
 
             Spacer(modifier = Modifier.width(8.dp))
+
+            if (onHistoryClick != null) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                        .clickable { onHistoryClick() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.History,
+                        contentDescription = stringResource(R.string.history_view_details_cd),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+            }
 
             // Action Chevron Pill
             Box(
