@@ -6,7 +6,6 @@
 package com.example.dosezy.ui.subscreens.preferences
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import com.example.dosezy.ui.theme.LocalStrongBorders
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -162,18 +160,11 @@ fun ResetPreferencesCard(
     } else {
         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
     }
-    val border = if (LocalStrongBorders.current) {
-        dosezyStrongBorder()
-    } else {
-        BorderStroke(
-            width = 1.dp,
-            color = if (enabled) {
-                MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-            }
-        )
-    }
+    // Guard: Omit border in non-border mode (LocalStrongBorders == false) and show outline only in Strong Borders mode
+    val border = dosezyStrongBorder(
+        color = if (enabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+        alpha = if (enabled) 0.65f else 0.45f
+    )
     val titleText = if (section == null) {
         stringResource(R.string.pref_reset_all)
     } else {
