@@ -263,6 +263,11 @@ Have you ever tapped "Take" on a pill reminder, walked toward the kitchen, gotte
 1. In **Menu > Preferences > Notifications & Alarms**, switch on **Intake Countdown Safeguard**.
 2. Select a countdown length: `60 seconds`, `120 seconds` (2 minutes), `180 seconds` (3 minutes), or `300 seconds` (5 minutes).
 3. When you mark a dose as taken, Dosezy starts a quiet countdown timer on your screen. If you confirm, the dose is completed. If you get distracted and the countdown expires without final confirmation, Dosezy sounds an automatic re-alert to ensure you never miss your medicine.
+4. **From a full-screen alarm**: swiping **Take** turns the alarm itself into a large countdown screen that stays on top of your lock screen and other apps. From there you can:
+   - Tap **+1 Min** to add another minute.
+   - Tap **Confirm Taken** once you have actually swallowed the dose.
+   - Tap **Back** (or use the system back gesture) to return to Dosezy's Home screen. The countdown keeps running in your notification shade.
+   If the timer runs out first, the alarm rings again. Swiping **Take** on that re-alert starts a fresh countdown, so a dose is only recorded when you explicitly confirm it.
 
 ### On-the-Fly Custom Snooze Options:
 Need more or less time to take your pills? Turn on **Custom Snooze Options** in **Menu > Preferences > Notifications & Alarms**. When an alarm rings, Dosezy displays quick chips (`5m`, `10m`, `15m`, `20m`, `30m`) directly on the alert screen so you can pick the exact pause time you need on the fly.
