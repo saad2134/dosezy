@@ -1110,4 +1110,5 @@
     <string name="history_no_matching_logs">この条件に一致する記録はありません</string>
     <string name="history_medicine_not_found">お薬のデータが見つかりません</string>
     <string name="history_scheduled_at">予定 %1$s</string>
+    <string name="home_yesterday_badge">昨日</string>
 </resources>

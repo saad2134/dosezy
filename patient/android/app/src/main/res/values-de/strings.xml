@@ -1110,4 +1110,5 @@ Möchten Sie fortfahren?</string>
     <string name="history_no_matching_logs">Keine protokollierten Dosen für diesen Filter</string>
     <string name="history_medicine_not_found">Medikamenteneintrag nicht gefunden</string>
     <string name="history_scheduled_at">Geplant %1$s</string>
+    <string name="home_yesterday_badge">Gestern</string>
 </resources>

@@ -1109,4 +1109,5 @@ Deseja continuar?</string>
     <string name="history_no_matching_logs">Nenhuma dose registrada corresponde a este filtro</string>
     <string name="history_medicine_not_found">Medicamento não encontrado</string>
     <string name="history_scheduled_at">Agendada %1$s</string>
+    <string name="home_yesterday_badge">Ontem</string>
 </resources>

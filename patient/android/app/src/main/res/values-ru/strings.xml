@@ -1110,4 +1110,5 @@
     <string name="history_no_matching_logs">Нет записей, соответствующих фильтру</string>
     <string name="history_medicine_not_found">Запись о лекарстве не найдена</string>
     <string name="history_scheduled_at">По плану %1$s</string>
+    <string name="home_yesterday_badge">Вчера</string>
 </resources>

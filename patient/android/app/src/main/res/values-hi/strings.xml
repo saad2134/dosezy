@@ -1126,4 +1126,5 @@
     <string name="history_no_matching_logs">इस फ़िल्टर से मेल खाने वाला कोई लॉग नहीं है</string>
     <string name="history_medicine_not_found">दवा रिकॉर्ड नहीं मिला</string>
     <string name="history_scheduled_at">निर्धारित %1$s</string>
+    <string name="home_yesterday_badge">कल</string>
 </resources>

@@ -1126,4 +1126,5 @@
     <string name="history_no_matching_logs">没有符合此筛选条件的服药记录</string>
     <string name="history_medicine_not_found">未找到药物记录</string>
     <string name="history_scheduled_at">计划时间 %1$s</string>
+    <string name="home_yesterday_badge">昨天</string>
 </resources>

@@ -81,10 +81,12 @@ class ScheduleViewModel @Inject constructor(
         todayJob?.cancel()
         _isTodayLoading.value = true
         val today = LocalDate.now()
+        val yesterday = today.minusDays(1)
         currentObservedTodayDate = today
         todayJob = viewModelScope.launch {
             try {
-                scheduleRepository.getScheduleWithMedicineForDate(userId, today).collect { entries ->
+                // Guard: Observe yesterday alongside today so active/recently-taken previous-day doses stay on Home until missed threshold expires (#175)
+                scheduleRepository.getScheduleWithMedicineForDateRange(userId, yesterday, today).collect { entries ->
                     _todayScheduleWithMedicine.value = entries
                     _loadedTodayUserId.value = userId
                     _isTodayLoading.value = false

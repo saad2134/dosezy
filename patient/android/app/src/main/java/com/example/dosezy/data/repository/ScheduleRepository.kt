@@ -88,11 +88,19 @@ class ScheduleRepository(private val database: DosezyDatabase) {
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    fun getScheduleWithMedicineForDate(userId: String, date: LocalDate): Flow<List<ScheduleWithMedicine>> {
-        val startOfDay = date.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-        val endOfDay = date.atTime(java.time.LocalTime.MAX).atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-        return database.scheduleDao().getScheduleWithMedicineForDateRange(userId, startOfDay, endOfDay)
+    fun getScheduleWithMedicineForDateRange(
+        userId: String,
+        startDate: LocalDate,
+        endDate: LocalDate
+    ): Flow<List<ScheduleWithMedicine>> {
+        val startOfRange = startDate.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        val endOfRange = endDate.atTime(java.time.LocalTime.MAX).atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        return database.scheduleDao().getScheduleWithMedicineForDateRange(userId, startOfRange, endOfRange)
     }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun getScheduleWithMedicineForDate(userId: String, date: LocalDate): Flow<List<ScheduleWithMedicine>> =
+        getScheduleWithMedicineForDateRange(userId, date, date)
 
 
     @RequiresApi(Build.VERSION_CODES.O)

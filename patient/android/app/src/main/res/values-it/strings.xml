@@ -1110,4 +1110,5 @@ Vuoi continuare?</string>
     <string name="history_no_matching_logs">Nessuna dose registrata corrisponde a questo filtro</string>
     <string name="history_medicine_not_found">Scheda farmaco non trovata</string>
     <string name="history_scheduled_at">Programmata %1$s</string>
+    <string name="home_yesterday_badge">Ieri</string>
 </resources>

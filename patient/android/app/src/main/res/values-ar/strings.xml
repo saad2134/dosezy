@@ -1110,4 +1110,5 @@
     <string name="history_no_matching_logs">لا توجد جرعات مسجلة تطابق هذا الفلتر</string>
     <string name="history_medicine_not_found">لم يتم العثور على سجل الدواء</string>
     <string name="history_scheduled_at">مجدولة %1$s</string>
+    <string name="home_yesterday_badge">أمس</string>
 </resources>

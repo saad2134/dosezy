@@ -1143,4 +1143,7 @@ Do you want to continue?</string>
     <string name="history_no_matching_logs">No logged doses match this filter</string>
     <string name="history_medicine_not_found">Medication record not found</string>
     <string name="history_scheduled_at">Scheduled %1$s</string>
+
+    <!-- Previous-day carryover badge (#175) -->
+    <string name="home_yesterday_badge">Yesterday</string>
 </resources>

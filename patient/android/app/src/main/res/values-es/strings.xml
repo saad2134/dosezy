@@ -1127,4 +1127,5 @@
     <string name="history_no_matching_logs">No hay dosis registradas para este filtro</string>
     <string name="history_medicine_not_found">No se encontró el registro del medicamento</string>
     <string name="history_scheduled_at">Programada %1$s</string>
+    <string name="home_yesterday_badge">Ayer</string>
 </resources>

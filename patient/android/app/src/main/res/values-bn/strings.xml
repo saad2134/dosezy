@@ -1109,4 +1109,5 @@
     <string name="history_no_matching_logs">এই ফিল্টারের সাথে মিলছে এমন কোনো লগ নেই</string>
     <string name="history_medicine_not_found">ওষুধের রেকর্ড পাওয়া যায়নি</string>
     <string name="history_scheduled_at">নির্ধারিত সময় %1$s</string>
+    <string name="home_yesterday_badge">গতকাল</string>
 </resources>

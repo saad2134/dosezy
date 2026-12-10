@@ -93,6 +93,7 @@ class ScheduleViewModelTest {
         every { userRepository.getAllUsers() } returns flowOf(listOf(testUser))
         every { scheduleRepository.getScheduleForUser("user_123") } returns flowOf(listOf(testScheduleEntry))
         every { scheduleRepository.getScheduleWithMedicineForDate("user_123", any()) } returns flowOf(listOf(testScheduleWithMedicine))
+        every { scheduleRepository.getScheduleWithMedicineForDateRange("user_123", any(), any()) } returns flowOf(listOf(testScheduleWithMedicine))
         coEvery { scheduleRepository.getScheduleEntryById("entry_1") } returns testScheduleEntry
         coEvery { userRepository.getUserByIdSync("user_123") } returns testUser
         coEvery { userRepository.getAllUsersList() } returns listOf(testUser)
@@ -150,7 +151,7 @@ class ScheduleViewModelTest {
                 notes = null
             )
         }
-        coVerify(atLeast = 1) { scheduleRepository.getScheduleWithMedicineForDate("user_123", any()) }
+        coVerify(atLeast = 1) { scheduleRepository.getScheduleWithMedicineForDateRange("user_123", any(), any()) }
     }
 
     @Test
@@ -218,7 +219,7 @@ class ScheduleViewModelTest {
         coVerify {
             scheduleRepository.updateDoseNotes("entry_1", "Mild headache")
         }
-        coVerify(atLeast = 1) { scheduleRepository.getScheduleWithMedicineForDate("user_123", any()) }
+        coVerify(atLeast = 1) { scheduleRepository.getScheduleWithMedicineForDateRange("user_123", any(), any()) }
     }
 
     @Test
@@ -533,8 +534,10 @@ class ScheduleViewModelTest {
         val usersFlow = kotlinx.coroutines.flow.MutableStateFlow(listOf(user1, user2))
         every { userRepository.getAllUsers() } returns usersFlow
         every { scheduleRepository.getScheduleWithMedicineForDate("user_1", any()) } returns flowOf(emptyList())
+        every { scheduleRepository.getScheduleWithMedicineForDateRange("user_1", any(), any()) } returns flowOf(emptyList())
         val user2Flow = kotlinx.coroutines.flow.MutableSharedFlow<List<ScheduleWithMedicine>>()
         every { scheduleRepository.getScheduleWithMedicineForDate("user_2", any()) } returns user2Flow
+        every { scheduleRepository.getScheduleWithMedicineForDateRange("user_2", any(), any()) } returns user2Flow
 
         val viewModel = ScheduleViewModel(scheduleRepository, userRepository, context)
         assertEquals("user_1", viewModel.loadedTodayUserId.value)
@@ -555,11 +558,15 @@ class ScheduleViewModelTest {
         val usersFlow = MutableStateFlow(listOf(user1, user2, user3))
         every { userRepository.getAllUsers() } returns usersFlow
         every { scheduleRepository.getScheduleWithMedicineForDate("user_c1", any()) } returns flowOf(emptyList())
-        every { scheduleRepository.getScheduleWithMedicineForDate("user_c2", any()) } returns kotlinx.coroutines.flow.flow {
+        every { scheduleRepository.getScheduleWithMedicineForDateRange("user_c1", any(), any()) } returns flowOf(emptyList())
+        val delayedEmptyFlow = kotlinx.coroutines.flow.flow {
             kotlinx.coroutines.delay(5_000L)
-            emit(emptyList())
+            emit(emptyList<ScheduleWithMedicine>())
         }
+        every { scheduleRepository.getScheduleWithMedicineForDate("user_c2", any()) } returns delayedEmptyFlow
+        every { scheduleRepository.getScheduleWithMedicineForDateRange("user_c2", any(), any()) } returns delayedEmptyFlow
         every { scheduleRepository.getScheduleWithMedicineForDate("user_c3", any()) } returns flowOf(emptyList())
+        every { scheduleRepository.getScheduleWithMedicineForDateRange("user_c3", any(), any()) } returns flowOf(emptyList())
 
         val viewModel = ScheduleViewModel(scheduleRepository, userRepository, context)
         assertEquals("user_c1", viewModel.loadedTodayUserId.value)

@@ -1110,4 +1110,5 @@ Voulez-vous continuer ?</string>
     <string name="history_no_matching_logs">Aucune prise enregistrée ne correspond à ce filtre</string>
     <string name="history_medicine_not_found">Médicament introuvable</string>
     <string name="history_scheduled_at">Prévue à %1$s</string>
+    <string name="home_yesterday_badge">Hier</string>
 </resources>

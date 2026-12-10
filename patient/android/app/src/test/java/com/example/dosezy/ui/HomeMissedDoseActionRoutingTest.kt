@@ -28,6 +28,8 @@ import com.example.dosezy.data.repository.MedicineRepository
 import com.example.dosezy.data.repository.ScheduleRepository
 import com.example.dosezy.ui.components.ScheduleListItem
 import com.example.dosezy.ui.screens.home.HomeMedicationCard
+import com.example.dosezy.ui.screens.home.buildHomeScheduleSlotGroups
+import com.example.dosezy.ui.screens.home.filterHomeVisibleScheduleEntries
 import com.example.dosezy.ui.theme.DosezyTheme
 import com.example.dosezy.utils.TimeCalculationUtils
 import kotlinx.coroutines.runBlocking
@@ -971,5 +973,88 @@ class HomeMissedDoseActionRoutingTest {
         assertTrue("400 minutes ago is passed", isPassed3)
         assertTrue("400 minutes ago must be missed", isMissed3)
         assertFalse("Missed dose must not evaluate as isLate", isLate3)
+    }
+
+    @Test
+    fun homeCarryover_showsYesterdayPendingAndTakenUntilMissedThreshold_andSeparatesSameClockSlots() {
+        val today = LocalDate.of(2026, 12, 10)
+        val yesterday = today.minusDays(1)
+        val nowWithinThreshold = LocalDateTime.of(2026, 12, 10, 1, 30) // 2.5h after 23:00 (< 6h missedAfter)
+        val nowPastThreshold = LocalDateTime.of(2026, 12, 10, 5, 30)   // 6.5h after 23:00 (>= 6h missedAfter)
+
+        val med = testMedicine.copy(medicineId = "med_night", medicationName = "Night Med")
+        val yesterdayPending = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry(
+                entryId = "y_pending",
+                userId = testUser.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = LocalDateTime.of(yesterday, LocalTime.of(23, 0)),
+                status = MedicationStatus.PENDING
+            ),
+            medicine = med
+        )
+        val yesterdayTakenAfterMidnight = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry(
+                entryId = "y_taken",
+                userId = testUser.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = LocalDateTime.of(yesterday, LocalTime.of(23, 30)),
+                status = MedicationStatus.TAKEN_ON_TIME,
+                takenAt = LocalDateTime.of(today, LocalTime.of(0, 15))
+            ),
+            medicine = med
+        )
+        val yesterdaySkipped = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry(
+                entryId = "y_skipped",
+                userId = testUser.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = LocalDateTime.of(yesterday, LocalTime.of(22, 0)),
+                status = MedicationStatus.SKIPPED
+            ),
+            medicine = med
+        )
+        val todaySameClock = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry(
+                entryId = "t_2300",
+                userId = testUser.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = LocalDateTime.of(today, LocalTime.of(23, 0)),
+                status = MedicationStatus.PENDING
+            ),
+            medicine = med
+        )
+
+        val visibleAt0130 = filterHomeVisibleScheduleEntries(
+            rawEntries = listOf(yesterdayPending, yesterdayTakenAfterMidnight, yesterdaySkipped, todaySameClock),
+            today = today,
+            currentTime = nowWithinThreshold,
+            missedAfterMinutes = 360
+        )
+        // Both yesterday pending and yesterday taken remain visible alongside today's slot; skipped is excluded
+        assertEquals(listOf("y_pending", "y_taken", "t_2300"), visibleAt0130.map { it.scheduleEntry.entryId })
+
+        // Grouping keeps Yesterday 11:00 PM and Today 11:00 PM in separate slots (#175)
+        val groups = buildHomeScheduleSlotGroups(
+            entries = visibleAt0130,
+            userMedicines = listOf(med),
+            today = today,
+            timeFormat = TimeFormat.HOUR_12,
+            locale = java.util.Locale.US
+        )
+        assertEquals(3, groups.size)
+        assertTrue(groups[0].isCarryoverFromPreviousDay)
+        assertEquals("2026-12-09|11:00 PM", groups[0].slotKey)
+        assertFalse(groups[2].isCarryoverFromPreviousDay)
+        assertEquals("2026-12-10|11:00 PM", groups[2].slotKey)
+
+        // Past missedAfterMinutes (05:30 AM): yesterday 23:00 expires (taken/pending drop off), only today stays
+        val visibleAt0530 = filterHomeVisibleScheduleEntries(
+            rawEntries = listOf(yesterdayPending, yesterdayTakenAfterMidnight, todaySameClock),
+            today = today,
+            currentTime = nowPastThreshold,
+            missedAfterMinutes = 360
+        )
+        assertEquals(listOf("t_2300"), visibleAt0530.map { it.scheduleEntry.entryId })
     }
 }
