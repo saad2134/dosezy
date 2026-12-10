@@ -1128,4 +1128,23 @@
     <string name="history_medicine_not_found">No se encontró el registro del medicamento</string>
     <string name="history_scheduled_at">Programada %1$s</string>
     <string name="home_yesterday_badge">Ayer</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">Dosis diferente según el día</string>
+    <string name="med_day_of_week_dosages_hint">Ajusta la dosis de cada día (Lun-Dom). Los días sin cambios usan la dosis predeterminada.</string>
+    <string name="med_day_of_week_dosages_override_note">Las dosis por día reemplazan las dosis por horario en esos días.</string>
+    <string name="schedule_action_adjust_dose">Ajustar dosis y tomar</string>
+    <string name="adjust_dose_confirm_button">Registrar dosis ajustada</string>
+    <string name="adjust_dose_planned_row">Dosis tomada: %1$s</string>
+    <string name="adjust_dose_button_short">Ajustar</string>
+    <string name="adjust_dose_label">Dosis tomada</string>
+    <string name="adjust_dose_planned_badge">Prevista: %1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">Régimen multifase</string>
+    <string name="course_multi_phase_desc">Variar dosis u horarios entre fases de tratamiento</string>
+    <string name="phase_tab_title">Fase %1$d</string>
+    <string name="phase_add_button">Añadir fase</string>
+    <string name="phase_remove_cd">Eliminar fase %1$d</string>
+    <string name="phase_overlap_error">La fase %1$d se superpone con la fase %2$d. Ajusta las fechas de inicio o duraciones.</string>
 </resources>

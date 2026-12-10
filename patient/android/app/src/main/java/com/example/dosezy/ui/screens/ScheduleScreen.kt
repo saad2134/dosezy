@@ -103,11 +103,12 @@ fun ScheduleScreen(navController: NavController) {
         return if (isPastDate) swm.scheduleEntry.scheduledDateTime else LocalDateTime.now()
     }
 
-    // Guard: Helper function to execute dose taking on the schedule screen with retrospective audit tagging (#109)
+    // Guard: Helper function to execute dose taking on the schedule screen with retrospective audit tagging (#109, #132)
     fun executeTakeScheduleDose(
         swm: ScheduleWithMedicine,
         takenDateTime: LocalDateTime,
-        userNote: String?
+        userNote: String?,
+        dosageOverride: Double? = null
     ) {
         val entryId = swm.scheduleEntry.entryId
         val medName = swm.medicine?.medicationName ?: ""
@@ -121,7 +122,7 @@ fun ScheduleScreen(navController: NavController) {
             userNote
         }
 
-        scheduleViewModel.markAsTaken(entryId, takenDateTime.toString(), effectiveNote)
+        scheduleViewModel.markAsTaken(entryId, takenDateTime.toString(), effectiveNote, dosageOverride = dosageOverride)
 
         coroutineScope.launch {
             val message = if (medName.isNotBlank()) {
@@ -335,6 +336,11 @@ fun ScheduleScreen(navController: NavController) {
                     executeTakeScheduleDose(swm, resolveDefaultDoseTime(swm), null)
                 }
             },
+            onTakeAdjustedDose = { adjustedDose ->
+                val swm = targetSwm
+                actionDialogEntry = null
+                executeTakeScheduleDose(swm, resolveDefaultDoseTime(swm), null, dosageOverride = adjustedDose)
+            },
             onSkipDose = {
                 val swm = targetSwm
                 actionDialogEntry = null
@@ -356,18 +362,21 @@ fun ScheduleScreen(navController: NavController) {
         )
     }
 
-    // Record Dose Time Dialog for manual timestamp and notes (#109)
+    // Record Dose Time Dialog for manual timestamp and notes (#109, #132)
     if (manualRecordEntry != null) {
         val target = manualRecordEntry!!
+        val scheduledBaseline = target.scheduleEntry.dosage ?: target.medicine?.getDosageForDateTime(target.scheduleEntry.scheduledDateTime)
         RecordDoseTimeDialog(
             entry = target.scheduleEntry,
             medicineName = target.medicine?.medicationName ?: "",
             timeFormat = timeFormat,
             allowDoseNotes = currentUser?.allowDoseNotes == true,
+            scheduledDosage = scheduledBaseline,
+            dosageUnit = target.medicine?.dosageUnit,
             onDismiss = { manualRecordEntry = null },
-            onConfirm = { resolvedDateTime, note ->
+            onConfirmWithDosage = { resolvedDateTime, note, dosageOverride ->
                 manualRecordEntry = null
-                executeTakeScheduleDose(target, resolvedDateTime, note)
+                executeTakeScheduleDose(target, resolvedDateTime, note, dosageOverride = dosageOverride)
             }
         )
     }

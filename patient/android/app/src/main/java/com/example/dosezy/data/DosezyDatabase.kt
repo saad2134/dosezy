@@ -22,7 +22,7 @@ import com.example.dosezy.data.model.User
 
 @Database(
     entities = [User::class, Medicine::class, ScheduleEntry::class],
-    version = 23,
+    version = 24,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -189,6 +189,13 @@ abstract class DosezyDatabase : RoomDatabase() {
             }
         }
 
+        // Guard: Migration 23->24 adds phases column to medicines for non-overlapping multi-phase regimens (#132)
+        val MIGRATION_23_24 = object : Migration(23, 24) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE medicines ADD COLUMN phases TEXT DEFAULT NULL")
+            }
+        }
+
         // Guard: Single authoritative migration list shared by DosezyDatabase.getInstance and cross-version migration tests
         internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_4_5,
@@ -209,7 +216,8 @@ abstract class DosezyDatabase : RoomDatabase() {
             MIGRATION_19_20,
             MIGRATION_20_21,
             MIGRATION_21_22,
-            MIGRATION_22_23
+            MIGRATION_22_23,
+            MIGRATION_23_24
         )
 
         // Guard: Visible for testing to inject in-memory database instance into broadcast receivers and static managers

@@ -94,7 +94,7 @@ object ScheduleRecurrenceEngine {
                     medicineId = medicine.medicineId,
                     scheduledDateTime = scheduledDateTime,
                     status = MedicationStatus.PENDING,
-                    dosage = medicine.getDosageForTime(cleanTime)
+                    dosage = medicine.getDosageForDateTime(scheduledDateTime)
                 )
             )
             cursor = cursor.plusMinutes(intervalMinutes)
@@ -116,8 +116,40 @@ object ScheduleRecurrenceEngine {
         startDateRange: LocalDate,
         days: Int = 30
     ): List<ScheduleEntry> {
+        if (medicine.isArchived) return emptyList()
+
+        // Guard: Multi-phase regimens delegate each active phase to the recurrence generator within non-overlapping bounds (#132)
+        if (!medicine.phases.isNullOrEmpty()) {
+            val minPhaseStart = medicine.phases.minOf { it.startDate }
+            val rangeEnd = startDateRange.plusDays(days.toLong())
+            val horizonEnd = if (minPhaseStart.isAfter(rangeEnd)) minPhaseStart.plusDays(days.toLong()) else rangeEnd
+            val combined = mutableListOf<ScheduleEntry>()
+            for (phase in medicine.phases) {
+                if (phase.frequency.pattern == FrequencyPattern.AS_NEEDED) continue
+                val phaseSlice = medicine.copy(
+                    startDate = phase.startDate,
+                    endDate = phase.effectiveEndDate(),
+                    durationDays = phase.durationDays,
+                    frequency = phase.frequency,
+                    scheduledTimes = phase.scheduledTimes,
+                    timesPerDay = phase.timesPerDay,
+                    dosage = phase.dosage,
+                    customDosages = phase.customDosages,
+                    phases = null
+                )
+                val sliceStart = if (phase.startDate.isAfter(startDateRange)) phase.startDate else startDateRange
+                val phaseEnd = phase.effectiveEndDate()
+                val sliceEnd = if (phaseEnd != null && phaseEnd.isBefore(horizonEnd)) phaseEnd else horizonEnd
+                if (!sliceStart.isAfter(sliceEnd)) {
+                    val sliceDays = java.time.temporal.ChronoUnit.DAYS.between(sliceStart, sliceEnd).toInt().coerceAtLeast(0)
+                    combined.addAll(generateScheduleEntries(phaseSlice, sliceStart, sliceDays))
+                }
+            }
+            return combined.distinctBy { it.entryId }.sortedBy { it.scheduledDateTime }
+        }
+
         // As-needed (PRN) and archived medications do not generate automated scheduled reminder slots
-        if (medicine.frequency.pattern == FrequencyPattern.AS_NEEDED || medicine.isArchived) {
+        if (medicine.frequency.pattern == FrequencyPattern.AS_NEEDED) {
             return emptyList()
         }
 
@@ -189,7 +221,7 @@ object ScheduleRecurrenceEngine {
                         medicineId = medicine.medicineId,
                         scheduledDateTime = scheduledDateTime,
                         status = MedicationStatus.PENDING,
-                        dosage = medicine.getDosageForTime(cleanTime)
+                        dosage = medicine.getDosageForDateTime(scheduledDateTime)
                     )
                     entries.add(entry)
                 }
@@ -241,7 +273,7 @@ object ScheduleRecurrenceEngine {
                         medicineId = medicine.medicineId,
                         scheduledDateTime = scheduledDateTime,
                         status = MedicationStatus.PENDING,
-                        dosage = medicine.getDosageForTime(cleanTime)
+                        dosage = medicine.getDosageForDateTime(scheduledDateTime)
                     )
                     entries.add(entry)
                 }
@@ -257,6 +289,16 @@ object ScheduleRecurrenceEngine {
      */
     @RequiresApi(Build.VERSION_CODES.O)
     fun shouldTakeOnDate(medicine: Medicine, date: LocalDate): Boolean {
+        if (!medicine.phases.isNullOrEmpty()) {
+            val activePhase = medicine.resolvePhaseForDate(date) ?: return false
+            val phaseSlice = medicine.copy(
+                startDate = activePhase.startDate,
+                endDate = activePhase.effectiveEndDate(),
+                frequency = activePhase.frequency,
+                phases = null
+            )
+            return shouldTakeOnDate(phaseSlice, date)
+        }
         // Verify within finite course bounds
         if (medicine.startDate != null && date.isBefore(medicine.startDate)) return false
         if (medicine.endDate != null && date.isAfter(medicine.endDate)) return false

@@ -82,7 +82,13 @@ fun DosageInputSection(
     isDosageError: Boolean = false,
     dosageErrorMessage: String? = null,
     invalidTimeSlotKeys: Set<String> = emptySet(),
-    showSingleDosageRow: Boolean = true
+    showSingleDosageRow: Boolean = true,
+    selectedDaysOfWeek: List<Int> = emptyList(),
+    hasDayOfWeekDosages: Boolean = false,
+    onHasDayOfWeekDosagesChange: (Boolean) -> Unit = {},
+    perDayDosages: Map<String, String> = emptyMap(),
+    onPerDayDosagesChange: (Map<String, String>) -> Unit = {},
+    invalidDayKeys: Set<String> = emptySet()
 ) {
     var dosageUnitExpanded by remember { mutableStateOf(false) }
 
@@ -92,8 +98,9 @@ fun DosageInputSection(
     }
 
     val showDifferentDosagesOption = scheduledTimesList.size > 1 && selectedFrequency != FrequencyPattern.AS_NEEDED
+    val showDayOfWeekDosagesOption = selectedFrequency != FrequencyPattern.AS_NEEDED
 
-    if (!showSingleDosageRow && !showDifferentDosagesOption) {
+    if (!showSingleDosageRow && !showDifferentDosagesOption && !showDayOfWeekDosagesOption) {
         return
     }
 
@@ -363,6 +370,148 @@ fun DosageInputSection(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // Guard: Day-of-week variable dosing toggle (e.g. Mon-Sat 1pc, Sun 0.5pc) available on all scheduled frequencies (#132)
+        if (showDayOfWeekDosagesOption) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        val next = !hasDayOfWeekDosages
+                        if (next && perDayDosages.isEmpty() && dosage.isNotBlank()) {
+                            onPerDayDosagesChange((1..7).associate { it.toString() to dosage })
+                        }
+                        onHasDayOfWeekDosagesChange(next)
+                    }
+                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.med_day_of_week_dosages_toggle),
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp)
+                )
+                AppSwitch(
+                    checked = hasDayOfWeekDosages,
+                    onCheckedChange = { enabled ->
+                        if (enabled && perDayDosages.isEmpty() && dosage.isNotBlank()) {
+                            onPerDayDosagesChange((1..7).associate { it.toString() to dosage })
+                        }
+                        onHasDayOfWeekDosagesChange(enabled)
+                    },
+                    checkedTrackColor = Color(0xFF1193D4)
+                )
+            }
+
+            if (hasDayOfWeekDosages) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = if (hasDifferentDosages && showDifferentDosagesOption) {
+                        stringResource(R.string.med_day_of_week_dosages_override_note)
+                    } else {
+                        stringResource(R.string.med_day_of_week_dosages_hint)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                val activeLocale = androidx.core.os.ConfigurationCompat.getLocales(
+                    androidx.compose.ui.platform.LocalConfiguration.current
+                )[0] ?: Locale.getDefault()
+
+                val daysToShow = if (
+                    (selectedFrequency == FrequencyPattern.WEEKLY || selectedFrequency == FrequencyPattern.CUSTOM) &&
+                    selectedDaysOfWeek.isNotEmpty()
+                ) {
+                    selectedDaysOfWeek.distinct().sorted()
+                } else {
+                    (1..7).toList()
+                }
+
+                daysToShow.forEach { dayVal ->
+                    val key = dayVal.toString()
+                    val dayLabel = java.time.DayOfWeek.of(dayVal).getDisplayName(
+                        java.time.format.TextStyle.SHORT,
+                        activeLocale
+                    )
+                    val currentVal = perDayDosages[key] ?: (if (dosage.isNotBlank()) dosage else "")
+                    val dayError = isDosageError && (key in invalidDayKeys || (currentVal.normalizeArabicDigits().toDoubleOrNull() ?: 0.0) <= 0.0)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                            border = dosezyStrongBorder(width = 1.dp),
+                            modifier = Modifier
+                                .width(84.dp)
+                                .height(56.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = dayLabel,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = currentVal,
+                            onValueChange = { newVal ->
+                                val updated = perDayDosages.toMutableMap()
+                                updated[key] = newVal
+                                onPerDayDosagesChange(updated)
+                            },
+                            suffix = {
+                                Text(
+                                    text = selectedDosageUnit.getLocalizedName(isPlural = (currentVal.normalizeArabicDigits().toDoubleOrNull() ?: 1.0) > 1.0),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            placeholder = { Text(if (dosage.isNotBlank()) dosage else "0") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 56.dp),
+                            singleLine = true,
+                            isError = dayError,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = if (dayError) MaterialTheme.colorScheme.error else Color(0xFF1193D4),
+                                unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = dayError),
+                                errorBorderColor = MaterialTheme.colorScheme.error
+                            )
+                        )
                     }
                 }
             }

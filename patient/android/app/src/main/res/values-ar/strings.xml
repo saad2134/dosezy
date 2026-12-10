@@ -1111,4 +1111,23 @@
     <string name="history_medicine_not_found">لم يتم العثور على سجل الدواء</string>
     <string name="history_scheduled_at">مجدولة %1$s</string>
     <string name="home_yesterday_badge">أمس</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">جرعة مختلفة حسب يوم الأسبوع</string>
+    <string name="med_day_of_week_dosages_hint">حدد الجرعة لكل يوم. الأيام غير المعدلة تستخدم الجرعة الافتراضية.</string>
+    <string name="med_day_of_week_dosages_override_note">جرعات أيام الأسبوع تتجاوز جرعات الأوقات في الأيام المطابقة.</string>
+    <string name="schedule_action_adjust_dose">تعديل الجرعة والتناول</string>
+    <string name="adjust_dose_confirm_button">تسجيل الجرعة المعدلة</string>
+    <string name="adjust_dose_planned_row">الجرعة المتناولة: %1$s</string>
+    <string name="adjust_dose_button_short">تعديل</string>
+    <string name="adjust_dose_label">الجرعة المتناولة</string>
+    <string name="adjust_dose_planned_badge">المخططة: %1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">نظام متعدد المراحل</string>
+    <string name="course_multi_phase_desc">تغيير الجرعات أو المواعيد عبر مراحل العلاج</string>
+    <string name="phase_tab_title">المرحلة %1$d</string>
+    <string name="phase_add_button">إضافة مرحلة</string>
+    <string name="phase_remove_cd">إزالة المرحلة %1$d</string>
+    <string name="phase_overlap_error">تتداخل المرحلة %1$d مع المرحلة %2$d. يرجى تعديل تواريخ البدء أو المدد لمنع التداخل.</string>
 </resources>

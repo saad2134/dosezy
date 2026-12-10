@@ -1146,4 +1146,23 @@ Do you want to continue?</string>
 
     <!-- Previous-day carryover badge (#175) -->
     <string name="home_yesterday_badge">Yesterday</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">Different dose by day of week</string>
+    <string name="med_day_of_week_dosages_hint">Set the dose for each day (Mon-Sun). Unchanged days use the default dose.</string>
+    <string name="med_day_of_week_dosages_override_note">Day-of-week doses override per-time doses on matching days.</string>
+    <string name="schedule_action_adjust_dose">Adjust Dose &amp; Take</string>
+    <string name="adjust_dose_confirm_button">Record Adjusted Dose</string>
+    <string name="adjust_dose_planned_row">Dose taken: %1$s</string>
+    <string name="adjust_dose_button_short">Adjust</string>
+    <string name="adjust_dose_label">Dose Taken</string>
+    <string name="adjust_dose_planned_badge">Planned: %1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">Multi-phase regimen</string>
+    <string name="course_multi_phase_desc">Vary doses or schedules across treatment phases</string>
+    <string name="phase_tab_title">Phase %1$d</string>
+    <string name="phase_add_button">Add Phase</string>
+    <string name="phase_remove_cd">Remove phase %1$d</string>
+    <string name="phase_overlap_error">Phase %1$d overlaps with Phase %2$d. Adjust start dates or durations so phases do not overlap.</string>
 </resources>

@@ -1127,4 +1127,23 @@
     <string name="history_medicine_not_found">未找到药物记录</string>
     <string name="history_scheduled_at">计划时间 %1$s</string>
     <string name="home_yesterday_badge">昨天</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">按星期设置不同剂量</string>
+    <string name="med_day_of_week_dosages_hint">设置每天（周一至周日）的剂量。未修改的日期使用默认剂量。</string>
+    <string name="med_day_of_week_dosages_override_note">按星期的剂量将在对应日期覆盖按时间段的剂量。</string>
+    <string name="schedule_action_adjust_dose">调整剂量并服用</string>
+    <string name="adjust_dose_confirm_button">记录调整后的剂量</string>
+    <string name="adjust_dose_planned_row">实际服用：%1$s</string>
+    <string name="adjust_dose_button_short">调整</string>
+    <string name="adjust_dose_label">服用剂量</string>
+    <string name="adjust_dose_planned_badge">计划：%1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">多阶段疗程</string>
+    <string name="course_multi_phase_desc">在不同治疗阶段设置不同剂量或时间表</string>
+    <string name="phase_tab_title">阶段 %1$d</string>
+    <string name="phase_add_button">添加阶段</string>
+    <string name="phase_remove_cd">移除阶段 %1$d</string>
+    <string name="phase_overlap_error">阶段 %1$d 与阶段 %2$d 存在时间重叠。请调整开始日期或持续天数。</string>
 </resources>

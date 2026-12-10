@@ -1156,7 +1156,10 @@ class BackupRestoreManager(
                     }
                     if (map.isNotEmpty()) map else null
                 } else null,
-                reminderType = reminderTypeVal
+                reminderType = reminderTypeVal,
+                phases = if (obj.has("phases") && !obj.get("phases").isJsonNull && obj.get("phases").isJsonArray) {
+                    com.example.dosezy.data.converters.Converters().toMedicationPhaseList(obj.getAsJsonArray("phases").toString())
+                } else null
             )
             list.add(med)
         }

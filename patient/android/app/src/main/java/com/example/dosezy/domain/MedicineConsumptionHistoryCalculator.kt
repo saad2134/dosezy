@@ -200,13 +200,13 @@ object MedicineConsumptionHistoryCalculator {
         }
 
         val totalConsumedUnits = takenEntries.sumOf { entry ->
-            entry.dosage ?: medicine.getDosageForTime(entry.scheduledDateTime.toLocalTime())
+            entry.dosage ?: medicine.getDosageForDateTime(entry.scheduledDateTime)
         }
 
         val logEntries = relevantEntries
             .map { entry ->
                 val effectiveStatus = resolveEffectiveStatus(entry)
-                val doseAmt = entry.dosage ?: medicine.getDosageForTime(entry.scheduledDateTime.toLocalTime())
+                val doseAmt = entry.dosage ?: medicine.getDosageForDateTime(entry.scheduledDateTime)
                 MedicineDoseHistoryItem(
                     entryId = entry.entryId,
                     scheduledDateTime = entry.scheduledDateTime,

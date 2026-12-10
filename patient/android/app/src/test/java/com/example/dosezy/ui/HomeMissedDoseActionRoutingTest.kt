@@ -1057,4 +1057,59 @@ class HomeMissedDoseActionRoutingTest {
         )
         assertEquals(listOf("t_2300"), visibleAt0530.map { it.scheduleEntry.entryId })
     }
+
+    @Test
+    fun testAdHocDosageAdjustment_updatesEntryDosageDeductsExactStockAndRestoresBaselineOnUndo() = runBlocking {
+        // Daily 1 tablet baseline; Mon-Sat 1.0, Sun 0.5 (#132)
+        val sundayMorning = LocalDateTime.of(2026, 12, 13, 8, 0)
+        val med = Medicine(
+            medicineId = "med_adhoc_132",
+            userId = testUser.userId,
+            medicationName = "Prednisone",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            currentStock = 10.0,
+            autoDeductOnTake = true,
+            customDosages = mapOf("DOW_7" to 0.5)
+        )
+        database.medicineDao().insertMedicine(med)
+
+        val entry = ScheduleEntry(
+            entryId = "entry_adhoc_sun",
+            userId = testUser.userId,
+            medicineId = med.medicineId,
+            scheduledDateTime = sundayMorning,
+            status = MedicationStatus.PENDING,
+            dosage = 0.5
+        )
+        database.scheduleDao().insertScheduleEntry(entry)
+
+        // User records an ad-hoc adjustment of 1.5 tablets instead of planned 0.5
+        scheduleRepository.recordDoseTakenWithOverride(
+            entryId = entry.entryId,
+            status = "TAKEN_ON_TIME",
+            takenAt = sundayMorning.plusMinutes(5),
+            context = context,
+            notes = "Adjusted per doctor",
+            syncSlotNotification = false,
+            dosageOverride = 1.5
+        )
+
+        val updatedEntry = database.scheduleDao().getScheduleEntryById(entry.entryId)
+        val updatedMed = database.medicineDao().getMedicineByIdDirect(med.medicineId)
+        assertEquals(1.5, updatedEntry?.dosage ?: 0.0, 0.001)
+        assertEquals(8.5, updatedMed?.currentStock ?: 0.0, 0.001)
+
+        // Undo must restore 1.5 back to 10.0 AND reset entry.dosage back to Sunday's scheduled 0.5
+        scheduleRepository.undoDoseTaken(entry.entryId, context)
+
+        val revertedEntry = database.scheduleDao().getScheduleEntryById(entry.entryId)
+        val revertedMed = database.medicineDao().getMedicineByIdDirect(med.medicineId)
+        assertEquals(MedicationStatus.PENDING, revertedEntry?.status)
+        assertEquals(0.5, revertedEntry?.dosage ?: 0.0, 0.001)
+        assertEquals(10.0, revertedMed?.currentStock ?: 0.0, 0.001)
+    }
 }

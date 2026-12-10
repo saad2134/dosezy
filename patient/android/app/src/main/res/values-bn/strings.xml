@@ -1110,4 +1110,23 @@
     <string name="history_medicine_not_found">ওষুধের রেকর্ড পাওয়া যায়নি</string>
     <string name="history_scheduled_at">নির্ধারিত সময় %1$s</string>
     <string name="home_yesterday_badge">গতকাল</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">সপ্তাহের দিন অনুযায়ী ভিন্ন ডোজ</string>
+    <string name="med_day_of_week_dosages_hint">প্রতিটি দিনের জন্য ডোজ নির্ধারণ করুন। অপরিবর্তিত দিনগুলোতে ডিফল্ট ডোজ ব্যবহৃত হবে।</string>
+    <string name="med_day_of_week_dosages_override_note">সপ্তাহের দিনের ডোজ সংশ্লিষ্ট দিনে নির্ধারিত সময়ের ডোজের উপর প্রযোজ্য হবে।</string>
+    <string name="schedule_action_adjust_dose">ডোজ পরিবর্তন করে গ্রহণ করুন</string>
+    <string name="adjust_dose_confirm_button">পরিবর্তিত ডোজ সংরক্ষণ করুন</string>
+    <string name="adjust_dose_planned_row">গৃহীত ডোজ: %1$s</string>
+    <string name="adjust_dose_button_short">পরিবর্তন</string>
+    <string name="adjust_dose_label">গৃহীত ডোজ</string>
+    <string name="adjust_dose_planned_badge">নির্ধারিত: %1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">বহু-ধাপের চিকিৎসা পদ্ধতি</string>
+    <string name="course_multi_phase_desc">চিকিৎসার ধাপ অনুযায়ী ডোজ বা সময়সূচি পরিবর্তন করুন</string>
+    <string name="phase_tab_title">ধাপ %1$d</string>
+    <string name="phase_add_button">ধাপ যোগ করুন</string>
+    <string name="phase_remove_cd">ধাপ %1$d সরান</string>
+    <string name="phase_overlap_error">ধাপ %1$d এবং ধাপ %2$d একে অপরের সাথে মিলে যাচ্ছে। শুরুর তারিখ বা সময়কাল পরিবর্তন করুন।</string>
 </resources>

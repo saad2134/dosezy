@@ -1111,4 +1111,23 @@ Voulez-vous continuer ?</string>
     <string name="history_medicine_not_found">Médicament introuvable</string>
     <string name="history_scheduled_at">Prévue à %1$s</string>
     <string name="home_yesterday_badge">Hier</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">Dose différente selon le jour</string>
+    <string name="med_day_of_week_dosages_hint">Définissez la dose par jour (Lun-Dim). Les jours inchangés utilisent la dose par défaut.</string>
+    <string name="med_day_of_week_dosages_override_note">Les doses par jour remplacent les doses par heure pour les jours concernés.</string>
+    <string name="schedule_action_adjust_dose">Ajuster la dose et prendre</string>
+    <string name="adjust_dose_confirm_button">Enregistrer la dose ajustée</string>
+    <string name="adjust_dose_planned_row">Dose prise : %1$s</string>
+    <string name="adjust_dose_button_short">Ajuster</string>
+    <string name="adjust_dose_label">Dose prise</string>
+    <string name="adjust_dose_planned_badge">Prévue : %1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">Schéma multiphasique</string>
+    <string name="course_multi_phase_desc">Varier les doses ou horaires selon les phases</string>
+    <string name="phase_tab_title">Phase %1$d</string>
+    <string name="phase_add_button">Ajouter une phase</string>
+    <string name="phase_remove_cd">Supprimer la phase %1$d</string>
+    <string name="phase_overlap_error">La phase %1$d chevauche la phase %2$d. Ajustez les dates de début ou les durées.</string>
 </resources>

@@ -1234,6 +1234,106 @@ class EmergencyDialAndEditMedScreenTest {
         assertFalse(com.example.dosezy.ui.components.isStockBadgeLow(6.0, 1.0, 5.0))
         assertFalse(com.example.dosezy.ui.components.isStockBadgeLow(2.0, 1.0, null))
     }
+
+    @Test
+    fun validateMedicineForm_validatesDayOfWeekDosagesAcrossDailyAndWeeklyFrequencies() {
+        val dailyValid = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Warfarin",
+            dosage = "1",
+            hasDifferentDosages = false,
+            scheduledTimesList = listOf(LocalTime.of(8, 0)),
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.DAILY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "1",
+            hasDayOfWeekDosages = true,
+            perDayDosages = mapOf("7" to "٠.٥")
+        )
+        assertTrue("Valid fractional Sun dosage with fallback Mon-Sat should pass", dailyValid.isValid)
+        assertTrue(dailyValid.invalidDayKeys.isEmpty())
+
+        val dailyInvalid = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Warfarin",
+            dosage = "1",
+            hasDifferentDosages = false,
+            scheduledTimesList = listOf(LocalTime.of(8, 0)),
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.DAILY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "1",
+            hasDayOfWeekDosages = true,
+            perDayDosages = mapOf("7" to "0")
+        )
+        assertFalse("Zero Sunday dose must fail validation", dailyInvalid.isValid)
+        assertEquals(setOf("7"), dailyInvalid.invalidDayKeys)
+
+        // WEEKLY (Mon, Sun only): Tuesday zero entry ignored when Tuesday is not a scheduled weekday
+        val weeklyValid = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Methotrexate",
+            dosage = "1",
+            hasDifferentDosages = false,
+            scheduledTimesList = listOf(LocalTime.of(8, 0)),
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.WEEKLY,
+            selectedDaysOfWeek = listOf(1, 7),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "1",
+            hasDayOfWeekDosages = true,
+            perDayDosages = mapOf("1" to "1", "2" to "0", "7" to "0.5")
+        )
+        assertTrue("Only selected WEEKLY weekdays should be validated", weeklyValid.isValid)
+    }
+
+    @Test
+    fun multiPhaseFormValidation_chainsStartDatesRejectsOverlapsAndRoundTripsStateSaver() {
+        val day1 = LocalDate.of(2026, 12, 10)
+        // Ongoing initial phase auto-converts to 7-day finite when + Add Phase is tapped
+        val initialOngoing = com.example.dosezy.ui.components.form.PhaseFormDraft(
+            isFiniteCourse = false,
+            startDate = day1,
+            durationDaysText = "",
+            dosage = "2"
+        )
+        val chained = com.example.dosezy.ui.components.form.appendChainedPhaseDraft(listOf(initialOngoing))
+        assertEquals(2, chained.size)
+        assertTrue(chained[0].isFiniteCourse)
+        assertEquals("7", chained[0].durationDaysText)
+        assertEquals(day1.plusDays(7), chained[1].startDate)
+
+        // Valid contiguous 2-phase draft passes validation
+        val validResult = com.example.dosezy.ui.components.form.validateMultiPhaseForm("Prednisone", chained)
+        assertTrue(validResult.isAllValid)
+        assertTrue(validResult.overlappingPhaseIndices.isEmpty())
+
+        // Moving Phase 2 start date onto Phase 1's range fails overlap validation
+        val overlappingPhases = listOf(chained[0], chained[1].copy(startDate = day1.plusDays(3)))
+        val overlapResult = com.example.dosezy.ui.components.form.validateMultiPhaseForm("Prednisone", overlappingPhases)
+        assertFalse(overlapResult.isAllValid)
+        assertEquals(Pair(0, 1), overlapResult.firstOverlapPair)
+        assertEquals(setOf(0, 1), overlapResult.overlappingPhaseIndices)
+
+        // Setting Phase 1 to Ongoing while Phase 2 follows also triggers overlap conflict
+        val ongoingBeforeNext = listOf(chained[0].copy(isFiniteCourse = false), chained[1])
+        val ongoingOverlapResult = com.example.dosezy.ui.components.form.validateMultiPhaseForm("Prednisone", ongoingBeforeNext)
+        assertFalse(ongoingOverlapResult.isAllValid)
+        assertEquals(Pair(0, 1), ongoingOverlapResult.firstOverlapPair)
+
+        // Saver round-trip preserves dates, times, frequency, and custom dosages
+        val scope = androidx.compose.runtime.saveable.SaverScope { true }
+        val rich = listOf(
+            chained[0].copy(
+                hasDayOfWeekDosages = true,
+                perDayDosages = mapOf("7" to "0.5"),
+                scheduledTimesList = listOf(LocalTime.of(8, 30), LocalTime.of(20, 15))
+            ),
+            chained[1]
+        )
+        val saved = with(com.example.dosezy.ui.components.form.PhaseFormDraft.ListSaver) { scope.save(rich) }!!
+        val restored = com.example.dosezy.ui.components.form.PhaseFormDraft.ListSaver.restore(saved)
+        assertEquals(rich, restored)
+    }
 }
 
 

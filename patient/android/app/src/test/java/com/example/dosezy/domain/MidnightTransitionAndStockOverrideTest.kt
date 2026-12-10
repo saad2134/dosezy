@@ -260,5 +260,121 @@ class MidnightTransitionAndStockOverrideTest {
         )
         assertEquals(105, partialCustomMed.calculateRefillQuantity(30))
     }
+
+    @Test
+    fun testDayOfWeekDosing_scheduleGenerationAndRefillCalculation() {
+        // Mon-Sat = 1 tablet, Sun = 0.5 tablet (#132)
+        val monday = LocalDate.now().with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY))
+        val tuesday = monday.plusDays(1)
+        val sunday = monday.plusDays(6)
+        val med = Medicine(
+            medicineId = "med_dow",
+            userId = "usr_1",
+            medicationName = "Warfarin",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            startDate = monday,
+            customDosages = mapOf(
+                "DOW_1" to 1.0,
+                "DOW_2" to 1.0,
+                "DOW_3" to 1.0,
+                "DOW_4" to 1.0,
+                "DOW_5" to 1.0,
+                "DOW_6" to 1.0,
+                "DOW_7" to 0.5
+            )
+        )
+
+        // Precedence: compound DOW_<day>_<HH:mm> > DOW_<day> > HH:mm > base dosage
+        assertEquals(1.0, med.getDosageForDateTime(LocalDateTime.of(monday, LocalTime.of(8, 0))), 0.001)
+        assertEquals(0.5, med.getDosageForDateTime(LocalDateTime.of(sunday, LocalTime.of(8, 0))), 0.001)
+
+        val medWithCompound = med.copy(
+            customDosages = mapOf("20:00" to 2.0, "DOW_7" to 0.5, "DOW_7_20:00" to 0.25, "DOW_1" to 1.0)
+        )
+        assertEquals(0.25, medWithCompound.getDosageForDateTime(LocalDateTime.of(sunday, LocalTime.of(20, 0))), 0.001)
+        assertEquals(1.0, medWithCompound.getDosageForDateTime(LocalDateTime.of(monday, LocalTime.of(20, 0))), 0.001) // DOW_1 overrides 20:00
+        assertEquals(2.0, medWithCompound.getDosageForDateTime(LocalDateTime.of(tuesday, LocalTime.of(20, 0))), 0.001) // Tuesday has no DOW_2 -> uses 20:00 time override
+
+        // Schedule entries generated for future week stamp exact Sunday 0.5 and Mon-Sat 1.0
+        val entries = ScheduleRecurrenceEngine.generateScheduleEntries(med, monday, 14)
+        val sundayEntry = entries.find { it.scheduledDateTime.toLocalDate() == sunday }
+        val tuesdayEntry = entries.find { it.scheduledDateTime.toLocalDate() == tuesday }
+        assertNotNull(sundayEntry)
+        assertNotNull(tuesdayEntry)
+        assertEquals(0.5, sundayEntry?.dosage ?: 0.0, 0.001)
+        assertEquals(1.0, tuesdayEntry?.dosage ?: 0.0, 0.001)
+
+        // Refill calculation: 6 * 1.0 + 1 * 0.5 = 6.5 per 7 days -> 7 tablets for 7d, 13 tablets for 14d
+        assertEquals(7, med.calculateRefillQuantity(7))
+        assertEquals(13, med.calculateRefillQuantity(14))
+    }
+
+    @Test
+    fun testMultiPhaseRegimen_generatesDistinctPhaseSchedulesAndCalculatesUnifiedRefill() {
+        val start = LocalDate.now().plusDays(1)
+        // Phase 1: Days 1-3 -> 2 tablets twice daily (4/day * 3 days = 12 tablets)
+        val phase1 = com.example.dosezy.data.model.MedicationPhase(
+            phaseId = "p1",
+            phaseNumber = 1,
+            startDate = start,
+            endDate = start.plusDays(2),
+            durationDays = 3,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
+            timesPerDay = 2,
+            dosage = 2.0
+        )
+        // Gap day on Day 4 (start + 3), then Phase 2: Days 5-7 -> 0.5 tablet once daily (0.5/day * 3 days = 1.5 tablets)
+        val phase2 = com.example.dosezy.data.model.MedicationPhase(
+            phaseId = "p2",
+            phaseNumber = 2,
+            startDate = start.plusDays(4),
+            endDate = start.plusDays(6),
+            durationDays = 3,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            timesPerDay = 1,
+            dosage = 0.5
+        )
+        val med = Medicine(
+            medicineId = "med_taper",
+            userId = "usr_1",
+            medicationName = "Prednisone",
+            dosage = 2.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 2,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
+            startDate = start,
+            endDate = start.plusDays(6),
+            durationDays = 7,
+            phases = listOf(phase1, phase2)
+        )
+
+        val entries = ScheduleRecurrenceEngine.generateScheduleEntries(med, start, 10)
+        // 3 days * 2 doses + 3 days * 1 dose = 9 entries (Day 4 gap produces 0 entries)
+        assertEquals(9, entries.size)
+        val phase1Entries = entries.filter { !it.scheduledDateTime.toLocalDate().isAfter(start.plusDays(2)) }
+        val gapEntries = entries.filter { it.scheduledDateTime.toLocalDate() == start.plusDays(3) }
+        val phase2Entries = entries.filter { !it.scheduledDateTime.toLocalDate().isBefore(start.plusDays(4)) }
+
+        assertEquals(6, phase1Entries.size)
+        assertTrue(phase1Entries.all { it.dosage == 2.0 })
+        assertTrue("Washout gap day must produce zero scheduled entries", gapEntries.isEmpty())
+        assertEquals(3, phase2Entries.size)
+        assertTrue(phase2Entries.all { it.dosage == 0.5 })
+
+        // Refill over 7-day window: 12.0 + 1.5 = 13.5 -> ceil = 14 tablets
+        assertEquals(14, med.calculateRefillQuantity(7))
+
+        // Overlap detection: contiguous phases do not overlap; colliding phases must report Pair(0, 1)
+        assertEquals(null, com.example.dosezy.data.model.findFirstPhaseOverlapPair(listOf(phase1, phase2)))
+        val collidingPhase2 = phase2.copy(startDate = start.plusDays(2))
+        assertEquals(Pair(0, 1), com.example.dosezy.data.model.findFirstPhaseOverlapPair(listOf(phase1, collidingPhase2)))
+    }
 }
 

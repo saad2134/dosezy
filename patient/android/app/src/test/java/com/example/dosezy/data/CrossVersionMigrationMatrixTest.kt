@@ -55,7 +55,7 @@ class CrossVersionMigrationMatrixTest {
     companion object {
         // Every historical schema version exported from git release history
         val ALL_HISTORICAL_VERSIONS = listOf(
-            4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22
+            4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23
         )
 
         // Release-to-release upgrade hops: (oldDbVersion, targetDbVersion, releaseLabel)
@@ -63,18 +63,20 @@ class CrossVersionMigrationMatrixTest {
             Triple(16, 20, "v2.5.7 -> v2.5.12"),
             Triple(16, 22, "v2.5.7 -> v2.5.13"),
             Triple(16, 23, "v2.5.7 -> v2.5.14"),
+            Triple(16, 24, "v2.5.7 -> v2.5.15"),
             Triple(17, 23, "v2.5.10 -> v2.5.14"),
             Triple(19, 22, "v2.5.11 -> v2.5.13"),
             Triple(19, 23, "v2.5.11 -> v2.5.14"),
             Triple(20, 23, "v2.5.12 -> v2.5.14"),
-            Triple(22, 23, "v2.5.13 -> v2.5.14")
+            Triple(22, 23, "v2.5.13 -> v2.5.14"),
+            Triple(23, 24, "v2.5.14 -> v2.5.15")
         )
     }
 
     @Test
-    fun upgradeAllHistoricalVersionsToV23_preservesAllDataAndForeignKeys() = runBlocking {
+    fun upgradeAllHistoricalVersionsToV24_preservesAllDataAndForeignKeys() = runBlocking {
         for (startVersion in ALL_HISTORICAL_VERSIONS) {
-            verifyUpgradePath(startVersion = startVersion, targetVersion = 23)
+            verifyUpgradePath(startVersion = startVersion, targetVersion = 24)
         }
     }
 
@@ -116,8 +118,8 @@ class CrossVersionMigrationMatrixTest {
                 assertEquals("Taken and pending schedule entries must survive v$startVersion -> v$targetVersion", 2, countRows(db, "schedule_entries"))
             }
 
-            // Step 3: When target is current schema (v23), open via real Room + DAOs + TypeConverters
-            if (targetVersion == 23) {
+            // Step 3: When target is current schema (v24), open via real Room + DAOs + TypeConverters
+            if (targetVersion == 24) {
                 val roomDb = Room.databaseBuilder(
                     instrumentation.targetContext,
                     DosezyDatabase::class.java,

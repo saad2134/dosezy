@@ -1111,4 +1111,23 @@ Möchten Sie fortfahren?</string>
     <string name="history_medicine_not_found">Medikamenteneintrag nicht gefunden</string>
     <string name="history_scheduled_at">Geplant %1$s</string>
     <string name="home_yesterday_badge">Gestern</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">Unterschiedliche Dosis nach Wochentag</string>
+    <string name="med_day_of_week_dosages_hint">Dosis für jeden Tag festlegen (Mo-So). Unveränderte Tage nutzen die Standarddosis.</string>
+    <string name="med_day_of_week_dosages_override_note">Wochentagsdosen überschreiben zeitabhängige Dosen an den jeweiligen Tagen.</string>
+    <string name="schedule_action_adjust_dose">Dosis anpassen &amp; einnehmen</string>
+    <string name="adjust_dose_confirm_button">Angepasste Dosis erfassen</string>
+    <string name="adjust_dose_planned_row">Eingenommene Dosis: %1$s</string>
+    <string name="adjust_dose_button_short">Anpassen</string>
+    <string name="adjust_dose_label">Eingenommene Dosis</string>
+    <string name="adjust_dose_planned_badge">Geplant: %1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">Mehrphasiges Schema</string>
+    <string name="course_multi_phase_desc">Dosen oder Zeitpläne über Behandlungsphasen variieren</string>
+    <string name="phase_tab_title">Phase %1$d</string>
+    <string name="phase_add_button">Phase hinzufügen</string>
+    <string name="phase_remove_cd">Phase %1$d entfernen</string>
+    <string name="phase_overlap_error">Phase %1$d überschneidet sich mit Phase %2$d. Passen Sie Startdaten oder Dauern an.</string>
 </resources>

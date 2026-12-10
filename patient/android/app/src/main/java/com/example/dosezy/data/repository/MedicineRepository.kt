@@ -102,7 +102,8 @@ class MedicineRepository @Inject constructor(
                     oldMedicine.customDosages != medicine.customDosages ||
                     oldMedicine.startDate != medicine.startDate ||
                     oldMedicine.endDate != medicine.endDate ||
-                    oldMedicine.durationDays != medicine.durationDays
+                    oldMedicine.durationDays != medicine.durationDays ||
+                    oldMedicine.phases != medicine.phases
 
             if (scheduleChanged) {
                 val today = LocalDate.now()
@@ -193,10 +194,13 @@ class MedicineRepository @Inject constructor(
 
         database.scheduleDao().deleteUntakenScheduleEntriesFrom(medicine.medicineId, cutoffEpochMillis)
 
+        val activePhaseToday = medicine.resolvePhaseForDate(today)
+        val effectiveFreqToday = activePhaseToday?.frequency ?: medicine.frequency
+        val effectiveTimesToday = activePhaseToday?.scheduledTimes ?: medicine.scheduledTimes
         val shouldTakeToday = !medicine.isArchived &&
-            medicine.frequency.pattern != com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED &&
+            effectiveFreqToday.pattern != com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED &&
             com.example.dosezy.domain.ScheduleRecurrenceEngine.shouldTakeOnDate(medicine, today)
-        val activeCleanTimes = medicine.scheduledTimes.map { it.withSecond(0).withNano(0) }.toSet()
+        val activeCleanTimes = effectiveTimesToday.map { it.withSecond(0).withNano(0) }.toSet()
 
         existingEntries
             .filter {
@@ -207,11 +211,11 @@ class MedicineRepository @Inject constructor(
             .forEach { entry ->
                 val slotTime = entry.scheduledDateTime.toLocalTime().withSecond(0).withNano(0)
                 val slotStillActive = shouldTakeToday &&
-                    (medicine.frequency.isRollingInterval || medicine.scheduledTimes.isEmpty() || slotTime in activeCleanTimes)
+                    (effectiveFreqToday.isRollingInterval || effectiveTimesToday.isEmpty() || slotTime in activeCleanTimes)
                 if (!slotStillActive) {
                     database.scheduleDao().deleteScheduleEntry(entry.entryId)
                 } else {
-                    val expectedDosage = medicine.getDosageForTime(slotTime)
+                    val expectedDosage = medicine.getDosageForDateTime(entry.scheduledDateTime)
                     if (entry.dosage != expectedDosage) {
                         database.scheduleDao().updateScheduleEntry(entry.copy(dosage = expectedDosage))
                     }

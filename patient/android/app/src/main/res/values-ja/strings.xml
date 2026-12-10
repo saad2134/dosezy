@@ -1111,4 +1111,23 @@
     <string name="history_medicine_not_found">お薬のデータが見つかりません</string>
     <string name="history_scheduled_at">予定 %1$s</string>
     <string name="home_yesterday_badge">昨日</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">曜日ごとに異なる用量</string>
+    <string name="med_day_of_week_dosages_hint">曜日（月-日）ごとに用量を設定します。未変更の曜日は既定の用量が使われます。</string>
+    <string name="med_day_of_week_dosages_override_note">曜日ごとの用量は該当日の時刻別用量よりも優先されます。</string>
+    <string name="schedule_action_adjust_dose">用量を調整して服用</string>
+    <string name="adjust_dose_confirm_button">調整した用量を記録</string>
+    <string name="adjust_dose_planned_row">服用量: %1$s</string>
+    <string name="adjust_dose_button_short">変更</string>
+    <string name="adjust_dose_label">服用量</string>
+    <string name="adjust_dose_planned_badge">予定: %1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">多段階レジメン</string>
+    <string name="course_multi_phase_desc">治療フェーズごとに用量やスケジュールを変更します</string>
+    <string name="phase_tab_title">フェーズ %1$d</string>
+    <string name="phase_add_button">フェーズ追加</string>
+    <string name="phase_remove_cd">フェーズ %1$d を削除</string>
+    <string name="phase_overlap_error">フェーズ %1$d とフェーズ %2$d が重複しています。開始日または期間を調整してください。</string>
 </resources>

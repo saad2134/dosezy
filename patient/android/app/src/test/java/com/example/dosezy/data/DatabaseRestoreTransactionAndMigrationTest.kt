@@ -345,6 +345,68 @@ class DatabaseRestoreTransactionAndMigrationTest {
         sdb.close()
     }
 
+    @Test
+    fun migration23_24_addsPhasesColumnToMedicinesTable() {
+        val sqliteDb = mockk<SupportSQLiteDatabase>(relaxed = true)
+        DosezyDatabase.MIGRATION_23_24.migrate(sqliteDb)
+
+        verify(exactly = 1) {
+            sqliteDb.execSQL("ALTER TABLE medicines ADD COLUMN phases TEXT DEFAULT NULL")
+        }
+    }
+
+    @Test
+    fun migration23_24_withRealSqlite_addsNullablePhasesColumnAndRoundTripsJson() {
+        val helper = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory().create(
+            androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(null)
+                .callback(object : androidx.sqlite.db.SupportSQLiteOpenHelper.Callback(23) {
+                    override fun onCreate(sdb: SupportSQLiteDatabase) {
+                        sdb.execSQL("CREATE TABLE medicines (medicineId TEXT NOT NULL PRIMARY KEY, medicationName TEXT NOT NULL)")
+                        sdb.execSQL("INSERT INTO medicines VALUES ('m1', 'Prednisone')")
+                    }
+                    override fun onUpgrade(sdb: SupportSQLiteDatabase, oldV: Int, newV: Int) {}
+                })
+                .build()
+        )
+        val sdb = helper.writableDatabase
+        DosezyDatabase.MIGRATION_23_24.migrate(sdb)
+
+        val cursor = sdb.query("SELECT phases FROM medicines WHERE medicineId = 'm1'")
+        cursor.moveToFirst()
+        assertTrue("phases must default NULL for existing single-phase medicines", cursor.isNull(0))
+        cursor.close()
+        sdb.close()
+
+        val converters = com.example.dosezy.data.converters.Converters()
+        val phases = listOf(
+            com.example.dosezy.data.model.MedicationPhase(
+                phaseId = "p1",
+                phaseNumber = 1,
+                startDate = LocalDate.of(2026, 12, 15),
+                endDate = LocalDate.of(2026, 12, 19),
+                durationDays = 5,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
+                dosage = 2.0
+            ),
+            com.example.dosezy.data.model.MedicationPhase(
+                phaseId = "p2",
+                phaseNumber = 2,
+                startDate = LocalDate.of(2026, 12, 20),
+                endDate = LocalDate.of(2026, 12, 24),
+                durationDays = 5,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(LocalTime.of(8, 0)),
+                dosage = 1.0,
+                customDosages = mapOf("DOW_7" to 0.5)
+            )
+        )
+        val encoded = converters.fromMedicationPhaseList(phases)
+        val decoded = converters.toMedicationPhaseList(encoded)
+        assertEquals(phases, decoded)
+    }
+
     // ───────────────────────────────────────────────────────────────
     // Issue 2: OVERWRITE Foreign-Key Filtering & ID Regeneration
     // ───────────────────────────────────────────────────────────────

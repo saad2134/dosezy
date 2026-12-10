@@ -1127,4 +1127,23 @@
     <string name="history_medicine_not_found">दवा रिकॉर्ड नहीं मिला</string>
     <string name="history_scheduled_at">निर्धारित %1$s</string>
     <string name="home_yesterday_badge">कल</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">सप्ताह के दिन के अनुसार अलग खुराक</string>
+    <string name="med_day_of_week_dosages_hint">प्रत्येक दिन (सोम-रवि) के लिए खुराक तय करें। अपरिवर्तित दिनों में डिफ़ॉल्ट खुराक उपयोग होगी।</string>
+    <string name="med_day_of_week_dosages_override_note">सप्ताह के दिन की खुराक संबंधित दिनों में समय-आधारित खुराक से ऊपर रहेगी।</string>
+    <string name="schedule_action_adjust_dose">खुराक बदलकर लें</string>
+    <string name="adjust_dose_confirm_button">संशोधित खुराक दर्ज करें</string>
+    <string name="adjust_dose_planned_row">ली गई खुराक: %1$s</string>
+    <string name="adjust_dose_button_short">बदलें</string>
+    <string name="adjust_dose_label">ली गई खुराक</string>
+    <string name="adjust_dose_planned_badge">निर्धारित: %1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">बहु-चरणीय उपचार क्रम</string>
+    <string name="course_multi_phase_desc">उपचार के चरणों के अनुसार खुराक या समय बदलें</string>
+    <string name="phase_tab_title">चरण %1$d</string>
+    <string name="phase_add_button">चरण जोड़ें</string>
+    <string name="phase_remove_cd">चरण %1$d हटाएं</string>
+    <string name="phase_overlap_error">चरण %1$d और चरण %2$d ओवरलैप हो रहे हैं। कृपया प्रारंभ तिथि या अवधि बदलें।</string>
 </resources>

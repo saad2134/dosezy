@@ -344,6 +344,12 @@ class DataExporter(
                 }
                 mObj.put("customDosages", cdObj)
             }
+            med.phases?.takeIf { it.isNotEmpty() }?.let { phases ->
+                val phasesJson = com.example.dosezy.data.converters.Converters().fromMedicationPhaseList(phases)
+                if (!phasesJson.isNullOrBlank()) {
+                    mObj.put("phases", JSONArray(phasesJson))
+                }
+            }
             medArray.put(mObj)
         }
         root.put("medicines", medArray)

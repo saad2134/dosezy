@@ -18,9 +18,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.ui.text.input.KeyboardType
+import com.example.dosezy.data.model.DosageUnit
+import com.example.dosezy.data.model.getLocalizedName
+import com.example.dosezy.data.model.normalizeArabicDigits
+import com.example.dosezy.utils.DosageFormatUtils
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -67,8 +75,11 @@ fun RecordDoseTimeDialog(
     medicineName: String,
     timeFormat: TimeFormat = TimeFormat.SYSTEM,
     allowDoseNotes: Boolean = false,
+    scheduledDosage: Double? = null,
+    dosageUnit: DosageUnit? = null,
+    onConfirmWithDosage: ((LocalDateTime, String?, Double?) -> Unit)? = null,
     onDismiss: () -> Unit,
-    onConfirm: (LocalDateTime, String?) -> Unit
+    onConfirm: (LocalDateTime, String?) -> Unit = { _, _ -> }
 ) {
     val now = remember { LocalDateTime.now() }
     val scheduledTime = entry.scheduledDateTime
@@ -81,6 +92,10 @@ fun RecordDoseTimeDialog(
         )
     }
     var doseNote by remember { mutableStateOf("") }
+    var isAdjustingDose by remember { mutableStateOf(false) }
+    var adjustedDoseText by remember(scheduledDosage) {
+        mutableStateOf(scheduledDosage?.let { DosageFormatUtils.formatStockQuantity(it) } ?: "")
+    }
 
     var customTime by remember {
         mutableStateOf(
@@ -229,6 +244,61 @@ fun RecordDoseTimeDialog(
                     }
                 }
 
+                if (scheduledDosage != null && dosageUnit != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    if (!isAdjustingDose) {
+                        val plannedFormatted = DosageFormatUtils.formatLocalizedDosageDisplay(scheduledDosage, dosageUnit)
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                            border = dosezyStrongBorder(width = 1.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { isAdjustingDose = true }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.adjust_dose_planned_row, plannedFormatted),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                TextButton(onClick = { isAdjustingDose = true }) {
+                                    Text(
+                                        text = stringResource(R.string.adjust_dose_button_short),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        DoseAmountAdjusterPanel(
+                            doseText = adjustedDoseText,
+                            onDoseTextChange = { adjustedDoseText = it },
+                            scheduledDosage = scheduledDosage,
+                            dosageUnit = dosageUnit
+                        )
+                    }
+                }
+
                 if (allowDoseNotes) {
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
@@ -254,7 +324,14 @@ fun RecordDoseTimeDialog(
             }
         },
         confirmButton = {
+            val parsedAdjusted = if (isAdjustingDose && scheduledDosage != null) {
+                adjustedDoseText.normalizeArabicDigits().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+            } else {
+                scheduledDosage
+            }
+            val canConfirmDose = !isAdjustingDose || parsedAdjusted != null
             Button(
+                enabled = canConfirmDose,
                 onClick = {
                     val resolvedDateTime = when (selectedMode) {
                         DoseTimeSelectionMode.JUST_NOW -> LocalDateTime.now()
@@ -268,7 +345,22 @@ fun RecordDoseTimeDialog(
                             )
                         }
                     }
-                    onConfirm(resolvedDateTime, doseNote.trim().takeIf { it.isNotBlank() })
+                    val trimmedNote = doseNote.trim().takeIf { it.isNotBlank() }
+                    val doseOverride = if (
+                        isAdjustingDose &&
+                        scheduledDosage != null &&
+                        parsedAdjusted != null &&
+                        kotlin.math.abs(parsedAdjusted - scheduledDosage) > 0.0001
+                    ) {
+                        parsedAdjusted
+                    } else {
+                        null
+                    }
+                    if (onConfirmWithDosage != null) {
+                        onConfirmWithDosage(resolvedDateTime, trimmedNote, doseOverride)
+                    } else {
+                        onConfirm(resolvedDateTime, trimmedNote)
+                    }
                 },
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
@@ -342,6 +434,127 @@ private fun DoseTimeOptionCard(
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                 color = MaterialTheme.colorScheme.onSurface
             )
+        }
+    }
+}
+
+/**
+ * Reusable ad-hoc dose quantity editor shared across intake confirmation dialogs (#132).
+ */
+@Composable
+fun DoseAmountAdjusterPanel(
+    doseText: String,
+    onDoseTextChange: (String) -> Unit,
+    scheduledDosage: Double,
+    dosageUnit: DosageUnit,
+    modifier: Modifier = Modifier
+) {
+    val parsedValue = doseText.normalizeArabicDigits().toDoubleOrNull()
+    val isInvalid = parsedValue == null || !parsedValue.isFinite() || parsedValue <= 0.0
+    val plannedFormatted = DosageFormatUtils.formatLocalizedDosageDisplay(scheduledDosage, dosageUnit)
+
+    val isDiscreteCountable = dosageUnit == DosageUnit.TABLET ||
+        dosageUnit == DosageUnit.CAPSULE ||
+        dosageUnit == DosageUnit.SACHET ||
+        dosageUnit == DosageUnit.SCOOP
+
+    val presets: List<Pair<String, String>> = if (isDiscreteCountable) {
+        listOf("0.5" to "½", "1" to "1", "1.5" to "1½", "2" to "2")
+    } else {
+        listOf(0.5 to "½×", 1.0 to "1×", 1.5 to "1.5×", 2.0 to "2×").map { (mult, label) ->
+            DosageFormatUtils.formatStockQuantity(scheduledDosage * mult) to label
+        }.distinctBy { it.first }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        border = dosezyStrongBorder(width = 1.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.adjust_dose_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                ) {
+                    Text(
+                        text = stringResource(R.string.adjust_dose_planned_badge, plannedFormatted),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = doseText,
+                onValueChange = onDoseTextChange,
+                singleLine = true,
+                isError = isInvalid,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                suffix = {
+                    Text(
+                        text = dosageUnit.getLocalizedName(isPlural = (parsedValue ?: 1.0) > 1.0),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                placeholder = { Text(DosageFormatUtils.formatStockQuantity(scheduledDosage)) },
+                supportingText = if (isInvalid) {
+                    { Text(text = stringResource(R.string.form_error_dosage_invalid), color = MaterialTheme.colorScheme.error) }
+                } else null,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = if (isInvalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isInvalid),
+                    errorBorderColor = MaterialTheme.colorScheme.error
+                )
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                presets.forEach { (presetVal, label) ->
+                    val presetNum = presetVal.normalizeArabicDigits().toDoubleOrNull()
+                    val isSelected = parsedValue != null && presetNum != null && kotlin.math.abs(parsedValue - presetNum) < 0.001
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surface,
+                        border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else dosezyStrongBorder(width = 1.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onDoseTextChange(presetVal) }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

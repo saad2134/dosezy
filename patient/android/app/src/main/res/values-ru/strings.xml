@@ -1111,4 +1111,23 @@
     <string name="history_medicine_not_found">Запись о лекарстве не найдена</string>
     <string name="history_scheduled_at">По плану %1$s</string>
     <string name="home_yesterday_badge">Вчера</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">Разная доза по дням недели</string>
+    <string name="med_day_of_week_dosages_hint">Задайте дозу для каждого дня (Пн-Вс). Неизменённые дни используют обычную дозу.</string>
+    <string name="med_day_of_week_dosages_override_note">Дозы по дням недели перекрывают дозы по времени в соответствующие дни.</string>
+    <string name="schedule_action_adjust_dose">Изменить дозу и принять</string>
+    <string name="adjust_dose_confirm_button">Записать изменённую дозу</string>
+    <string name="adjust_dose_planned_row">Принятая доза: %1$s</string>
+    <string name="adjust_dose_button_short">Изменить</string>
+    <string name="adjust_dose_label">Принятая доза</string>
+    <string name="adjust_dose_planned_badge">По плану: %1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">Многоэтапная схема</string>
+    <string name="course_multi_phase_desc">Меняйте дозы или расписание по этапам лечения</string>
+    <string name="phase_tab_title">Этап %1$d</string>
+    <string name="phase_add_button">Добавить этап</string>
+    <string name="phase_remove_cd">Удалить этап %1$d</string>
+    <string name="phase_overlap_error">Этап %1$d пересекается с этапом %2$d. Измените даты начала или длительность.</string>
 </resources>

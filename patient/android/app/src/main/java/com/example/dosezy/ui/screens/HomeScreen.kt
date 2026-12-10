@@ -328,7 +328,7 @@ fun HomeScreen(
         }
     }
 
-    val executeTakeDose: (String, LocalDateTime, String?) -> Unit = { entryId, resolvedDateTime, note ->
+    val executeTakeDose: (String, LocalDateTime, String?, Double?) -> Unit = { entryId, resolvedDateTime, note, dosageOverride ->
         val medName = todayEntries.find { it.scheduleEntry.entryId == entryId }?.medicine?.medicationName ?: ""
         val lateAfter = currentUser?.lateAfterMinutes ?: 180
         val targetScheduleEntry = todayEntries.find { it.scheduleEntry.entryId == entryId }?.scheduleEntry
@@ -339,9 +339,9 @@ fun HomeScreen(
 
         val takenAt = resolvedDateTime.toString()
         if (isLate) {
-            scheduleViewModel.markAsLate(entryId, takenAt, note)
+            scheduleViewModel.markAsLate(entryId, takenAt, note, dosageOverride = dosageOverride)
         } else {
-            scheduleViewModel.markAsTaken(entryId, takenAt, note)
+            scheduleViewModel.markAsTaken(entryId, takenAt, note, dosageOverride = dosageOverride)
         }
 
         coroutineScope.launch {
@@ -392,7 +392,7 @@ fun HomeScreen(
             } else if (currentUser?.intakeSafeguardEnabled == true) {
                 startIntakeSafeguard(entryId, target, null)
             } else {
-                executeTakeDose(entryId, LocalDateTime.now(), null)
+                executeTakeDose(entryId, LocalDateTime.now(), null, null)
             }
         } else if (currentUser?.allowDoseNotes == true && currentUser?.promptDoseNotes == true) {
             if (target != null) {
@@ -400,12 +400,12 @@ fun HomeScreen(
             } else if (currentUser?.intakeSafeguardEnabled == true) {
                 startIntakeSafeguard(entryId, target, null)
             } else {
-                executeTakeDose(entryId, LocalDateTime.now(), null)
+                executeTakeDose(entryId, LocalDateTime.now(), null, null)
             }
         } else if (currentUser?.intakeSafeguardEnabled == true) {
             startIntakeSafeguard(entryId, target, null)
         } else {
-            executeTakeDose(entryId, LocalDateTime.now(), null)
+            executeTakeDose(entryId, LocalDateTime.now(), null, null)
         }
     }
 
@@ -417,7 +417,7 @@ fun HomeScreen(
             } else if (currentUser?.intakeSafeguardEnabled == true) {
                 startIntakeSafeguard(entryId, target, null)
             } else {
-                executeTakeDose(entryId, LocalDateTime.now(), null)
+                executeTakeDose(entryId, LocalDateTime.now(), null, null)
             }
         } else if (currentUser?.allowDoseNotes == true && currentUser?.promptDoseNotes == true) {
             if (target != null) {
@@ -425,12 +425,12 @@ fun HomeScreen(
             } else if (currentUser?.intakeSafeguardEnabled == true) {
                 startIntakeSafeguard(entryId, target, null)
             } else {
-                executeTakeDose(entryId, LocalDateTime.now(), null)
+                executeTakeDose(entryId, LocalDateTime.now(), null, null)
             }
         } else if (currentUser?.intakeSafeguardEnabled == true) {
             startIntakeSafeguard(entryId, target, null)
         } else {
-            executeTakeDose(entryId, LocalDateTime.now(), null)
+            executeTakeDose(entryId, LocalDateTime.now(), null, null)
         }
     }
 
@@ -735,6 +735,10 @@ fun HomeScreen(
                 actionDialogEntry = null
                 handleMarkAsTaken(targetSwm.scheduleEntry.entryId)
             },
+            onTakeAdjustedDose = { adjustedDose ->
+                actionDialogEntry = null
+                executeTakeDose(targetSwm.scheduleEntry.entryId, LocalDateTime.now(), null, adjustedDose)
+            },
             onSkipDose = {
                 actionDialogEntry = null
                 skippingEntryId = targetSwm.scheduleEntry.entryId
@@ -785,23 +789,26 @@ fun HomeScreen(
 
     if (manualRecordEntry != null) {
         val target = manualRecordEntry!!
+        val scheduledBaseline = target.scheduleEntry.dosage ?: target.medicine?.getDosageForDateTime(target.scheduleEntry.scheduledDateTime)
         RecordDoseTimeDialog(
             entry = target.scheduleEntry,
             medicineName = target.medicine?.medicationName ?: "",
             timeFormat = timeFormat,
             allowDoseNotes = currentUser?.allowDoseNotes == true,
-            onDismiss = { manualRecordEntry = null },
-            onConfirm = { resolvedDateTime, note ->
+            scheduledDosage = scheduledBaseline,
+            dosageUnit = target.medicine?.dosageUnit,
+            onConfirmWithDosage = { resolvedDateTime, note, dosageOverride ->
                 val targetId = target.scheduleEntry.entryId
                 manualRecordEntry = null
-                // Guard: If ADHD safeguard is enabled and resolved dose time is current (within 5 min of now), start countdown buffer with note instead of bypassing safeguard (#BUG-SAFEGUARD-BYPASS)
+                // Guard: Execute directly when explicit dosageOverride is chosen so countdown safeguard does not discard adjusted dose (#132)
                 val isRecent = !resolvedDateTime.isBefore(LocalDateTime.now().minusMinutes(5))
-                if (currentUser?.intakeSafeguardEnabled == true && isRecent) {
+                if (currentUser?.intakeSafeguardEnabled == true && isRecent && dosageOverride == null) {
                     startIntakeSafeguard(targetId, target, note?.takeIf { it.isNotBlank() })
                 } else {
-                    executeTakeDose(targetId, resolvedDateTime, note)
+                    executeTakeDose(targetId, resolvedDateTime, note, dosageOverride)
                 }
-            }
+            },
+            onDismiss = { manualRecordEntry = null }
         )
     }
 
@@ -846,7 +853,7 @@ fun HomeScreen(
                 if (currentUser?.intakeSafeguardEnabled == true) {
                     startIntakeSafeguard(entryId, target, trimmedNote)
                 } else {
-                    executeTakeDose(entryId, LocalDateTime.now(), trimmedNote)
+                    executeTakeDose(entryId, LocalDateTime.now(), trimmedNote, null)
                 }
             },
             onSkip = {
@@ -855,7 +862,7 @@ fun HomeScreen(
                 if (currentUser?.intakeSafeguardEnabled == true) {
                     startIntakeSafeguard(entryId, target, null)
                 } else {
-                    executeTakeDose(entryId, LocalDateTime.now(), null)
+                    executeTakeDose(entryId, LocalDateTime.now(), null, null)
                 }
             },
             onDismiss = {

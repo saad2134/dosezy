@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -33,8 +35,17 @@ import androidx.compose.material.icons.filled.HorizontalRule
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Upcoming
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
+import com.example.dosezy.data.model.DosageUnit
+import com.example.dosezy.data.model.getLocalizedName
+import com.example.dosezy.data.model.normalizeArabicDigits
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -77,6 +88,7 @@ fun ScheduleActionDialog(
     timeFormat: TimeFormat = TimeFormat.SYSTEM,
     targetLocale: Locale = Locale.getDefault(),
     onTakeDose: () -> Unit,
+    onTakeAdjustedDose: ((Double) -> Unit)? = null,
     onSkipDose: () -> Unit,
     onEditNote: () -> Unit,
     onUndoDose: () -> Unit,
@@ -84,6 +96,11 @@ fun ScheduleActionDialog(
 ) {
     val entry = scheduleWithMedicine.scheduleEntry
     val medicine = scheduleWithMedicine.medicine
+    val baselineDosage = entry.dosage ?: medicine?.getDosageForDateTime(entry.scheduledDateTime) ?: medicine?.dosage
+    var showDoseAdjuster by remember(entry.entryId) { mutableStateOf(false) }
+    var adjustedDoseText by remember(entry.entryId, baselineDosage) {
+        mutableStateOf(baselineDosage?.let { DosageFormatUtils.formatStockQuantity(it) } ?: "")
+    }
     val now = LocalDateTime.now()
 
     // Guard: Doses older than 48 hours are permanently locked to preserve medical record integrity before doctor visits (#109)
@@ -310,6 +327,66 @@ fun ScheduleActionDialog(
                                     text = stringResource(R.string.schedule_action_take_dose),
                                     fontWeight = FontWeight.Bold
                                 )
+                            }
+
+                            // Secondary Adjust Dose & Take Action (allows one-off fractional/multi-unit adjustments #132)
+                            if (onTakeAdjustedDose != null && medicine != null && baselineDosage != null) {
+                                if (!showDoseAdjuster) {
+                                    Button(
+                                        onClick = { showDoseAdjuster = true },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                            contentColor = MaterialTheme.colorScheme.onSurface
+                                        ),
+                                        border = dosezyStrongBorder(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(44.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Tune,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = stringResource(R.string.schedule_action_adjust_dose),
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                } else {
+                                    DoseAmountAdjusterPanel(
+                                        doseText = adjustedDoseText,
+                                        onDoseTextChange = { adjustedDoseText = it },
+                                        scheduledDosage = baselineDosage,
+                                        dosageUnit = medicine.dosageUnit
+                                    )
+                                    val parsedDose = adjustedDoseText.normalizeArabicDigits().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+                                    Button(
+                                        enabled = parsedDose != null,
+                                        onClick = { parsedDose?.let(onTakeAdjustedDose) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(44.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = stringResource(R.string.adjust_dose_confirm_button),
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
                             }
 
                             // Secondary Skip Dose Action (borderless when Strong Borders is OFF, stroked when ON)
