@@ -40,6 +40,10 @@
     <string name="form_medicine_image">Imagen del medicamento</string>
     <string name="form_med_name">Nombre del medicamento</string>
     <string name="form_med_name_placeholder">ej. Amoxicilina</string>
+    <string name="form_med_suggestions_title">Medicamentos coincidentes</string>
+    <string name="form_med_suggestions_source">Sugerencias sin conexión basadas en datos de la FDA de EE. UU. Compruebe siempre la etiqueta de su receta.</string>
+    <string name="form_med_strengths_title">Concentraciones disponibles</string>
+    <string name="form_med_strengths_show_all">Mostrar todas (%1$d)</string>
     <string name="form_dosage">Dosis</string>
     <string name="form_dosage_unit">Unidad de dosis</string>
     <string name="form_dosage_placeholder">ej. 500mg, 1 pastilla</string>

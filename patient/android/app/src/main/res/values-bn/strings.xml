@@ -34,6 +34,10 @@
     <string name="form_medicine_image">ওষুধের ছবি</string>
     <string name="form_med_name">ওষুধের নাম</string>
     <string name="form_med_name_placeholder">যেমন: অ্যাটোরভাস্ট্যাটিন</string>
+    <string name="form_med_suggestions_title">মিলে যাওয়া ওষুধ</string>
+    <string name="form_med_suggestions_source">মার্কিন FDA তথ্য থেকে অফলাইন পরামর্শ। সবসময় আপনার প্রেসক্রিপশনের লেবেলের সাথে মিলিয়ে নিন।</string>
+    <string name="form_med_strengths_title">উপলব্ধ শক্তিমাত্রা</string>
+    <string name="form_med_strengths_show_all">সব দেখুন (%1$d)</string>
     <string name="form_dosage">ডোজের মাত্রা</string>
     <string name="form_dosage_unit">ডোজ ইউনিট</string>
     <string name="form_dosage_placeholder">যেমন: ৫০০ মিগ্রা, ১টি ট্যাবলেট</string>

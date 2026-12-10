@@ -34,6 +34,10 @@
     <string name="form_medicine_image">Изображение лекарства</string>
     <string name="form_med_name">Название лекарства</string>
     <string name="form_med_name_placeholder">напр. Амоксициллин</string>
+    <string name="form_med_suggestions_title">Подходящие лекарства</string>
+    <string name="form_med_suggestions_source">Офлайн-подсказки на основе данных FDA США. Всегда сверяйтесь с этикеткой рецепта.</string>
+    <string name="form_med_strengths_title">Доступные дозировки</string>
+    <string name="form_med_strengths_show_all">Показать все (%1$d)</string>
     <string name="form_dosage">Дозировка</string>
     <string name="form_dosage_unit">Единица дозировки</string>
     <string name="form_dosage_placeholder">напр. 500 мг, 1 таблетка</string>

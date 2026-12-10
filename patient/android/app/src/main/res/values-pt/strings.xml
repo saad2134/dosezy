@@ -34,6 +34,10 @@
     <string name="form_medicine_image">Imagem do Medicamento</string>
     <string name="form_med_name">Nome do Medicamento</string>
     <string name="form_med_name_placeholder">ex. Amoxicilina</string>
+    <string name="form_med_suggestions_title">Medicamentos correspondentes</string>
+    <string name="form_med_suggestions_source">Sugestões offline com base em dados da FDA dos EUA. Confira sempre o rótulo da sua receita.</string>
+    <string name="form_med_strengths_title">Dosagens disponíveis</string>
+    <string name="form_med_strengths_show_all">Mostrar todas (%1$d)</string>
     <string name="form_dosage">Dosagem</string>
     <string name="form_dosage_unit">Unidade de dosagem</string>
     <string name="form_dosage_placeholder">ex. 500mg, 1 comprimido</string>

@@ -34,6 +34,10 @@
     <string name="form_medicine_image">صورة الدواء</string>
     <string name="form_med_name">اسم الدواء</string>
     <string name="form_med_name_placeholder">مثال: أموكسيسيلين</string>
+    <string name="form_med_suggestions_title">أدوية مطابقة</string>
+    <string name="form_med_suggestions_source">اقتراحات دون اتصال من بيانات إدارة الغذاء والدواء الأمريكية. تحقق دائمًا من ملصق الوصفة الطبية.</string>
+    <string name="form_med_strengths_title">التركيزات المتاحة</string>
+    <string name="form_med_strengths_show_all">عرض الكل (%1$d)</string>
     <string name="form_dosage">الجرعة</string>
     <string name="form_dosage_unit">وحدة الجرعة</string>
     <string name="form_dosage_placeholder">مثال: 500 ملغ، قرص واحد</string>

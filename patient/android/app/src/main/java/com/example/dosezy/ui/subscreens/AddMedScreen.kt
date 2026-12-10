@@ -128,6 +128,77 @@ fun AddMedScreen(
     var selectedPillShape by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(PillShape.ROUND)) { mutableStateOf(PillShape.ROUND) }
     var selectedPillColor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("#1193D4") }
     var doctorNotes by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+
+    // Offline medicine search & autofill (bundled US reference list; nothing leaves the device)
+    var referenceSuggestions by remember { mutableStateOf<List<com.example.dosezy.data.reference.MedicineReferenceProduct>>(emptyList()) }
+    // Medicine picked from search; its strengths/forms are offered in the dosage card
+    var selectedReferenceProduct by remember { mutableStateOf<com.example.dosezy.data.reference.MedicineReferenceProduct?>(null) }
+    var selectedReferenceVariant by remember { mutableStateOf<com.example.dosezy.data.reference.MedicineReferenceVariant?>(null) }
+    // Guard: Persist product name and variant key across configuration changes so Available strengths stay visible on rotation
+    var selectedReferenceProductName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedReferenceVariantKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    // Guard: Hide suggestions right after autofill until the user edits the name again
+    var lastAutofilledName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    // Guard: Only replace dosage/notes values that autofill itself wrote, never values the user typed
+    var lastAutofilledDosage by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var lastAutofilledNotes by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(selectedReferenceProductName) {
+        val savedName = selectedReferenceProductName
+        if (savedName != null && selectedReferenceProduct == null) {
+            val restoredProduct = com.example.dosezy.data.reference.MedicineReferenceRepository
+                .search(context, savedName, limit = 16)
+                .firstOrNull { it.name.equals(savedName, ignoreCase = true) }
+            if (restoredProduct != null && medicationName == lastAutofilledName) {
+                selectedReferenceProduct = restoredProduct
+                val savedKey = selectedReferenceVariantKey
+                selectedReferenceVariant = savedKey?.let { key ->
+                    restoredProduct.variants.firstOrNull { "${it.strength}|${it.dosageForm}|${it.combinationIngredients}" == key }
+                }
+            }
+        }
+    }
+
+    val applyReferenceVariant: (com.example.dosezy.data.reference.MedicineReferenceVariant) -> Unit = { variant ->
+        selectedReferenceVariant = variant
+        selectedReferenceVariantKey = "${variant.strength}|${variant.dosageForm}|${variant.combinationIngredients}"
+        val dose = variant.strengthDose()
+        if (dose != null) {
+            // User-chosen strength ("10 mg") becomes the dose amount and unit
+            dosage = dose.first
+            selectedDosageUnit = dose.second
+            lastAutofilledDosage = dose.first
+        } else {
+            // Concentrations and combinations: pick the unit only; the amount must come from the prescription
+            if (lastAutofilledDosage != null && dosage == lastAutofilledDosage) dosage = ""
+            lastAutofilledDosage = null
+            variant.suggestedDosageUnit()?.let { selectedDosageUnit = it }
+        }
+        if (doctorNotes.isBlank() || doctorNotes == lastAutofilledNotes) {
+            val notes = variant.notesText(selectedReferenceProduct?.genericName.orEmpty())
+            doctorNotes = notes
+            lastAutofilledNotes = notes
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(medicationName) {
+        if (medicationName == lastAutofilledName) {
+            referenceSuggestions = emptyList()
+            return@LaunchedEffect
+        }
+        // Name edited away from the picked medicine: its strength options no longer apply
+        selectedReferenceProduct = null
+        selectedReferenceVariant = null
+        selectedReferenceProductName = null
+        selectedReferenceVariantKey = null
+        // Debounce keystrokes; LaunchedEffect cancels this block when the name changes again
+        kotlinx.coroutines.delay(200L)
+        val results = com.example.dosezy.data.reference.MedicineReferenceRepository.search(context, medicationName)
+        // Guard: Re-check after suspend so picking a suggestion that already matched typed text stays closed
+        if (medicationName != lastAutofilledName) {
+            referenceSuggestions = results
+        }
+    }
     var isFiniteCourse by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var selectedStartDate by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.LocalDateSaver) { mutableStateOf(LocalDate.now()) }
     var durationDaysText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
@@ -521,7 +592,20 @@ fun AddMedScreen(
                                 onMedicationNameChange = { medicationName = it },
                                 isNameError = isNameError,
                                 nameErrorMessage = nameErrorMessage,
-                                onDraftImageCreated = { draftPath -> createdDraftImages.add(draftPath) }
+                                onDraftImageCreated = { draftPath -> createdDraftImages.add(draftPath) },
+                                referenceSuggestions = referenceSuggestions,
+                                onReferenceSuggestionSelected = { product ->
+                                    // Name only; strength/form is chosen from the options shown in the dosage card
+                                    lastAutofilledName = product.name
+                                    medicationName = product.name
+                                    referenceSuggestions = emptyList()
+                                    selectedReferenceProduct = product
+                                    selectedReferenceProductName = product.name
+                                    selectedReferenceVariant = null
+                                    selectedReferenceVariantKey = null
+                                    // A medicine sold in only one strength/form needs no choice
+                                    product.variants.singleOrNull()?.let { applyReferenceVariant(it) }
+                                }
                             )
 
                             Spacer(modifier = Modifier.height(16.dp))
@@ -532,7 +616,11 @@ fun AddMedScreen(
                                 selectedDosageUnit = selectedDosageUnit,
                                 onDosageUnitChange = { selectedDosageUnit = it },
                                 isDosageError = isDosageError,
-                                dosageErrorMessage = dosageErrorMessage
+                                dosageErrorMessage = dosageErrorMessage,
+                                referenceStrengthOptions = selectedReferenceProduct?.variants.orEmpty(),
+                                referenceOptionsIncludeForm = selectedReferenceProduct?.hasMultipleForms == true,
+                                selectedReferenceVariant = selectedReferenceVariant,
+                                onReferenceVariantSelected = applyReferenceVariant
                             )
                         }
                         2 -> {
