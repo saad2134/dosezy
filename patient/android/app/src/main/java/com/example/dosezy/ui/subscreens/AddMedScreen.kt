@@ -183,8 +183,11 @@ fun AddMedScreen(
             lastAutofilledDosage = null
             variant.suggestedDosageUnit()?.let { selectedDosageUnit = it }
         }
+        // Guard: Prefill visual medicine type/shape (e.g. tablet, capsule, liquid, inhaler) into pillShape rather than duplicating into Doctor Notes
+        variant.suggestedPillShape()?.let { selectedPillShape = it }
+        // Guard: Never copy redundant medicine name, strength, or dosage form into doctorNotes; keep only supplemental combo ingredients or concentration
         if (doctorNotes.isBlank() || doctorNotes == lastAutofilledNotes) {
-            val notes = variant.notesText(selectedReferenceProduct?.genericName.orEmpty())
+            val notes = variant.supplementalNotesText(doseAutofilled = dose != null)
             doctorNotes = notes
             lastAutofilledNotes = notes
         }
@@ -596,8 +599,15 @@ fun AddMedScreen(
                                     selectedReferenceProductName = product.name
                                     selectedReferenceVariant = null
                                     selectedReferenceVariantKey = null
-                                    // A medicine sold in only one strength/form needs no choice
-                                    product.variants.singleOrNull()?.let { applyReferenceVariant(it) }
+                                    // A medicine sold in only one strength/form needs no choice; otherwise prefill shared form shape if all variants share one
+                                    val singleVariant = product.variants.singleOrNull()
+                                    if (singleVariant != null) {
+                                        applyReferenceVariant(singleVariant)
+                                    } else {
+                                        product.variants.mapNotNull { it.suggestedPillShape() }.distinct().singleOrNull()?.let {
+                                            selectedPillShape = it
+                                        }
+                                    }
                                 }
                             )
 

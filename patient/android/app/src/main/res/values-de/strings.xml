@@ -1130,4 +1130,8 @@ Möchten Sie fortfahren?</string>
     <string name="phase_add_button">Phase hinzufügen</string>
     <string name="phase_remove_cd">Phase %1$d entfernen</string>
     <string name="phase_overlap_error">Phase %1$d überschneidet sich mit Phase %2$d. Passen Sie Startdaten oder Dauern an.</string>
+
+    <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
+    <string name="pref_allow_dose_adjustment_title">Dosisanpassung erlauben</string>
+    <string name="pref_allow_dose_adjustment_desc">Änderung der Dosismenge beim Erfassen einer Einnahme zulassen.</string>
 </resources>

@@ -7,6 +7,8 @@ package com.example.dosezy.ui
 
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -1333,6 +1335,46 @@ class EmergencyDialAndEditMedScreenTest {
         val saved = with(com.example.dosezy.ui.components.form.PhaseFormDraft.ListSaver) { scope.save(rich) }!!
         val restored = com.example.dosezy.ui.components.form.PhaseFormDraft.ListSaver.restore(saved)
         assertEquals(rich, restored)
+    }
+
+    @Test
+    fun medicationNameAndNoteRow_keepsMedicineNameVisibleWithLongNotes() {
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        var laidOutNameWidth = 0
+        var laidOutChipWidth = 0
+        try {
+            val activity = controller.get()
+            activity.setContent {
+                com.example.dosezy.ui.theme.DosezyTheme {
+                    androidx.compose.foundation.layout.Box(
+                        modifier = androidx.compose.ui.Modifier.width(220.dp)
+                    ) {
+                        androidx.compose.foundation.layout.Column {
+                            com.example.dosezy.ui.screens.MedicationNameAndNoteRow(
+                                medicationName = "Metformin Hydrochloride",
+                                notes = "Take with a full glass of water after evening meals",
+                                textStyle = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                                textColor = Color.Black,
+                                onNameMeasuredWidth = { w -> laidOutNameWidth = w },
+                                onNoteMeasuredWidth = { w -> laidOutChipWidth = w }
+                            )
+                        }
+                    }
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            val decorView = activity.window.decorView
+            val widthSpec = android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY)
+            val heightSpec = android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY)
+            decorView.measure(widthSpec, heightSpec)
+            decorView.layout(0, 0, 1080, 2400)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            assertTrue("Medicine name must never collapse to 0px when a long note is shown (was $laidOutNameWidth)", laidOutNameWidth > 0)
+            assertTrue("Medication note badge must also render beside or below name (was $laidOutChipWidth)", laidOutChipWidth > 0)
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller.destroy()
+        }
     }
 }
 

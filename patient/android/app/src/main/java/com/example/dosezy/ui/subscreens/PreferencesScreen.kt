@@ -336,6 +336,9 @@ fun PreferencesScreen(navController: NavController) {
                             onAllowCustomDoseTimeChange = { isChecked ->
                                 userViewModel.updateCurrentUser { it.copy(allowCustomDoseTime = isChecked) }
                             },
+                            onAllowDoseAdjustmentChange = { isChecked ->
+                                userViewModel.updateCurrentUser { it.copy(allowDoseAdjustment = isChecked) }
+                            },
                             onAllowDoseUndoChange = { isChecked ->
                                 userViewModel.updateCurrentUser { it.copy(allowDoseUndo = isChecked) }
                             },
@@ -548,6 +551,9 @@ fun PreferencesScreen(navController: NavController) {
                                     },
                                     onAllowCustomDoseTimeChange = { isChecked ->
                                         userViewModel.updateCurrentUser { it.copy(allowCustomDoseTime = isChecked) }
+                                    },
+                                    onAllowDoseAdjustmentChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { it.copy(allowDoseAdjustment = isChecked) }
                                     },
                                     onAllowDoseUndoChange = { isChecked ->
                                         userViewModel.updateCurrentUser { it.copy(allowDoseUndo = isChecked) }
@@ -890,6 +896,7 @@ private fun hasAnyPreferenceMatches(
     // Dose Tracking
     if (stringResource(R.string.pref_allow_skip_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_skip_desc).contains(q, ignoreCase = true)) return true
     if (stringResource(R.string.pref_manually_record_dose_time_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_manually_record_dose_time_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_allow_dose_adjustment_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_dose_adjustment_desc).contains(q, ignoreCase = true)) return true
     if (stringResource(R.string.pref_allow_undo_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_undo_desc).contains(q, ignoreCase = true)) return true
     if (stringResource(R.string.pref_allow_dose_notes_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_dose_notes_desc).contains(q, ignoreCase = true) || stringResource(R.string.pref_prompt_dose_notes_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_prompt_dose_notes_desc).contains(q, ignoreCase = true)) return true
     if (stringResource(R.string.pref_intake_safeguard_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_intake_safeguard_desc).contains(q, ignoreCase = true) || stringResource(R.string.pref_intake_duration_title).contains(q, ignoreCase = true)) return true

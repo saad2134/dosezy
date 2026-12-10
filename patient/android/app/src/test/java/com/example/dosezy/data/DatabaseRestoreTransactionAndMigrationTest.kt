@@ -407,6 +407,40 @@ class DatabaseRestoreTransactionAndMigrationTest {
         assertEquals(phases, decoded)
     }
 
+    @Test
+    fun migration24_25_addsAllowDoseAdjustmentColumnToUsersTableDefaultFalse() {
+        val sqliteDb = mockk<SupportSQLiteDatabase>(relaxed = true)
+        DosezyDatabase.MIGRATION_24_25.migrate(sqliteDb)
+
+        verify(exactly = 1) {
+            sqliteDb.execSQL("ALTER TABLE users ADD COLUMN allowDoseAdjustment INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    @Test
+    fun migration24_25_withRealSqlite_addsColumnAndDefaultsToFalse() {
+        val helper = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory().create(
+            androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(null)
+                .callback(object : androidx.sqlite.db.SupportSQLiteOpenHelper.Callback(24) {
+                    override fun onCreate(sdb: SupportSQLiteDatabase) {
+                        sdb.execSQL("CREATE TABLE users (userId TEXT NOT NULL PRIMARY KEY, fullName TEXT NOT NULL, age INTEGER NOT NULL, gender TEXT NOT NULL, isCurrentUser INTEGER NOT NULL)")
+                        sdb.execSQL("INSERT INTO users VALUES ('u1', 'Test Patient', 30, 'MALE', 1)")
+                    }
+                    override fun onUpgrade(sdb: SupportSQLiteDatabase, oldV: Int, newV: Int) {}
+                })
+                .build()
+        )
+        val sdb = helper.writableDatabase
+        DosezyDatabase.MIGRATION_24_25.migrate(sdb)
+
+        val cursor = sdb.query("SELECT allowDoseAdjustment FROM users WHERE userId = 'u1'")
+        cursor.moveToFirst()
+        assertEquals("allowDoseAdjustment must default to 0 (false) for clinical safety", 0, cursor.getInt(0))
+        cursor.close()
+        sdb.close()
+    }
+
     // ───────────────────────────────────────────────────────────────
     // Issue 2: OVERWRITE Foreign-Key Filtering & ID Regeneration
     // ───────────────────────────────────────────────────────────────

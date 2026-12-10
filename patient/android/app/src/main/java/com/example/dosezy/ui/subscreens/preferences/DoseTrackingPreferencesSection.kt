@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
@@ -41,6 +42,7 @@ fun LazyListScope.doseTrackingPreferencesSection(
     currentUser: User?,
     onAllowDoseSkippingChange: (Boolean) -> Unit,
     onAllowCustomDoseTimeChange: (Boolean) -> Unit,
+    onAllowDoseAdjustmentChange: (Boolean) -> Unit,
     onAllowDoseUndoChange: (Boolean) -> Unit,
     onAllowDoseNotesChange: (Boolean) -> Unit,
     onPromptDoseNotesChange: (Boolean) -> Unit,
@@ -59,6 +61,9 @@ fun LazyListScope.doseTrackingPreferencesSection(
 
         val customTimeTitle = stringResource(R.string.pref_manually_record_dose_time_title)
         val customTimeDesc = stringResource(R.string.pref_manually_record_dose_time_desc)
+
+        val adjustDoseTitle = stringResource(R.string.pref_allow_dose_adjustment_title)
+        val adjustDoseDesc = stringResource(R.string.pref_allow_dose_adjustment_desc)
 
         val undoTitle = stringResource(R.string.pref_allow_undo_title)
         val undoDesc = stringResource(R.string.pref_allow_undo_desc)
@@ -92,13 +97,14 @@ fun LazyListScope.doseTrackingPreferencesSection(
 
         val matchesSkip = query.isEmpty() || skipTitle.contains(query, ignoreCase = true) || skipDesc.contains(query, ignoreCase = true)
         val matchesCustomTime = query.isEmpty() || customTimeTitle.contains(query, ignoreCase = true) || customTimeDesc.contains(query, ignoreCase = true)
+        val matchesAdjustDose = query.isEmpty() || adjustDoseTitle.contains(query, ignoreCase = true) || adjustDoseDesc.contains(query, ignoreCase = true)
         val matchesUndo = query.isEmpty() || undoTitle.contains(query, ignoreCase = true) || undoDesc.contains(query, ignoreCase = true)
         val matchesNotes = query.isEmpty() || notesTitle.contains(query, ignoreCase = true) || notesDesc.contains(query, ignoreCase = true) || promptNotesTitle.contains(query, ignoreCase = true) || promptNotesDesc.contains(query, ignoreCase = true)
         val matchesSafeguard = query.isEmpty() || safeguardTitle.contains(query, ignoreCase = true) || safeguardDesc.contains(query, ignoreCase = true) || durationTitle.contains(query, ignoreCase = true)
         val matchesLate = query.isEmpty() || lateTitle.contains(query, ignoreCase = true) || lateLabel.contains(query, ignoreCase = true)
         val matchesMissed = query.isEmpty() || missedTitle.contains(query, ignoreCase = true) || missedLabel.contains(query, ignoreCase = true)
 
-        val hasAnyMatch = matchesSkip || matchesCustomTime || matchesUndo || matchesNotes || matchesSafeguard || matchesLate || matchesMissed
+        val hasAnyMatch = matchesSkip || matchesCustomTime || matchesAdjustDose || matchesUndo || matchesNotes || matchesSafeguard || matchesLate || matchesMissed
 
         if (hasAnyMatch) {
             Column {
@@ -209,6 +215,57 @@ fun LazyListScope.doseTrackingPreferencesSection(
                             AppSwitch(
                                 checked = currentUser?.allowCustomDoseTime == true,
                                 onCheckedChange = onAllowCustomDoseTimeChange
+                            )
+                        }
+                    }
+                }
+
+                if (matchesAdjustDose) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 2.dp,
+                        border = dosezyStrongBorder(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = adjustDoseTitle,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = adjustDoseDesc,
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            AppSwitch(
+                                checked = currentUser?.allowDoseAdjustment == true,
+                                onCheckedChange = onAllowDoseAdjustmentChange
                             )
                         }
                     }

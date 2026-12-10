@@ -1165,4 +1165,8 @@ Do you want to continue?</string>
     <string name="phase_add_button">Add Phase</string>
     <string name="phase_remove_cd">Remove phase %1$d</string>
     <string name="phase_overlap_error">Phase %1$d overlaps with Phase %2$d. Adjust start dates or durations so phases do not overlap.</string>
+
+    <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
+    <string name="pref_allow_dose_adjustment_title">Allow Dose Adjustment</string>
+    <string name="pref_allow_dose_adjustment_desc">Let users change the dose quantity when recording an intake.</string>
 </resources>

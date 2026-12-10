@@ -75,6 +75,7 @@ fun RecordDoseTimeDialog(
     medicineName: String,
     timeFormat: TimeFormat = TimeFormat.SYSTEM,
     allowDoseNotes: Boolean = false,
+    allowDoseAdjustment: Boolean = false,
     scheduledDosage: Double? = null,
     dosageUnit: DosageUnit? = null,
     onConfirmWithDosage: ((LocalDateTime, String?, Double?) -> Unit)? = null,
@@ -244,7 +245,7 @@ fun RecordDoseTimeDialog(
                     }
                 }
 
-                if (scheduledDosage != null && dosageUnit != null) {
+                if (allowDoseAdjustment && scheduledDosage != null && dosageUnit != null) {
                     Spacer(modifier = Modifier.height(6.dp))
                     if (!isAdjustingDose) {
                         val plannedFormatted = DosageFormatUtils.formatLocalizedDosageDisplay(scheduledDosage, dosageUnit)

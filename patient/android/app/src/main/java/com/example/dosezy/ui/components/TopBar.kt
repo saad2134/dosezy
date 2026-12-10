@@ -170,6 +170,9 @@ fun TopBar(
                     }
                 }
 
+                // Screen-specific actions placed cleanly to the left of the notification status shield
+                actions()
+
                 // Persistent notification status shield button on the right
                 if (showNotificationStatus) {
                     NotificationStatusButton(
@@ -177,8 +180,6 @@ fun TopBar(
                         onClick = { showNotificationDialog = true }
                     )
                 }
-
-                actions()
             }
         } else {
             // Two-row rich header for Main Screens (Home, Schedule, Medicines, Menu)

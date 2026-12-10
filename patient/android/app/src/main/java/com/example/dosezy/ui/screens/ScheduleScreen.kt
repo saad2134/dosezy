@@ -336,11 +336,13 @@ fun ScheduleScreen(navController: NavController) {
                     executeTakeScheduleDose(swm, resolveDefaultDoseTime(swm), null)
                 }
             },
-            onTakeAdjustedDose = { adjustedDose ->
-                val swm = targetSwm
-                actionDialogEntry = null
-                executeTakeScheduleDose(swm, resolveDefaultDoseTime(swm), null, dosageOverride = adjustedDose)
-            },
+            onTakeAdjustedDose = if (currentUser?.allowDoseAdjustment == true) {
+                { adjustedDose ->
+                    val swm = targetSwm
+                    actionDialogEntry = null
+                    executeTakeScheduleDose(swm, resolveDefaultDoseTime(swm), null, dosageOverride = adjustedDose)
+                }
+            } else null,
             onSkipDose = {
                 val swm = targetSwm
                 actionDialogEntry = null
@@ -371,6 +373,7 @@ fun ScheduleScreen(navController: NavController) {
             medicineName = target.medicine?.medicationName ?: "",
             timeFormat = timeFormat,
             allowDoseNotes = currentUser?.allowDoseNotes == true,
+            allowDoseAdjustment = currentUser?.allowDoseAdjustment == true,
             scheduledDosage = scheduledBaseline,
             dosageUnit = target.medicine?.dosageUnit,
             onDismiss = { manualRecordEntry = null },

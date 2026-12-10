@@ -735,10 +735,12 @@ fun HomeScreen(
                 actionDialogEntry = null
                 handleMarkAsTaken(targetSwm.scheduleEntry.entryId)
             },
-            onTakeAdjustedDose = { adjustedDose ->
-                actionDialogEntry = null
-                executeTakeDose(targetSwm.scheduleEntry.entryId, LocalDateTime.now(), null, adjustedDose)
-            },
+            onTakeAdjustedDose = if (currentUser?.allowDoseAdjustment == true) {
+                { adjustedDose ->
+                    actionDialogEntry = null
+                    executeTakeDose(targetSwm.scheduleEntry.entryId, LocalDateTime.now(), null, adjustedDose)
+                }
+            } else null,
             onSkipDose = {
                 actionDialogEntry = null
                 skippingEntryId = targetSwm.scheduleEntry.entryId
@@ -795,6 +797,7 @@ fun HomeScreen(
             medicineName = target.medicine?.medicationName ?: "",
             timeFormat = timeFormat,
             allowDoseNotes = currentUser?.allowDoseNotes == true,
+            allowDoseAdjustment = currentUser?.allowDoseAdjustment == true,
             scheduledDosage = scheduledBaseline,
             dosageUnit = target.medicine?.dosageUnit,
             onConfirmWithDosage = { resolvedDateTime, note, dosageOverride ->

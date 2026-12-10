@@ -41,11 +41,11 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -392,15 +392,23 @@ fun MedicineHistoryScreen(
                 showBackButton = true,
                 actions = {
                     if (summary != null) {
-                        IconButton(
-                            onClick = { navController.navigate("edit_med/${summary.medicine.medicineId}") }
+                        Surface(
+                            onClick = { navController.navigate("edit_med/${summary.medicine.medicineId}") },
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                            modifier = Modifier.size(44.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = stringResource(R.string.action_edit_medicine_cd),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = stringResource(R.string.action_edit_medicine_cd),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                     }
                 }
             )

@@ -6,6 +6,7 @@
 package com.example.dosezy.data
 
 import com.example.dosezy.data.model.DosageUnit
+import com.example.dosezy.data.model.PillShape
 import com.example.dosezy.data.reference.MedicineReferenceIndex
 import com.example.dosezy.data.reference.MedicineReferenceParser
 import com.example.dosezy.data.reference.MedicineReferenceVariant
@@ -135,5 +136,25 @@ class MedicineReferenceTest {
         assertEquals("Lisinopril · Tablet · 10 mg", product("Zestril").summaryLine())
         assertEquals("Tablet · 2.5 mg, 10 mg, 20 mg", product("Lisinopril").summaryLine())
         assertEquals("Acetaminophen · Tablet, Tablet, film coated… · 325 mg, 500 mg, 160 mg/5 mL", product("Tylenol").summaryLine())
+    }
+
+    @Test
+    fun suggestedPillShape_andSupplementalNotes_autofillFieldsWithoutRedundantNote() {
+        // Forms map to PillShape visuals
+        assertEquals(PillShape.ROUND, product("Lisinopril").variants[1].suggestedPillShape())
+        assertEquals(PillShape.LIQUID, product("Tylenol").variants.first { it.dosageForm == "Suspension" }.suggestedPillShape())
+        assertEquals(PillShape.INHALER, product("Albuterol").variants.single().suggestedPillShape())
+        assertEquals(PillShape.INJECTION, product("Insulin Glargine").variants.single().suggestedPillShape())
+        assertEquals(PillShape.CAPSULE, MedicineReferenceVariant("500 mg", "Capsule", "Oral", true, "").suggestedPillShape())
+        assertEquals(PillShape.SPRAY, MedicineReferenceVariant("50 mcg", "Spray", "Nasal", false, "").suggestedPillShape())
+        assertEquals(PillShape.DROPS, MedicineReferenceVariant("5 mg/mL", "Solution", "Ophthalmic", true, "").suggestedPillShape())
+        assertEquals(PillShape.PATCH, MedicineReferenceVariant("21 mg", "Patch", "Transdermal", false, "").suggestedPillShape())
+        assertEquals(PillShape.SACHET, MedicineReferenceVariant("50 mg", "Packet", "Oral", true, "").suggestedPillShape())
+
+        // Standard single-ingredient prefill leaves doctor notes empty (name, strength, and form belong in their own fields)
+        assertEquals("", product("Lisinopril").variants[1].supplementalNotesText(doseAutofilled = true))
+        // Concentrations not parsed into dosage and combination ingredients preserve only supplemental details
+        assertEquals("160 mg/5 mL", product("Tylenol").variants.first { it.dosageForm == "Suspension" }.supplementalNotesText(doseAutofilled = false))
+        assertEquals("Acetaminophen 325 mg; Hydrocodone Bitartrate 5 mg", product("Norco").variants.single().supplementalNotesText(doseAutofilled = false))
     }
 }

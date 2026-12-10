@@ -1129,4 +1129,8 @@
     <string name="phase_add_button">ধাপ যোগ করুন</string>
     <string name="phase_remove_cd">ধাপ %1$d সরান</string>
     <string name="phase_overlap_error">ধাপ %1$d এবং ধাপ %2$d একে অপরের সাথে মিলে যাচ্ছে। শুরুর তারিখ বা সময়কাল পরিবর্তন করুন।</string>
+
+    <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
+    <string name="pref_allow_dose_adjustment_title">ডোজ পরিবর্তনের অনুমতি দিন</string>
+    <string name="pref_allow_dose_adjustment_desc">ওষুধ গ্রহণের সময় ডোজের পরিমাণ পরিবর্তন করার সুযোগ দিন।</string>
 </resources>

@@ -1130,4 +1130,8 @@
     <string name="phase_add_button">Добавить этап</string>
     <string name="phase_remove_cd">Удалить этап %1$d</string>
     <string name="phase_overlap_error">Этап %1$d пересекается с этапом %2$d. Измените даты начала или длительность.</string>
+
+    <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
+    <string name="pref_allow_dose_adjustment_title">Разрешить изменение дозы</string>
+    <string name="pref_allow_dose_adjustment_desc">Позволяет изменять количество дозы при отметке приёма.</string>
 </resources>

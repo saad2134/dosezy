@@ -245,6 +245,7 @@ class DataExporter(
         userObj.put("alarmDurationSeconds", user.alarmDurationSeconds)
         userObj.put("allowDoseSkipping", user.allowDoseSkipping)
         userObj.put("allowCustomDoseTime", user.allowCustomDoseTime)
+        userObj.put("allowDoseAdjustment", user.allowDoseAdjustment)
         userObj.put("hideAddMedicineNavButton", user.hideAddMedicineNavButton)
         userObj.put("allowDoseUndo", user.allowDoseUndo)
         userObj.put("allowDoseNotes", user.allowDoseNotes)

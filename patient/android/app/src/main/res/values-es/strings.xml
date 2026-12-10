@@ -1147,4 +1147,8 @@
     <string name="phase_add_button">Añadir fase</string>
     <string name="phase_remove_cd">Eliminar fase %1$d</string>
     <string name="phase_overlap_error">La fase %1$d se superpone con la fase %2$d. Ajusta las fechas de inicio o duraciones.</string>
+
+    <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
+    <string name="pref_allow_dose_adjustment_title">Permitir ajuste de dosis</string>
+    <string name="pref_allow_dose_adjustment_desc">Permite cambiar la cantidad de dosis al registrar una toma.</string>
 </resources>

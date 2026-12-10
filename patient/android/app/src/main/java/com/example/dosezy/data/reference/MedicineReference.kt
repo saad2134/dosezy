@@ -6,6 +6,7 @@
 package com.example.dosezy.data.reference
 
 import com.example.dosezy.data.model.DosageUnit
+import com.example.dosezy.data.model.PillShape
 import java.util.Locale
 
 /**
@@ -95,6 +96,43 @@ data class MedicineReferenceVariant(
             form.contains("injection") -> null
             routeLower.contains("oral") && LIQUID_FORMS.any { form.contains(it) } -> DosageUnit.ML
             else -> null
+        }
+    }
+
+    /**
+     * Maps the FDA dosage form and route to the closest visual [PillShape] for medicine form prefill.
+     * Returns null when no shape matches reliably so user's current selection stays intact.
+     */
+    fun suggestedPillShape(): PillShape? {
+        val form = dosageForm.lowercase(Locale.ROOT)
+        val routeLower = route.lowercase(Locale.ROOT)
+        return when {
+            form.contains("capsule") -> PillShape.CAPSULE
+            form.contains("inhal") || form.contains("aerosol, metered") || form.contains("powder, metered") -> PillShape.INHALER
+            form.contains("spray") -> PillShape.SPRAY
+            form.contains("injection") || routeLower.contains("subcutaneous") ||
+                routeLower.contains("intravenous") || routeLower.contains("intramuscular") -> PillShape.INJECTION
+            form.contains("patch") -> PillShape.PATCH
+            form.contains("drop") || ((routeLower.contains("ophthalmic") || routeLower.contains("otic")) &&
+                (form.contains("solution") || form.contains("suspension"))) -> PillShape.DROPS
+            form.contains("sachet") || form.contains("packet") || form.contains("granule") ||
+                (form.contains("powder") && !form.contains("metered")) -> PillShape.SACHET
+            LIQUID_FORMS.any { form.contains(it) } -> PillShape.LIQUID
+            form.contains("caplet") || form.contains("oval") -> PillShape.OVAL
+            form.contains("tablet") || form.contains("lozenge") || form.contains("chewable") -> PillShape.ROUND
+            else -> null
+        }
+    }
+
+    /**
+     * Non-redundant clinical details not already represented by name, dosage/unit, or pill shape fields.
+     * Returns blank for standard single-ingredient tablets/capsules so doctor notes remain clean for instructions.
+     */
+    fun supplementalNotesText(doseAutofilled: Boolean): String {
+        return when {
+            combinationIngredients.isNotBlank() -> combinationIngredients
+            !doseAutofilled && strength.isNotBlank() -> strength
+            else -> ""
         }
     }
 

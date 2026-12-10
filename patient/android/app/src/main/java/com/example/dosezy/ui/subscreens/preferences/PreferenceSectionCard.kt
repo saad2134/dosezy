@@ -76,7 +76,7 @@ enum class PreferenceSection(
         titleRes = R.string.pref_section_dose_tracking,
         descRes = R.string.pref_section_dose_tracking_desc,
         icon = Icons.Default.Schedule,
-        settingsCount = 9
+        settingsCount = 10
     )
 }
 
@@ -126,6 +126,7 @@ fun User.withResetPreferences(section: PreferenceSection? = null): User {
         PreferenceSection.DOSE_TRACKING -> copy(
             allowDoseSkipping = defaults.allowDoseSkipping,
             allowCustomDoseTime = defaults.allowCustomDoseTime,
+            allowDoseAdjustment = defaults.allowDoseAdjustment,
             allowDoseUndo = defaults.allowDoseUndo,
             allowDoseNotes = defaults.allowDoseNotes,
             promptDoseNotes = defaults.promptDoseNotes,

@@ -1130,4 +1130,8 @@
     <string name="phase_add_button">フェーズ追加</string>
     <string name="phase_remove_cd">フェーズ %1$d を削除</string>
     <string name="phase_overlap_error">フェーズ %1$d とフェーズ %2$d が重複しています。開始日または期間を調整してください。</string>
+
+    <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
+    <string name="pref_allow_dose_adjustment_title">用量の調整を許可</string>
+    <string name="pref_allow_dose_adjustment_desc">服用を記録する際に用量を変更できるようにします。</string>
 </resources>

@@ -22,7 +22,10 @@ import com.example.dosezy.ui.components.MedicationNoteChip
 import com.example.dosezy.ui.components.MedicationStockBadge
 import com.example.dosezy.ui.components.mirrorInRtl
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -825,6 +828,56 @@ fun ReorderMedicinesDialog(
     )
 }
 
+/**
+ * Displays the medication name alongside its optional note badge inside a wrapping FlowRow so a wide
+ * note chip wraps cleanly below the name rather than starving the Row name down to zero width (#BUG-MED-CARD-NAME-HIDDEN).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun MedicationNameAndNoteRow(
+    medicationName: String,
+    notes: String?,
+    textStyle: androidx.compose.ui.text.TextStyle,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+    onNameMeasuredWidth: ((Int) -> Unit)? = null,
+    onNoteMeasuredWidth: ((Int) -> Unit)? = null
+) {
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = medicationName,
+            style = textStyle,
+            color = textColor,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.CenterVertically)
+                .let { mod ->
+                    if (onNameMeasuredWidth != null) {
+                        mod.onGloballyPositioned { onNameMeasuredWidth(it.size.width) }
+                    } else mod
+                }
+        )
+        if (!notes.isNullOrBlank()) {
+            MedicationNoteChip(
+                note = notes,
+                maxLines = 2,
+                modifier = Modifier
+                    .align(Alignment.CenterVertically)
+                    .let { mod ->
+                        if (onNoteMeasuredWidth != null) {
+                            mod.onGloballyPositioned { onNoteMeasuredWidth(it.size.width) }
+                        } else mod
+                    }
+            )
+        }
+    }
+}
+
 @Composable
 fun ArchivedMedicineItem(
     medicine: Medicine,
@@ -864,26 +917,12 @@ fun ArchivedMedicineItem(
             Spacer(modifier = Modifier.width(14.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = medicine.medicationName,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    // Guard: Notes / Warnings preview chip horizontally beside medication name (vertical center)
-                    if (!medicine.notes.isNullOrBlank()) {
-                        MedicationNoteChip(
-                            note = medicine.notes,
-                            maxLines = 1
-                        )
-                    }
-                }
+                MedicationNameAndNoteRow(
+                    medicationName = medicine.medicationName,
+                    notes = medicine.notes,
+                    textStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    textColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                )
                 Text(
                     text = medicine.getLocalizedDosageDisplay(),
                     style = MaterialTheme.typography.bodySmall,
@@ -1007,28 +1046,12 @@ fun MedicineItem(
                 Spacer(modifier = Modifier.width(14.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = medicine.medicationName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-
-                        // Guard: Notes / Warnings preview chip horizontally beside medication name (vertical center)
-                        if (!medicine.notes.isNullOrBlank()) {
-                            MedicationNoteChip(
-                                note = medicine.notes,
-                                maxLines = 1
-                            )
-                        }
-                    }
+                    MedicationNameAndNoteRow(
+                        medicationName = medicine.medicationName,
+                        notes = medicine.notes,
+                        textStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        textColor = MaterialTheme.colorScheme.onSurface
+                    )
 
                     Spacer(modifier = Modifier.height(2.dp))
 

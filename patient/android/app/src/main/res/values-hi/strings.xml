@@ -1146,4 +1146,8 @@
     <string name="phase_add_button">चरण जोड़ें</string>
     <string name="phase_remove_cd">चरण %1$d हटाएं</string>
     <string name="phase_overlap_error">चरण %1$d और चरण %2$d ओवरलैप हो रहे हैं। कृपया प्रारंभ तिथि या अवधि बदलें।</string>
+
+    <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
+    <string name="pref_allow_dose_adjustment_title">खुराक बदलने की अनुमति दें</string>
+    <string name="pref_allow_dose_adjustment_desc">खुराक दर्ज करते समय उसकी मात्रा बदलने की सुविधा दें।</string>
 </resources>

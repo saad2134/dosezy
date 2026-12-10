@@ -60,12 +60,12 @@ class PreferencesScreenOrganizationTest {
         val doseTracking = PreferenceSection.DOSE_TRACKING
         assertEquals(R.string.pref_section_dose_tracking, doseTracking.titleRes)
         assertEquals(R.string.pref_section_dose_tracking_desc, doseTracking.descRes)
-        assertEquals(9, doseTracking.settingsCount)
+        assertEquals(10, doseTracking.settingsCount)
         assertNotNull(doseTracking.icon)
 
-        // Total settings count across all sections equals 26
+        // Total settings count across all sections equals 27
         val totalSettings = sections.sumOf { it.settingsCount }
-        assertEquals(26, totalSettings)
+        assertEquals(27, totalSettings)
     }
 
     @Test
@@ -209,6 +209,7 @@ class PreferencesScreenOrganizationTest {
             naggingMaxRepeats = 5,
             allowDoseSkipping = true,
             allowCustomDoseTime = true,
+            allowDoseAdjustment = true,
             allowDoseUndo = true,
             allowDoseNotes = true,
             promptDoseNotes = true,
@@ -257,6 +258,7 @@ class PreferencesScreenOrganizationTest {
         val afterDoseTracking = customized.withResetPreferences(PreferenceSection.DOSE_TRACKING)
         assertFalse(afterDoseTracking.allowDoseSkipping)
         assertFalse(afterDoseTracking.allowCustomDoseTime)
+        assertFalse(afterDoseTracking.allowDoseAdjustment)
         assertFalse(afterDoseTracking.allowDoseUndo)
         assertFalse(afterDoseTracking.allowDoseNotes)
         assertFalse(afterDoseTracking.promptDoseNotes)

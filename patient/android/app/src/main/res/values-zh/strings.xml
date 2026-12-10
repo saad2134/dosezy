@@ -1146,4 +1146,8 @@
     <string name="phase_add_button">添加阶段</string>
     <string name="phase_remove_cd">移除阶段 %1$d</string>
     <string name="phase_overlap_error">阶段 %1$d 与阶段 %2$d 存在时间重叠。请调整开始日期或持续天数。</string>
+
+    <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
+    <string name="pref_allow_dose_adjustment_title">允许调整剂量</string>
+    <string name="pref_allow_dose_adjustment_desc">允许在记录服药时更改单次剂量数值。</string>
 </resources>
