@@ -34,6 +34,10 @@
     <string name="form_medicine_image">お薬の画像</string>
     <string name="form_med_name">お薬の名前</string>
     <string name="form_med_name_placeholder">例: アモキシシリン</string>
+    <string name="form_med_suggestions_title">一致する薬</string>
+    <string name="form_med_suggestions_source">米国FDAのデータに基づくオフライン候補です。必ず処方薬のラベルと照らし合わせてください。</string>
+    <string name="form_med_strengths_title">利用可能な規格</string>
+    <string name="form_med_strengths_show_all">すべて表示（%1$d）</string>
     <string name="form_dosage">服用量</string>
     <string name="form_dosage_unit">用量単位</string>
     <string name="form_dosage_placeholder">例: 500mg, 1錠</string>

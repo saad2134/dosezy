@@ -40,6 +40,10 @@
     <string name="form_medicine_image">Medicine Image</string>
     <string name="form_med_name">Medication Name</string>
     <string name="form_med_name_placeholder">e.g. Amoxicillin</string>
+    <string name="form_med_suggestions_title">Matching medicines</string>
+    <string name="form_med_suggestions_source">Offline suggestions from U.S. FDA data. Always check against your prescription label.</string>
+    <string name="form_med_strengths_title">Available strengths</string>
+    <string name="form_med_strengths_show_all">Show all (%1$d)</string>
     <string name="form_dosage">Dosage</string>
     <string name="form_dosage_unit">Dosage Unit</string>
     <string name="form_dosage_placeholder">e.g. 500mg, 1 tablet</string>

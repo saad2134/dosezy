@@ -177,7 +177,9 @@ fun MedicineIdentificationCard(
     modifier: Modifier = Modifier,
     isNameError: Boolean = false,
     nameErrorMessage: String? = null,
-    onDraftImageCreated: ((String) -> Unit)? = null
+    onDraftImageCreated: ((String) -> Unit)? = null,
+    referenceSuggestions: List<com.example.dosezy.data.reference.MedicineReferenceProduct> = emptyList(),
+    onReferenceSuggestionSelected: ((com.example.dosezy.data.reference.MedicineReferenceProduct) -> Unit)? = null
 ) = com.example.dosezy.ui.components.form.MedicineIdentificationCard(
     medicineImagePath = medicineImagePath,
     selectedPillShape = selectedPillShape,
@@ -189,7 +191,9 @@ fun MedicineIdentificationCard(
     modifier = modifier,
     isNameError = isNameError,
     nameErrorMessage = nameErrorMessage,
-    onDraftImageCreated = onDraftImageCreated
+    onDraftImageCreated = onDraftImageCreated,
+    referenceSuggestions = referenceSuggestions,
+    onReferenceSuggestionSelected = onReferenceSuggestionSelected
 )
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -359,7 +363,11 @@ fun MedicineDosageCard(
     onDosageUnitChange: (DosageUnit) -> Unit,
     modifier: Modifier = Modifier,
     isDosageError: Boolean = false,
-    dosageErrorMessage: String? = null
+    dosageErrorMessage: String? = null,
+    referenceStrengthOptions: List<com.example.dosezy.data.reference.MedicineReferenceVariant> = emptyList(),
+    referenceOptionsIncludeForm: Boolean = false,
+    selectedReferenceVariant: com.example.dosezy.data.reference.MedicineReferenceVariant? = null,
+    onReferenceVariantSelected: ((com.example.dosezy.data.reference.MedicineReferenceVariant) -> Unit)? = null
 ) = com.example.dosezy.ui.components.form.MedicineDosageCard(
     dosage = dosage,
     onDosageChange = onDosageChange,
@@ -367,7 +375,11 @@ fun MedicineDosageCard(
     onDosageUnitChange = onDosageUnitChange,
     modifier = modifier,
     isDosageError = isDosageError,
-    dosageErrorMessage = dosageErrorMessage
+    dosageErrorMessage = dosageErrorMessage,
+    referenceStrengthOptions = referenceStrengthOptions,
+    referenceOptionsIncludeForm = referenceOptionsIncludeForm,
+    selectedReferenceVariant = selectedReferenceVariant,
+    onReferenceVariantSelected = onReferenceVariantSelected
 )
 
 @Composable

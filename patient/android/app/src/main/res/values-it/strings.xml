@@ -34,6 +34,10 @@
     <string name="form_medicine_image">Immagine del Farmaco</string>
     <string name="form_med_name">Nome del Farmaco</string>
     <string name="form_med_name_placeholder">es. Amoxicillina</string>
+    <string name="form_med_suggestions_title">Farmaci corrispondenti</string>
+    <string name="form_med_suggestions_source">Suggerimenti offline dai dati della FDA statunitense. Verifica sempre con l\'etichetta della tua prescrizione.</string>
+    <string name="form_med_strengths_title">Dosaggi disponibili</string>
+    <string name="form_med_strengths_show_all">Mostra tutti (%1$d)</string>
     <string name="form_dosage">Dosaggio</string>
     <string name="form_dosage_unit">Unità di dosaggio</string>
     <string name="form_dosage_placeholder">es. 500mg, 1 compressa</string>

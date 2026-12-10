@@ -5,7 +5,8 @@
 
 package com.example.dosezy.ui.components.form
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -29,10 +31,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.PillShape
+import com.example.dosezy.data.reference.MedicineReferenceProduct
 import com.example.dosezy.ui.components.MedicinePhotoVisualPicker
 import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
 import com.example.dosezy.ui.theme.dosezyStrongBorder
@@ -52,7 +57,9 @@ fun MedicineIdentificationCard(
     modifier: Modifier = Modifier,
     isNameError: Boolean = false,
     nameErrorMessage: String? = null,
-    onDraftImageCreated: ((String) -> Unit)? = null
+    onDraftImageCreated: ((String) -> Unit)? = null,
+    referenceSuggestions: List<MedicineReferenceProduct> = emptyList(),
+    onReferenceSuggestionSelected: ((MedicineReferenceProduct) -> Unit)? = null
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -124,6 +131,85 @@ fun MedicineIdentificationCard(
                 ),
                 singleLine = true
             )
+
+            if (onReferenceSuggestionSelected != null && referenceSuggestions.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                MedicineReferenceSuggestionList(
+                    suggestions = referenceSuggestions,
+                    onSuggestionSelected = onReferenceSuggestionSelected
+                )
+            }
         }
+    }
+}
+
+/**
+ * Offline medicine search results shown under the name field while adding a medicine.
+ * Inline list (not a popup) so results stay readable with large fonts and reachable with TalkBack.
+ */
+@Composable
+private fun MedicineReferenceSuggestionList(
+    suggestions: List<MedicineReferenceProduct>,
+    onSuggestionSelected: (MedicineReferenceProduct) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = stringResource(R.string.form_med_suggestions_title),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        suggestions.forEach { entry ->
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 1.dp,
+                border = dosezyStrongBorder(width = 1.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // Guard: Tremor-friendly touch target for each suggestion row
+                    .heightIn(min = 56.dp)
+                    .clickable(role = Role.Button) { onSuggestionSelected(entry) }
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Text(
+                        text = entry.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val summary = entry.summaryLine()
+                    if (summary.isNotBlank()) {
+                        Text(
+                            text = summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.form_med_suggestions_source),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

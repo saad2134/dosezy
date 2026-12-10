@@ -40,6 +40,10 @@
     <string name="form_medicine_image">药物图片</string>
     <string name="form_med_name">药物名称</string>
     <string name="form_med_name_placeholder">例如：阿莫西林</string>
+    <string name="form_med_suggestions_title">匹配的药品</string>
+    <string name="form_med_suggestions_source">基于美国 FDA 数据的离线建议。请务必与处方标签核对。</string>
+    <string name="form_med_strengths_title">可选规格</string>
+    <string name="form_med_strengths_show_all">显示全部（%1$d）</string>
     <string name="form_dosage">剂量</string>
     <string name="form_dosage_unit">剂量单位</string>
     <string name="form_dosage_placeholder">例如：500毫克，1片</string>
