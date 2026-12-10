@@ -40,6 +40,10 @@
     <string name="form_medicine_image">药物图片</string>
     <string name="form_med_name">药物名称</string>
     <string name="form_med_name_placeholder">例如：阿莫西林</string>
+    <string name="form_med_suggestions_title">匹配的药品</string>
+    <string name="form_med_suggestions_source">基于美国 FDA 数据的离线建议。请务必与处方标签核对。</string>
+    <string name="form_med_strengths_title">可选规格</string>
+    <string name="form_med_strengths_show_all">显示全部（%1$d）</string>
     <string name="form_dosage">剂量</string>
     <string name="form_dosage_unit">剂量单位</string>
     <string name="form_dosage_placeholder">例如：500毫克，1片</string>
@@ -1084,4 +1088,62 @@
     <string name="cd_error">错误</string>
     <string name="backup_no_connected_instances">尚无已连接的实例</string>
     <string name="backup_connect_instance_btn">连接实例</string>
+    <string name="pref_reset_all">重置所有偏好设置</string>
+    <string name="pref_reset_all_desc">将所有类别恢复为默认设置</string>
+    <string name="pref_reset_category">重置%1$s</string>
+    <string name="pref_reset_category_desc">将此类别的设置恢复为默认值</string>
+    <string name="pref_reset_already_default">已使用默认设置</string>
+    <string name="pref_reset_all_confirm_title">重置所有偏好设置？</string>
+    <string name="pref_reset_category_confirm_title">重置%1$s偏好设置？</string>
+    <string name="pref_reset_all_confirm_msg">常规、外观、通知与闹钟以及服药追踪中的所有设置都将恢复为默认值。您的个人资料、药物和服药记录不会受到影响。</string>
+    <string name="pref_reset_category_confirm_msg">%1$s中的所有设置都将恢复为默认值。您的个人资料、药物和服药记录不会受到影响。</string>
+    <string name="pref_reset_confirm_btn">重置</string>
+    <string name="pref_reset_done">偏好设置已恢复为默认值</string>
+    <string name="history_screen_title">服药历史</string>
+    <string name="history_section_title">药物服用历史</string>
+    <string name="history_status_active">服用中</string>
+    <string name="history_status_discontinued">已停用</string>
+    <string name="history_view_details_cd">查看服药历史</string>
+    <string name="history_duration_today">今天</string>
+    <string name="history_year_single">1年</string>
+    <string name="history_years_plural">%1$d年</string>
+    <string name="history_month_single">1个月</string>
+    <string name="history_months_plural">%1$d个月</string>
+    <string name="history_day_single">1天</string>
+    <string name="history_days_plural">%1$d天</string>
+    <string name="history_taking_for_since">已服用%1$s · 自%2$s起</string>
+    <string name="history_started_today">今天开始 (%1$s)</string>
+    <string name="history_scheduled_since_none">自%1$s起 · 暂无服药记录</string>
+    <string name="history_no_doses_yet">暂无服药记录</string>
+    <string name="history_taken_for_range">已服用%1$s (%2$s - %3$s)</string>
+    <string name="history_taken_on_date">于%1$s服用</string>
+    <string name="history_discontinued_none">已停用 · 无服药记录</string>
+    <string name="history_dose_single">1次</string>
+    <string name="history_doses_logged_count">%1$d次</string>
+    <string name="history_last_taken">上次服用: %1$s</string>
+    <string name="history_total_doses_taken">已服次数</string>
+    <string name="history_dose_timeline_title">服药时间线</string>
+    <string name="history_no_matching_logs">没有符合此筛选条件的服药记录</string>
+    <string name="history_medicine_not_found">未找到药物记录</string>
+    <string name="history_scheduled_at">计划时间 %1$s</string>
+    <string name="home_yesterday_badge">昨天</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">按星期设置不同剂量</string>
+    <string name="med_day_of_week_dosages_hint">设置每天（周一至周日）的剂量。未修改的日期使用默认剂量。</string>
+    <string name="med_day_of_week_dosages_override_note">按星期的剂量将在对应日期覆盖按时间段的剂量。</string>
+    <string name="schedule_action_adjust_dose">调整剂量并服用</string>
+    <string name="adjust_dose_confirm_button">记录调整后的剂量</string>
+    <string name="adjust_dose_planned_row">实际服用：%1$s</string>
+    <string name="adjust_dose_button_short">调整</string>
+    <string name="adjust_dose_label">服用剂量</string>
+    <string name="adjust_dose_planned_badge">计划：%1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">多阶段疗程</string>
+    <string name="course_multi_phase_desc">在不同治疗阶段设置不同剂量或时间表</string>
+    <string name="phase_tab_title">阶段 %1$d</string>
+    <string name="phase_add_button">添加阶段</string>
+    <string name="phase_remove_cd">移除阶段 %1$d</string>
+    <string name="phase_overlap_error">阶段 %1$d 与阶段 %2$d 存在时间重叠。请调整开始日期或持续天数。</string>
 </resources>

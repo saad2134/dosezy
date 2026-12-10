@@ -413,5 +413,145 @@ class AnalyticsRangeAndRecurrenceModuloTest {
         val entries6x = ScheduleRecurrenceEngine.generateScheduleEntries(med6x, tomorrow, 0)
         assertEquals(6, entries6x.size)
     }
+
+    @Test
+    fun testMedicineConsumptionHistory_threeMonthCourse_computesExactSpanAndExcludesFuturePending() {
+        val today = LocalDate.of(2026, 12, 9)
+        val now = LocalDateTime.of(2026, 12, 9, 10, 0)
+        val amoxicillin = Medicine(
+            medicineId = "med_amox",
+            userId = "user_test",
+            medicationName = "Amoxicillin",
+            dosage = 500.0,
+            dosageUnit = DosageUnit.MG,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(9, 0)),
+            startDate = LocalDate.of(2026, 9, 9)
+        )
+        val entries = listOf(
+            ScheduleEntry(
+                entryId = "med_amox_2026_09_09_09_00",
+                userId = "user_test",
+                medicineId = "med_amox",
+                scheduledDateTime = LocalDateTime.of(2026, 9, 9, 9, 0),
+                status = MedicationStatus.TAKEN_ON_TIME,
+                takenAt = LocalDateTime.of(2026, 9, 9, 9, 5)
+            ),
+            ScheduleEntry(
+                entryId = "med_amox_2026_12_08_09_00",
+                userId = "user_test",
+                medicineId = "med_amox",
+                scheduledDateTime = LocalDateTime.of(2026, 12, 8, 9, 0),
+                status = MedicationStatus.TAKEN_LATE,
+                takenAt = LocalDateTime.of(2026, 12, 8, 12, 30),
+                dosage = 250.0
+            ),
+            ScheduleEntry(
+                entryId = "med_amox_2026_12_10_09_00",
+                userId = "user_test",
+                medicineId = "med_amox",
+                scheduledDateTime = LocalDateTime.of(2026, 12, 10, 9, 0),
+                status = MedicationStatus.PENDING
+            )
+        )
+
+        val histories = MedicineConsumptionHistoryCalculator.calculateHistories(
+            medicines = listOf(amoxicillin),
+            scheduleEntries = entries,
+            missedAfterMinutes = 360,
+            today = today,
+            now = now
+        )
+
+        assertEquals(1, histories.size)
+        val summary = histories.first()
+        assertEquals(LocalDate.of(2026, 9, 9), summary.firstTakenDate)
+        assertEquals(LocalDate.of(2026, 12, 8), summary.lastTakenDate)
+        assertNotNull(summary.durationSpan)
+        assertEquals(0, summary.durationSpan!!.years)
+        assertEquals(3, summary.durationSpan!!.months)
+        assertEquals(0, summary.durationSpan!!.days)
+        assertEquals(2, summary.takenCount)
+        assertEquals(750.0, summary.totalConsumedUnits, 0.001)
+        assertEquals(100, summary.adherenceRate)
+        // Future scheduled entry must not appear in history timeline
+        assertEquals(2, summary.logEntries.size)
+    }
+
+    @Test
+    fun testMedicineConsumptionHistory_discontinuedAndPrnHandling() {
+        val today = LocalDate.of(2026, 12, 9)
+        val now = LocalDateTime.of(2026, 12, 9, 10, 0)
+        val discontinuedMed = Medicine(
+            medicineId = "med_old",
+            userId = "user_test",
+            medicationName = "Azithromycin",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            startDate = LocalDate.of(2026, 6, 1),
+            isArchived = true
+        )
+        val prnMed = Medicine(
+            medicineId = "med_prn",
+            userId = "user_test",
+            medicationName = "Ibuprofen",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.AS_NEEDED),
+            scheduledTimes = emptyList(),
+            startDate = LocalDate.of(2026, 11, 1),
+            isArchived = false
+        )
+        val entries = listOf(
+            ScheduleEntry(
+                entryId = "med_old_2026_06_01_08_00",
+                userId = "user_test",
+                medicineId = "med_old",
+                scheduledDateTime = LocalDateTime.of(2026, 6, 1, 8, 0),
+                status = MedicationStatus.TAKEN_ON_TIME,
+                takenAt = LocalDateTime.of(2026, 6, 1, 8, 2)
+            ),
+            ScheduleEntry(
+                entryId = "med_old_2026_06_15_08_00",
+                userId = "user_test",
+                medicineId = "med_old",
+                scheduledDateTime = LocalDateTime.of(2026, 6, 15, 8, 0),
+                status = MedicationStatus.TAKEN_ON_TIME,
+                takenAt = LocalDateTime.of(2026, 6, 15, 8, 10)
+            ),
+            ScheduleEntry(
+                entryId = "PRN_med_prn_1",
+                userId = "user_test",
+                medicineId = "med_prn",
+                scheduledDateTime = LocalDateTime.of(2026, 12, 1, 14, 0),
+                status = MedicationStatus.TAKEN_ON_TIME,
+                takenAt = LocalDateTime.of(2026, 12, 1, 14, 0)
+            )
+        )
+
+        val histories = MedicineConsumptionHistoryCalculator.calculateHistories(
+            medicines = listOf(discontinuedMed, prnMed),
+            scheduleEntries = entries,
+            missedAfterMinutes = 360,
+            today = today,
+            now = now
+        )
+
+        assertEquals(2, histories.size)
+        // Active medicines sort ahead of discontinued ones
+        assertEquals("med_prn", histories[0].medicine.medicineId)
+        assertEquals(1, histories[0].takenCount)
+        assertEquals(null, histories[0].adherenceRate)
+
+        val archivedSummary = histories[1]
+        assertEquals("med_old", archivedSummary.medicine.medicineId)
+        assertEquals(LocalDate.of(2026, 6, 15), archivedSummary.effectiveEndDate)
+        assertEquals(14L, archivedSummary.durationSpan!!.totalDays)
+    }
 }
 

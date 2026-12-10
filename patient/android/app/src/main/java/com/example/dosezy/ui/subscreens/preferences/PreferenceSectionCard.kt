@@ -6,23 +6,27 @@
 package com.example.dosezy.ui.subscreens.preferences
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
+import com.example.dosezy.data.model.User
 
 /**
  * Categorical preference sections for the 2-column squircle grid hub (#154).
@@ -73,6 +78,186 @@ enum class PreferenceSection(
         icon = Icons.Default.Schedule,
         settingsCount = 9
     )
+}
+
+/**
+ * Restores factory default preference values on this [User] for either a single
+ * [PreferenceSection] or all sections when [section] is null (#170).
+ * Profile identity, active status, and medical history fields are preserved.
+ */
+fun User.withResetPreferences(section: PreferenceSection? = null): User {
+    if (section == null) {
+        return PreferenceSection.entries.fold(this) { acc, sec ->
+            acc.withResetPreferences(sec)
+        }
+    }
+    val defaults = User(
+        fullName = fullName,
+        age = age,
+        gender = gender,
+        contactNumber = contactNumber
+    )
+    return when (section) {
+        PreferenceSection.GENERAL -> copy(
+            language = defaults.language,
+            timeFormat = defaults.timeFormat
+        )
+        PreferenceSection.APPEARANCE -> copy(
+            theme = defaults.theme,
+            timelineModeEnabled = defaults.timelineModeEnabled,
+            thickerCalendarDayHighlight = defaults.thickerCalendarDayHighlight,
+            hideAddMedicineNavButton = defaults.hideAddMedicineNavButton,
+            slotRollupEnabled = defaults.slotRollupEnabled
+        )
+        PreferenceSection.NOTIFICATIONS -> copy(
+            reminderType = defaults.reminderType,
+            slideActionsEnabled = defaults.slideActionsEnabled,
+            lockscreenDetailsEnabled = defaults.lockscreenDetailsEnabled,
+            alarmSound = defaults.alarmSound,
+            customAlarmSoundPath = defaults.customAlarmSoundPath,
+            customAlarmSoundTitle = defaults.customAlarmSoundTitle,
+            alarmDurationSeconds = defaults.alarmDurationSeconds,
+            snoozeDuration = defaults.snoozeDuration,
+            customSnoozePopupEnabled = defaults.customSnoozePopupEnabled,
+            naggingRemindersEnabled = defaults.naggingRemindersEnabled,
+            naggingIntervalMinutes = defaults.naggingIntervalMinutes,
+            naggingMaxRepeats = defaults.naggingMaxRepeats
+        )
+        PreferenceSection.DOSE_TRACKING -> copy(
+            allowDoseSkipping = defaults.allowDoseSkipping,
+            allowCustomDoseTime = defaults.allowCustomDoseTime,
+            allowDoseUndo = defaults.allowDoseUndo,
+            allowDoseNotes = defaults.allowDoseNotes,
+            promptDoseNotes = defaults.promptDoseNotes,
+            intakeSafeguardEnabled = defaults.intakeSafeguardEnabled,
+            intakeCountdownSeconds = defaults.intakeCountdownSeconds,
+            considerLateAfter = defaults.considerLateAfter,
+            considerMissedAfter = defaults.considerMissedAfter
+        )
+    }
+}
+
+/**
+ * Returns true when at least one setting in [section] (or any section when null)
+ * differs from its default value on this [User] (#170).
+ */
+fun User.hasModifiedPreferences(section: PreferenceSection? = null): Boolean =
+    this != withResetPreferences(section)
+
+/**
+ * Shared squircle card button to reset either all preferences ([section] == null)
+ * or a single preference category back to defaults (#170, Rule 12).
+ */
+@Composable
+fun ResetPreferencesCard(
+    section: PreferenceSection?,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val containerColor = if (enabled) {
+        MaterialTheme.colorScheme.surface
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+    }
+    // Guard: Omit border in non-border mode (LocalStrongBorders == false) and show outline only in Strong Borders mode
+    val border = dosezyStrongBorder(
+        color = if (enabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+        alpha = if (enabled) 0.65f else 0.45f
+    )
+    val titleText = if (section == null) {
+        stringResource(R.string.pref_reset_all)
+    } else {
+        stringResource(R.string.pref_reset_category, stringResource(section.titleRes))
+    }
+    val descText = when {
+        !enabled -> stringResource(R.string.pref_reset_already_default)
+        section == null -> stringResource(R.string.pref_reset_all_desc)
+        else -> stringResource(R.string.pref_reset_category_desc)
+    }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick),
+        shape = RoundedCornerShape(16.dp), // Guard: Strict squircle geometry (Rule 12)
+        color = containerColor,
+        tonalElevation = 0.dp,
+        shadowElevation = if (enabled) 2.dp else 0.dp,
+        border = border
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (enabled) {
+                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                },
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.RestartAlt,
+                        contentDescription = null,
+                        tint = if (enabled) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                        },
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (enabled) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    }
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = descText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                        alpha = if (enabled) 0.9f else 0.65f
+                    )
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Appends the per-category reset button and bottom navigation bar inset spacer
+ * to a preference category [LazyColumn] (#170).
+ */
+fun LazyListScope.preferenceSectionResetFooter(
+    section: PreferenceSection,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    item {
+        Spacer(modifier = Modifier.height(10.dp))
+        ResetPreferencesCard(
+            section = section,
+            enabled = enabled,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            onClick = onClick
+        )
+        Spacer(modifier = Modifier.windowInsetsBottomHeight(androidx.compose.foundation.layout.WindowInsets.navigationBars))
+        Spacer(modifier = Modifier.height(32.dp))
+    }
 }
 
 /**

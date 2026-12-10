@@ -21,8 +21,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.ui.draw.clip
+import com.example.dosezy.ui.components.AppSwitch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -62,7 +69,10 @@ fun MedicineCourseDurationCard(
     calculatedEndDate: LocalDate?,
     modifier: Modifier = Modifier,
     isDurationError: Boolean = false,
-    durationErrorMessage: String? = null
+    durationErrorMessage: String? = null,
+    isMultiPhase: Boolean = false,
+    onIsMultiPhaseChange: (Boolean) -> Unit = {},
+    phaseLabel: String? = null
 ) {
     val context = LocalContext.current
     val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
@@ -88,8 +98,23 @@ fun MedicineCourseDurationCard(
                     text = stringResource(R.string.course_duration_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
                 )
+                if (!phaseLabel.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            text = phaseLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -190,6 +215,43 @@ fun MedicineCourseDurationCard(
                 }
             }
 
+            // Multi-Phase Regimen Toggle right below Start Date row (#132)
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onIsMultiPhaseChange(!isMultiPhase) }
+                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.course_multi_phase_toggle),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.course_multi_phase_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                AppSwitch(
+                    checked = isMultiPhase,
+                    onCheckedChange = onIsMultiPhaseChange,
+                    checkedTrackColor = Color(0xFF1193D4)
+                )
+            }
+
             if (isFiniteCourse) {
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(
@@ -225,6 +287,150 @@ fun MedicineCourseDurationCard(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Multi-tab bar for navigating, adding, removing, and inspecting overlapping regimen phases (#132).
+ */
+@Composable
+fun PhaseSelectorTabStrip(
+    phases: List<PhaseFormDraft>,
+    selectedPhaseIndex: Int,
+    onSelectPhase: (Int) -> Unit,
+    onAddPhase: () -> Unit,
+    onRemovePhase: (Int) -> Unit,
+    overlappingPhaseIndices: Set<Int> = emptySet(),
+    invalidPhaseIndices: Set<Int> = emptySet(),
+    overlapErrorMessage: String? = null,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            phases.forEachIndexed { index, _ ->
+                val isSelected = index == selectedPhaseIndex
+                val hasError = index in overlappingPhaseIndices || index in invalidPhaseIndices
+                val containerColor = when {
+                    hasError && isSelected -> MaterialTheme.colorScheme.errorContainer
+                    hasError -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+                    isSelected -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                }
+                val contentColor = when {
+                    hasError -> MaterialTheme.colorScheme.error
+                    isSelected -> MaterialTheme.colorScheme.onPrimary
+                    else -> MaterialTheme.colorScheme.onSurface
+                }
+                val border = when {
+                    hasError -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.error)
+                    isSelected -> null
+                    else -> dosezyStrongBorder(width = 1.dp)
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = containerColor,
+                    border = border,
+                    modifier = Modifier
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onSelectPhase(index) }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(
+                            start = 12.dp,
+                            end = if (phases.size > 1) 8.dp else 12.dp
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.phase_tab_title, index + 1),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = contentColor
+                        )
+                        if (phases.size > 1) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.phase_remove_cd, index + 1),
+                                tint = contentColor.copy(alpha = 0.85f),
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onRemovePhase(index) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (phases.size < 12) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onAddPhase)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.phase_add_button),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!overlapErrorMessage.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = overlapErrorMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
                 }
             }
         }

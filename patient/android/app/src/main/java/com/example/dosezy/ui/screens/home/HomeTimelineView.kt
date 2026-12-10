@@ -55,7 +55,7 @@ import com.example.dosezy.utils.TimeCalculationUtils
 // Guard: Timeline UI mode displaying today's medication schedule with clean vertical progress line and nodes
 @Composable
 fun HomeTimelineView(
-    groupedEntries: List<Pair<String, List<ScheduleWithMedicine>>>,
+    slotGroups: List<HomeScheduleSlotGroup>,
     currentDateTime: java.time.LocalDateTime,
     currentUser: User?,
     isCollapsible: Boolean = false,
@@ -73,11 +73,13 @@ fun HomeTimelineView(
     val missedAfter = currentUser?.missedAfterMinutes ?: 360
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        groupedEntries.forEachIndexed { index, (time, entries) ->
-            val isLast = index == groupedEntries.lastIndex
+        slotGroups.forEachIndexed { index, group ->
+            val time = group.timeLabel
+            val entries = group.entries
+            val isLast = index == slotGroups.lastIndex
 
-            // Guard: Support collapsible time slots on timeline view (#156)
-            val isCollapsed = isCollapsible && time in collapsedSlots
+            // Guard: Support collapsible time slots on timeline view using unique date-time slotKey (#156, #175)
+            val isCollapsed = isCollapsible && group.slotKey in collapsedSlots
 
             // Guard: Differentiate taken vs skipped slot states so skipping a dose does not falsely report "All medications taken" with green checkmarks
             val allTaken = entries.all {
@@ -203,14 +205,15 @@ fun HomeTimelineView(
                                 if (isCollapsible) {
                                     Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .clickable { onToggleCollapse?.invoke(time) }
+                                        .clickable { onToggleCollapse?.invoke(group.slotKey) }
                                         .padding(vertical = 2.dp)
                                 } else Modifier
                             )
                             .padding(bottom = 8.dp)
                     ) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
                                 text = time,
@@ -220,8 +223,22 @@ fun HomeTimelineView(
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+                            if (group.isCarryoverFromPreviousDay) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    border = dosezyStrongBorder(width = 1.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.home_yesterday_badge),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                             if (isCollapsible) {
-                                Spacer(modifier = Modifier.width(4.dp))
                                 Icon(
                                     imageVector = if (isCollapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
                                     contentDescription = if (isCollapsed) stringResource(R.string.home_slot_expand) else stringResource(R.string.home_slot_collapse),

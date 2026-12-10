@@ -88,11 +88,19 @@ class ScheduleRepository(private val database: DosezyDatabase) {
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    fun getScheduleWithMedicineForDate(userId: String, date: LocalDate): Flow<List<ScheduleWithMedicine>> {
-        val startOfDay = date.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-        val endOfDay = date.atTime(java.time.LocalTime.MAX).atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-        return database.scheduleDao().getScheduleWithMedicineForDateRange(userId, startOfDay, endOfDay)
+    fun getScheduleWithMedicineForDateRange(
+        userId: String,
+        startDate: LocalDate,
+        endDate: LocalDate
+    ): Flow<List<ScheduleWithMedicine>> {
+        val startOfRange = startDate.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        val endOfRange = endDate.atTime(java.time.LocalTime.MAX).atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        return database.scheduleDao().getScheduleWithMedicineForDateRange(userId, startOfRange, endOfRange)
     }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun getScheduleWithMedicineForDate(userId: String, date: LocalDate): Flow<List<ScheduleWithMedicine>> =
+        getScheduleWithMedicineForDateRange(userId, date, date)
 
 
     @RequiresApi(Build.VERSION_CODES.O)
@@ -360,10 +368,37 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         notes: String? = null,
         syncSlotNotification: Boolean = true
     ) {
+        recordDoseTakenInternal(entryId, status, takenAt, context, notes, syncSlotNotification, dosageOverride = null)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    suspend fun recordDoseTakenWithOverride(
+        entryId: String,
+        status: String = "TAKEN_ON_TIME",
+        takenAt: LocalDateTime = LocalDateTime.now(),
+        context: Context? = null,
+        notes: String? = null,
+        syncSlotNotification: Boolean = true,
+        dosageOverride: Double? = null
+    ) {
+        recordDoseTakenInternal(entryId, status, takenAt, context, notes, syncSlotNotification, dosageOverride)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private suspend fun recordDoseTakenInternal(
+        entryId: String,
+        status: String = "TAKEN_ON_TIME",
+        takenAt: LocalDateTime = LocalDateTime.now(),
+        context: Context? = null,
+        notes: String? = null,
+        syncSlotNotification: Boolean = true,
+        dosageOverride: Double? = null
+    ) {
         var previousEntry: ScheduleEntry? = null
         var alreadyTaken = false
         var refillAlertMed: Pair<com.example.dosezy.data.model.Medicine, Double>? = null
         var needsRollingReschedule = false
+        val validOverride = dosageOverride?.takeIf { it.isFinite() && it > 0.0 }
 
         // Guard: Execute status update, stock deduction, and rolling interval re-anchoring atomically to prevent concurrent double-deduction or partial writes
         database.withTransaction {
@@ -377,14 +412,18 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             } else {
                 database.scheduleDao().updateMedicationStatus(entryId, status, takenAtMillis)
             }
+            if (!alreadyTaken && validOverride != null) {
+                database.scheduleDao().updateScheduleEntryDosage(entryId, validOverride)
+            }
 
             // 2. Stock Auto-Decrement Logic (only if not already taken)
             val prev = previousEntry
             if (!alreadyTaken && prev != null) {
                 val medicine = database.medicineDao().getMedicineByIdDirect(prev.medicineId)
                 if (medicine != null && medicine.currentStock != null && medicine.autoDeductOnTake) {
-                    // Guard: Pass prev.dosage to getStockDeductionAmount to prevent inventory calculation drift on custom dose overrides (#123)
-                    val deductAmount = medicine.getStockDeductionAmount(prev.scheduledDateTime.toLocalTime(), prev.dosage)
+                    // Guard: Prefer ad-hoc dosageOverride or entry.dosage to prevent inventory drift (#123, #132)
+                    val effectiveDose = validOverride ?: prev.dosage ?: medicine.getDosageForDateTime(prev.scheduledDateTime)
+                    val deductAmount = medicine.getStockDeductionAmount(prev.scheduledDateTime.toLocalTime(), effectiveDose)
                     val actualDeducted = minOf(deductAmount, medicine.currentStock)
                     // Guard: Round stock result to prevent IEEE 754 precision drift breaking threshold/zero checks
                     val newStock = roundStock(medicine.currentStock - deductAmount)
@@ -541,7 +580,21 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         syncSlotNotification: Boolean = true
     ) {
         val takenAt = try { LocalDateTime.parse(takenAtStr) } catch (_: Exception) { LocalDateTime.now() }
-        recordDoseTaken(entryId, status, takenAt, context, notes, syncSlotNotification)
+        recordDoseTakenInternal(entryId, status, takenAt, context, notes, syncSlotNotification, dosageOverride = null)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    suspend fun recordDoseTakenWithOverride(
+        entryId: String,
+        status: String,
+        takenAtStr: String,
+        context: Context? = null,
+        notes: String? = null,
+        syncSlotNotification: Boolean = true,
+        dosageOverride: Double? = null
+    ) {
+        val takenAt = try { LocalDateTime.parse(takenAtStr) } catch (_: Exception) { LocalDateTime.now() }
+        recordDoseTakenInternal(entryId, status, takenAt, context, notes, syncSlotNotification, dosageOverride)
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
@@ -800,6 +853,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             previousEntry = database.scheduleDao().getScheduleEntryById(entryId)
             val prev = previousEntry
             wasTaken = prev?.status == MedicationStatus.TAKEN_ON_TIME || prev?.status == MedicationStatus.TAKEN_LATE
+            val medicineForUndo = if (prev != null) database.medicineDao().getMedicineByIdDirect(prev.medicineId) else null
 
             // 1. Revert status to PENDING or delete if it was an as-needed (PRN) dose
             if (entryId.startsWith("PRN_")) {
@@ -811,12 +865,15 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     ?.let { com.example.dosezy.utils.DosageFormatUtils.stripRetrospectiveTags(it) }
                     ?.trim(' ', '|', '-')
                     ?.ifBlank { null }
-                database.scheduleDao().resetScheduleEntryToPendingWithNotes(entryId, cleanedNotes)
+                val baselineDosage = if (prev != null) {
+                    medicineForUndo?.getDosageForDateTime(prev.scheduledDateTime) ?: prev.dosage
+                } else null
+                database.scheduleDao().resetScheduleEntryToPendingWithNotesAndDosage(entryId, cleanedNotes, baselineDosage)
             }
 
             // 2. Revert stock auto-decrement only if previously taken
             if (wasTaken && prev != null) {
-                val medicine = database.medicineDao().getMedicineByIdDirect(prev.medicineId)
+                val medicine = medicineForUndo
                 if (medicine != null && medicine.currentStock != null && medicine.autoDeductOnTake) {
                     // Guard: Check for partial stock tag in doseNotes to restore only the quantity actually consumed and prevent artificial inventory inflation (#123)
                     val partialMatch = prev.doseNotes?.let { Regex("\\[Partial Stock: Took ([0-9]+(?:\\.[0-9]+)?) of ([0-9]+(?:\\.[0-9]+)?)\\]").find(it) }

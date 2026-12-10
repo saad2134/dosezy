@@ -25,8 +25,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,9 +37,100 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.MedicationStatus
+import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.ScheduleWithMedicine
+import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.data.model.User
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.utils.TimeCalculationUtils
+import com.example.dosezy.utils.TimeFormatUtils
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.util.Locale
+
+/**
+ * Grouped slot model for HomeScreen preserving distinct calendar dates across midnight carryover (#175).
+ */
+@Immutable
+data class HomeScheduleSlotGroup(
+    val slotKey: String,
+    val date: LocalDate,
+    val timeLabel: String,
+    val isCarryoverFromPreviousDay: Boolean,
+    val entries: List<ScheduleWithMedicine>
+)
+
+/**
+ * Filters raw yesterday through today schedule entries for HomeScreen (#175):
+ * - Excludes ad-hoc PRN entries.
+ * - Retains all non-PRN entries scheduled on [today].
+ * - Retains previous-day entries while status is PENDING, TAKEN_ON_TIME, or TAKEN_LATE
+ *   and [currentTime] has not yet crossed the [missedAfterMinutes] missed threshold.
+ */
+fun filterHomeVisibleScheduleEntries(
+    rawEntries: List<ScheduleWithMedicine>,
+    today: LocalDate,
+    currentTime: LocalDateTime,
+    missedAfterMinutes: Int
+): List<ScheduleWithMedicine> {
+    return rawEntries.filter { swm ->
+        val entry = swm.scheduleEntry
+        if (entry.entryId.startsWith("PRN_")) return@filter false
+        val entryDate = entry.scheduledDateTime.toLocalDate()
+        when {
+            entryDate == today -> true
+            entryDate.isBefore(today) -> {
+                if (swm.medicine?.isArchived == true) return@filter false
+                val carryStatusAllowed = entry.status == MedicationStatus.PENDING ||
+                    entry.status == MedicationStatus.TAKEN_ON_TIME ||
+                    entry.status == MedicationStatus.TAKEN_LATE
+                carryStatusAllowed && !TimeCalculationUtils.isMissed(
+                    entry.scheduledDateTime,
+                    currentTime,
+                    missedAfterMinutes
+                )
+            }
+            else -> false
+        }
+    }
+}
+
+/**
+ * Groups visible Home entries by (calendar date, formatted time) so previous-day carryover slots
+ * never merge into today's same-clock time slot (#175).
+ */
+fun buildHomeScheduleSlotGroups(
+    entries: List<ScheduleWithMedicine>,
+    userMedicines: List<Medicine>,
+    today: LocalDate,
+    timeFormat: TimeFormat,
+    locale: Locale
+): List<HomeScheduleSlotGroup> {
+    val medOrderMap = userMedicines.mapIndexed { index, med -> med.medicineId to index }.toMap()
+    return entries
+        .groupBy { swm ->
+            val date = swm.scheduleEntry.scheduledDateTime.toLocalDate()
+            val formattedTime = TimeFormatUtils.formatTime(swm.scheduleEntry.scheduledDateTime, timeFormat, locale)
+            date to formattedTime
+        }
+        .map { (dateAndTime, slotEntries) ->
+            val (date, formattedTime) = dateAndTime
+            val sortedSlotEntries = slotEntries.sortedWith(
+                compareBy(
+                    { medOrderMap[it.scheduleEntry.medicineId] ?: Int.MAX_VALUE },
+                    { it.medicine?.medicationName?.lowercase() ?: "" }
+                )
+            )
+            HomeScheduleSlotGroup(
+                slotKey = "${date}|$formattedTime",
+                date = date,
+                timeLabel = formattedTime,
+                isCarryoverFromPreviousDay = date.isBefore(today),
+                entries = sortedSlotEntries
+            )
+        }
+        .sortedBy { it.entries.firstOrNull()?.scheduleEntry?.scheduledDateTime }
+}
 
 @Composable
 fun HomeTimeSection(
@@ -45,6 +138,7 @@ fun HomeTimeSection(
     entries: List<ScheduleWithMedicine>,
     currentDateTime: java.time.LocalDateTime,
     currentUser: User?,
+    dayLabel: String? = null,
     isCollapsible: Boolean = false,
     isCollapsed: Boolean = false,
     onToggleCollapse: (() -> Unit)? = null,
@@ -59,6 +153,24 @@ fun HomeTimeSection(
     Column(
         modifier = Modifier.fillMaxWidth()
     ) {
+        if (dayLabel != null) {
+            Surface(
+                shape = RoundedCornerShape(8.dp), // Guard: Strict squircle geometry (Rule 12)
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                border = dosezyStrongBorder(width = 1.dp),
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(bottom = 4.dp)
+            ) {
+                Text(
+                    text = dayLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                )
+            }
+        }
         // Time Header: Collapsible squircle header when slot rollup is enabled (#138)
         Row(
             modifier = Modifier

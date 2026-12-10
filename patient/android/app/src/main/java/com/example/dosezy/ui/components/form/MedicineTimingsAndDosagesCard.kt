@@ -86,7 +86,13 @@ fun MedicineTimingsAndDosagesCard(
     onAsNeededIntervalHoursChange: (String) -> Unit = {},
     asNeededNotifyEligible: Boolean = true,
     onAsNeededNotifyEligibleChange: (Boolean) -> Unit = {},
-    showSingleDosageRow: Boolean = true
+    showSingleDosageRow: Boolean = true,
+    hasDayOfWeekDosages: Boolean = false,
+    onHasDayOfWeekDosagesChange: (Boolean) -> Unit = {},
+    perDayDosages: Map<String, String> = emptyMap(),
+    onPerDayDosagesChange: (Map<String, String>) -> Unit = {},
+    invalidDayKeys: Set<String> = emptySet(),
+    phaseHeaderLabel: String? = null
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -98,7 +104,8 @@ fun MedicineTimingsAndDosagesCard(
             // Header
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(
                     imageVector = Icons.Default.Schedule,
@@ -110,8 +117,23 @@ fun MedicineTimingsAndDosagesCard(
                     text = stringResource(R.string.timings_and_dosages_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
                 )
+                if (!phaseHeaderLabel.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            text = phaseHeaderLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -183,7 +205,13 @@ fun MedicineTimingsAndDosagesCard(
                 isDosageError = isDosageError,
                 dosageErrorMessage = dosageErrorMessage,
                 invalidTimeSlotKeys = invalidTimeSlotKeys,
-                showSingleDosageRow = showSingleDosageRow
+                showSingleDosageRow = showSingleDosageRow,
+                selectedDaysOfWeek = selectedDaysOfWeek,
+                hasDayOfWeekDosages = hasDayOfWeekDosages,
+                onHasDayOfWeekDosagesChange = onHasDayOfWeekDosagesChange,
+                perDayDosages = perDayDosages,
+                onPerDayDosagesChange = onPerDayDosagesChange,
+                invalidDayKeys = invalidDayKeys
             )
         }
     }

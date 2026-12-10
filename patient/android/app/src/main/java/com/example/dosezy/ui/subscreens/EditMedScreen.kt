@@ -66,9 +66,14 @@ import com.example.dosezy.data.model.ReminderType
 import com.example.dosezy.data.model.normalizeArabicDigits
 import com.example.dosezy.ui.components.EditMedSkeletonView
 import com.example.dosezy.ui.components.GridTimePickerDialog
-import com.example.dosezy.ui.components.MedicineCourseDurationCard
 import com.example.dosezy.ui.components.MedicineDosageCard
 import com.example.dosezy.ui.components.form.MedicineFormStepProgress
+import com.example.dosezy.ui.components.form.MedicineStep2ScheduleSection
+import com.example.dosezy.ui.components.form.PhaseFormDraft
+import com.example.dosezy.ui.components.form.applyPickedTimeToSchedule
+import com.example.dosezy.ui.components.form.buildMedicineScheduleSnapshot
+import com.example.dosezy.ui.components.form.toDraft
+import com.example.dosezy.ui.components.form.validateMultiPhaseForm
 import com.example.dosezy.ui.components.MedicineIdentificationCard
 import com.example.dosezy.ui.components.MedicineNotesCard
 import com.example.dosezy.ui.components.MedicineReminderStyleCard
@@ -140,6 +145,11 @@ fun EditMedScreen(
     var scheduledTimesList by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.LocalTimeListSaver) { mutableStateOf(listOf(LocalTime.of(8, 0))) }
     var hasDifferentDosages by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var perTimeDosages by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.StringMapSaver) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var hasDayOfWeekDosages by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var perDayDosages by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.StringMapSaver) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var isMultiPhase by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var selectedPhaseIndex by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
+    var phases by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = PhaseFormDraft.ListSaver) { mutableStateOf<List<PhaseFormDraft>>(emptyList()) }
     var currentStockText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var refillThresholdText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
@@ -200,12 +210,23 @@ fun EditMedScreen(
                 cycleRestDaysText = medicineToEdit.frequency.cycleRestDays?.toString() ?: "7"
                 asNeededIntervalHoursText = medicineToEdit.frequency.asNeededIntervalHours?.toString() ?: ""
                 asNeededNotifyEligible = medicineToEdit.frequency.asNeededNotifyEligible
-                hasDifferentDosages = medicineToEdit.customDosages != null && medicineToEdit.customDosages.isNotEmpty()
-                perTimeDosages = medicineToEdit.customDosages?.entries?.associate { (k, v) ->
+                val allCustom = medicineToEdit.customDosages.orEmpty()
+                val dowCustom = allCustom.filterKeys { it.startsWith(Medicine.DOW_KEY_PREFIX) }
+                val timeCustom = allCustom.filterKeys { !it.startsWith(Medicine.DOW_KEY_PREFIX) }
+                hasDifferentDosages = timeCustom.isNotEmpty()
+                perTimeDosages = timeCustom.entries.associate { (k, v) ->
                     val normKey = k.normalizeArabicDigits()
                     val strVal = if (v % 1 == 0.0) v.toInt().toString() else v.toString()
                     normKey to strVal
-                } ?: emptyMap()
+                }
+                hasDayOfWeekDosages = dowCustom.isNotEmpty()
+                perDayDosages = dowCustom.entries.mapNotNull { (k, v) ->
+                    val dayKey = k.removePrefix(Medicine.DOW_KEY_PREFIX).trim()
+                    if (dayKey.toIntOrNull() in 1..7) {
+                        val strVal = if (v % 1 == 0.0) v.toInt().toString() else v.toString()
+                        dayKey to strVal
+                    } else null
+                }.toMap()
                 selectedDosePreset = when (scheduledTimesList.size) {
                     1 -> "1x"
                     2 -> "2x"
@@ -213,6 +234,10 @@ fun EditMedScreen(
                     4 -> "4x"
                     else -> "Custom"
                 }
+                val loadedPhases = medicineToEdit.phases.orEmpty()
+                isMultiPhase = loadedPhases.isNotEmpty()
+                phases = loadedPhases.map { it.toDraft() }
+                selectedPhaseIndex = 0
                 hydratedMedicineId = medicineToEdit.medicineId
                 kotlinx.coroutines.delay(120)
             }
@@ -255,13 +280,45 @@ fun EditMedScreen(
         cycleActiveDaysText = cycleActiveDaysText,
         cycleRestDaysText = cycleRestDaysText,
         intervalHoursText = intervalHoursText,
-        intervalDaysText = intervalDaysText
+        intervalDaysText = intervalDaysText,
+        hasDayOfWeekDosages = hasDayOfWeekDosages,
+        perDayDosages = perDayDosages
     )
-    val isFormValid = validation.isValid
-    // Guard: Validate stages individually to prevent invalid stage skipping and auto-route on submit (#145)
+    val singlePhaseDraft = PhaseFormDraft(
+        isFiniteCourse = isFiniteCourse,
+        startDate = selectedStartDate,
+        durationDaysText = durationDaysText,
+        existingEndDate = medicineToEdit?.endDate,
+        selectedFrequency = selectedFrequency,
+        intervalHoursText = intervalHoursText,
+        intervalDaysText = intervalDaysText,
+        intervalWeeksText = intervalWeeksText,
+        selectedDaysOfWeek = selectedDaysOfWeek,
+        selectedDaysOfMonth = selectedDaysOfMonth,
+        isRollingInterval = isRollingInterval,
+        cycleActiveDaysText = cycleActiveDaysText,
+        cycleRestDaysText = cycleRestDaysText,
+        asNeededIntervalHoursText = asNeededIntervalHoursText,
+        asNeededNotifyEligible = asNeededNotifyEligible,
+        selectedDosePreset = selectedDosePreset,
+        scheduledTimesList = scheduledTimesList,
+        hasDifferentDosages = hasDifferentDosages,
+        perTimeDosages = perTimeDosages,
+        hasDayOfWeekDosages = hasDayOfWeekDosages,
+        perDayDosages = perDayDosages,
+        dosage = dosage
+    )
+    val multiPhaseValidation = if (isMultiPhase) validateMultiPhaseForm(medicationName, phases) else null
+    // Guard: Validate stages individually to prevent invalid stage skipping and auto-route on submit (#145, #132)
     val isStep1Valid = validation.isNameValid && (dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true)
     val hasSlotErrors = hasDifferentDosages && scheduledTimesList.size > 1 && validation.invalidTimeSlotKeys.isNotEmpty()
-    val isStep2Valid = validation.isFrequencyValid && validation.isFiniteDurationValid && !hasSlotErrors
+    val hasDayErrors = hasDayOfWeekDosages && validation.invalidDayKeys.isNotEmpty()
+    val isStep2Valid = if (isMultiPhase) {
+        multiPhaseValidation?.isAllValid == true
+    } else {
+        validation.isFrequencyValid && validation.isFiniteDurationValid && !hasSlotErrors && !hasDayErrors
+    }
+    val isFormValid = isStep1Valid && isStep2Valid
 
     // Guard: Max step unlocked is strictly bounded by stage validity to prevent jumping across invalid stages (#145)
     val effectiveMaxStepUnlocked = when {
@@ -284,6 +341,9 @@ fun EditMedScreen(
                 false
             } else if (targetStep >= 3 && !isStep2Valid) {
                 showValidationErrors = true
+                if (isMultiPhase) {
+                    multiPhaseValidation?.firstInvalidPhaseIndex?.let { selectedPhaseIndex = it }
+                }
                 currentStep = 2
                 coroutineScope.launch {
                     scrollState.scrollTo(0)
@@ -428,59 +488,22 @@ fun EditMedScreen(
                                         return@Button
                                     }
 
-                                    // Guard: Ignore hidden stale perTimeDosages when frequency is AS_NEEDED so PRN uses Step 1 dosage
-                                    val baseDose = if (selectedFrequency != FrequencyPattern.AS_NEEDED && hasDifferentDosages && scheduledTimesList.size > 1) {
-                                        val firstKey = scheduledTimesList.firstOrNull()?.let { String.format(java.util.Locale.US, "%02d:%02d", it.hour, it.minute) }
-                                        val firstVal = (firstKey?.let { perTimeDosages[it] }) ?: (if (dosage.isNotBlank()) dosage else null)
-                                        firstVal?.normalizeArabicDigits()?.toDoubleOrNull() ?: (dosage.normalizeArabicDigits().toDoubleOrNull() ?: 0.0)
-                                    } else {
-                                        dosage.normalizeArabicDigits().toDoubleOrNull() ?: 0.0
-                                    }
-                                    val finalCustomDosages: Map<String, Double>? = if (hasDifferentDosages && scheduledTimesList.size > 1) {
-                                        val map = mutableMapOf<String, Double>()
-                                        scheduledTimesList.forEach { t ->
-                                            val key = String.format(java.util.Locale.US, "%02d:%02d", t.hour, t.minute)
-                                            val entered = (perTimeDosages[key] ?: (if (dosage.isNotBlank()) dosage else null))?.normalizeArabicDigits()?.toDoubleOrNull() ?: baseDose
-                                            map[key] = entered
-                                        }
-                                        if (map.isNotEmpty()) map else null
-                                    } else null
-
                                     val targetUserId = medicineToEdit?.userId ?: currentUser?.userId?.takeIf { it.isNotBlank() } ?: return@Button
-
-                                    // Guard: Reject 0-day and inverted endDate < startDate finite courses
-                                    val durationDaysInt = durationDaysText.normalizeArabicDigits().toIntOrNull()?.takeIf { it > 0 }
-                                    val calcEndDate = if (isFiniteCourse) {
-                                        if (durationDaysInt != null) {
-                                            selectedStartDate.plusDays((durationDaysInt - 1).toLong())
-                                        } else {
-                                            medicineToEdit?.endDate?.takeIf { !selectedStartDate.isAfter(it) }
-                                        }
-                                    } else null
+                                    val snapshot = buildMedicineScheduleSnapshot(
+                                        isMultiPhase = isMultiPhase,
+                                        phases = phases,
+                                        singlePhaseDraft = singlePhaseDraft
+                                    )
 
                                     val updatedMedicine = Medicine(
                                         medicineId = medicineToEdit?.medicineId ?: UUID.randomUUID().toString(),
                                         userId = targetUserId,
                                         medicationName = medicationName.trim(),
-                                        dosage = baseDose,
+                                        dosage = snapshot.dosage,
                                         dosageUnit = selectedDosageUnit,
-                                        timesPerDay = if (selectedFrequency == FrequencyPattern.AS_NEEDED) 0 else scheduledTimesList.size,
-                                        frequency = com.example.dosezy.data.model.Frequency(
-                                            pattern = selectedFrequency,
-                                            daysPerWeek = if (selectedFrequency == FrequencyPattern.WEEKLY || selectedFrequency == FrequencyPattern.CUSTOM) selectedDaysOfWeek.size else null,
-                                            daysPerMonth = if (selectedFrequency == FrequencyPattern.MONTHLY) selectedDaysOfMonth.size else null,
-                                            selectedDaysOfWeek = if (selectedFrequency == FrequencyPattern.WEEKLY || selectedFrequency == FrequencyPattern.CUSTOM) selectedDaysOfWeek else null,
-                                            selectedDaysOfMonth = if (selectedFrequency == FrequencyPattern.MONTHLY) selectedDaysOfMonth else null,
-                                            intervalHours = if (selectedFrequency == FrequencyPattern.EVERY_X_HOURS) intervalHoursText.normalizeArabicDigits().toIntOrNull() else null,
-                                            intervalDays = if (selectedFrequency == FrequencyPattern.EVERY_X_DAYS) intervalDaysText.normalizeArabicDigits().toIntOrNull() else null,
-                                            intervalWeeks = if (selectedFrequency == FrequencyPattern.CUSTOM) (intervalWeeksText.normalizeArabicDigits().toIntOrNull() ?: 1).coerceAtLeast(1) else null,
-                                            isRollingInterval = isRollingInterval && (selectedFrequency == FrequencyPattern.DAILY || selectedFrequency == FrequencyPattern.EVERY_X_HOURS || selectedFrequency == FrequencyPattern.EVERY_X_DAYS),
-                                            cycleActiveDays = if (selectedFrequency == FrequencyPattern.CYCLICAL) (cycleActiveDaysText.normalizeArabicDigits().toIntOrNull() ?: 21).coerceAtLeast(1) else null,
-                                            cycleRestDays = if (selectedFrequency == FrequencyPattern.CYCLICAL) (cycleRestDaysText.normalizeArabicDigits().toIntOrNull() ?: 7).coerceAtLeast(0) else null,
-                                            asNeededIntervalHours = if (selectedFrequency == FrequencyPattern.AS_NEEDED) asNeededIntervalHoursText.normalizeArabicDigits().toIntOrNull() else null,
-                                            asNeededNotifyEligible = if (selectedFrequency == FrequencyPattern.AS_NEEDED) asNeededNotifyEligible else true
-                                        ),
-                                        scheduledTimes = if (selectedFrequency == FrequencyPattern.AS_NEEDED) emptyList() else scheduledTimesList,
+                                        timesPerDay = snapshot.timesPerDay,
+                                        frequency = snapshot.frequency,
+                                        scheduledTimes = snapshot.scheduledTimes,
                                         imageUri = medicineImagePath,
                                         currentStock = currentStockText.normalizeArabicDigits().toDoubleOrNull(),
                                         refillThreshold = refillThresholdText.normalizeArabicDigits().toDoubleOrNull(),
@@ -488,12 +511,17 @@ fun EditMedScreen(
                                         notes = com.example.dosezy.utils.DosageFormatUtils.normalizeNoteCapitalization(doctorNotes),
                                         pillShape = selectedPillShape,
                                         pillColor = selectedPillColor,
-                                        startDate = selectedStartDate,
-                                        endDate = calcEndDate,
-                                        durationDays = if (isFiniteCourse) (durationDaysInt ?: medicineToEdit?.durationDays?.takeIf { it > 0 }) else null,
+                                        startDate = snapshot.startDate,
+                                        endDate = snapshot.endDate,
+                                        durationDays = if (!isMultiPhase) {
+                                            snapshot.durationDays ?: if (isFiniteCourse) medicineToEdit?.durationDays?.takeIf { it > 0 } else null
+                                        } else {
+                                            snapshot.durationDays
+                                        },
                                         isArchived = medicineToEdit?.isArchived ?: false,
-                                        customDosages = if (selectedFrequency == FrequencyPattern.AS_NEEDED) null else finalCustomDosages,
-                                        reminderType = selectedReminderType
+                                        customDosages = snapshot.customDosages,
+                                        reminderType = selectedReminderType,
+                                        phases = snapshot.phases
                                     )
 
                                     if (medicineToEdit != null) {
@@ -506,8 +534,9 @@ fun EditMedScreen(
                                             medicineToEdit.customDosages != updatedMedicine.customDosages ||
                                             medicineToEdit.startDate != updatedMedicine.startDate ||
                                             medicineToEdit.endDate != updatedMedicine.endDate ||
-                                            medicineToEdit.durationDays != updatedMedicine.durationDays
-                                        ) && updatedMedicine.frequency.pattern != FrequencyPattern.AS_NEEDED
+                                            medicineToEdit.durationDays != updatedMedicine.durationDays ||
+                                            medicineToEdit.phases != updatedMedicine.phases
+                                        ) && (updatedMedicine.frequency.pattern != FrequencyPattern.AS_NEEDED || !updatedMedicine.phases.isNullOrEmpty())
 
                                         if (timingOrScheduleChanged) {
                                             pendingScheduleUpdateMedicine = updatedMedicine
@@ -706,29 +735,50 @@ fun EditMedScreen(
                                 }
                                 2 -> {
                                     // --- Step 2: When are you taking it? ---
-                                    MedicineTimingsAndDosagesCard(
-                                        selectedFrequency = selectedFrequency,
-                                        onFrequencyChange = { selectedFrequency = it },
-                                        intervalHoursText = intervalHoursText,
-                                        onIntervalHoursChange = { intervalHoursText = it },
-                                        intervalDaysText = intervalDaysText,
-                                        onIntervalDaysChange = { intervalDaysText = it },
-                                        intervalWeeksText = intervalWeeksText,
-                                        onIntervalWeeksChange = { intervalWeeksText = it },
-                                        selectedDaysOfWeek = selectedDaysOfWeek,
-                                        onDaysOfWeekChange = { selectedDaysOfWeek = it },
-                                        selectedDaysOfMonth = selectedDaysOfMonth,
-                                        onDaysOfMonthChange = { selectedDaysOfMonth = it },
-                                        scheduledTimesList = scheduledTimesList,
-                                        onScheduledTimesChange = { scheduledTimesList = it },
-                                        selectedDosePreset = selectedDosePreset,
-                                        onDosePresetChange = { selectedDosePreset = it },
-                                        hasDifferentDosages = hasDifferentDosages,
-                                        onHasDifferentDosagesChange = { hasDifferentDosages = it },
-                                        perTimeDosages = perTimeDosages,
-                                        onPerTimeDosagesChange = { perTimeDosages = it },
-                                        dosage = dosage,
-                                        onDosageChange = { dosage = it },
+                                    val applySingleDraft: (PhaseFormDraft) -> Unit = { d ->
+                                        isFiniteCourse = d.isFiniteCourse
+                                        selectedStartDate = d.startDate
+                                        durationDaysText = d.durationDaysText
+                                        selectedFrequency = d.selectedFrequency
+                                        intervalHoursText = d.intervalHoursText
+                                        intervalDaysText = d.intervalDaysText
+                                        intervalWeeksText = d.intervalWeeksText
+                                        selectedDaysOfWeek = d.selectedDaysOfWeek
+                                        selectedDaysOfMonth = d.selectedDaysOfMonth
+                                        isRollingInterval = d.isRollingInterval
+                                        cycleActiveDaysText = d.cycleActiveDaysText
+                                        cycleRestDaysText = d.cycleRestDaysText
+                                        asNeededIntervalHoursText = d.asNeededIntervalHoursText
+                                        asNeededNotifyEligible = d.asNeededNotifyEligible
+                                        selectedDosePreset = d.selectedDosePreset
+                                        scheduledTimesList = d.scheduledTimesList
+                                        hasDifferentDosages = d.hasDifferentDosages
+                                        perTimeDosages = d.perTimeDosages
+                                        hasDayOfWeekDosages = d.hasDayOfWeekDosages
+                                        perDayDosages = d.perDayDosages
+                                    }
+                                    MedicineStep2ScheduleSection(
+                                        isMultiPhase = isMultiPhase,
+                                        onIsMultiPhaseChange = { enabled ->
+                                            if (enabled) {
+                                                if (phases.isEmpty()) {
+                                                    phases = listOf(singlePhaseDraft.copy(dosage = dosage.ifBlank { "1" }))
+                                                }
+                                                selectedPhaseIndex = 0
+                                            } else {
+                                                phases.firstOrNull()?.let { first ->
+                                                    applySingleDraft(first)
+                                                    if (first.dosage.isNotBlank()) dosage = first.dosage
+                                                }
+                                            }
+                                            isMultiPhase = enabled
+                                        },
+                                        phases = phases,
+                                        onPhasesChange = { phases = it },
+                                        selectedPhaseIndex = selectedPhaseIndex,
+                                        onSelectedPhaseIndexChange = { selectedPhaseIndex = it },
+                                        singlePhaseDraft = singlePhaseDraft,
+                                        onSinglePhaseDraftChange = applySingleDraft,
                                         selectedDosageUnit = selectedDosageUnit,
                                         onDosageUnitChange = { selectedDosageUnit = it },
                                         timeFormat = com.example.dosezy.utils.TimeFormatUtils.resolve(currentUser?.timeFormat, context),
@@ -738,60 +788,9 @@ fun EditMedScreen(
                                             selectedTime = time
                                             showTimePicker = true
                                         },
-                                        isDosageError = showValidationErrors && !validation.isDosageValid,
-                                        dosageErrorMessage = stringResource(
-                                            if (dosage.isBlank() && perTimeDosages.isEmpty()) R.string.form_error_dosage_required
-                                            else R.string.form_error_dosage_invalid
-                                        ),
-                                        invalidTimeSlotKeys = if (showValidationErrors) validation.invalidTimeSlotKeys else emptySet(),
-                                        isFrequencyError = showValidationErrors && !validation.isFrequencyValid,
-                                        frequencyErrorMessage = when (selectedFrequency) {
-                                            FrequencyPattern.EVERY_X_HOURS -> stringResource(R.string.form_error_interval_hours)
-                                            FrequencyPattern.EVERY_X_DAYS -> stringResource(R.string.form_error_interval_days)
-                                            // Guard: Distinguish empty days vs invalid week interval (< 1) in CUSTOM mode so user receives actionable guidance
-                                            FrequencyPattern.CUSTOM -> if (selectedDaysOfWeek.isEmpty()) {
-                                                stringResource(R.string.form_error_select_days)
-                                            } else {
-                                                stringResource(R.string.form_error_interval_weeks)
-                                            }
-                                            FrequencyPattern.CYCLICAL -> stringResource(R.string.form_error_cycle_days)
-                                            else -> stringResource(R.string.form_error_select_days)
-                                        },
-                                        isRollingInterval = isRollingInterval,
-                                        onRollingIntervalChange = { isRollingInterval = it },
-                                        cycleActiveDaysText = cycleActiveDaysText,
-                                        onCycleActiveDaysChange = { cycleActiveDaysText = it },
-                                        cycleRestDaysText = cycleRestDaysText,
-                                        onCycleRestDaysChange = { cycleRestDaysText = it },
-                                        asNeededIntervalHoursText = asNeededIntervalHoursText,
-                                        onAsNeededIntervalHoursChange = { asNeededIntervalHoursText = it },
-                                        asNeededNotifyEligible = asNeededNotifyEligible,
-                                        onAsNeededNotifyEligibleChange = { asNeededNotifyEligible = it },
-                                        showSingleDosageRow = false
-                                    )
-
-                                    Spacer(modifier = Modifier.height(16.dp))
-
-                                    // Guard: Reject 0-day and inverted endDate < startDate finite courses
-                                    val durationDaysInt = durationDaysText.normalizeArabicDigits().toIntOrNull()?.takeIf { it > 0 }
-                                    val calcEndDate = if (isFiniteCourse) {
-                                        if (durationDaysInt != null) {
-                                            selectedStartDate.plusDays((durationDaysInt - 1).toLong())
-                                        } else {
-                                            medicineToEdit?.endDate?.takeIf { !selectedStartDate.isAfter(it) }
-                                        }
-                                    } else null
-
-                                    MedicineCourseDurationCard(
-                                        isFiniteCourse = isFiniteCourse,
-                                        onIsFiniteCourseChange = { isFiniteCourse = it },
-                                        selectedStartDate = selectedStartDate,
-                                        onStartDateChange = { selectedStartDate = it },
-                                        durationDaysText = durationDaysText,
-                                        onDurationDaysChange = { durationDaysText = it },
-                                        calculatedEndDate = calcEndDate,
-                                        isDurationError = showValidationErrors && !validation.isFiniteDurationValid,
-                                        durationErrorMessage = stringResource(R.string.form_error_course_duration)
+                                        singleValidation = validation,
+                                        multiPhaseValidation = multiPhaseValidation,
+                                        showValidationErrors = showValidationErrors
                                     )
                                 }
                                 3 -> {
@@ -836,30 +835,35 @@ fun EditMedScreen(
             onTimeSelected = { time ->
                 val cleanTime = time.withSecond(0).withNano(0)
                 selectedTime = cleanTime
-                if (editingTimeIndex != null && editingTimeIndex!! in scheduledTimesList.indices) {
-                    val oldTime = scheduledTimesList[editingTimeIndex!!]
-                    val oldKey = String.format(java.util.Locale.US, "%02d:%02d", oldTime.hour, oldTime.minute)
-                    val newKey = String.format(java.util.Locale.US, "%02d:%02d", cleanTime.hour, cleanTime.minute)
-                    if (oldKey != newKey) {
-                        val existingVal = perTimeDosages[oldKey] ?: (if (dosage.isNotBlank()) dosage else "")
-                        val updated = perTimeDosages.toMutableMap()
-                        updated.remove(oldKey)
-                        if (existingVal.isNotBlank()) {
-                            updated[newKey] = existingVal
-                        }
-                        perTimeDosages = updated
-                    }
-                    val mutable = scheduledTimesList.toMutableList()
-                    mutable[editingTimeIndex!!] = cleanTime
-                    scheduledTimesList = mutable.sorted().distinct()
-                } else if (!scheduledTimesList.contains(cleanTime)) {
-                    val newKey = String.format(java.util.Locale.US, "%02d:%02d", cleanTime.hour, cleanTime.minute)
-                    if (!perTimeDosages.containsKey(newKey) && dosage.isNotBlank()) {
-                        perTimeDosages = perTimeDosages + (newKey to dosage)
-                    }
-                    scheduledTimesList = (scheduledTimesList + cleanTime).sorted()
+                if (isMultiPhase && phases.isNotEmpty()) {
+                    val idx = selectedPhaseIndex.coerceIn(0, phases.lastIndex)
+                    val targetPhase = phases[idx]
+                    val (nextTimes, nextDosages) = applyPickedTimeToSchedule(
+                        cleanTime = cleanTime,
+                        editingTimeIndex = editingTimeIndex,
+                        scheduledTimesList = targetPhase.scheduledTimesList,
+                        perTimeDosages = targetPhase.perTimeDosages,
+                        dosageText = targetPhase.dosage
+                    )
+                    val mutable = phases.toMutableList()
+                    mutable[idx] = targetPhase.copy(
+                        scheduledTimesList = nextTimes,
+                        perTimeDosages = nextDosages,
+                        selectedDosePreset = "Custom"
+                    )
+                    phases = mutable
+                } else {
+                    val (nextTimes, nextDosages) = applyPickedTimeToSchedule(
+                        cleanTime = cleanTime,
+                        editingTimeIndex = editingTimeIndex,
+                        scheduledTimesList = scheduledTimesList,
+                        perTimeDosages = perTimeDosages,
+                        dosageText = dosage
+                    )
+                    scheduledTimesList = nextTimes
+                    perTimeDosages = nextDosages
+                    selectedDosePreset = "Custom"
                 }
-                selectedDosePreset = "Custom"
                 editingTimeIndex = null
                 showTimePicker = false
             },

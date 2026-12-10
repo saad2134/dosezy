@@ -34,6 +34,10 @@
     <string name="form_medicine_image">Изображение лекарства</string>
     <string name="form_med_name">Название лекарства</string>
     <string name="form_med_name_placeholder">напр. Амоксициллин</string>
+    <string name="form_med_suggestions_title">Подходящие лекарства</string>
+    <string name="form_med_suggestions_source">Офлайн-подсказки на основе данных FDA США. Всегда сверяйтесь с этикеткой рецепта.</string>
+    <string name="form_med_strengths_title">Доступные дозировки</string>
+    <string name="form_med_strengths_show_all">Показать все (%1$d)</string>
     <string name="form_dosage">Дозировка</string>
     <string name="form_dosage_unit">Единица дозировки</string>
     <string name="form_dosage_placeholder">напр. 500 мг, 1 таблетка</string>
@@ -1068,4 +1072,62 @@
     <string name="cd_error">Ошибка</string>
     <string name="backup_no_connected_instances">Пока нет подключённых серверов</string>
     <string name="backup_connect_instance_btn">Подключить сервер</string>
+    <string name="pref_reset_all">Сбросить все настройки</string>
+    <string name="pref_reset_all_desc">Восстановить значения по умолчанию для всех категорий</string>
+    <string name="pref_reset_category">Сбросить: %1$s</string>
+    <string name="pref_reset_category_desc">Восстановить настройки этой категории по умолчанию</string>
+    <string name="pref_reset_already_default">Уже используются настройки по умолчанию</string>
+    <string name="pref_reset_all_confirm_title">Сбросить все настройки?</string>
+    <string name="pref_reset_category_confirm_title">Сбросить настройки категории «%1$s»?</string>
+    <string name="pref_reset_all_confirm_msg">Все параметры в разделах Общие, Внешний вид, Уведомления и будильники и Отслеживание приёма будут сброшены. Ваш профиль, лекарства и журналы приёма не изменятся.</string>
+    <string name="pref_reset_category_confirm_msg">Все параметры в разделе «%1$s» будут сброшены. Ваш профиль, лекарства и журналы приёма не изменятся.</string>
+    <string name="pref_reset_confirm_btn">Сбросить</string>
+    <string name="pref_reset_done">Настройки сброшены до значений по умолчанию</string>
+    <string name="history_screen_title">История приёма</string>
+    <string name="history_section_title">История приёма лекарств</string>
+    <string name="history_status_active">Активно</string>
+    <string name="history_status_discontinued">Завершено</string>
+    <string name="history_view_details_cd">Открыть историю приёма</string>
+    <string name="history_duration_today">Сегодня</string>
+    <string name="history_year_single">1 год</string>
+    <string name="history_years_plural">%1$d г.</string>
+    <string name="history_month_single">1 месяц</string>
+    <string name="history_months_plural">%1$d мес.</string>
+    <string name="history_day_single">1 день</string>
+    <string name="history_days_plural">%1$d дн.</string>
+    <string name="history_taking_for_since">Принимается %1$s · С %2$s</string>
+    <string name="history_started_today">Начато сегодня (%1$s)</string>
+    <string name="history_scheduled_since_none">С %1$s · Пока нет принятых доз</string>
+    <string name="history_no_doses_yet">Записей о приёме пока нет</string>
+    <string name="history_taken_for_range">Принималось %1$s (%2$s - %3$s)</string>
+    <string name="history_taken_on_date">Принято %1$s</string>
+    <string name="history_discontinued_none">Завершено · Дозы не принимались</string>
+    <string name="history_dose_single">1 доза</string>
+    <string name="history_doses_logged_count">%1$d доз</string>
+    <string name="history_last_taken">Последний приём: %1$s</string>
+    <string name="history_total_doses_taken">Принято доз</string>
+    <string name="history_dose_timeline_title">Журнал приёма</string>
+    <string name="history_no_matching_logs">Нет записей, соответствующих фильтру</string>
+    <string name="history_medicine_not_found">Запись о лекарстве не найдена</string>
+    <string name="history_scheduled_at">По плану %1$s</string>
+    <string name="home_yesterday_badge">Вчера</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">Разная доза по дням недели</string>
+    <string name="med_day_of_week_dosages_hint">Задайте дозу для каждого дня (Пн-Вс). Неизменённые дни используют обычную дозу.</string>
+    <string name="med_day_of_week_dosages_override_note">Дозы по дням недели перекрывают дозы по времени в соответствующие дни.</string>
+    <string name="schedule_action_adjust_dose">Изменить дозу и принять</string>
+    <string name="adjust_dose_confirm_button">Записать изменённую дозу</string>
+    <string name="adjust_dose_planned_row">Принятая доза: %1$s</string>
+    <string name="adjust_dose_button_short">Изменить</string>
+    <string name="adjust_dose_label">Принятая доза</string>
+    <string name="adjust_dose_planned_badge">По плану: %1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">Многоэтапная схема</string>
+    <string name="course_multi_phase_desc">Меняйте дозы или расписание по этапам лечения</string>
+    <string name="phase_tab_title">Этап %1$d</string>
+    <string name="phase_add_button">Добавить этап</string>
+    <string name="phase_remove_cd">Удалить этап %1$d</string>
+    <string name="phase_overlap_error">Этап %1$d пересекается с этапом %2$d. Измените даты начала или длительность.</string>
 </resources>

@@ -8,6 +8,7 @@ import com.example.dosezy.data.model.Frequency
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.Gender
 import com.example.dosezy.data.model.Language
+import com.example.dosezy.data.model.MedicationPhase
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.Theme
 import com.example.dosezy.data.model.TimeFormat
@@ -310,5 +311,77 @@ class Converters {
         if (!value.isNullOrBlank()) com.example.dosezy.data.model.ReminderType.valueOf(value.trim().uppercase(java.util.Locale.ROOT)) else null
     } catch (_: Exception) {
         null
+    }
+
+    // List<MedicationPhase> converters for multi-phase treatment regimens (#132)
+    @RequiresApi(Build.VERSION_CODES.O)
+    @TypeConverter
+    fun fromMedicationPhaseList(phases: List<MedicationPhase>?): String? {
+        if (phases == null) return null
+        val arr = JSONArray()
+        phases.forEach { phase ->
+            val obj = JSONObject()
+            obj.put("phaseId", phase.phaseId)
+            obj.put("phaseNumber", phase.phaseNumber)
+            obj.put("startDate", phase.startDate.toString())
+            phase.endDate?.let { obj.put("endDate", it.toString()) }
+            phase.durationDays?.let { obj.put("durationDays", it) }
+            fromFrequency(phase.frequency)?.let { obj.put("frequency", JSONObject(it)) }
+            fromLocalTimeList(phase.scheduledTimes)?.let { obj.put("scheduledTimes", JSONArray(it)) }
+            obj.put("timesPerDay", phase.timesPerDay)
+            obj.put("dosage", phase.dosage)
+            fromCustomDosagesMap(phase.customDosages)?.let { obj.put("customDosages", JSONObject(it)) }
+            arr.put(obj)
+        }
+        return arr.toString()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    @TypeConverter
+    fun toMedicationPhaseList(value: String?): List<MedicationPhase>? {
+        if (value.isNullOrBlank()) return null
+        return try {
+            val arr = JSONArray(value)
+            val result = mutableListOf<MedicationPhase>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val startStr = obj.optString("startDate", "")
+                val startDate = runCatching { LocalDate.parse(startStr) }.getOrNull() ?: continue
+                val endDate = obj.optString("endDate", "").takeIf { it.isNotBlank() }?.let {
+                    runCatching { LocalDate.parse(it) }.getOrNull()
+                }
+                val durationDays = if (obj.has("durationDays") && !obj.isNull("durationDays")) {
+                    obj.optInt("durationDays", 0).takeIf { it > 0 }
+                } else null
+                val frequency = if (obj.has("frequency") && !obj.isNull("frequency")) {
+                    toFrequency(obj.optJSONObject("frequency")?.toString()) ?: Frequency(FrequencyPattern.DAILY)
+                } else Frequency(FrequencyPattern.DAILY)
+                val scheduledTimes = if (obj.has("scheduledTimes") && !obj.isNull("scheduledTimes")) {
+                    toLocalTimeList(obj.optJSONArray("scheduledTimes")?.toString())
+                } else listOf(LocalTime.of(8, 0))
+                val timesPerDay = obj.optInt("timesPerDay", scheduledTimes.size).coerceAtLeast(0)
+                val dosage = obj.optDouble("dosage", 1.0).takeIf { !it.isNaN() && !it.isInfinite() && it > 0.0 } ?: 1.0
+                val customDosages = if (obj.has("customDosages") && !obj.isNull("customDosages")) {
+                    toCustomDosagesMap(obj.optJSONObject("customDosages")?.toString())?.takeIf { it.isNotEmpty() }
+                } else null
+                result.add(
+                    MedicationPhase(
+                        phaseId = obj.optString("phaseId", "").ifBlank { java.util.UUID.randomUUID().toString() },
+                        phaseNumber = obj.optInt("phaseNumber", i + 1).coerceAtLeast(1),
+                        startDate = startDate,
+                        endDate = endDate,
+                        durationDays = durationDays,
+                        frequency = frequency,
+                        scheduledTimes = scheduledTimes,
+                        timesPerDay = timesPerDay,
+                        dosage = dosage,
+                        customDosages = customDosages
+                    )
+                )
+            }
+            if (result.isEmpty()) null else result
+        } catch (_: Exception) {
+            null
+        }
     }
 }

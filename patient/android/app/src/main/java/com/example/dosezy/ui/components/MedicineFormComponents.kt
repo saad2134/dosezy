@@ -79,7 +79,8 @@ data class MedicineFormValidationResult(
     val isDosageValid: Boolean,
     val isFrequencyValid: Boolean,
     val isFiniteDurationValid: Boolean,
-    val invalidTimeSlotKeys: Set<String> = emptySet()
+    val invalidTimeSlotKeys: Set<String> = emptySet(),
+    val invalidDayKeys: Set<String> = emptySet()
 )
 
 fun validateMedicineForm(
@@ -98,7 +99,9 @@ fun validateMedicineForm(
     cycleActiveDaysText: String = "21",
     cycleRestDaysText: String = "7",
     intervalHoursText: String = "4",
-    intervalDaysText: String = "2"
+    intervalDaysText: String = "2",
+    hasDayOfWeekDosages: Boolean = false,
+    perDayDosages: Map<String, String> = emptyMap()
 ): MedicineFormValidationResult {
     val isNameValid = medicationName.isNotBlank()
 
@@ -113,11 +116,31 @@ fun validateMedicineForm(
         emptySet()
     }
 
+    val activeWeekdaysForValidation = if (
+        (selectedFrequency == FrequencyPattern.WEEKLY || selectedFrequency == FrequencyPattern.CUSTOM) &&
+        selectedDaysOfWeek.isNotEmpty()
+    ) {
+        selectedDaysOfWeek.distinct().sorted()
+    } else {
+        (1..7).toList()
+    }
+
+    val invalidDays = if (hasDayOfWeekDosages && selectedFrequency != FrequencyPattern.AS_NEEDED) {
+        activeWeekdaysForValidation.mapNotNull { dayVal ->
+            val key = dayVal.toString()
+            val valueStr = perDayDosages[key] ?: (if (dosage.isNotBlank()) dosage else null)
+            val d = valueStr?.normalizeArabicDigits()?.toDoubleOrNull()
+            if (d == null || d <= 0.0) key else null
+        }.toSet()
+    } else {
+        emptySet()
+    }
+
     val isDosageValid = if (hasDifferentDosages && scheduledTimesList.size > 1 && selectedFrequency != FrequencyPattern.AS_NEEDED) {
-        invalidSlots.isEmpty()
+        invalidSlots.isEmpty() && invalidDays.isEmpty()
     } else {
         val d = dosage.normalizeArabicDigits().toDoubleOrNull()
-        d != null && d > 0.0
+        d != null && d > 0.0 && invalidDays.isEmpty()
     }
 
     val isFrequencyValid = when (selectedFrequency) {
@@ -152,7 +175,8 @@ fun validateMedicineForm(
         isDosageValid = isDosageValid,
         isFrequencyValid = isFrequencyValid,
         isFiniteDurationValid = isFiniteValid,
-        invalidTimeSlotKeys = invalidSlots
+        invalidTimeSlotKeys = invalidSlots,
+        invalidDayKeys = invalidDays
     )
 }
 
@@ -177,7 +201,9 @@ fun MedicineIdentificationCard(
     modifier: Modifier = Modifier,
     isNameError: Boolean = false,
     nameErrorMessage: String? = null,
-    onDraftImageCreated: ((String) -> Unit)? = null
+    onDraftImageCreated: ((String) -> Unit)? = null,
+    referenceSuggestions: List<com.example.dosezy.data.reference.MedicineReferenceProduct> = emptyList(),
+    onReferenceSuggestionSelected: ((com.example.dosezy.data.reference.MedicineReferenceProduct) -> Unit)? = null
 ) = com.example.dosezy.ui.components.form.MedicineIdentificationCard(
     medicineImagePath = medicineImagePath,
     selectedPillShape = selectedPillShape,
@@ -189,7 +215,9 @@ fun MedicineIdentificationCard(
     modifier = modifier,
     isNameError = isNameError,
     nameErrorMessage = nameErrorMessage,
-    onDraftImageCreated = onDraftImageCreated
+    onDraftImageCreated = onDraftImageCreated,
+    referenceSuggestions = referenceSuggestions,
+    onReferenceSuggestionSelected = onReferenceSuggestionSelected
 )
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -238,7 +266,13 @@ fun MedicineTimingsAndDosagesCard(
     onAsNeededIntervalHoursChange: (String) -> Unit = {},
     asNeededNotifyEligible: Boolean = true,
     onAsNeededNotifyEligibleChange: (Boolean) -> Unit = {},
-    showSingleDosageRow: Boolean = true
+    showSingleDosageRow: Boolean = true,
+    hasDayOfWeekDosages: Boolean = false,
+    onHasDayOfWeekDosagesChange: (Boolean) -> Unit = {},
+    perDayDosages: Map<String, String> = emptyMap(),
+    onPerDayDosagesChange: (Map<String, String>) -> Unit = {},
+    invalidDayKeys: Set<String> = emptySet(),
+    phaseHeaderLabel: String? = null
 ) = com.example.dosezy.ui.components.form.MedicineTimingsAndDosagesCard(
     selectedFrequency = selectedFrequency,
     onFrequencyChange = onFrequencyChange,
@@ -283,7 +317,13 @@ fun MedicineTimingsAndDosagesCard(
     onAsNeededIntervalHoursChange = onAsNeededIntervalHoursChange,
     asNeededNotifyEligible = asNeededNotifyEligible,
     onAsNeededNotifyEligibleChange = onAsNeededNotifyEligibleChange,
-    showSingleDosageRow = showSingleDosageRow
+    showSingleDosageRow = showSingleDosageRow,
+    hasDayOfWeekDosages = hasDayOfWeekDosages,
+    onHasDayOfWeekDosagesChange = onHasDayOfWeekDosagesChange,
+    perDayDosages = perDayDosages,
+    onPerDayDosagesChange = onPerDayDosagesChange,
+    invalidDayKeys = invalidDayKeys,
+    phaseHeaderLabel = phaseHeaderLabel
 )
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -298,7 +338,10 @@ fun MedicineCourseDurationCard(
     calculatedEndDate: LocalDate?,
     modifier: Modifier = Modifier,
     isDurationError: Boolean = false,
-    durationErrorMessage: String? = null
+    durationErrorMessage: String? = null,
+    isMultiPhase: Boolean = false,
+    onIsMultiPhaseChange: (Boolean) -> Unit = {},
+    phaseLabel: String? = null
 ) = com.example.dosezy.ui.components.form.MedicineCourseDurationCard(
     isFiniteCourse = isFiniteCourse,
     onIsFiniteCourseChange = onIsFiniteCourseChange,
@@ -309,7 +352,10 @@ fun MedicineCourseDurationCard(
     calculatedEndDate = calculatedEndDate,
     modifier = modifier,
     isDurationError = isDurationError,
-    durationErrorMessage = durationErrorMessage
+    durationErrorMessage = durationErrorMessage,
+    isMultiPhase = isMultiPhase,
+    onIsMultiPhaseChange = onIsMultiPhaseChange,
+    phaseLabel = phaseLabel
 )
 
 @Composable
@@ -359,7 +405,11 @@ fun MedicineDosageCard(
     onDosageUnitChange: (DosageUnit) -> Unit,
     modifier: Modifier = Modifier,
     isDosageError: Boolean = false,
-    dosageErrorMessage: String? = null
+    dosageErrorMessage: String? = null,
+    referenceStrengthOptions: List<com.example.dosezy.data.reference.MedicineReferenceVariant> = emptyList(),
+    referenceOptionsIncludeForm: Boolean = false,
+    selectedReferenceVariant: com.example.dosezy.data.reference.MedicineReferenceVariant? = null,
+    onReferenceVariantSelected: ((com.example.dosezy.data.reference.MedicineReferenceVariant) -> Unit)? = null
 ) = com.example.dosezy.ui.components.form.MedicineDosageCard(
     dosage = dosage,
     onDosageChange = onDosageChange,
@@ -367,7 +417,11 @@ fun MedicineDosageCard(
     onDosageUnitChange = onDosageUnitChange,
     modifier = modifier,
     isDosageError = isDosageError,
-    dosageErrorMessage = dosageErrorMessage
+    dosageErrorMessage = dosageErrorMessage,
+    referenceStrengthOptions = referenceStrengthOptions,
+    referenceOptionsIncludeForm = referenceOptionsIncludeForm,
+    selectedReferenceVariant = selectedReferenceVariant,
+    onReferenceVariantSelected = onReferenceVariantSelected
 )
 
 @Composable

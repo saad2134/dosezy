@@ -56,8 +56,21 @@ object IntakeSafeguardManager {
         val notes: String? = null
     )
 
+    enum class CountdownEndReason {
+        CONFIRMED,
+        CANCELLED,
+        EXPIRED,
+        PREEMPTED
+    }
+
     private val _activeCountdown = MutableStateFlow<IntakeCountdownState?>(null)
     val activeCountdown: StateFlow<IntakeCountdownState?> = _activeCountdown.asStateFlow()
+
+    // Guard: Record exact per-entry countdown termination cause so AlarmActivity never relies on clock heuristics to distinguish expiry from Cancel or preemption
+    private val endReasonsByEntryId = java.util.concurrent.ConcurrentHashMap<String, CountdownEndReason>()
+
+    fun getLastEndReason(entryIds: Collection<String>): CountdownEndReason? =
+        entryIds.firstNotNullOfOrNull { endReasonsByEntryId[it] }
 
     // Guard: Track recently fired (entryId, targetTimestamp) expirations and in-flight IO callbacks so Application.onCreate + BroadcastReceiver never double-trigger or release WakeLocks prematurely
     private var lastExpiredSignature: String? = null
@@ -127,12 +140,17 @@ object IntakeSafeguardManager {
             else -> medicineNames
         }
 
-        // Guard: Capture prior countdown before updating state; restore pending notifications AFTER updating _activeCountdown so restorePendingReminders excludes the newly buffered IDs
+        // Guard: Mark preempted entries before starting replacement countdown and clear stale reasons for newly buffered entries
         val priorState = _activeCountdown.value ?: restoreState(context)
         if (priorState != null && priorState.entryId != entryId) {
+            val targetSet = allTargetIds.toSet()
+            priorState.entryIds.filterNot { it in targetSet }.forEach { preemptedId ->
+                endReasonsByEntryId[preemptedId] = CountdownEndReason.PREEMPTED
+            }
             scheduler.cancelIntakeSafeguardAlarm(priorState.entryId)
             dismissIntakeNotification(context, priorState.entryId)
         }
+        allTargetIds.forEach { endReasonsByEntryId.remove(it) }
 
         // Guard: Cancel active nagging reminders and snooze alarms across all entries in the cohort so alarms do not ring over the user during the countdown buffer
         allTargetIds.forEach { id ->
@@ -221,6 +239,8 @@ object IntakeSafeguardManager {
         val current = _activeCountdown.value ?: restoreState(context) ?: return@withContext false
 
         // Guard: Cancel the exact safeguard re-alert alarm and clear notification on confirmed intake inside NonCancellable so tab navigation cannot abort Room persistence
+        current.entryIds.forEach { endReasonsByEntryId[it] = CountdownEndReason.CONFIRMED }
+        endReasonsByEntryId[current.entryId] = CountdownEndReason.CONFIRMED
         val scheduler = AlarmScheduler(context)
         scheduler.cancelIntakeSafeguardAlarm(current.entryId)
         dismissIntakeNotification(context, current.entryId)
@@ -281,6 +301,8 @@ object IntakeSafeguardManager {
     ) {
         val current = _activeCountdown.value ?: restoreState(context)
         if (current != null) {
+            current.entryIds.forEach { endReasonsByEntryId[it] = CountdownEndReason.CANCELLED }
+            endReasonsByEntryId[current.entryId] = CountdownEndReason.CANCELLED
             val scheduler = AlarmScheduler(context)
             scheduler.cancelIntakeSafeguardAlarm(current.entryId)
             dismissIntakeNotification(context, current.entryId)
@@ -521,6 +543,11 @@ object IntakeSafeguardManager {
             return
         }
 
+        // Guard: Record EXPIRED before clearing _activeCountdown so observers read the deterministic termination reason synchronously
+        (currentActive?.entryIds ?: entryIds ?: listOf(entryId)).forEach {
+            endReasonsByEntryId[it] = CountdownEndReason.EXPIRED
+        }
+        endReasonsByEntryId[entryId] = CountdownEndReason.EXPIRED
         dismissIntakeNotification(context, entryId)
         if (currentActive != null) {
             clearState(context)

@@ -34,6 +34,10 @@
     <string name="form_medicine_image">ওষুধের ছবি</string>
     <string name="form_med_name">ওষুধের নাম</string>
     <string name="form_med_name_placeholder">যেমন: অ্যাটোরভাস্ট্যাটিন</string>
+    <string name="form_med_suggestions_title">মিলে যাওয়া ওষুধ</string>
+    <string name="form_med_suggestions_source">মার্কিন FDA তথ্য থেকে অফলাইন পরামর্শ। সবসময় আপনার প্রেসক্রিপশনের লেবেলের সাথে মিলিয়ে নিন।</string>
+    <string name="form_med_strengths_title">উপলব্ধ শক্তিমাত্রা</string>
+    <string name="form_med_strengths_show_all">সব দেখুন (%1$d)</string>
     <string name="form_dosage">ডোজের মাত্রা</string>
     <string name="form_dosage_unit">ডোজ ইউনিট</string>
     <string name="form_dosage_placeholder">যেমন: ৫০০ মিগ্রা, ১টি ট্যাবলেট</string>
@@ -1067,4 +1071,62 @@
     <string name="cd_error">ত্রুটি</string>
     <string name="backup_no_connected_instances">এখনো কোনো সংযুক্ত ইনস্ট্যান্স নেই</string>
     <string name="backup_connect_instance_btn">একটি ইনস্ট্যান্স সংযুক্ত করুন</string>
+    <string name="pref_reset_all">সব পছন্দ রিসেট করুন</string>
+    <string name="pref_reset_all_desc">সব বিভাগ ডিফল্ট সেটিংসে ফিরিয়ে আনুন</string>
+    <string name="pref_reset_category">%1$s রিসেট করুন</string>
+    <string name="pref_reset_category_desc">এই বিভাগের সেটিংস ডিফল্টে ফিরিয়ে আনুন</string>
+    <string name="pref_reset_already_default">ইতিমধ্যেই ডিফল্ট সেটিংস ব্যবহৃত হচ্ছে</string>
+    <string name="pref_reset_all_confirm_title">সব পছন্দ রিসেট করবেন?</string>
+    <string name="pref_reset_category_confirm_title">%1$s পছন্দ রিসেট করবেন?</string>
+    <string name="pref_reset_all_confirm_msg">সাধারণ, চেহারা, বিজ্ঞপ্তি ও অ্যালার্ম এবং ডোজ ট্র্যাকিং-এর সব সেটিংস ডিফল্টে ফিরে যাবে। আপনার প্রোফাইল, ওষুধ এবং ডোজের লগ অপরিবর্তিত থাকবে।</string>
+    <string name="pref_reset_category_confirm_msg">%1$s-এর সব সেটিংস ডিফল্টে ফিরে যাবে। আপনার প্রোফাইল, ওষুধ এবং ডোজের লগ অপরিবর্তিত থাকবে।</string>
+    <string name="pref_reset_confirm_btn">রিসেট</string>
+    <string name="pref_reset_done">পছন্দগুলো ডিফল্টে রিসেট হয়েছে</string>
+    <string name="history_screen_title">সেবনের ইতিহাস</string>
+    <string name="history_section_title">ওষুধ সেবনের ইতিহাস</string>
+    <string name="history_status_active">সক্রিয়</string>
+    <string name="history_status_discontinued">বন্ধ করা হয়েছে</string>
+    <string name="history_view_details_cd">সেবনের ইতিহাস দেখুন</string>
+    <string name="history_duration_today">আজ</string>
+    <string name="history_year_single">১ বছর</string>
+    <string name="history_years_plural">%1$d বছর</string>
+    <string name="history_month_single">১ মাস</string>
+    <string name="history_months_plural">%1$d মাস</string>
+    <string name="history_day_single">১ দিন</string>
+    <string name="history_days_plural">%1$d দিন</string>
+    <string name="history_taking_for_since">%1$s ধরে চলছে · %2$s থেকে</string>
+    <string name="history_started_today">আজ শুরু হয়েছে (%1$s)</string>
+    <string name="history_scheduled_since_none">%1$s থেকে · এখনো কোনো ডোজ নেওয়া হয়নি</string>
+    <string name="history_no_doses_yet">এখনো কোনো ডোজ লগ করা হয়নি</string>
+    <string name="history_taken_for_range">%1$s ধরে নেওয়া হয়েছে (%2$s - %3$s)</string>
+    <string name="history_taken_on_date">%1$s তারিখে নেওয়া হয়েছে</string>
+    <string name="history_discontinued_none">বন্ধ · কোনো ডোজ নেওয়া হয়নি</string>
+    <string name="history_dose_single">১টি ডোজ</string>
+    <string name="history_doses_logged_count">%1$dটি ডোজ</string>
+    <string name="history_last_taken">সর্বশেষ গ্রহণ: %1$s</string>
+    <string name="history_total_doses_taken">গৃহীত ডোজ</string>
+    <string name="history_dose_timeline_title">ডোজের ইতিহাসের তালিকা</string>
+    <string name="history_no_matching_logs">এই ফিল্টারের সাথে মিলছে এমন কোনো লগ নেই</string>
+    <string name="history_medicine_not_found">ওষুধের রেকর্ড পাওয়া যায়নি</string>
+    <string name="history_scheduled_at">নির্ধারিত সময় %1$s</string>
+    <string name="home_yesterday_badge">গতকাল</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">সপ্তাহের দিন অনুযায়ী ভিন্ন ডোজ</string>
+    <string name="med_day_of_week_dosages_hint">প্রতিটি দিনের জন্য ডোজ নির্ধারণ করুন। অপরিবর্তিত দিনগুলোতে ডিফল্ট ডোজ ব্যবহৃত হবে।</string>
+    <string name="med_day_of_week_dosages_override_note">সপ্তাহের দিনের ডোজ সংশ্লিষ্ট দিনে নির্ধারিত সময়ের ডোজের উপর প্রযোজ্য হবে।</string>
+    <string name="schedule_action_adjust_dose">ডোজ পরিবর্তন করে গ্রহণ করুন</string>
+    <string name="adjust_dose_confirm_button">পরিবর্তিত ডোজ সংরক্ষণ করুন</string>
+    <string name="adjust_dose_planned_row">গৃহীত ডোজ: %1$s</string>
+    <string name="adjust_dose_button_short">পরিবর্তন</string>
+    <string name="adjust_dose_label">গৃহীত ডোজ</string>
+    <string name="adjust_dose_planned_badge">নির্ধারিত: %1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">বহু-ধাপের চিকিৎসা পদ্ধতি</string>
+    <string name="course_multi_phase_desc">চিকিৎসার ধাপ অনুযায়ী ডোজ বা সময়সূচি পরিবর্তন করুন</string>
+    <string name="phase_tab_title">ধাপ %1$d</string>
+    <string name="phase_add_button">ধাপ যোগ করুন</string>
+    <string name="phase_remove_cd">ধাপ %1$d সরান</string>
+    <string name="phase_overlap_error">ধাপ %1$d এবং ধাপ %2$d একে অপরের সাথে মিলে যাচ্ছে। শুরুর তারিখ বা সময়কাল পরিবর্তন করুন।</string>
 </resources>

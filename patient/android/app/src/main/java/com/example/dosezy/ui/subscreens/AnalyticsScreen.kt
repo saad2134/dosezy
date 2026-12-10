@@ -52,7 +52,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -130,159 +132,249 @@ fun AnalyticsScreen(
                     strokeWidth = 3.dp
                 )
             }
-        } else if (uiState.isEmpty) {
+        } else {
+            val histories = uiState.medicineHistories
+            var scopeFilter by remember(currentUser?.userId) { mutableStateOf(MedicineHistoryScopeFilter.ALL) }
+            val hasBothActiveAndDiscontinued = remember(histories) {
+                histories.any { !it.medicine.isArchived } && histories.any { it.medicine.isArchived }
+            }
+            val visibleHistories = remember(histories, scopeFilter) {
+                when (scopeFilter) {
+                    MedicineHistoryScopeFilter.ALL -> histories
+                    MedicineHistoryScopeFilter.ACTIVE -> histories.filter { !it.medicine.isArchived }
+                    MedicineHistoryScopeFilter.DISCONTINUED -> histories.filter { it.medicine.isArchived }
+                }
+            }
+
+            if (uiState.isEmpty && histories.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(paddingValues)
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AnalyticsEmptyStateCard()
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(paddingValues)
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    item {
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
+
+                    if (uiState.isEmpty) {
+                        item {
+                            AnalyticsEmptyStateCard()
+                        }
+                    } else {
+                        // 1. Unified Adherence Card combining main progress ring, range selector, and at-a-glance period breakdown
+                        item {
+                            UnifiedAdherenceCard(
+                                rangeDataList = uiState.rangeDataList,
+                                selectedRange = uiState.selectedRange,
+                                selectedData = selectedData,
+                                sinceText = sinceString,
+                                onSelectRange = { range -> analyticsViewModel.selectRange(range) }
+                            )
+                        }
+
+                        // 3. 2x2 Metric Breakdown Grid
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    StatCard(
+                                        modifier = Modifier.weight(1f),
+                                        title = stringResource(R.string.analytics_taken_on_time),
+                                        value = "${breakdown.takenOnTime}",
+                                        subtitle = if (breakdown.totalDecided > 0) "${((breakdown.takenOnTime.toDouble() / breakdown.totalDecided) * 100).toInt()}%" else "0%",
+                                        icon = Icons.Default.CheckCircle,
+                                        color = Color(0xFF10B981),
+                                        bgColor = Color(0xFF10B981).copy(alpha = 0.12f)
+                                    )
+                                    StatCard(
+                                        modifier = Modifier.weight(1f),
+                                        title = stringResource(R.string.analytics_taken_late),
+                                        value = "${breakdown.takenLate}",
+                                        subtitle = if (breakdown.totalDecided > 0) "${((breakdown.takenLate.toDouble() / breakdown.totalDecided) * 100).toInt()}%" else "0%",
+                                        icon = Icons.Default.HourglassTop,
+                                        color = Color(0xFFF59E0B),
+                                        bgColor = Color(0xFFF59E0B).copy(alpha = 0.12f)
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    StatCard(
+                                        modifier = Modifier.weight(1f),
+                                        title = stringResource(R.string.analytics_missed_doses),
+                                        value = "${breakdown.missed}",
+                                        subtitle = if (breakdown.totalDecided > 0) "${((breakdown.missed.toDouble() / breakdown.totalDecided) * 100).toInt()}%" else "0%",
+                                        icon = Icons.Default.AlarmOff,
+                                        color = Color(0xFFEF4444),
+                                        bgColor = Color(0xFFEF4444).copy(alpha = 0.12f)
+                                    )
+                                    StatCard(
+                                        modifier = Modifier.weight(1f),
+                                        title = stringResource(R.string.analytics_skipped_doses),
+                                        value = "${breakdown.skipped}",
+                                        subtitle = if (breakdown.totalEntries > 0) "${((breakdown.skipped.toDouble() / breakdown.totalEntries) * 100).toInt()}%" else "0%",
+                                        icon = Icons.Default.Schedule,
+                                        color = Color(0xFF6B7280),
+                                        bgColor = Color(0xFF6B7280).copy(alpha = 0.12f)
+                                    )
+                                }
+
+                                StatCard(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    title = stringResource(R.string.analytics_total_doses),
+                                    value = "${breakdown.totalEntries}",
+                                    subtitle = stringResource(R.string.status_taken) + ": ${breakdown.totalTaken}",
+                                    icon = Icons.Default.Medication,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    bgColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                )
+                            }
+                        }
+
+                        // 4. Weekly Adherence Trend Visual
+                        item {
+                            WeeklyTrendCard(past7Days = uiState.past7Days)
+                        }
+
+                        // 5. Personalized Insights Banner
+                        item {
+                            InsightCard(
+                                adherenceRate = selectedData.rate,
+                                totalEntries = breakdown.totalEntries,
+                                decidedCount = breakdown.totalDecided
+                            )
+                        }
+                    }
+
+                    // 6. Per-Medicine Consumption History Section (#171)
+                    if (histories.isNotEmpty()) {
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.history_section_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (hasBothActiveAndDiscontinued) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        val filters = listOf(
+                                            MedicineHistoryScopeFilter.ALL to R.string.range_all,
+                                            MedicineHistoryScopeFilter.ACTIVE to R.string.history_status_active,
+                                            MedicineHistoryScopeFilter.DISCONTINUED to R.string.history_status_discontinued
+                                        )
+                                        filters.forEach { (filter, labelRes) ->
+                                            val selected = scopeFilter == filter
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = if (selected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                                },
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clickable { scopeFilter = filter }
+                                            ) {
+                                                Text(
+                                                    text = stringResource(labelRes),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (selected) {
+                                                        MaterialTheme.colorScheme.onPrimary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        items(visibleHistories, key = { "history_${it.medicine.medicineId}" }) { summary ->
+                            MedicineConsumptionSummaryCard(
+                                summary = summary,
+                                activeLocale = activeLocale,
+                                onClick = {
+                                    navController.navigate("medicine_history/${summary.medicine.medicineId}")
+                                }
+                            )
+                        }
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                        Spacer(modifier = Modifier.height(32.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnalyticsEmptyStateCard() {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        border = dosezyStrongBorder(),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            // Squircle empty state icon frame
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(paddingValues)
-                    .padding(24.dp),
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF1193D4).copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                    border = dosezyStrongBorder(),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        // Squircle empty state icon frame
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(Color(0xFF1193D4).copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("📊", style = MaterialTheme.typography.headlineLarge)
-                        }
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = stringResource(R.string.analytics_empty_title),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.analytics_empty_desc),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                    }
-                }
+                Text("📊", style = MaterialTheme.typography.headlineLarge)
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(paddingValues)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                item {
-                    Spacer(modifier = Modifier.height(4.dp))
-                }
-
-                // 1. Unified Adherence Card combining main progress ring, range selector, and at-a-glance period breakdown
-                item {
-                    UnifiedAdherenceCard(
-                        rangeDataList = uiState.rangeDataList,
-                        selectedRange = uiState.selectedRange,
-                        selectedData = selectedData,
-                        sinceText = sinceString,
-                        onSelectRange = { range -> analyticsViewModel.selectRange(range) }
-                    )
-                }
-
-                // 3. 2x2 Metric Breakdown Grid
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            StatCard(
-                                modifier = Modifier.weight(1f),
-                                title = stringResource(R.string.analytics_taken_on_time),
-                                value = "${breakdown.takenOnTime}",
-                                subtitle = if (breakdown.totalDecided > 0) "${((breakdown.takenOnTime.toDouble() / breakdown.totalDecided) * 100).toInt()}%" else "0%",
-                                icon = Icons.Default.CheckCircle,
-                                color = Color(0xFF10B981),
-                                bgColor = Color(0xFF10B981).copy(alpha = 0.12f)
-                            )
-                            StatCard(
-                                modifier = Modifier.weight(1f),
-                                title = stringResource(R.string.analytics_taken_late),
-                                value = "${breakdown.takenLate}",
-                                subtitle = if (breakdown.totalDecided > 0) "${((breakdown.takenLate.toDouble() / breakdown.totalDecided) * 100).toInt()}%" else "0%",
-                                icon = Icons.Default.HourglassTop,
-                                color = Color(0xFFF59E0B),
-                                bgColor = Color(0xFFF59E0B).copy(alpha = 0.12f)
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            StatCard(
-                                modifier = Modifier.weight(1f),
-                                title = stringResource(R.string.analytics_missed_doses),
-                                value = "${breakdown.missed}",
-                                subtitle = if (breakdown.totalDecided > 0) "${((breakdown.missed.toDouble() / breakdown.totalDecided) * 100).toInt()}%" else "0%",
-                                icon = Icons.Default.AlarmOff,
-                                color = Color(0xFFEF4444),
-                                bgColor = Color(0xFFEF4444).copy(alpha = 0.12f)
-                            )
-                            StatCard(
-                                modifier = Modifier.weight(1f),
-                                title = stringResource(R.string.analytics_skipped_doses),
-                                value = "${breakdown.skipped}",
-                                subtitle = if (breakdown.totalEntries > 0) "${((breakdown.skipped.toDouble() / breakdown.totalEntries) * 100).toInt()}%" else "0%",
-                                icon = Icons.Default.Schedule,
-                                color = Color(0xFF6B7280),
-                                bgColor = Color(0xFF6B7280).copy(alpha = 0.12f)
-                            )
-                        }
-
-                        StatCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            title = stringResource(R.string.analytics_total_doses),
-                            value = "${breakdown.totalEntries}",
-                            subtitle = stringResource(R.string.status_taken) + ": ${breakdown.totalTaken}",
-                            icon = Icons.Default.Medication,
-                            color = MaterialTheme.colorScheme.primary,
-                            bgColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                        )
-                    }
-                }
-
-                // 4. Weekly Adherence Trend Visual
-                item {
-                    WeeklyTrendCard(past7Days = uiState.past7Days)
-                }
-
-                // 5. Personalized Insights Banner
-                item {
-                    InsightCard(
-                        adherenceRate = selectedData.rate,
-                        totalEntries = breakdown.totalEntries,
-                        decidedCount = breakdown.totalDecided
-                    )
-                }
-
-                item {
-                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-                    Spacer(modifier = Modifier.height(32.dp))
-                }
-            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.analytics_empty_title),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.analytics_empty_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }

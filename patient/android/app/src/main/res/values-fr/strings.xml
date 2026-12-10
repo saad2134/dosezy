@@ -34,6 +34,10 @@
     <string name="form_medicine_image">Image du médicament</string>
     <string name="form_med_name">Nom du médicament</string>
     <string name="form_med_name_placeholder">ex. Amoxicilline</string>
+    <string name="form_med_suggestions_title">Médicaments correspondants</string>
+    <string name="form_med_suggestions_source">Suggestions hors ligne issues des données de la FDA américaine. Vérifiez toujours l\'étiquette de votre ordonnance.</string>
+    <string name="form_med_strengths_title">Dosages disponibles</string>
+    <string name="form_med_strengths_show_all">Tout afficher (%1$d)</string>
     <string name="form_dosage">Dosage</string>
     <string name="form_dosage_unit">Unité de dosage</string>
     <string name="form_dosage_placeholder">ex. 500mg, 1 comprimé</string>
@@ -1068,4 +1072,62 @@ Voulez-vous continuer ?</string>
     <string name="cd_error">Erreur</string>
     <string name="backup_no_connected_instances">Aucune instance connectée pour l\'instant</string>
     <string name="backup_connect_instance_btn">Connecter une instance</string>
+    <string name="pref_reset_all">Réinitialiser toutes les préférences</string>
+    <string name="pref_reset_all_desc">Restaurer toutes les catégories par défaut</string>
+    <string name="pref_reset_category">Réinitialiser %1$s</string>
+    <string name="pref_reset_category_desc">Restaurer les paramètres de cette catégorie par défaut</string>
+    <string name="pref_reset_already_default">Les paramètres par défaut sont déjà utilisés</string>
+    <string name="pref_reset_all_confirm_title">Réinitialiser toutes les préférences ?</string>
+    <string name="pref_reset_category_confirm_title">Réinitialiser les préférences de %1$s ?</string>
+    <string name="pref_reset_all_confirm_msg">Tous les paramètres de Général, Apparence, Notifications et alarmes et Suivi des prises seront réinitialisés. Votre profil, vos médicaments et vos journaux de prises resteront intacts.</string>
+    <string name="pref_reset_category_confirm_msg">Tous les paramètres de %1$s seront réinitialisés. Votre profil, vos médicaments et vos journaux de prises resteront intacts.</string>
+    <string name="pref_reset_confirm_btn">Réinitialiser</string>
+    <string name="pref_reset_done">Préférences réinitialisées par défaut</string>
+    <string name="history_screen_title">Historique de prise</string>
+    <string name="history_section_title">Historique de consommation</string>
+    <string name="history_status_active">Actif</string>
+    <string name="history_status_discontinued">Arrêté</string>
+    <string name="history_view_details_cd">Voir l\'historique de prise</string>
+    <string name="history_duration_today">Aujourd\'hui</string>
+    <string name="history_year_single">1 an</string>
+    <string name="history_years_plural">%1$d ans</string>
+    <string name="history_month_single">1 mois</string>
+    <string name="history_months_plural">%1$d mois</string>
+    <string name="history_day_single">1 jour</string>
+    <string name="history_days_plural">%1$d jours</string>
+    <string name="history_taking_for_since">Pris depuis %1$s · Depuis le %2$s</string>
+    <string name="history_started_today">Commencé aujourd\'hui (%1$s)</string>
+    <string name="history_scheduled_since_none">Depuis le %1$s · Aucune dose prise</string>
+    <string name="history_no_doses_yet">Aucune dose enregistrée</string>
+    <string name="history_taken_for_range">Pris pendant %1$s (%2$s - %3$s)</string>
+    <string name="history_taken_on_date">Pris le %1$s</string>
+    <string name="history_discontinued_none">Arrêté · Aucune dose prise</string>
+    <string name="history_dose_single">1 dose</string>
+    <string name="history_doses_logged_count">%1$d doses</string>
+    <string name="history_last_taken">Dernière prise : %1$s</string>
+    <string name="history_total_doses_taken">Doses prises</string>
+    <string name="history_dose_timeline_title">Journal des prises</string>
+    <string name="history_no_matching_logs">Aucune prise enregistrée ne correspond à ce filtre</string>
+    <string name="history_medicine_not_found">Médicament introuvable</string>
+    <string name="history_scheduled_at">Prévue à %1$s</string>
+    <string name="home_yesterday_badge">Hier</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">Dose différente selon le jour</string>
+    <string name="med_day_of_week_dosages_hint">Définissez la dose par jour (Lun-Dim). Les jours inchangés utilisent la dose par défaut.</string>
+    <string name="med_day_of_week_dosages_override_note">Les doses par jour remplacent les doses par heure pour les jours concernés.</string>
+    <string name="schedule_action_adjust_dose">Ajuster la dose et prendre</string>
+    <string name="adjust_dose_confirm_button">Enregistrer la dose ajustée</string>
+    <string name="adjust_dose_planned_row">Dose prise : %1$s</string>
+    <string name="adjust_dose_button_short">Ajuster</string>
+    <string name="adjust_dose_label">Dose prise</string>
+    <string name="adjust_dose_planned_badge">Prévue : %1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">Schéma multiphasique</string>
+    <string name="course_multi_phase_desc">Varier les doses ou horaires selon les phases</string>
+    <string name="phase_tab_title">Phase %1$d</string>
+    <string name="phase_add_button">Ajouter une phase</string>
+    <string name="phase_remove_cd">Supprimer la phase %1$d</string>
+    <string name="phase_overlap_error">La phase %1$d chevauche la phase %2$d. Ajustez les dates de début ou les durées.</string>
 </resources>

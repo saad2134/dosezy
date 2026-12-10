@@ -2258,6 +2258,94 @@ class IntakeSafeguardManagerLifecycleTest {
         )
         IntakeSafeguardManager.cancelCountdown(context)
     }
+
+    @Test
+    fun getLastEndReason_distinguishesCancelPreemptConfirmAndExpiryDeterministically() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        IntakeSafeguardManager.cancelCountdown(context)
+
+        // 1. User cancellation sets CANCELLED (even near expiry)
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "e_reason_cancel",
+            entryIds = listOf("e_reason_cancel"),
+            medicineName = "Med A",
+            medicineNames = listOf("Med A"),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 120,
+            userId = "u_reason"
+        )
+        assertNull(IntakeSafeguardManager.getLastEndReason(listOf("e_reason_cancel")))
+        IntakeSafeguardManager.cancelCountdown(context)
+        assertEquals(
+            IntakeSafeguardManager.CountdownEndReason.CANCELLED,
+            IntakeSafeguardManager.getLastEndReason(listOf("e_reason_cancel"))
+        )
+
+        // 2. Preemption by another entry sets PREEMPTED on prior entry and clears reason for new entry
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "e_reason_old",
+            entryIds = listOf("e_reason_old"),
+            medicineName = "Med Old",
+            medicineNames = listOf("Med Old"),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 120,
+            userId = "u_reason"
+        )
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "e_reason_new",
+            entryIds = listOf("e_reason_new"),
+            medicineName = "Med New",
+            medicineNames = listOf("Med New"),
+            scheduledTime = "09:00 AM",
+            durationSeconds = 120,
+            userId = "u_reason"
+        )
+        assertEquals(
+            IntakeSafeguardManager.CountdownEndReason.PREEMPTED,
+            IntakeSafeguardManager.getLastEndReason(listOf("e_reason_old"))
+        )
+        assertNull(IntakeSafeguardManager.getLastEndReason(listOf("e_reason_new")))
+
+        // 3. Expiration sets EXPIRED
+        val latch = java.util.concurrent.CountDownLatch(1)
+        IntakeSafeguardManager.handleCountdownExpired(
+            context = context,
+            entryId = "e_reason_new",
+            medicineName = "Med New",
+            entryIds = listOf("e_reason_new"),
+            medicineNames = listOf("Med New"),
+            scheduledTime = "09:00 AM",
+            userId = "u_reason",
+            onComplete = { latch.countDown() }
+        )
+        assertEquals(
+            IntakeSafeguardManager.CountdownEndReason.EXPIRED,
+            IntakeSafeguardManager.getLastEndReason(listOf("e_reason_new"))
+        )
+        latch.await(5, java.util.concurrent.TimeUnit.SECONDS)
+
+        // 4. Confirm sets CONFIRMED
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "e_reason_confirm",
+            entryIds = listOf("e_reason_confirm"),
+            medicineName = "Med Confirm",
+            medicineNames = listOf("Med Confirm"),
+            scheduledTime = "10:00 AM",
+            durationSeconds = 120,
+            userId = "u_reason"
+        )
+        val db = DosezyDatabase.getInstance(context)
+        val confirmed = IntakeSafeguardManager.confirmIntake(context, db)
+        assertTrue(confirmed)
+        assertEquals(
+            IntakeSafeguardManager.CountdownEndReason.CONFIRMED,
+            IntakeSafeguardManager.getLastEndReason(listOf("e_reason_confirm"))
+        )
+    }
 }
 
 

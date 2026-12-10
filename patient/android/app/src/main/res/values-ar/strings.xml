@@ -34,6 +34,10 @@
     <string name="form_medicine_image">صورة الدواء</string>
     <string name="form_med_name">اسم الدواء</string>
     <string name="form_med_name_placeholder">مثال: أموكسيسيلين</string>
+    <string name="form_med_suggestions_title">أدوية مطابقة</string>
+    <string name="form_med_suggestions_source">اقتراحات دون اتصال من بيانات إدارة الغذاء والدواء الأمريكية. تحقق دائمًا من ملصق الوصفة الطبية.</string>
+    <string name="form_med_strengths_title">التركيزات المتاحة</string>
+    <string name="form_med_strengths_show_all">عرض الكل (%1$d)</string>
     <string name="form_dosage">الجرعة</string>
     <string name="form_dosage_unit">وحدة الجرعة</string>
     <string name="form_dosage_placeholder">مثال: 500 ملغ، قرص واحد</string>
@@ -1068,4 +1072,62 @@
     <string name="cd_error">خطأ</string>
     <string name="backup_no_connected_instances">لا توجد خوادم متصلة بعد</string>
     <string name="backup_connect_instance_btn">ربط خادم</string>
+    <string name="pref_reset_all">إعادة تعيين جميع التفضيلات</string>
+    <string name="pref_reset_all_desc">استعادة جميع الفئات إلى الإعدادات الافتراضية</string>
+    <string name="pref_reset_category">إعادة تعيين %1$s</string>
+    <string name="pref_reset_category_desc">استعادة إعدادات هذه الفئة إلى الوضع الافتراضي</string>
+    <string name="pref_reset_already_default">تُستخدم الإعدادات الافتراضية بالفعل</string>
+    <string name="pref_reset_all_confirm_title">إعادة تعيين جميع التفضيلات؟</string>
+    <string name="pref_reset_category_confirm_title">إعادة تعيين تفضيلات %1$s؟</string>
+    <string name="pref_reset_all_confirm_msg">ستتم استعادة جميع الإعدادات في عام والمظهر والإشعارات والمنبهات وتتبع الجرعات إلى الإعدادات الافتراضية. لن يتأثر ملفك الشخصي وأدويتك وسجلات الجرعات.</string>
+    <string name="pref_reset_category_confirm_msg">ستتم استعادة جميع الإعدادات في %1$s إلى الوضع الافتراضي. لن يتأثر ملفك الشخصي وأدويتك وسجلات الجرعات.</string>
+    <string name="pref_reset_confirm_btn">إعادة تعيين</string>
+    <string name="pref_reset_done">تمت إعادة تعيين التفضيلات إلى الوضع الافتراضي</string>
+    <string name="history_screen_title">سجل الاستهلاك</string>
+    <string name="history_section_title">سجل استهلاك الأدوية</string>
+    <string name="history_status_active">نشط</string>
+    <string name="history_status_discontinued">متوقف</string>
+    <string name="history_view_details_cd">عرض سجل الاستهلاك</string>
+    <string name="history_duration_today">اليوم</string>
+    <string name="history_year_single">سنة واحدة</string>
+    <string name="history_years_plural">%1$d سنوات</string>
+    <string name="history_month_single">شهر واحد</string>
+    <string name="history_months_plural">%1$d أشهر</string>
+    <string name="history_day_single">يوم واحد</string>
+    <string name="history_days_plural">%1$d أيام</string>
+    <string name="history_taking_for_since">يُؤخذ منذ %1$s · منذ %2$s</string>
+    <string name="history_started_today">بدأ اليوم (%1$s)</string>
+    <string name="history_scheduled_since_none">منذ %1$s · لم تُسجَّل جرعات بعد</string>
+    <string name="history_no_doses_yet">لم تُسجَّل جرعات بعد</string>
+    <string name="history_taken_for_range">أُخذ لمدة %1$s (%2$s - %3$s)</string>
+    <string name="history_taken_on_date">أُخذ في %1$s</string>
+    <string name="history_discontinued_none">متوقف · لم تُؤخذ جرعات</string>
+    <string name="history_dose_single">جرعة واحدة</string>
+    <string name="history_doses_logged_count">%1$d جرعات</string>
+    <string name="history_last_taken">آخر جرعة: %1$s</string>
+    <string name="history_total_doses_taken">الجرعات المأخوذة</string>
+    <string name="history_dose_timeline_title">سجل الجرعات</string>
+    <string name="history_no_matching_logs">لا توجد جرعات مسجلة تطابق هذا الفلتر</string>
+    <string name="history_medicine_not_found">لم يتم العثور على سجل الدواء</string>
+    <string name="history_scheduled_at">مجدولة %1$s</string>
+    <string name="home_yesterday_badge">أمس</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">جرعة مختلفة حسب يوم الأسبوع</string>
+    <string name="med_day_of_week_dosages_hint">حدد الجرعة لكل يوم. الأيام غير المعدلة تستخدم الجرعة الافتراضية.</string>
+    <string name="med_day_of_week_dosages_override_note">جرعات أيام الأسبوع تتجاوز جرعات الأوقات في الأيام المطابقة.</string>
+    <string name="schedule_action_adjust_dose">تعديل الجرعة والتناول</string>
+    <string name="adjust_dose_confirm_button">تسجيل الجرعة المعدلة</string>
+    <string name="adjust_dose_planned_row">الجرعة المتناولة: %1$s</string>
+    <string name="adjust_dose_button_short">تعديل</string>
+    <string name="adjust_dose_label">الجرعة المتناولة</string>
+    <string name="adjust_dose_planned_badge">المخططة: %1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">نظام متعدد المراحل</string>
+    <string name="course_multi_phase_desc">تغيير الجرعات أو المواعيد عبر مراحل العلاج</string>
+    <string name="phase_tab_title">المرحلة %1$d</string>
+    <string name="phase_add_button">إضافة مرحلة</string>
+    <string name="phase_remove_cd">إزالة المرحلة %1$d</string>
+    <string name="phase_overlap_error">تتداخل المرحلة %1$d مع المرحلة %2$d. يرجى تعديل تواريخ البدء أو المدد لمنع التداخل.</string>
 </resources>

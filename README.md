@@ -20,7 +20,7 @@
 
 ### 💊 Patient App (Free, Open-source, Offline & Private by Default)
 
-> 💡 **Note:** New releases may take 2-5 days to appear on stores like F-Droid. Get the latest version directly from [GitHub Releases](https://github.com/saad2134/dosezy/releases). For automatic updates when sideloading, try [ObtainX](https://bikram-agarwal.github.io/obtainx/).
+> 💡 **Note:** New releases may take 2-5 days to appear on stores like F-Droid. Get the latest version directly from [GitHub Releases](https://github.com/saad2134/dosezy/releases). For automatic updates when sideloading, try [Obtainium](https://github.com/ImranR98/Obtainium).
 >
 > **Official Publication Partner:** [Attenomy](https://attenomy.com).
 
@@ -263,7 +263,7 @@ dosezy/
       <td><strong>Local-First Android Client & Schema Parity</strong></td>
       <td>Core Adherence & Ecosystem Parity</td>
       <td>Jetpack Compose UI, 12 native localizations & offline FAQs, Room offline database v23 with cross-version migration matrix, time zone travel, manual dose time, per-dose notes, dose skipping & undo, rolling intake intervals, Pharmacy Order for email or chat (1-365 days), full-screen alarms, emergency dialer, Strong Borders accessibility, and shared OpenAPI 3.0 contract.</td>
-      <td align="center">🟢 Released (v2.5.14)</td>
+      <td align="center">🟢 Released (v2.5.14)<br><sub>🟡 In Dev (v2.5.15)</sub></td>
     </tr>
     <tr>
       <td><strong>v3.0 - v3.9</strong></td>

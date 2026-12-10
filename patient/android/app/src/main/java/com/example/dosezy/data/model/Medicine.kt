@@ -49,29 +49,62 @@ data class Medicine(
     val isArchived: Boolean = false,
     val customDosages: Map<String, Double>? = null,
     // Guard: Per-medication reminder type override; null inherits user profile default (#111)
-    val reminderType: ReminderType? = null
+    val reminderType: ReminderType? = null,
+    // Guard: Optional sequential multi-phase regimen definitions sharing this medicine's single stock pool (#132)
+    val phases: List<MedicationPhase>? = null
 ) {
+
+    companion object {
+        const val DOW_KEY_PREFIX = "DOW_"
+
+        fun dayOfWeekKey(dayOfWeekValue: Int): String = "$DOW_KEY_PREFIX$dayOfWeekValue"
+
+        fun dayOfWeekTimeKey(dayOfWeekValue: Int, time: LocalTime): String =
+            String.format(java.util.Locale.US, "%s%d_%02d:%02d", DOW_KEY_PREFIX, dayOfWeekValue, time.hour, time.minute)
+    }
+
+    /**
+     * Returns true when this medication defines a multi-phase regimen.
+     */
+    fun hasMultiPhaseRegimen(): Boolean = !phases.isNullOrEmpty()
+
+    /**
+     * Finds the active phase covering [date], or null if single-phase or date falls in a washout gap.
+     */
+    fun resolvePhaseForDate(date: LocalDate): MedicationPhase? {
+        val phaseList = phases ?: return null
+        return phaseList.firstOrNull { it.coversDate(date) }
+    }
+
+    /**
+     * Returns true when this medication has any day-of-week dosage overrides ("DOW_1".."DOW_7").
+     */
+    fun hasDayOfWeekDosages(): Boolean {
+        return customDosages?.keys?.any { it.startsWith(DOW_KEY_PREFIX) } == true ||
+            phases?.any { it.hasDayOfWeekDosages() } == true
+    }
+
+    /**
+     * Resolves dosage for a specific scheduled date and time.
+     * For multi-phase regimens, delegates to the phase covering that date first.
+     * Precedence within a phase: "DOW_<day>_HH:mm" -> "DOW_<day>" -> "HH:mm" -> base dosage.
+     */
+    fun getDosageForDateTime(dateTime: LocalDateTime?): Double {
+        if (dateTime == null) return dosage
+        if (!phases.isNullOrEmpty()) {
+            resolvePhaseForDate(dateTime.toLocalDate())?.let { phase ->
+                return phase.getDosageForDateTime(dateTime)
+            }
+        }
+        return resolveDateTimeDosageFromCustomMap(dosage, customDosages, dateTime)
+    }
 
     /**
      * Resolves dosage for a specific scheduled time, falling back to base dosage.
      * Uses Locale.US to ensure time slot keys ("HH:mm") remain invariant across all system/app locales.
      */
     fun getDosageForTime(time: LocalTime?): Double {
-        if (time == null || customDosages.isNullOrEmpty()) return dosage
-        val key = String.format(java.util.Locale.US, "%02d:%02d", time.hour, time.minute)
-        val directMatch = customDosages[key]
-        if (directMatch != null) return directMatch
-
-        // Guard: Support unpadded single-digit hours ("H:mm", e.g. "8:00") to prevent falling back to base dosage on legacy or imported keys
-        val unpaddedKey = String.format(java.util.Locale.US, "%d:%02d", time.hour, time.minute)
-        val unpaddedMatch = customDosages[unpaddedKey]
-        if (unpaddedMatch != null) return unpaddedMatch
-
-        // Backward-compatibility fallback if medicine was saved previously with localized Arabic-Indic numerals
-        val normalizedMap = customDosages.entries.associate { (k, v) ->
-            k.normalizeArabicDigits() to v
-        }
-        return normalizedMap[key] ?: normalizedMap[unpaddedKey] ?: dosage
+        return resolveTimeDosageFromCustomMap(dosage, customDosages, time)
     }
 
     /**
@@ -204,6 +237,105 @@ data class Medicine(
         // Guard: Exclude nasal/oral sprays from bottle drop defaults even when PillShape.DROPS is selected
         val isDrop = dosageUnit == DosageUnit.DROP || (dosageUnit != DosageUnit.SPRAY && pillShape == PillShape.DROPS)
 
+        // Guard: Multi-phase regimens sum exact scheduled intakes across each active phase's calendar bounds (#132)
+        if (!phases.isNullOrEmpty()) {
+            val anchorStart = phases.minOf { it.startDate }
+            var totalUnits = 0.0
+            for (offset in 0 until days) {
+                val d = anchorStart.plusDays(offset.toLong())
+                val phase = resolvePhaseForDate(d) ?: continue
+                if (phase.frequency.pattern == FrequencyPattern.AS_NEEDED) continue
+                if (phase.frequency.pattern == FrequencyPattern.EVERY_X_HOURS) {
+                    val intervalHrs = (phase.frequency.intervalHours ?: 4).coerceIn(1, 24)
+                    val firstTime = (phase.scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0)).withSecond(0).withNano(0)
+                    var cursor = LocalDateTime.of(phase.startDate, firstTime)
+                    val dayStart = d.atStartOfDay()
+                    val dayEnd = d.plusDays(1).atStartOfDay()
+                    if (cursor.isBefore(dayStart)) {
+                        val hoursDiff = java.time.Duration.between(cursor, dayStart).toHours()
+                        val steps = (hoursDiff / intervalHrs).coerceAtLeast(0)
+                        cursor = cursor.plusHours(steps * intervalHrs)
+                        while (cursor.isBefore(dayStart)) cursor = cursor.plusHours(intervalHrs.toLong())
+                    }
+                    while (cursor.isBefore(dayEnd)) {
+                        totalUnits += unitConsumptionForSlot(phase.getDosageForDateTime(cursor), isDrop)
+                        cursor = cursor.plusHours(intervalHrs.toLong())
+                    }
+                } else {
+                    val evalPhaseMed = copy(
+                        startDate = phase.startDate,
+                        endDate = phase.effectiveEndDate(),
+                        frequency = phase.frequency,
+                        scheduledTimes = phase.scheduledTimes,
+                        timesPerDay = phase.timesPerDay,
+                        dosage = phase.dosage,
+                        customDosages = phase.customDosages,
+                        phases = null
+                    )
+                    if (com.example.dosezy.domain.ScheduleRecurrenceEngine.shouldTakeOnDate(evalPhaseMed, d)) {
+                        val phaseTimes = if (phase.scheduledTimes.isNotEmpty()) {
+                            phase.scheduledTimes
+                        } else {
+                            val count = phase.timesPerDay.coerceAtLeast(1)
+                            List(count) { idx -> LocalTime.of(8, 0).plusHours((idx * (12 / count.coerceAtLeast(1))).toLong()) }
+                        }
+                        for (t in phaseTimes) {
+                            totalUnits += unitConsumptionForSlot(phase.getDosageForDateTime(LocalDateTime.of(d, t)), isDrop)
+                        }
+                    }
+                }
+            }
+            return if (isDrop) {
+                kotlin.math.ceil(totalUnits / 100.0).toInt().coerceAtLeast(1)
+            } else {
+                kotlin.math.ceil(totalUnits).toInt().coerceAtLeast(1)
+            }
+        }
+
+        // Guard: When day-of-week variable dosing ("DOW_1".."DOW_7") is configured, sum exact day-by-day schedule over the supply window
+        if (hasDayOfWeekDosages() && frequency.pattern != FrequencyPattern.AS_NEEDED) {
+            if (frequency.pattern == FrequencyPattern.EVERY_X_HOURS) {
+                val intervalHrs = (frequency.intervalHours ?: 4).coerceIn(1, 24)
+                val startDt = (startDate ?: LocalDate.now()).atTime(scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0))
+                val totalHours = days.toLong() * 24L
+                var cursor = startDt
+                val limit = startDt.plusHours(totalHours)
+                var totalUnits = 0.0
+                while (cursor.isBefore(limit)) {
+                    totalUnits += unitConsumptionForSlot(getDosageForDateTime(cursor), isDrop)
+                    cursor = cursor.plusHours(intervalHrs.toLong())
+                }
+                return if (isDrop) {
+                    kotlin.math.ceil(totalUnits / 100.0).toInt().coerceAtLeast(1)
+                } else {
+                    kotlin.math.ceil(totalUnits).toInt().coerceAtLeast(1)
+                }
+            } else {
+                val anchorStart = startDate ?: LocalDate.now()
+                val evalMed = copy(startDate = anchorStart, endDate = null)
+                val effectiveTimes = if (scheduledTimes.isNotEmpty()) {
+                    scheduledTimes
+                } else {
+                    val count = timesPerDay.coerceAtLeast(1)
+                    List(count) { idx -> LocalTime.of(8, 0).plusHours((idx * (12 / count.coerceAtLeast(1))).toLong()) }
+                }
+                var totalUnits = 0.0
+                for (offset in 0 until days) {
+                    val d = anchorStart.plusDays(offset.toLong())
+                    if (com.example.dosezy.domain.ScheduleRecurrenceEngine.shouldTakeOnDate(evalMed, d)) {
+                        for (t in effectiveTimes) {
+                            totalUnits += unitConsumptionForSlot(getDosageForDateTime(LocalDateTime.of(d, t)), isDrop)
+                        }
+                    }
+                }
+                return if (isDrop) {
+                    kotlin.math.ceil(totalUnits / 100.0).toInt().coerceAtLeast(1)
+                } else {
+                    kotlin.math.ceil(totalUnits).toInt().coerceAtLeast(1)
+                }
+            }
+        }
+
         val totalIntakes: Double = when (frequency.pattern) {
             FrequencyPattern.DAILY -> {
                 (timesPerDay.coerceAtLeast(1) * days).toDouble()
@@ -300,6 +432,17 @@ data class Medicine(
         }
 
         return kotlin.math.ceil(totalIntakes * dosesPerIntake).toInt().coerceAtLeast(1)
+    }
+
+    private fun unitConsumptionForSlot(slotDose: Double, isDrop: Boolean): Double {
+        return when (dosageUnit) {
+            DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ, DosageUnit.DROP ->
+                if (isDrop) (if (slotDose > 0) slotDose else 1.0) else 1.0
+            DosageUnit.TABLET, DosageUnit.CAPSULE, DosageUnit.AMPULE, DosageUnit.SACHET, DosageUnit.SCOOP ->
+                if (slotDose in 0.1..10.0) slotDose else 1.0
+            DosageUnit.ML, DosageUnit.PUFF, DosageUnit.SPRAY ->
+                if (slotDose > 0) slotDose else 1.0
+        }
     }
 }
 
