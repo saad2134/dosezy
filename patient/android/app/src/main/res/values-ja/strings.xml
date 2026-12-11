@@ -47,8 +47,8 @@
     <string name="form_save_changes">変更を保存</string>
     <string name="form_delete">お薬を削除</string>
     <string name="form_delete_medicine">お薬を削除</string>
-    <string name="form_upload_img">お薬画像をアップロード</string>
-    <string name="form_change_img">お薬画像を変更</string>
+    <string name="form_upload_img">画像追加</string>
+    <string name="form_change_img">画像変更</string>
     <string name="form_error_med_name_required">薬の名前は必須です</string>
     <string name="form_error_dosage_required">用量は必須です</string>
     <string name="form_error_dosage_invalid">用量は正の数値を入力してください</string>
@@ -980,7 +980,7 @@
     <string name="form_step_extras">詳細設定</string>
     <string name="form_step_counter">ステップ %1$d / %2$d</string>
     <string name="btn_next">次へ</string>
-    <string name="form_pill_appearance">薬の外観</string>
+    <string name="form_pill_appearance">アイコン作成</string>
     <string name="form_dosage_card_title">用量と規格</string>
 
     <!-- Schedule Effective Date Selector (#105) -->
@@ -1133,6 +1133,7 @@
     <!-- Multi-Phase Medication Regimen (#132) -->
     <string name="course_multi_phase_toggle">多段階レジメン</string>
     <string name="course_multi_phase_desc">治療フェーズごとに用量やスケジュールを変更します</string>
+    <string name="course_only_last_phase_ongoing">最終フェーズのみ継続設定にできます</string>
     <string name="phase_tab_title">フェーズ %1$d</string>
     <string name="phase_add_button">フェーズ追加</string>
     <string name="phase_remove_cd">フェーズ %1$d を削除</string>

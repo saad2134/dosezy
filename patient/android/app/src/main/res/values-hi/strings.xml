@@ -53,8 +53,8 @@
     <string name="form_save_changes">बदलाव सहेजें</string>
     <string name="form_delete">दवा हटाएं</string>
     <string name="form_delete_medicine">इस दवा को हटाएं</string>
-    <string name="form_upload_img">दवा की तस्वीर अपलोड करें</string>
-    <string name="form_change_img">दवा की तस्वीर बदलें</string>
+    <string name="form_upload_img">फ़ोटो अपलोड</string>
+    <string name="form_change_img">फ़ोटो बदलें</string>
     <string name="form_error_med_name_required">दवा का नाम आवश्यक है</string>
     <string name="form_error_dosage_required">खुराक आवश्यक है</string>
     <string name="form_error_dosage_invalid">खुराक एक धनात्मक संख्या होनी चाहिए</string>
@@ -996,7 +996,7 @@
     <string name="form_step_extras">अतिरिक्त</string>
     <string name="form_step_counter">चरण %1$d / %2$d</string>
     <string name="btn_next">आगे</string>
-    <string name="form_pill_appearance">दवा का रूप</string>
+    <string name="form_pill_appearance">आइकन बनाएं</string>
     <string name="form_dosage_card_title">खुराक और क्षमता</string>
 
     <!-- Schedule Effective Date Selector (#105) -->
@@ -1149,6 +1149,7 @@
     <!-- Multi-Phase Medication Regimen (#132) -->
     <string name="course_multi_phase_toggle">बहु-चरणीय उपचार क्रम</string>
     <string name="course_multi_phase_desc">उपचार के चरणों के अनुसार खुराक या समय बदलें</string>
+    <string name="course_only_last_phase_ongoing">केवल अंतिम चरण ही निरंतर हो सकता है</string>
     <string name="phase_tab_title">चरण %1$d</string>
     <string name="phase_add_button">चरण जोड़ें</string>
     <string name="phase_remove_cd">चरण %1$d हटाएं</string>

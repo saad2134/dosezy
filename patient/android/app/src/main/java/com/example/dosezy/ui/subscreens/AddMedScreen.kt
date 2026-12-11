@@ -683,7 +683,8 @@ fun AddMedScreen(
                                 },
                                 singleValidation = validation,
                                 multiPhaseValidation = multiPhaseValidation,
-                                showValidationErrors = showValidationErrors
+                                showValidationErrors = showValidationErrors,
+                                scrollState = scrollState
                             )
                         }
                         3 -> {

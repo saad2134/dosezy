@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import com.example.dosezy.ui.components.AppSwitch
 import androidx.compose.material3.Icon
@@ -72,7 +73,9 @@ fun MedicineCourseDurationCard(
     durationErrorMessage: String? = null,
     isMultiPhase: Boolean = false,
     onIsMultiPhaseChange: (Boolean) -> Unit = {},
-    phaseLabel: String? = null
+    phaseLabel: String? = null,
+    canSelectOngoing: Boolean = true,
+    showMultiPhaseToggle: Boolean = !isMultiPhase
 ) {
     val context = LocalContext.current
     val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
@@ -126,17 +129,23 @@ fun MedicineCourseDurationCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = if (!isFiniteCourse) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                    border = if (!isFiniteCourse) null else dosezyStrongBorder(),
+                    color = when {
+                        !isFiniteCourse && canSelectOngoing -> MaterialTheme.colorScheme.primary
+                        !canSelectOngoing -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        else -> MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    border = if (!isFiniteCourse && canSelectOngoing) null else dosezyStrongBorder(),
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
-                        .clickable { onIsFiniteCourseChange(false) }
+                        .clip(RoundedCornerShape(14.dp))
+                        .alpha(if (canSelectOngoing) 1f else 0.48f)
+                        .clickable(enabled = canSelectOngoing) { onIsFiniteCourseChange(false) }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = stringResource(R.string.course_ongoing),
-                            color = if (!isFiniteCourse) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (!isFiniteCourse && canSelectOngoing) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
@@ -145,22 +154,32 @@ fun MedicineCourseDurationCard(
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = if (isFiniteCourse) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                    border = if (isFiniteCourse) null else dosezyStrongBorder(),
+                    color = if (isFiniteCourse || !canSelectOngoing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    border = if (isFiniteCourse || !canSelectOngoing) null else dosezyStrongBorder(),
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable { onIsFiniteCourseChange(true) }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = stringResource(R.string.course_finite),
-                            color = if (isFiniteCourse) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isFiniteCourse || !canSelectOngoing) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
                     }
                 }
+            }
+
+            if (!canSelectOngoing) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.course_only_last_phase_ongoing),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             // Start Date Picker Row
@@ -215,40 +234,12 @@ fun MedicineCourseDurationCard(
                 }
             }
 
-            // Multi-Phase Regimen Toggle right below Start Date row (#132)
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { onIsMultiPhaseChange(!isMultiPhase) }
-                    .padding(vertical = 4.dp, horizontal = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 12.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.course_multi_phase_toggle),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(R.string.course_multi_phase_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                AppSwitch(
-                    checked = isMultiPhase,
-                    onCheckedChange = onIsMultiPhaseChange,
-                    checkedTrackColor = Color(0xFF1193D4)
+            if (showMultiPhaseToggle) {
+                // Multi-Phase Regimen Toggle below Start Date when in single-phase mode (#132)
+                Spacer(modifier = Modifier.height(10.dp))
+                MultiPhaseRegimenToggleRow(
+                    isMultiPhase = isMultiPhase,
+                    onIsMultiPhaseChange = onIsMultiPhaseChange
                 )
             }
 
@@ -290,6 +281,74 @@ fun MedicineCourseDurationCard(
                 }
             }
         }
+    }
+}
+
+/**
+ * Multi-phase toggle row shared between Treatment Duration (when OFF) and the top phase header card (when ON).
+ */
+@Composable
+fun MultiPhaseRegimenToggleRow(
+    isMultiPhase: Boolean,
+    onIsMultiPhaseChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onIsMultiPhaseChange(!isMultiPhase) }
+            .padding(vertical = 4.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.course_multi_phase_toggle),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = stringResource(R.string.course_multi_phase_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        AppSwitch(
+            checked = isMultiPhase,
+            onCheckedChange = onIsMultiPhaseChange,
+            checkedTrackColor = Color(0xFF1193D4)
+        )
+    }
+}
+
+/**
+ * Top card placing the Multi-phase regimen toggle cleanly above the phase tab bar when active (#132).
+ */
+@Composable
+fun MultiPhaseRegimenToggleCard(
+    isMultiPhase: Boolean,
+    onIsMultiPhaseChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        border = dosezyStrongBorder()
+    ) {
+        MultiPhaseRegimenToggleRow(
+            isMultiPhase = isMultiPhase,
+            onIsMultiPhaseChange = onIsMultiPhaseChange,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
+        )
     }
 }
 
@@ -377,8 +436,13 @@ fun PhaseSelectorTabStrip(
             if (phases.size < 12) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    // Guard: Omit border in non-border mode (LocalStrongBorders == false) and show primary outline only in Strong Borders mode
+                    border = dosezyStrongBorder(
+                        color = MaterialTheme.colorScheme.primary,
+                        width = 1.dp,
+                        alpha = 0.55f
+                    ),
                     modifier = Modifier
                         .height(40.dp)
                         .clip(RoundedCornerShape(12.dp))

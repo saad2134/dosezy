@@ -7,9 +7,15 @@ package com.example.dosezy.ui.components.form
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -17,7 +23,6 @@ import com.example.dosezy.R
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.TimeFormat
-import com.example.dosezy.ui.components.MedicineCourseDurationCard
 import com.example.dosezy.ui.components.MedicineFormValidationResult
 import com.example.dosezy.ui.components.MedicineTimingsAndDosagesCard
 import java.time.LocalTime
@@ -45,10 +50,22 @@ fun MedicineStep2ScheduleSection(
     onOpenTimePicker: (timeIndex: Int?, initialTime: LocalTime) -> Unit,
     singleValidation: MedicineFormValidationResult,
     multiPhaseValidation: MultiPhaseValidationResult?,
-    showValidationErrors: Boolean
+    showValidationErrors: Boolean,
+    scrollState: ScrollState? = null
 ) {
+    // Guard: When user toggles Multi-phase ON (previously positioned below timings), scroll smoothly up to the phase toggle & tab strip
+    var wasMultiPhase by remember { mutableStateOf(isMultiPhase) }
+    LaunchedEffect(isMultiPhase) {
+        if (isMultiPhase && !wasMultiPhase) {
+            scrollState?.animateScrollTo(0)
+        }
+        wasMultiPhase = isMultiPhase
+    }
+
     val safePhaseIndex = if (phases.isNotEmpty()) selectedPhaseIndex.coerceIn(0, phases.lastIndex) else 0
     val activeDraft = if (isMultiPhase && phases.isNotEmpty()) phases[safePhaseIndex] else singlePhaseDraft
+    // Guard: Only the final phase in a multi-phase regimen may be open-ended / ongoing; non-last phases must have a finite duration
+    val canSelectOngoing = !isMultiPhase || phases.size <= 1 || safePhaseIndex == phases.lastIndex
     val activeValidation = if (isMultiPhase && multiPhaseValidation != null && safePhaseIndex in multiPhaseValidation.perPhaseValidations.indices) {
         multiPhaseValidation.perPhaseValidations[safePhaseIndex]
     } else {
@@ -57,9 +74,15 @@ fun MedicineStep2ScheduleSection(
 
     val updateActiveDraft: (PhaseFormDraft) -> Unit = { updated ->
         if (isMultiPhase && phases.isNotEmpty()) {
+            val enforced = if (!canSelectOngoing && !updated.isFiniteCourse) {
+                val fallbackDays = updated.durationDaysText.ifBlank { "7" }
+                updated.copy(isFiniteCourse = true, durationDaysText = fallbackDays)
+            } else {
+                updated
+            }
             val mutable = phases.toMutableList()
-            mutable[safePhaseIndex] = updated
-            onPhasesChange(mutable)
+            mutable[safePhaseIndex] = enforced
+            onPhasesChange(normalizeMultiPhaseOngoingFlags(mutable))
         } else {
             onSinglePhaseDraftChange(updated)
         }
@@ -96,8 +119,11 @@ fun MedicineStep2ScheduleSection(
 
     val renderDurationCard: @Composable () -> Unit = {
         MedicineCourseDurationCard(
-            isFiniteCourse = activeDraft.isFiniteCourse,
-            onIsFiniteCourseChange = { updateActiveDraft(activeDraft.copy(isFiniteCourse = it)) },
+            isFiniteCourse = if (canSelectOngoing) activeDraft.isFiniteCourse else true,
+            onIsFiniteCourseChange = { wantFinite ->
+                if (!canSelectOngoing && !wantFinite) return@MedicineCourseDurationCard
+                updateActiveDraft(activeDraft.copy(isFiniteCourse = wantFinite))
+            },
             selectedStartDate = activeDraft.startDate,
             onStartDateChange = { updateActiveDraft(activeDraft.copy(startDate = it)) },
             durationDaysText = activeDraft.durationDaysText,
@@ -107,7 +133,9 @@ fun MedicineStep2ScheduleSection(
             durationErrorMessage = stringResource(R.string.form_error_course_duration),
             isMultiPhase = isMultiPhase,
             onIsMultiPhaseChange = onIsMultiPhaseChange,
-            phaseLabel = if (isMultiPhase) stringResource(R.string.phase_tab_title, safePhaseIndex + 1) else null
+            phaseLabel = if (isMultiPhase) stringResource(R.string.phase_tab_title, safePhaseIndex + 1) else null,
+            canSelectOngoing = canSelectOngoing,
+            showMultiPhaseToggle = !isMultiPhase
         )
     }
 
@@ -166,6 +194,12 @@ fun MedicineStep2ScheduleSection(
     }
 
     if (isMultiPhase) {
+        // Multi-phase toggle lives cleanly above the phase tab group (#132)
+        MultiPhaseRegimenToggleCard(
+            isMultiPhase = isMultiPhase,
+            onIsMultiPhaseChange = onIsMultiPhaseChange
+        )
+        Spacer(modifier = Modifier.height(12.dp))
         PhaseSelectorTabStrip(
             phases = phases,
             selectedPhaseIndex = safePhaseIndex,
@@ -177,7 +211,9 @@ fun MedicineStep2ScheduleSection(
             },
             onRemovePhase = { removeIdx ->
                 if (phases.size > 1 && removeIdx in phases.indices) {
-                    val updatedList = phases.toMutableList().apply { removeAt(removeIdx) }
+                    val updatedList = normalizeMultiPhaseOngoingFlags(
+                        phases.toMutableList().apply { removeAt(removeIdx) }
+                    )
                     onPhasesChange(updatedList)
                     if (safePhaseIndex >= updatedList.size) {
                         onSelectedPhaseIndexChange(updatedList.lastIndex)

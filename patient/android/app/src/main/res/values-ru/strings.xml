@@ -47,8 +47,8 @@
     <string name="form_save_changes">Сохранить изменения</string>
     <string name="form_delete">Удалить лекарство</string>
     <string name="form_delete_medicine">Удалить лекарство</string>
-    <string name="form_upload_img">Загрузить изображение</string>
-    <string name="form_change_img">Изменить изображение</string>
+    <string name="form_upload_img">Загрузить фото</string>
+    <string name="form_change_img">Сменить фото</string>
     <string name="form_error_med_name_required">Необходимо указать название лекарства</string>
     <string name="form_error_dosage_required">Необходимо указать дозировку</string>
     <string name="form_error_dosage_invalid">Дозировка должна быть положительным числом</string>
@@ -980,7 +980,7 @@
     <string name="form_step_extras">Дополнительно</string>
     <string name="form_step_counter">Шаг %1$d из %2$d</string>
     <string name="btn_next">Далее</string>
-    <string name="form_pill_appearance">Стиль таблетки</string>
+    <string name="form_pill_appearance">Создать иконку</string>
     <string name="form_dosage_card_title">Дозировка и концентрация</string>
 
     <!-- Schedule Effective Date Selector (#105) -->
@@ -1133,6 +1133,7 @@
     <!-- Multi-Phase Medication Regimen (#132) -->
     <string name="course_multi_phase_toggle">Многоэтапная схема</string>
     <string name="course_multi_phase_desc">Меняйте дозы или расписание по этапам лечения</string>
+    <string name="course_only_last_phase_ongoing">Непрерывным может быть только последний этап</string>
     <string name="phase_tab_title">Этап %1$d</string>
     <string name="phase_add_button">Добавить этап</string>
     <string name="phase_remove_cd">Удалить этап %1$d</string>

@@ -236,7 +236,9 @@ fun EditMedScreen(
                 }
                 val loadedPhases = medicineToEdit.phases.orEmpty()
                 isMultiPhase = loadedPhases.isNotEmpty()
-                phases = loadedPhases.map { it.toDraft() }
+                phases = com.example.dosezy.ui.components.form.normalizeMultiPhaseOngoingFlags(
+                    loadedPhases.map { it.toDraft() }
+                )
                 selectedPhaseIndex = 0
                 hydratedMedicineId = medicineToEdit.medicineId
                 kotlinx.coroutines.delay(120)
@@ -790,7 +792,8 @@ fun EditMedScreen(
                                         },
                                         singleValidation = validation,
                                         multiPhaseValidation = multiPhaseValidation,
-                                        showValidationErrors = showValidationErrors
+                                        showValidationErrors = showValidationErrors,
+                                        scrollState = scrollState
                                     )
                                 }
                                 3 -> {

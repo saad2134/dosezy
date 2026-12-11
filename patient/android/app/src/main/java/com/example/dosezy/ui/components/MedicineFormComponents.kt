@@ -341,7 +341,9 @@ fun MedicineCourseDurationCard(
     durationErrorMessage: String? = null,
     isMultiPhase: Boolean = false,
     onIsMultiPhaseChange: (Boolean) -> Unit = {},
-    phaseLabel: String? = null
+    phaseLabel: String? = null,
+    canSelectOngoing: Boolean = true,
+    showMultiPhaseToggle: Boolean = !isMultiPhase
 ) = com.example.dosezy.ui.components.form.MedicineCourseDurationCard(
     isFiniteCourse = isFiniteCourse,
     onIsFiniteCourseChange = onIsFiniteCourseChange,
@@ -355,7 +357,9 @@ fun MedicineCourseDurationCard(
     durationErrorMessage = durationErrorMessage,
     isMultiPhase = isMultiPhase,
     onIsMultiPhaseChange = onIsMultiPhaseChange,
-    phaseLabel = phaseLabel
+    phaseLabel = phaseLabel,
+    canSelectOngoing = canSelectOngoing,
+    showMultiPhaseToggle = showMultiPhaseToggle
 )
 
 @Composable

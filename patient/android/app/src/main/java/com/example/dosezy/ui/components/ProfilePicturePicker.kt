@@ -8,12 +8,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import com.example.dosezy.data.model.PillShape
 import com.example.dosezy.ui.theme.LocalStrongBorders
@@ -55,11 +57,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
@@ -604,15 +607,23 @@ fun MedicinePhotoVisualPicker(
         }
     }
 
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)
     ) {
+        // Left: Upload / Change Medicine Image (~50% size of center 128.dp preview frame, vertically centered)
+        MedicineVisualSideButton(
+            icon = Icons.Default.CameraAlt,
+            label = if (!imagePath.isNullOrEmpty()) stringResource(R.string.form_change_img) else stringResource(R.string.form_upload_img),
+            onClick = { showImageSourceDialog = true }
+        )
+
+        // Center: Main Container (Squircle) - Unobstructed medication preview
         Box(
             modifier = Modifier.size(128.dp),
             contentAlignment = Alignment.Center
         ) {
-            // Main Container (Squircle) - Unobstructed medication preview
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -689,89 +700,12 @@ fun MedicinePhotoVisualPicker(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Unified Segmented Dual Action Pill: replaces duplicate corner badges with clean labeled bar
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-            border = dosezyStrongBorder(width = 1.dp),
-            modifier = Modifier.clip(RoundedCornerShape(12.dp))
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.height(38.dp)
-            ) {
-                // Segment 1: Upload / Change Photo
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp))
-                        .clickable { showImageSourceDialog = true }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CameraAlt,
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = if (!imagePath.isNullOrEmpty()) stringResource(R.string.form_change_img) else stringResource(R.string.form_upload_img),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                // Subtle vertical divider between segments
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(20.dp)
-                        .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-                )
-
-                // Segment 2: Pill Visual / Appearance Style
-                val parsedPillColor = parseHexColor(pillColor)
-                val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-                val indicatorBorder = resolveSwatchBorderColor(
-                    swatchColor = parsedPillColor,
-                    isSelected = false,
-                    isDarkTheme = isDarkTheme,
-                    selectedColor = MaterialTheme.colorScheme.onSurface,
-                    outlineColor = MaterialTheme.colorScheme.outline
-                )
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp))
-                        .clickable { showPillVisualDialog = true }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Palette,
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = stringResource(R.string.form_pill_appearance),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    // Guard: Bordered mini swatch keeps white (#FFFFFF) and dark custom colors visible on light/dark button backgrounds (#177)
-                    Box(
-                        modifier = Modifier
-                            .size(12.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(parsedPillColor)
-                            .border(1.dp, indicatorBorder, RoundedCornerShape(4.dp))
-                    )
-                }
-            }
-        }
+        // Right: Create / Customize Medication Icon (~50% size of center 128.dp preview frame, vertically centered)
+        MedicineVisualSideButton(
+            icon = Icons.Default.Palette,
+            label = stringResource(R.string.form_pill_appearance),
+            onClick = { showPillVisualDialog = true }
+        )
     }
 
     if (showPillVisualDialog) {
@@ -815,5 +749,51 @@ fun MedicinePhotoVisualPicker(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun MedicineVisualSideButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = dosezyStrongBorder(width = 1.dp),
+        modifier = modifier
+            .size(64.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.sp,
+                    lineHeight = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

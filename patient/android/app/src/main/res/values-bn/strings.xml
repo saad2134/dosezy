@@ -47,8 +47,8 @@
     <string name="form_save_changes">পরিবর্তন সংরক্ষণ করুন</string>
     <string name="form_delete">ওষুধ মুছে ফেলুন</string>
     <string name="form_delete_medicine">ওষুধ মুছে ফেলুন</string>
-    <string name="form_upload_img">ছবি আপলোড করুন</string>
-    <string name="form_change_img">ছবি পরিবর্তন করুন</string>
+    <string name="form_upload_img">ছবি আপলোড</string>
+    <string name="form_change_img">ছবি বদল</string>
     <string name="form_error_med_name_required">ওষুধের নাম প্রয়োজন</string>
     <string name="form_error_dosage_required">ডোজের পরিমাণ প্রয়োজন</string>
     <string name="form_error_dosage_invalid">ডোজ অবশ্যই একটি ধনাত্মক সংখ্যা হতে হবে</string>
@@ -979,7 +979,7 @@
     <string name="form_step_extras">অতিরিক্ত</string>
     <string name="form_step_counter">ধাপ %1$d এর %2$d</string>
     <string name="btn_next">পরবর্তী</string>
-    <string name="form_pill_appearance">ওষুধের রূপ</string>
+    <string name="form_pill_appearance">আইকন তৈরি</string>
     <string name="form_dosage_card_title">ডোজ ও মাত্রা</string>
 
     <!-- Schedule Effective Date Selector (#105) -->
@@ -1132,6 +1132,7 @@
     <!-- Multi-Phase Medication Regimen (#132) -->
     <string name="course_multi_phase_toggle">বহু-ধাপের চিকিৎসা পদ্ধতি</string>
     <string name="course_multi_phase_desc">চিকিৎসার ধাপ অনুযায়ী ডোজ বা সময়সূচি পরিবর্তন করুন</string>
+    <string name="course_only_last_phase_ongoing">শুধুমাত্র শেষ ধাপটি চলমান হতে পারে</string>
     <string name="phase_tab_title">ধাপ %1$d</string>
     <string name="phase_add_button">ধাপ যোগ করুন</string>
     <string name="phase_remove_cd">ধাপ %1$d সরান</string>

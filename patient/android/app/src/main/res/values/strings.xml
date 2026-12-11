@@ -53,8 +53,8 @@
     <string name="form_save_changes">Save Changes</string>
     <string name="form_delete">Delete Medicine</string>
     <string name="form_delete_medicine">Delete Medication</string>
-    <string name="form_upload_img">Upload Medicine Image</string>
-    <string name="form_change_img">Change Medicine Image</string>
+    <string name="form_upload_img">Upload Image</string>
+    <string name="form_change_img">Change Image</string>
     <string name="form_error_med_name_required">Medication name is required</string>
     <string name="form_error_dosage_required">Dosage is required</string>
     <string name="form_error_dosage_invalid">Dosage must be a positive number</string>
@@ -1014,7 +1014,7 @@ Do you want to continue?</string>
     <string name="form_step_extras">Extras</string>
     <string name="form_step_counter">Step %1$d of %2$d</string>
     <string name="btn_next">Next</string>
-    <string name="form_pill_appearance">Pill Style</string>
+    <string name="form_pill_appearance">Create Icon</string>
     <string name="form_dosage_card_title">Dosage &amp; Strength</string>
 
     <!-- Schedule Effective Date Selector (#105) -->
@@ -1168,6 +1168,7 @@ Do you want to continue?</string>
     <!-- Multi-Phase Medication Regimen (#132) -->
     <string name="course_multi_phase_toggle">Multi-phase regimen</string>
     <string name="course_multi_phase_desc">Vary doses or schedules across treatment phases</string>
+    <string name="course_only_last_phase_ongoing">Only the final phase can be ongoing</string>
     <string name="phase_tab_title">Phase %1$d</string>
     <string name="phase_add_button">Add Phase</string>
     <string name="phase_remove_cd">Remove phase %1$d</string>

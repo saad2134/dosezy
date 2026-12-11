@@ -258,12 +258,35 @@ fun MedicationPhase.toDraft(): PhaseFormDraft {
 }
 
 /**
+ * Ensures only the final phase in a multi-phase regimen can remain ongoing; all preceding phases
+ * must be finite so subsequent chronological phases do not collide with LocalDate.MAX.
+ */
+fun normalizeMultiPhaseOngoingFlags(phases: List<PhaseFormDraft>): List<PhaseFormDraft> {
+    if (phases.size <= 1) return phases
+    var changed = false
+    val lastIdx = phases.lastIndex
+    val normalized = phases.mapIndexed { index, phase ->
+        if (index < lastIdx && !phase.isFiniteCourse) {
+            changed = true
+            val fallbackDuration = phase.durationDaysText.normalizeArabicDigits().toIntOrNull()?.takeIf { it > 0 } ?: 7
+            phase.copy(
+                isFiniteCourse = true,
+                durationDaysText = fallbackDuration.toString()
+            )
+        } else {
+            phase
+        }
+    }
+    return if (changed) normalized else phases
+}
+
+/**
  * Adds a new chronological phase starting immediately after the last phase ends.
  * If the preceding phase is ongoing without a duration, defaults it to a 7-day finite phase so phases do not collide on creation.
  */
 fun appendChainedPhaseDraft(existingPhases: List<PhaseFormDraft>): List<PhaseFormDraft> {
     if (existingPhases.isEmpty()) return listOf(PhaseFormDraft())
-    val updated = existingPhases.toMutableList()
+    val updated = normalizeMultiPhaseOngoingFlags(existingPhases).toMutableList()
     val lastIdx = updated.lastIndex
     var last = updated[lastIdx]
     if (!last.isFiniteCourse || last.resolvedEndDate() == null) {

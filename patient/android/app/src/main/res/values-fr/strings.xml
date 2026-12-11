@@ -47,8 +47,8 @@
     <string name="form_save_changes">Enregistrer les modifications</string>
     <string name="form_delete">Supprimer le médicament</string>
     <string name="form_delete_medicine">Supprimer le médicament</string>
-    <string name="form_upload_img">Téléverser une image</string>
-    <string name="form_change_img">Changer l\'image</string>
+    <string name="form_upload_img">Ajouter photo</string>
+    <string name="form_change_img">Changer photo</string>
     <string name="form_error_med_name_required">Le nom du médicament est requis</string>
     <string name="form_error_dosage_required">Le dosage est requis</string>
     <string name="form_error_dosage_invalid">Le dosage doit être un nombre positif</string>
@@ -980,7 +980,7 @@ Voulez-vous continuer ?</string>
     <string name="form_step_extras">Options</string>
     <string name="form_step_counter">Étape %1$d sur %2$d</string>
     <string name="btn_next">Suivant</string>
-    <string name="form_pill_appearance">Style de pilule</string>
+    <string name="form_pill_appearance">Créer icône</string>
     <string name="form_dosage_card_title">Dosage et concentration</string>
 
     <!-- Schedule Effective Date Selector (#105) -->
@@ -1133,6 +1133,7 @@ Voulez-vous continuer ?</string>
     <!-- Multi-Phase Medication Regimen (#132) -->
     <string name="course_multi_phase_toggle">Schéma multiphasique</string>
     <string name="course_multi_phase_desc">Varier les doses ou horaires selon les phases</string>
+    <string name="course_only_last_phase_ongoing">Seule la dernière phase peut être continue</string>
     <string name="phase_tab_title">Phase %1$d</string>
     <string name="phase_add_button">Ajouter une phase</string>
     <string name="phase_remove_cd">Supprimer la phase %1$d</string>

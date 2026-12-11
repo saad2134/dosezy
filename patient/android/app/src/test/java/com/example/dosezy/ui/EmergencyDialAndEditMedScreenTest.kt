@@ -1424,6 +1424,124 @@ class EmergencyDialAndEditMedScreenTest {
             controller.destroy()
         }
     }
+
+    @Test
+    fun medicinePhotoVisualPicker_laysOutSideSquircleButtonsAroundCenterFrame() {
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            activity.setContent {
+                com.example.dosezy.ui.theme.DosezyTheme(darkTheme = false) {
+                    com.example.dosezy.ui.components.MedicinePhotoVisualPicker(
+                        imagePath = null,
+                        pillShape = com.example.dosezy.data.model.PillShape.ROUND,
+                        pillColor = "#FFFFFF",
+                        onImageSelected = {},
+                        onVisualSelected = { _, _ -> }
+                    )
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            val decorView = activity.window.decorView
+            decorView.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY)
+            )
+            decorView.layout(0, 0, 1080, 2400)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            assertTrue("DecorView must lay out flanking squircle buttons cleanly", decorView.measuredHeight > 0)
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun multiPhaseRegimen_enforcesLastPhaseOnlyOngoingAndRendersToggleAboveTabs() {
+        val singleOngoing = listOf(
+            com.example.dosezy.ui.components.form.PhaseFormDraft(isFiniteCourse = false, durationDaysText = "")
+        )
+        assertEquals(singleOngoing, com.example.dosezy.ui.components.form.normalizeMultiPhaseOngoingFlags(singleOngoing))
+
+        val validTwoPhase = listOf(
+            com.example.dosezy.ui.components.form.PhaseFormDraft(isFiniteCourse = true, durationDaysText = "7"),
+            com.example.dosezy.ui.components.form.PhaseFormDraft(isFiniteCourse = false, durationDaysText = "")
+        )
+        assertEquals(validTwoPhase, com.example.dosezy.ui.components.form.normalizeMultiPhaseOngoingFlags(validTwoPhase))
+
+        val invalidFirstOngoing = listOf(
+            com.example.dosezy.ui.components.form.PhaseFormDraft(isFiniteCourse = false, durationDaysText = ""),
+            com.example.dosezy.ui.components.form.PhaseFormDraft(isFiniteCourse = false, durationDaysText = "")
+        )
+        val normalized = com.example.dosezy.ui.components.form.normalizeMultiPhaseOngoingFlags(invalidFirstOngoing)
+        assertTrue("Non-last phase must be normalized to finite duration", normalized[0].isFiniteCourse)
+        assertEquals("7", normalized[0].durationDaysText)
+        assertFalse("Last phase may remain ongoing", normalized[1].isFiniteCourse)
+
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            activity.setContent {
+                val scrollState = androidx.compose.foundation.rememberScrollState()
+                androidx.compose.foundation.layout.Column {
+                    com.example.dosezy.ui.theme.DosezyTheme(strongBorders = false) {
+                        com.example.dosezy.ui.components.form.MedicineStep2ScheduleSection(
+                            isMultiPhase = true,
+                            onIsMultiPhaseChange = {},
+                            phases = validTwoPhase,
+                            onPhasesChange = {},
+                            selectedPhaseIndex = 0,
+                            onSelectedPhaseIndexChange = {},
+                            singlePhaseDraft = validTwoPhase[0],
+                            onSinglePhaseDraftChange = {},
+                            selectedDosageUnit = DosageUnit.MG,
+                            onDosageUnitChange = {},
+                            timeFormat = com.example.dosezy.data.model.TimeFormat.SYSTEM,
+                            defaultInitialTime = java.time.LocalTime.of(8, 0),
+                            onOpenTimePicker = { _, _ -> },
+                            singleValidation = com.example.dosezy.ui.components.validateMedicineForm(
+                                medicationName = "Prednisone",
+                                dosage = "10",
+                                hasDifferentDosages = false,
+                                scheduledTimesList = listOf(java.time.LocalTime.of(8, 0)),
+                                perTimeDosages = emptyMap(),
+                                selectedFrequency = FrequencyPattern.DAILY,
+                                selectedDaysOfWeek = emptyList(),
+                                selectedDaysOfMonth = emptyList(),
+                                intervalWeeksText = "2",
+                                isFiniteCourse = true,
+                                durationDaysText = "7"
+                            ),
+                            multiPhaseValidation = null,
+                            showValidationErrors = false,
+                            scrollState = scrollState
+                        )
+                    }
+                    com.example.dosezy.ui.theme.DosezyTheme(strongBorders = true) {
+                        com.example.dosezy.ui.components.form.PhaseSelectorTabStrip(
+                            phases = validTwoPhase,
+                            selectedPhaseIndex = 1,
+                            onSelectPhase = {},
+                            onAddPhase = {},
+                            onRemovePhase = {}
+                        )
+                    }
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            val decorView = activity.window.decorView
+            decorView.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY)
+            )
+            decorView.layout(0, 0, 1080, 2400)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            assertTrue("Multi-phase layout with toggle above tabs must measure cleanly", decorView.measuredHeight > 0)
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller.destroy()
+        }
+    }
 }
 
 

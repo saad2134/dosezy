@@ -53,8 +53,8 @@
     <string name="form_save_changes">保存更改</string>
     <string name="form_delete">删除药物</string>
     <string name="form_delete_medicine">删除该药物</string>
-    <string name="form_upload_img">上传药物图片</string>
-    <string name="form_change_img">更换药物图片</string>
+    <string name="form_upload_img">上传图片</string>
+    <string name="form_change_img">更换图片</string>
     <string name="form_error_med_name_required">药物名称为必填项</string>
     <string name="form_error_dosage_required">用量为必填项</string>
     <string name="form_error_dosage_invalid">用量必须为正数</string>
@@ -996,7 +996,7 @@
     <string name="form_step_extras">高级选项</string>
     <string name="form_step_counter">第 %1$d 步，共 %2$d 步</string>
     <string name="btn_next">下一步</string>
-    <string name="form_pill_appearance">药丸样式</string>
+    <string name="form_pill_appearance">创建图标</string>
     <string name="form_dosage_card_title">剂量与规格</string>
 
     <!-- Schedule Effective Date Selector (#105) -->
@@ -1149,6 +1149,7 @@
     <!-- Multi-Phase Medication Regimen (#132) -->
     <string name="course_multi_phase_toggle">多阶段疗程</string>
     <string name="course_multi_phase_desc">在不同治疗阶段设置不同剂量或时间表</string>
+    <string name="course_only_last_phase_ongoing">仅最后一个阶段可设为持续治疗</string>
     <string name="phase_tab_title">阶段 %1$d</string>
     <string name="phase_add_button">添加阶段</string>
     <string name="phase_remove_cd">移除阶段 %1$d</string>
