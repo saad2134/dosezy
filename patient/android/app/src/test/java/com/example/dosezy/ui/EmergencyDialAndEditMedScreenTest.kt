@@ -1776,6 +1776,21 @@ class EmergencyDialAndEditMedScreenTest {
             controller.destroy()
         }
     }
+
+    @Test
+    fun validateMultiPhaseForm_rejectsClearedDurationDaysEvenWhenExistingEndDatePresent() {
+        val clearedDraft = com.example.dosezy.ui.components.form.PhaseFormDraft(
+            isFiniteCourse = true,
+            startDate = LocalDate.of(2026, 12, 10),
+            durationDaysText = "",
+            existingEndDate = LocalDate.of(2026, 12, 16),
+            dosage = "1"
+        )
+        val result = com.example.dosezy.ui.components.form.validateMultiPhaseForm("Amoxicillin", listOf(clearedDraft))
+        assertFalse("Cleared finite durationDaysText must fail validation even with existingEndDate", result.isAllValid)
+        assertFalse(result.perPhaseValidations[0].isFiniteDurationValid)
+        assertEquals(setOf(0), result.invalidPhaseIndices)
+    }
 }
 
 

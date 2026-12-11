@@ -43,23 +43,46 @@ class GenerateSchedulesUseCase @Inject constructor(
                     val scheduleEntries = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
                     val latestEntry = scheduleEntries.maxByOrNull { it.scheduledDateTime }
 
+                    // Guard: Resolve effective trailing phase slice for multi-phase rolling extension so root phase settings never override trailing phases
+                    val today = LocalDate.now()
+                    val latestPhaseSlice = if (!medicine.phases.isNullOrEmpty()) {
+                        val refDate = latestEntry?.scheduledDateTime?.toLocalDate() ?: today
+                        ScheduleRecurrenceEngine.resolvePhaseSliceForDate(medicine, refDate)
+                            ?: medicine.phases.lastOrNull()?.let { p ->
+                                medicine.copy(
+                                    startDate = p.startDate,
+                                    endDate = p.effectiveEndDate(),
+                                    durationDays = p.durationDays,
+                                    frequency = p.frequency,
+                                    scheduledTimes = p.scheduledTimes,
+                                    timesPerDay = p.timesPerDay,
+                                    dosage = p.dosage,
+                                    customDosages = p.customDosages,
+                                    phases = null
+                                )
+                            }
+                    } else {
+                        medicine
+                    }
+                    val activeEndDate = latestPhaseSlice?.endDate ?: medicine.endDate
+                    val isTrailingRolling = latestPhaseSlice?.frequency?.isRollingInterval == true
+
                     // Guard: Skip if schedule reached finite endDate, unless rolling regimen still has remaining doses on endDate
-                    val hasMoreRollingOnEndDate = medicine.frequency.isRollingInterval && latestEntry != null && medicine.endDate != null &&
-                        (ScheduleRecurrenceEngine.getRollingIntervalMinutes(medicine)?.let { mins ->
-                            mins > 0 && !latestEntry.scheduledDateTime.plusMinutes(mins).toLocalDate().isAfter(medicine.endDate)
+                    val hasMoreRollingOnEndDate = isTrailingRolling && latestEntry != null && activeEndDate != null &&
+                        (ScheduleRecurrenceEngine.getRollingIntervalMinutes(latestPhaseSlice!!)?.let { mins ->
+                            mins > 0 && !latestEntry.scheduledDateTime.plusMinutes(mins).toLocalDate().isAfter(activeEndDate)
                         } == true)
                     if (medicine.endDate != null && latestEntry != null && !latestEntry.scheduledDateTime.toLocalDate().isBefore(medicine.endDate) && !hasMoreRollingOnEndDate) {
                         return@forEach
                     }
 
                     if (latestEntry == null || latestEntry.scheduledDateTime.isBefore(LocalDateTime.now().plusDays(15))) {
-                        val today = LocalDate.now()
                         val latestDate = latestEntry?.scheduledDateTime?.toLocalDate()
                         // Guard: Anchor to latestDate rather than plusDays(1) and filter by latestEntry.scheduledDateTime to prevent dropping evening or nocturnal doses
                         val startGenerateFrom = if (latestDate == null || latestDate.isBefore(today)) today else latestDate
-                        // Guard: For rolling interval regimens, extend forward using fixed interval spacing anchored to the latest schedule entry (#119)
-                        val newEntries = if (medicine.frequency.isRollingInterval && latestEntry != null) {
-                            val intervalMinutes = ScheduleRecurrenceEngine.getRollingIntervalMinutes(medicine)
+                        // Guard: For rolling interval regimens, extend active rolling phase slice or fallback to full schedule generator (#119)
+                        val newEntries = if (isTrailingRolling && latestEntry != null && latestPhaseSlice != null) {
+                            val intervalMinutes = ScheduleRecurrenceEngine.getRollingIntervalMinutes(latestPhaseSlice)
                             if (intervalMinutes != null && intervalMinutes > 0) {
                                 // Guard: Advance rolling anchor to present window so stale historical latestEntry does not generate 30 days of past missed doses or skip future alarms
                                 var anchor = latestEntry.scheduledDateTime.plusMinutes(intervalMinutes)
@@ -69,11 +92,18 @@ class GenerateSchedulesUseCase @Inject constructor(
                                     val steps = (diffMinutes / intervalMinutes) + 1
                                     anchor = anchor.plusMinutes(steps * intervalMinutes)
                                 }
-                                ScheduleRecurrenceEngine.generateRollingScheduleEntries(
-                                    medicine = medicine,
+                                val rollingChunk = ScheduleRecurrenceEngine.generateRollingScheduleEntries(
+                                    medicine = latestPhaseSlice,
                                     anchorDateTime = anchor,
                                     daysCount = 30
                                 )
+                                // Guard: Append any subsequent multi-phase segments starting after the active rolling phase ends
+                                if (!medicine.phases.isNullOrEmpty() && latestPhaseSlice.endDate != null) {
+                                    (rollingChunk + ScheduleRecurrenceEngine.generateScheduleEntries(medicine, latestPhaseSlice.endDate.plusDays(1), 30))
+                                        .distinctBy { it.entryId }
+                                } else {
+                                    rollingChunk
+                                }
                             } else {
                                 ScheduleRecurrenceEngine.generateScheduleEntries(medicine, startGenerateFrom, 30)
                             }

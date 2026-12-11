@@ -428,11 +428,9 @@ fun ManageProfileScreen(navController: NavController) {
 
                             currentUser?.let { user ->
                                 isSubmitting = true
-                                isSaved = true
-                                // Guard: Clean up previous active profile picture file when saving a new picture to prevent disk storage leaks and avoid deleting during uncommitted drafts
-                                if (!user.profilePicPath.isNullOrBlank() && user.profilePicPath != profilePicPath) {
-                                    com.example.dosezy.ui.components.deleteOldImage(context, user.profilePicPath)
-                                }
+                                val oldPicToDelete = if (!user.profilePicPath.isNullOrBlank() && user.profilePicPath != profilePicPath) {
+                                    user.profilePicPath
+                                } else null
                                 val updatedUser = user.copy(
                                     profilePicPath = profilePicPath,
                                     fullName = fullName.trim(),
@@ -442,11 +440,31 @@ fun ManageProfileScreen(navController: NavController) {
                                     allergies = allergies.trim().ifBlank { null },
                                     medicalConditions = medicalConditions.trim().ifBlank { null }
                                 )
-                                userViewModel.updateUser(updatedUser)
-                                android.widget.Toast.makeText(context, updatedSuccessStr, android.widget.Toast.LENGTH_SHORT).show()
-                                if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
-                                    navController.popBackStack()
-                                }
+                                // Guard: Wait for DB commit before deleting previous avatar file, showing success Toast, and popping navigation
+                                userViewModel.updateUser(
+                                    user = updatedUser,
+                                    onComplete = {
+                                        isSaved = true
+                                        if (oldPicToDelete != null) {
+                                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                                com.example.dosezy.ui.components.deleteOldImage(context, oldPicToDelete)
+                                            }
+                                        }
+                                        android.widget.Toast.makeText(context, updatedSuccessStr, android.widget.Toast.LENGTH_SHORT).show()
+                                        if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
+                                            navController.popBackStack()
+                                        }
+                                    },
+                                    onError = { err ->
+                                        isSubmitting = false
+                                        isSaved = false
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            err.localizedMessage ?: "Failed to save profile",
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                )
                             }
                         },
                         enabled = !isSubmitting,

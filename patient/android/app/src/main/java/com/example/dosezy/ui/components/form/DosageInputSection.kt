@@ -233,6 +233,9 @@ fun DosageInputSection(
                     }
 
                     val slotError = isDosageError && (key in invalidTimeSlotKeys || (currentVal.normalizeArabicDigits().toDoubleOrNull() ?: 0.0) <= 0.0)
+                    val slotErrorMsg = if (slotError) {
+                        stringResource(if (currentVal.isBlank()) R.string.form_error_dosage_required else R.string.form_error_dosage_invalid)
+                    } else null
                     OutlinedTextField(
                         value = currentVal,
                         onValueChange = { newVal ->
@@ -255,6 +258,9 @@ fun DosageInputSection(
                             .defaultMinSize(minHeight = 56.dp),
                         singleLine = true,
                         isError = slotError,
+                        supportingText = if (slotErrorMsg != null) {
+                            { Text(text = slotErrorMsg, color = MaterialTheme.colorScheme.error) }
+                        } else null,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = if (slotError) MaterialTheme.colorScheme.error else Color(0xFF1193D4),
                             unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = slotError),
@@ -484,6 +490,9 @@ fun DosageInputSection(
                             }
                         }
 
+                        val dayErrorMsg = if (dayError) {
+                            stringResource(if (currentVal.isBlank()) R.string.form_error_dosage_required else R.string.form_error_dosage_invalid)
+                        } else null
                         OutlinedTextField(
                             value = currentVal,
                             onValueChange = { newVal ->
@@ -506,6 +515,9 @@ fun DosageInputSection(
                                 .defaultMinSize(minHeight = 56.dp),
                             singleLine = true,
                             isError = dayError,
+                            supportingText = if (dayErrorMsg != null) {
+                                { Text(text = dayErrorMsg, color = MaterialTheme.colorScheme.error) }
+                            } else null,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = if (dayError) MaterialTheme.colorScheme.error else Color(0xFF1193D4),
                                 unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = dayError),

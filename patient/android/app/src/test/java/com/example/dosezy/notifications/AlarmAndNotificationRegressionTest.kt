@@ -2230,6 +2230,30 @@ class AlarmAndNotificationRegressionTest {
         assertTrue("ORIENTATION_TRANSVERSE must produce a transformed bitmap instead of returning input", transverse !== src2)
         transverse.recycle()
     }
+
+    @Test
+    fun medicineAlarmReceiver_adaptiveLauncherBitmapAndValidPartialWakeLockFlags_succeedWithoutCrash() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val bitmap = MedicineAlarmReceiver.resolveLauncherLargeIconBitmap(context)
+        assertNotNull("resolveLauncherLargeIconBitmap must resolve adaptive/raster launcher icon", bitmap)
+        assertTrue(bitmap!!.width > 0 && bitmap.height > 0)
+
+        val receiver = MedicineAlarmReceiver()
+        val safeguardExpired = Intent(context, MedicineAlarmReceiver::class.java).apply {
+            action = MedicineAlarmReceiver.ACTION_INTAKE_SAFEGUARD_EXPIRED
+            putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, "nonexistent_safeguard_entry")
+            putExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAME, "Aspirin")
+        }
+        receiver.onReceive(context, safeguardExpired)
+
+        val normalAlarm = Intent(context, MedicineAlarmReceiver::class.java).apply {
+            putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, "nonexistent_alarm_entry")
+            putExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAME, "Aspirin")
+            putExtra(MedicineAlarmReceiver.EXTRA_SCHEDULED_TIME, "08:00")
+        }
+        receiver.onReceive(context, normalAlarm)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    }
 }
 
 

@@ -76,6 +76,21 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             }
         }
 
+        // Guard: Render adaptive XML launcher mipmaps (API 26+) via AppCompatResources Canvas fallback because BitmapFactory.decodeResource returns null on XML
+        internal fun resolveLauncherLargeIconBitmap(context: Context): android.graphics.Bitmap? {
+            return runCatching {
+                BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
+                    ?: androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.mipmap.ic_launcher)?.let { drawable ->
+                        val size = (drawable.intrinsicWidth.takeIf { it > 0 } ?: 128).coerceIn(64, 256)
+                        android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888).also { bmp ->
+                            val canvas = android.graphics.Canvas(bmp)
+                            drawable.setBounds(0, 0, canvas.width, canvas.height)
+                            drawable.draw(canvas)
+                        }
+                    }
+            }.getOrNull()
+        }
+
         internal suspend fun restorePersistedSnoozeAndNaggingAlarms(context: Context, database: DosezyDatabase) {
             try {
                 val prefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
@@ -433,14 +448,13 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                 // Guard: Hold goAsync() and WakeLock for intake safeguard expiration to prevent device sleep before re-alert completes
                 val pendingResult = try { goAsync() } catch (_: Exception) { null }
                 val powerManager = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
-                @Suppress("DEPRECATION")
-                val wakeLock = powerManager?.newWakeLock(
-                    android.os.PowerManager.PARTIAL_WAKE_LOCK or
-                            android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP or
-                            android.os.PowerManager.ON_AFTER_RELEASE,
-                    "Dosezy:IntakeSafeguardWakeLock"
-                )
-                wakeLock?.acquire(30 * 1000L) // 30 seconds
+                // Guard: Only PARTIAL_WAKE_LOCK is valid in PowerManager.newWakeLock; combining ACQUIRE_CAUSES_WAKEUP or ON_AFTER_RELEASE crashes on Android API 24-36
+                val wakeLock = try {
+                    powerManager?.newWakeLock(
+                        android.os.PowerManager.PARTIAL_WAKE_LOCK,
+                        "Dosezy:IntakeSafeguardWakeLock"
+                    )?.apply { acquire(30 * 1000L) }
+                } catch (_: Exception) { null }
 
                 Log.d(TAG, "Intake safeguard expired broadcast received for entry: $entryId")
                 IntakeSafeguardManager.handleCountdownExpired(
@@ -531,15 +545,13 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             // Guard: goAsync() returns null in unit tests and can throw if receiver lifecycle expired; guard against NPE and IllegalStateException
             val pendingResult = try { goAsync() } catch (_: Exception) { null }
             val powerManager = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
-            // Guard: ACQUIRE_CAUSES_WAKEUP deprecated in API 33+ but required to turn screen on for alarms on API 24-32
-            @Suppress("DEPRECATION")
-            val wakeLock = powerManager?.newWakeLock(
-                android.os.PowerManager.PARTIAL_WAKE_LOCK or
-                        android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP or
-                        android.os.PowerManager.ON_AFTER_RELEASE,
-                "Dosezy:MedicineAlarmWakeLock"
-            )
-            wakeLock?.acquire(30 * 1000L) // 30 seconds
+            // Guard: Only PARTIAL_WAKE_LOCK is valid in PowerManager.newWakeLock; combining ACQUIRE_CAUSES_WAKEUP or ON_AFTER_RELEASE throws IllegalArgumentException on physical devices
+            val wakeLock = try {
+                powerManager?.newWakeLock(
+                    android.os.PowerManager.PARTIAL_WAKE_LOCK,
+                    "Dosezy:MedicineAlarmWakeLock"
+                )?.apply { acquire(30 * 1000L) }
+            } catch (_: Exception) { null }
 
             CoroutineScope(Dispatchers.IO).launch {
                 try {
@@ -594,10 +606,17 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     val user = database.userDao().getUserByIdDirect(primaryEntry.userId)
                     val isNagging = naggingCount > 0
 
-                    // Retrieve medicine dosage details for each valid pending entry
+                    val targetLanguageForDose = user?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
+                    val localizedDoseContext = com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, targetLanguageForDose)
+                    // Retrieve medicine dosage details for each valid pending entry using profile locale and date-aware dosage rules
                     val medicineDetails = userPendingEntries.mapNotNull { e ->
                         val m = activeMedsCache[e.medicineId] ?: return@mapNotNull null
-                        val dose = m.getDosageDisplay(e.scheduledDateTime.toLocalTime(), e.dosage)
+                        val resolvedDose = e.dosage ?: m.getDosageForDateTime(e.scheduledDateTime)
+                        val dose = com.example.dosezy.utils.DosageFormatUtils.formatLocalizedDosageDisplay(
+                            localizedDoseContext,
+                            resolvedDose,
+                            m.dosageUnit
+                        )
                         Pair(m.medicationName, dose)
                     }
 
@@ -1009,10 +1028,8 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             }.trimEnd()
         }
 
-        // Guard: Use direct app launcher icon for notification status icon and notification shade large icon
-        val appIconBitmap = runCatching {
-            BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
-        }.getOrNull()
+        // Guard: Use monochrome vector small icon and adaptive-safe large bitmap across Android API 24-36
+        val appIconBitmap = resolveLauncherLargeIconBitmap(context)
 
         val targetChannelId = if (isAlarmMode) CHANNEL_ID else NOTIFICATION_CHANNEL_ID
         val targetPriority = if (isAlarmMode) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH
@@ -1020,7 +1037,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
 
         // Guard: Silence update-only notifications unconditionally so Notification-style reminders do not re-chime/vibrate on in-app updates
         val notificationBuilder = NotificationCompat.Builder(localizedContext, targetChannelId)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_medicine_notification)
             .apply {
                 if (appIconBitmap != null) {
                     setLargeIcon(appIconBitmap)
@@ -1051,7 +1068,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             notificationBuilder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         } else {
             val publicNotification = NotificationCompat.Builder(localizedContext, targetChannelId)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_medicine_notification)
                 .apply {
                     if (appIconBitmap != null) {
                         setLargeIcon(appIconBitmap)
@@ -1147,9 +1164,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val appIconBitmap = runCatching {
-            BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
-        }.getOrNull()
+        val appIconBitmap = resolveLauncherLargeIconBitmap(context)
 
         val title = localizedContext.getString(R.string.prn_eligible_notification_title)
         val body = if (intervalHours > 0) {
@@ -1159,7 +1174,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
         }
 
         val notification = NotificationCompat.Builder(localizedContext, PRN_ELIGIBLE_CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_medicine_notification)
             .apply {
                 if (appIconBitmap != null) {
                     setLargeIcon(appIconBitmap)

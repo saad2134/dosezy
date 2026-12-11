@@ -376,5 +376,49 @@ class MidnightTransitionAndStockOverrideTest {
         val collidingPhase2 = phase2.copy(startDate = start.plusDays(2))
         assertEquals(Pair(0, 1), com.example.dosezy.data.model.findFirstPhaseOverlapPair(listOf(phase1, collidingPhase2)))
     }
+
+    @Test
+    fun calculateRefillQuantity_multiPhaseMidCourse_anchorsAtTodayNotHistoricalPhase1() {
+        val today = java.time.LocalDate.now()
+        val pastPhase1 = com.example.dosezy.data.model.MedicationPhase(
+            phaseId = "hist_p1",
+            phaseNumber = 1,
+            startDate = today.minusDays(10),
+            endDate = today.minusDays(6),
+            durationDays = 5,
+            frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+            scheduledTimes = listOf(java.time.LocalTime.of(8, 0)),
+            timesPerDay = 1,
+            dosage = 4.0
+        )
+        val activePhase2 = com.example.dosezy.data.model.MedicationPhase(
+            phaseId = "active_p2",
+            phaseNumber = 2,
+            startDate = today.minusDays(5),
+            endDate = null,
+            durationDays = null,
+            frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+            scheduledTimes = listOf(java.time.LocalTime.of(8, 0)),
+            timesPerDay = 1,
+            dosage = 1.0
+        )
+        val med = com.example.dosezy.data.model.Medicine(
+            medicineId = "med_refill_mid",
+            userId = "u1",
+            medicationName = "MidCourseTaper",
+            dosage = 4.0,
+            dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = pastPhase1.frequency,
+            scheduledTimes = pastPhase1.scheduledTimes,
+            startDate = pastPhase1.startDate,
+            phases = listOf(pastPhase1, activePhase2)
+        )
+        assertEquals(
+            "10-day refill mid-course must compute 10 * 1.0 = 10 tablets, not historical 4.0/day Phase 1",
+            10,
+            med.calculateRefillQuantity(10)
+        )
+    }
 }
 

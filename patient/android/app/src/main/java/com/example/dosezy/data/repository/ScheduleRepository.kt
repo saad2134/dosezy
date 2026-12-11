@@ -408,7 +408,9 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             // 1. Update schedule entry status in database with UTC epoch millis
             val takenAtMillis = takenAt.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
             if (notes != null) {
-                database.scheduleDao().updateMedicationStatusWithNotes(entryId, status, takenAtMillis, notes)
+                // Guard: Merge preserved audit tags when updating notes on an already-taken dose so [Partial Stock] is never wiped
+                val mergedNotes = if (alreadyTaken) mergeAuditTags(previousEntry?.doseNotes, notes) else notes
+                database.scheduleDao().updateMedicationStatusWithNotes(entryId, status, takenAtMillis, mergedNotes)
             } else {
                 database.scheduleDao().updateMedicationStatus(entryId, status, takenAtMillis)
             }
@@ -454,25 +456,40 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             // 3. Dynamic Rolling Interval Schedule Re-anchoring (#119)
             if (prev != null) {
                 val medicine = database.medicineDao().getMedicineByIdDirect(prev.medicineId)
-                if (medicine != null && medicine.frequency.isRollingInterval) {
-                    val intervalMinutes = com.example.dosezy.domain.ScheduleRecurrenceEngine.getRollingIntervalMinutes(medicine)
+                // Guard: Resolve owning MedicationPhase slice so Phase 1 rolling re-anchoring stays within Phase 1 and Phase 2+ rolling works independently
+                val phaseSlice = medicine?.let {
+                    com.example.dosezy.domain.ScheduleRecurrenceEngine.resolvePhaseSliceForDate(it, prev.scheduledDateTime.toLocalDate())
+                        ?: com.example.dosezy.domain.ScheduleRecurrenceEngine.resolvePhaseSliceForDate(it, takenAt.toLocalDate())
+                }
+                if (medicine != null && phaseSlice != null && phaseSlice.frequency.isRollingInterval) {
+                    val intervalMinutes = com.example.dosezy.domain.ScheduleRecurrenceEngine.getRollingIntervalMinutes(phaseSlice)
                     if (intervalMinutes != null && intervalMinutes > 0) {
-                        // Guard: Do not overwrite the future chain if a newer taken dose already anchored a later rolling schedule
+                        val phaseEndDate = phaseSlice.endDate
+                        // Guard: Do not overwrite the future chain if a newer taken dose in the same phase already anchored a later rolling schedule
                         val hasNewerTakenDose = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId).any { other ->
+                            val otherDt = other.takenAt ?: other.scheduledDateTime
+                            val inPhaseBounds = phaseEndDate == null || !otherDt.toLocalDate().isAfter(phaseEndDate)
                             other.entryId != entryId &&
                                 (other.status == MedicationStatus.TAKEN_ON_TIME || other.status == MedicationStatus.TAKEN_LATE) &&
-                                (other.takenAt ?: other.scheduledDateTime).isAfter(takenAt)
+                                otherDt.isAfter(takenAt) &&
+                                inPhaseBounds
                         }
                         if (!hasNewerTakenDose) {
                             val nextDoseTime = takenAt.plusMinutes(intervalMinutes).withSecond(0).withNano(0)
                             // Guard: Use minOf(takenAt, prev.scheduledDateTime) so late intakes also clear stranded PENDING doses in the gap window
                             val cutoffMillis = minOf(takenAt, prev.scheduledDateTime)
                                 .atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                            val phaseEndMillis = phaseEndDate?.atTime(java.time.LocalTime.MAX)
+                                ?.atZone(java.time.ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
 
-                            database.scheduleDao().deleteFuturePendingScheduleEntries(medicine.medicineId, cutoffMillis)
+                            if (phaseEndMillis != null) {
+                                database.scheduleDao().deletePendingScheduleEntriesInRange(medicine.medicineId, cutoffMillis, phaseEndMillis)
+                            } else {
+                                database.scheduleDao().deleteFuturePendingScheduleEntries(medicine.medicineId, cutoffMillis)
+                            }
 
                             val reanchoredEntries = com.example.dosezy.domain.ScheduleRecurrenceEngine.generateRollingScheduleEntries(
-                                medicine = medicine,
+                                medicine = phaseSlice,
                                 anchorDateTime = nextDoseTime,
                                 daysCount = 30
                             )
@@ -519,12 +536,12 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
                 )
 
-                // Guard: Safely decode launcher icon bitmap to prevent crash on resource inflation failure (#BUG-REFILL-NOTIF-BUILDER)
-                val refillIconBitmap = runCatching { BitmapFactory.decodeResource(context.resources, com.example.dosezy.R.mipmap.ic_launcher) }.getOrNull()
+                // Guard: Use monochrome vector small icon and adaptive-safe large bitmap across Android API 24-36 (#BUG-REFILL-NOTIF-BUILDER)
+                val refillIconBitmap = com.example.dosezy.notifications.MedicineAlarmReceiver.resolveLauncherLargeIconBitmap(context)
 
                 val formattedStock = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(newStock)
                 val builder = androidx.core.app.NotificationCompat.Builder(localizedContext, com.example.dosezy.notifications.MedicineAlarmReceiver.REFILL_CHANNEL_ID)
-                    .setSmallIcon(com.example.dosezy.R.mipmap.ic_launcher)
+                    .setSmallIcon(com.example.dosezy.R.drawable.ic_medicine_notification)
                     .apply {
                         if (refillIconBitmap != null) {
                             setLargeIcon(refillIconBitmap)
@@ -748,10 +765,19 @@ class ScheduleRepository(private val database: DosezyDatabase) {
 
                         if (hasActiveNotification) {
                             val newPrimary = remainingPending.first()
+                            // Guard: Resolve profile language before building cohort details so unit names localize accurately (#BUG-NOTIF-LOCALE)
+                            val targetLanguage = user?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
+                            val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLanguage, context)
+                            val localizedCtx = com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, targetLanguage)
                             val medDetails = remainingPending.mapNotNull { e ->
                                 val m = database.medicineDao().getMedicineByIdDirect(e.medicineId) ?: return@mapNotNull null
-                                // Guard: Pass e.dosage override so remaining cohort notification retains custom and fractional dosages (#BUG-NOTIF-CUSTOM-DOSE)
-                                val dose = m.getDosageDisplay(e.scheduledDateTime.toLocalTime(), e.dosage)
+                                // Guard: Pass e.dosage override or date-aware dose and format with localizedCtx (#BUG-NOTIF-CUSTOM-DOSE)
+                                val resolvedDose = e.dosage ?: m.getDosageForDateTime(e.scheduledDateTime)
+                                val dose = com.example.dosezy.utils.DosageFormatUtils.formatLocalizedDosageDisplay(
+                                    localizedCtx,
+                                    resolvedDose,
+                                    m.dosageUnit
+                                )
                                 Pair(m.medicationName, dose)
                             }
                             val activeMedNames = ArrayList(remainingPending.mapNotNull { e ->
@@ -760,9 +786,6 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                             val effectiveMedName = if (activeMedNames.isNotEmpty()) activeMedNames.joinToString(", ") else "Medicine"
                             val activeEntryIds = ArrayList(remainingPending.map { it.entryId })
 
-                            // Guard: Derive locale from user's explicit profile language so scheduled time matches profile preferences (#BUG-NOTIF-LOCALE)
-                            val targetLanguage = user?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
-                            val currentLocale = com.example.dosezy.utils.LocaleHelper.getLocale(targetLanguage, context)
                             val formattedScheduledTime = if (user != null) {
                                 try {
                                     com.example.dosezy.utils.TimeFormatUtils.formatTime(newPrimary.scheduledDateTime, user.timeFormat, currentLocale, context)
@@ -894,24 +917,46 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             // 3. Rolling Interval Undo Re-anchoring (#119)
             if (wasTaken && prev != null) {
                 val medicine = database.medicineDao().getMedicineByIdDirect(prev.medicineId)
-                if (medicine != null && medicine.frequency.isRollingInterval) {
+                val phaseSlice = medicine?.let {
+                    com.example.dosezy.domain.ScheduleRecurrenceEngine.resolvePhaseSliceForDate(it, prev.scheduledDateTime.toLocalDate())
+                }
+                if (medicine != null && phaseSlice != null && phaseSlice.frequency.isRollingInterval) {
                     isRollingMed = true
-                    val intervalMinutes = com.example.dosezy.domain.ScheduleRecurrenceEngine.getRollingIntervalMinutes(medicine)
+                    val intervalMinutes = com.example.dosezy.domain.ScheduleRecurrenceEngine.getRollingIntervalMinutes(phaseSlice)
                     if (intervalMinutes != null && intervalMinutes > 0) {
-                        // Guard: Preserve newer taken dose anchors when undoing an older dose out of chronological order
+                        val phaseEndDate = phaseSlice.endDate
+                        // Guard: Preserve newer taken dose anchors in the same phase when undoing an older dose out of chronological order
                         val latestRemainingTaken = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
                             .filter {
+                                val otherDt = it.takenAt ?: it.scheduledDateTime
+                                val inPhaseBounds = phaseEndDate == null || !otherDt.toLocalDate().isAfter(phaseEndDate)
                                 it.entryId != entryId &&
-                                    (it.status == MedicationStatus.TAKEN_ON_TIME || it.status == MedicationStatus.TAKEN_LATE)
+                                    (it.status == MedicationStatus.TAKEN_ON_TIME || it.status == MedicationStatus.TAKEN_LATE) &&
+                                    inPhaseBounds
                             }
                             .maxByOrNull { it.takenAt ?: it.scheduledDateTime }
                         val latestTakenTime = latestRemainingTaken?.let { it.takenAt ?: it.scheduledDateTime }
                         if (latestTakenTime == null || !latestTakenTime.isAfter(prev.scheduledDateTime)) {
                             val baseTime = prev.scheduledDateTime
                             val entryMillis = baseTime.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-                            database.scheduleDao().deleteFuturePendingScheduleEntries(medicine.medicineId, entryMillis + 1000L)
+                            val phaseEndMillis = phaseEndDate?.atTime(java.time.LocalTime.MAX)
+                                ?.atZone(java.time.ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+                            // Guard: Clear early-taken rolling projections in [takenAt, scheduledDateTime) so undoing early intakes leaves no ghost doses
+                            val takenAtTime = prev.takenAt
+                            if (takenAtTime != null && takenAtTime.isBefore(baseTime)) {
+                                val takenMillis = takenAtTime.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                                val preRangeEnd = minOf(entryMillis - 1L, phaseEndMillis ?: Long.MAX_VALUE)
+                                if (takenMillis <= preRangeEnd) {
+                                    database.scheduleDao().deletePendingScheduleEntriesInRange(medicine.medicineId, takenMillis, preRangeEnd)
+                                }
+                            }
+                            if (phaseEndMillis != null) {
+                                database.scheduleDao().deletePendingScheduleEntriesInRange(medicine.medicineId, entryMillis + 1000L, phaseEndMillis)
+                            } else {
+                                database.scheduleDao().deleteFuturePendingScheduleEntries(medicine.medicineId, entryMillis + 1000L)
+                            }
                             val restoredEntries = com.example.dosezy.domain.ScheduleRecurrenceEngine.generateRollingScheduleEntries(
-                                medicine = medicine,
+                                medicine = phaseSlice,
                                 anchorDateTime = baseTime.plusMinutes(intervalMinutes),
                                 daysCount = 30
                             )
@@ -989,20 +1034,24 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         }
     }
 
-    suspend fun updateDoseNotes(entryId: String, notes: String?) {
-        // Guard: Preserve existing partial stock and retrospective audit tags when editing clinical notes to keep undo stock reversal and audit history intact (#123, #BUG-RETRO-TAG-LOCALE)
-        val existingEntry = database.scheduleDao().getScheduleEntryById(entryId)
+    private fun mergeAuditTags(existingNotes: String?, newUserNotes: String?): String? {
         val partialRegex = Regex("\\[Partial Stock: Took [0-9.]* of [0-9.]*\\]")
-        val partialTag = existingEntry?.doseNotes?.let { partialRegex.find(it)?.value }
-        val retrospectiveTag = com.example.dosezy.utils.DosageFormatUtils.findRetrospectiveTag(existingEntry?.doseNotes)
-        val cleanUserNote = notes
+        val partialTag = existingNotes?.let { partialRegex.find(it)?.value }
+        val retrospectiveTag = com.example.dosezy.utils.DosageFormatUtils.findRetrospectiveTag(existingNotes)
+        val cleanUserNote = newUserNotes
             ?.let { com.example.dosezy.utils.DosageFormatUtils.stripRetrospectiveTags(it) }
             ?.replace(partialRegex, "")
             ?.trim(' ', '|', '-')
             ?.takeIf { it.isNotBlank() }
-        val finalNotes = (listOfNotNull(cleanUserNote) + listOfNotNull(partialTag, retrospectiveTag))
+        return (listOfNotNull(cleanUserNote) + listOfNotNull(partialTag, retrospectiveTag))
             .joinToString(" | ")
             .ifBlank { null }
+    }
+
+    suspend fun updateDoseNotes(entryId: String, notes: String?) {
+        // Guard: Preserve existing partial stock and retrospective audit tags when editing clinical notes to keep undo stock reversal and audit history intact (#123, #BUG-RETRO-TAG-LOCALE)
+        val existingEntry = database.scheduleDao().getScheduleEntryById(entryId)
+        val finalNotes = mergeAuditTags(existingEntry?.doseNotes, notes)
         database.scheduleDao().updateDoseNotes(entryId, finalNotes)
     }
 
@@ -1015,6 +1064,8 @@ class ScheduleRepository(private val database: DosezyDatabase) {
     ) {
         // Guard: Append random UUID suffix to prevent primary key collision and silent record overwrite on rapid PRN logging
         val entryId = "PRN_${medicine.medicineId}_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}"
+        // Guard: Use date-aware getDosageForDateTime so DOW_ and phase dosages apply to PRN logs (#132)
+        val resolvedDosage = medicine.getDosageForDateTime(dateTime)
         val entry = ScheduleEntry(
             entryId = entryId,
             userId = userId,
@@ -1022,7 +1073,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             scheduledDateTime = dateTime,
             takenAt = dateTime,
             status = MedicationStatus.TAKEN_ON_TIME,
-            dosage = medicine.getDosageForTime(dateTime.toLocalTime())
+            dosage = resolvedDosage
         )
         // Guard: Execute entry insertion, stock deduction, and dose notes in an atomic Room transaction to prevent state desynchronization
         val (freshMedicine, newStock) = database.withTransaction {
@@ -1032,7 +1083,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             val fresh = database.medicineDao().getMedicineByIdDirect(medicine.medicineId) ?: medicine
             var computedStock: Double? = null
             if (fresh.currentStock != null && fresh.autoDeductOnTake) {
-                val deductAmount = fresh.getStockDeductionAmount(dateTime.toLocalTime())
+                val deductAmount = fresh.getStockDeductionAmount(dateTime.toLocalTime(), dosageOverride = resolvedDosage, dateTime = dateTime)
                 val actualDeducted = minOf(deductAmount, fresh.currentStock)
                 // Guard: Round PRN stock result to prevent IEEE 754 precision drift breaking threshold/zero checks
                 val calculatedNewStock = roundStock(fresh.currentStock - deductAmount)
@@ -1075,12 +1126,12 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     },
                     android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
                 )
-                // Guard: Safely decode launcher icon bitmap to prevent crash on resource inflation failure (#BUG-REFILL-NOTIF-BUILDER)
-                val refillIconBitmap = runCatching { BitmapFactory.decodeResource(context.resources, com.example.dosezy.R.mipmap.ic_launcher) }.getOrNull()
+                // Guard: Use monochrome vector small icon and adaptive-safe large bitmap across Android API 24-36 (#BUG-REFILL-NOTIF-BUILDER)
+                val refillIconBitmap = com.example.dosezy.notifications.MedicineAlarmReceiver.resolveLauncherLargeIconBitmap(context)
 
                 val formattedStock = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(newStock)
                 val builder = androidx.core.app.NotificationCompat.Builder(localizedContext, com.example.dosezy.notifications.MedicineAlarmReceiver.REFILL_CHANNEL_ID)
-                    .setSmallIcon(com.example.dosezy.R.mipmap.ic_launcher)
+                    .setSmallIcon(com.example.dosezy.R.drawable.ic_medicine_notification)
                     .apply {
                         if (refillIconBitmap != null) {
                             setLargeIcon(refillIconBitmap)

@@ -649,8 +649,14 @@ fun AddMedScreen(
                                 isMultiPhase = isMultiPhase,
                                 onIsMultiPhaseChange = { enabled ->
                                     if (enabled) {
-                                        if (phases.isEmpty()) {
-                                            phases = listOf(singlePhaseDraft.copy(dosage = dosage.ifBlank { "1" }))
+                                        val syncedSingle = singlePhaseDraft.copy(dosage = dosage.ifBlank { "1" })
+                                        // Guard: Preserve any single-phase edits in Phase 1 when toggling Multi-Phase back ON
+                                        phases = if (phases.isEmpty()) {
+                                            listOf(syncedSingle)
+                                        } else {
+                                            com.example.dosezy.ui.components.form.normalizeMultiPhaseOngoingFlags(
+                                                phases.toMutableList().apply { this[0] = syncedSingle.copy(phaseId = this[0].phaseId) }
+                                            )
                                         }
                                         selectedPhaseIndex = 0
                                     } else {

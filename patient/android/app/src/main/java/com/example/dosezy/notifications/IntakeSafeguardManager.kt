@@ -725,13 +725,11 @@ object IntakeSafeguardManager {
         val allowLockscreenDetails = targetUser?.lockscreenDetailsEnabled
             ?: prefs.getBoolean("lockscreen_details_enabled", true)
 
-        val appIconBitmap = runCatching {
-            BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
-        }.getOrNull()
+        val appIconBitmap = MedicineAlarmReceiver.resolveLauncherLargeIconBitmap(context)
 
         // Guard: Use setUsesChronometer and setChronometerCountDown so Android natively counts down in shade without continuous waking
         val builder = NotificationCompat.Builder(localizedContext, MedicineAlarmReceiver.CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_medicine_notification)
             .apply {
                 if (appIconBitmap != null) {
                     setLargeIcon(appIconBitmap)
@@ -750,7 +748,7 @@ object IntakeSafeguardManager {
             builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         } else {
             val publicSafeguard = NotificationCompat.Builder(localizedContext, MedicineAlarmReceiver.CHANNEL_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_medicine_notification)
                 .apply {
                     if (appIconBitmap != null) {
                         setLargeIcon(appIconBitmap)

@@ -117,6 +117,7 @@ fun QuickRefillDialog(
                     }
                 },
                 enabled = parsedQuantity > 0.0,
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF1193D4),
                     contentColor = Color.White

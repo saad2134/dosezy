@@ -53,6 +53,27 @@ object ScheduleRecurrenceEngine {
     }
 
     /**
+     * Resolves the effective single-phase [Medicine] slice covering [targetDate].
+     * Returns [medicine] unchanged for single-phase regimens, or null when [targetDate] lies in a gap.
+     */
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun resolvePhaseSliceForDate(medicine: Medicine, targetDate: LocalDate): Medicine? {
+        if (medicine.phases.isNullOrEmpty()) return medicine
+        val phase = medicine.resolvePhaseForDate(targetDate) ?: return null
+        return medicine.copy(
+            startDate = phase.startDate,
+            endDate = phase.effectiveEndDate(),
+            durationDays = phase.durationDays,
+            frequency = phase.frequency,
+            scheduledTimes = phase.scheduledTimes,
+            timesPerDay = phase.timesPerDay,
+            dosage = phase.dosage,
+            customDosages = phase.customDosages,
+            phases = null
+        )
+    }
+
+    /**
      * Projects future schedule entries anchored dynamically from a specific date-time
      * (such as takenAt + interval) using fixed rolling interval spacing (#119).
      *

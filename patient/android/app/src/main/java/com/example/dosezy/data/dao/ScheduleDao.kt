@@ -99,6 +99,10 @@ interface ScheduleDao {
     @Query("DELETE FROM schedule_entries WHERE medicineId = :medicineId AND status = 'PENDING' AND scheduledDateTime >= :fromEpochMillis")
     suspend fun deleteFuturePendingScheduleEntries(medicineId: String, fromEpochMillis: Long)
 
+    // Guard: Bound pending entry deletion to phase window so rolling re-anchoring never deletes Phase 2+ entries
+    @Query("DELETE FROM schedule_entries WHERE medicineId = :medicineId AND status = 'PENDING' AND scheduledDateTime >= :fromEpochMillis AND scheduledDateTime <= :toEpochMillis")
+    suspend fun deletePendingScheduleEntriesInRange(medicineId: String, fromEpochMillis: Long, toEpochMillis: Long)
+
     // Delete all untaken (pending or untaken missed) schedule entries for a specific medicine from a timestamp onwards
     @Query("DELETE FROM schedule_entries WHERE medicineId = :medicineId AND (status = 'PENDING' OR (status = 'MISSED' AND takenAt IS NULL)) AND scheduledDateTime >= :fromEpochMillis")
     suspend fun deleteUntakenScheduleEntriesFrom(medicineId: String, fromEpochMillis: Long)

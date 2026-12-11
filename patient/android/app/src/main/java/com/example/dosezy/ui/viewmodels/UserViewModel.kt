@@ -91,11 +91,21 @@ class UserViewModel @Inject constructor(
 
                         // Find current user
                         var current = userList.firstOrNull { it.isCurrentUser }
-                        // Guard: Auto-promote first profile if profiles exist but none has isCurrentUser=true (e.g. after selective restore or migration) to ensure an active profile always exists
+                        // Guard: Serialize fallback auto-promotion under profileMutationMutex with atomic setCurrentUser so concurrent onboarding/switching never leaves two active profiles
                         if (current == null && userList.isNotEmpty()) {
-                            val promoted = userList.first().copy(isCurrentUser = true)
-                            userRepository.updateUser(promoted)
-                            current = promoted
+                            current = profileMutationMutex.withLock {
+                                val freshList = withContext(Dispatchers.IO) { userRepository.getAllUsersList() }
+                                val freshActive = freshList.firstOrNull { it.isCurrentUser }
+                                if (freshActive != null) {
+                                    freshActive
+                                } else {
+                                    val candidate = freshList.firstOrNull()
+                                    if (candidate != null) {
+                                        withContext(Dispatchers.IO) { userRepository.setCurrentUser(candidate.userId) }
+                                        candidate.copy(isCurrentUser = true)
+                                    } else null
+                                }
+                            }
                         }
                         _currentUser.value = current
                         if (current != null) {
@@ -257,9 +267,17 @@ class UserViewModel @Inject constructor(
         }
     }
 
-    fun updateUser(user: User, onComplete: (() -> Unit)? = null) {
+    fun updateUser(
+        user: User,
+        onComplete: (() -> Unit)? = null,
+        onError: ((Throwable) -> Unit)? = null
+    ) {
+        // Guard: Capture previous currentUser snapshot to revert optimistic UI state if Room write fails
+        val previousCurrent = if (user.isCurrentUser && _currentUser.value?.userId == user.userId) {
+            _currentUser.value
+        } else null
         // Guard: Update _currentUser optimistically on Main before IO write so rapid back-to-back updates/recreates see updated state
-        if (user.isCurrentUser && _currentUser.value?.userId == user.userId) {
+        if (previousCurrent != null) {
             _currentUser.value = user
         }
         viewModelScope.launch {
@@ -299,7 +317,11 @@ class UserViewModel @Inject constructor(
                     com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
                 } catch (_: Exception) {}
             } catch (e: Exception) {
+                if (previousCurrent != null && _currentUser.value?.userId == user.userId) {
+                    _currentUser.value = previousCurrent
+                }
                 android.util.Log.e("UserViewModel", "Error updating user profile", e)
+                onError?.invoke(e)
             }
         }
     }

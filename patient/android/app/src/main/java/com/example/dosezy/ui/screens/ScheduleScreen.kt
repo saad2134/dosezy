@@ -247,17 +247,23 @@ fun ScheduleScreen(navController: NavController) {
                             )
                             val today = currentTime.toLocalDate()
                             if (selectedDate != today) {
-                                androidx.compose.material3.TextButton(
+                                // Guard: Squircle jump-to-today control supporting both bordered and borderless accessibility modes
+                                androidx.compose.material3.Surface(
                                     onClick = { scheduleViewModel.setSelectedDate(today) },
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.primary
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                    border = com.example.dosezy.ui.theme.dosezyStrongBorder(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        width = 1.dp,
+                                        alpha = 0.45f
                                     )
                                 ) {
                                     Text(
                                         text = stringResource(R.string.btn_jump_to_today),
                                         fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.labelLarge
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }
                             }

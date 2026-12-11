@@ -204,4 +204,18 @@ class UserPreferencesDataStoreTest {
             dataStore.setBatteryPromptDismissedAt(0L)
         }
     }
+
+    @Test
+    fun localeHelper_getCalendarLocale_preservesRegionWeekStartFields() {
+        val enCal = com.example.dosezy.utils.LocaleHelper.getCalendarLocale(com.example.dosezy.data.model.Language.ENGLISH, context)
+        val jaCal = com.example.dosezy.utils.LocaleHelper.getCalendarLocale(com.example.dosezy.data.model.Language.JAPANESE, context)
+        val arCal = com.example.dosezy.utils.LocaleHelper.getCalendarLocale(com.example.dosezy.data.model.Language.ARABIC, context)
+        val deCal = com.example.dosezy.utils.LocaleHelper.getCalendarLocale(com.example.dosezy.data.model.Language.GERMAN, context)
+
+        assertEquals(java.time.DayOfWeek.SUNDAY, java.time.temporal.WeekFields.of(enCal).firstDayOfWeek)
+        assertEquals(java.time.DayOfWeek.SUNDAY, java.time.temporal.WeekFields.of(jaCal).firstDayOfWeek)
+        // ar-SA uses CLDR Sunday-Thursday week numbering rather than regionless ISO Monday fallback
+        assertEquals(java.time.DayOfWeek.SUNDAY, java.time.temporal.WeekFields.of(arCal).firstDayOfWeek)
+        assertEquals(java.time.DayOfWeek.MONDAY, java.time.temporal.WeekFields.of(deCal).firstDayOfWeek)
+    }
 }

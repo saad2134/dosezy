@@ -117,9 +117,11 @@ class MedicineRepository @Inject constructor(
                     emptyList()
                 }
 
-                val preserveRollingAnchor = medicine.frequency.isRollingInterval &&
-                    oldMedicine.frequency.isRollingInterval &&
-                    oldMedicine.scheduledTimes == medicine.scheduledTimes
+                val preserveRollingAnchor =
+                    (medicine.frequency.isRollingInterval || medicine.phases?.any { it.frequency.isRollingInterval } == true) &&
+                        (oldMedicine.frequency.isRollingInterval || oldMedicine.phases?.any { it.frequency.isRollingInterval } == true) &&
+                        oldMedicine.scheduledTimes == medicine.scheduledTimes &&
+                        oldMedicine.phases?.map { it.scheduledTimes } == medicine.phases?.map { it.scheduledTimes }
 
                 // Guard: When applying schedule change from TOMORROW, scope alarm cancellation to >= tomorrowStart so today's snoozes/nagging/safeguards remain intact
                 if (effectiveDate == ScheduleEffectiveDate.TOMORROW) {
@@ -240,6 +242,61 @@ class MedicineRepository @Inject constructor(
         existingEntries: List<ScheduleEntry>,
         preserveRollingAnchor: Boolean
     ): List<ScheduleEntry> {
+        if (!medicine.phases.isNullOrEmpty()) {
+            val rollingPhases = medicine.phases.filter { it.frequency.isRollingInterval }
+            if (!preserveRollingAnchor || rollingPhases.isEmpty()) {
+                return medicine.generateScheduleEntries(fallbackStartDate, 30)
+            }
+            val combined = mutableListOf<ScheduleEntry>()
+            val baseEntries = medicine.generateScheduleEntries(fallbackStartDate, 30)
+            for (phase in medicine.phases) {
+                val phaseEnd = phase.effectiveEndDate()
+                if (!phase.frequency.isRollingInterval) {
+                    combined.addAll(baseEntries.filter { e ->
+                        val d = e.scheduledDateTime.toLocalDate()
+                        !d.isBefore(phase.startDate) && (phaseEnd == null || !d.isAfter(phaseEnd))
+                    })
+                    continue
+                }
+                val phaseSlice = com.example.dosezy.domain.ScheduleRecurrenceEngine.resolvePhaseSliceForDate(medicine, phase.startDate)
+                    ?: continue
+                val intervalMinutes = com.example.dosezy.domain.ScheduleRecurrenceEngine.getRollingIntervalMinutes(phaseSlice)
+                val latestInPhase = existingEntries
+                    .filter { e ->
+                        val d = (e.takenAt ?: e.scheduledDateTime).toLocalDate()
+                        !e.entryId.startsWith("PRN_") &&
+                            (e.status == MedicationStatus.TAKEN_ON_TIME || e.status == MedicationStatus.TAKEN_LATE) &&
+                            !d.isBefore(phase.startDate) && (phaseEnd == null || !d.isAfter(phaseEnd))
+                    }
+                    .maxByOrNull { it.takenAt ?: it.scheduledDateTime }
+                if (latestInPhase != null && intervalMinutes != null && intervalMinutes > 0) {
+                    var anchor = (latestInPhase.takenAt ?: latestInPhase.scheduledDateTime)
+                        .plusMinutes(intervalMinutes)
+                        .withSecond(0)
+                        .withNano(0)
+                    val startBoundary = phase.startDate.atStartOfDay()
+                    val effectiveWindowStart = if (startBoundary.isAfter(windowStart)) startBoundary else windowStart
+                    if (anchor.isBefore(effectiveWindowStart)) {
+                        val diffMinutes = java.time.Duration.between(anchor, effectiveWindowStart).toMinutes()
+                        val steps = (diffMinutes + intervalMinutes - 1) / intervalMinutes
+                        anchor = anchor.plusMinutes(steps * intervalMinutes)
+                    }
+                    combined.addAll(
+                        com.example.dosezy.domain.ScheduleRecurrenceEngine.generateRollingScheduleEntries(
+                            medicine = phaseSlice,
+                            anchorDateTime = anchor,
+                            daysCount = 30
+                        )
+                    )
+                } else {
+                    combined.addAll(baseEntries.filter { e ->
+                        val d = e.scheduledDateTime.toLocalDate()
+                        !d.isBefore(phase.startDate) && (phaseEnd == null || !d.isAfter(phaseEnd))
+                    })
+                }
+            }
+            return combined.distinctBy { it.entryId }.sortedBy { it.scheduledDateTime }
+        }
         if (preserveRollingAnchor) {
             // Guard: Re-project rolling doses from latest taken dose timestamp instead of resetting to static scheduledTimes when cadence anchor did not change (#BUG-ROLLING-EDIT-RESET)
             val latestTaken = existingEntries
@@ -332,9 +389,19 @@ class MedicineRepository @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun unarchiveMedicine(medicine: Medicine) {
         val today = LocalDate.now()
-        // Guard: If unarchiving a finite course with an expired endDate, reset dates starting from today (inclusive duration - 1) to match form end-date semantics
+        // Guard: If unarchiving a finite course with an expired endDate, shift root and multi-phase dates forward from today
         val isExpiredFiniteCourse = medicine.endDate != null && medicine.endDate.isBefore(today)
         val activeMedicine = if (isExpiredFiniteCourse) {
+            val shiftedPhases = medicine.phases?.takeIf { it.isNotEmpty() }?.let { phaseList ->
+                val baseStart = medicine.startDate ?: phaseList.minOf { it.startDate }
+                val shiftDays = java.time.temporal.ChronoUnit.DAYS.between(baseStart, today)
+                phaseList.map { phase ->
+                    phase.copy(
+                        startDate = phase.startDate.plusDays(shiftDays),
+                        endDate = phase.endDate?.plusDays(shiftDays)
+                    )
+                }
+            }
             val duration = medicine.durationDays?.toLong()?.coerceAtLeast(1L)
                 ?: if (medicine.startDate != null) (java.time.temporal.ChronoUnit.DAYS.between(medicine.startDate, medicine.endDate) + 1L).coerceAtLeast(1L)
                 else 30L
@@ -342,7 +409,8 @@ class MedicineRepository @Inject constructor(
                 isArchived = false,
                 startDate = today,
                 endDate = today.plusDays((duration - 1L).coerceAtLeast(0L)),
-                durationDays = duration.toInt()
+                durationDays = duration.toInt(),
+                phases = shiftedPhases ?: medicine.phases
             )
         } else {
             medicine.copy(isArchived = false)

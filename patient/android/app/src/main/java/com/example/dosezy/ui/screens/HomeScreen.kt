@@ -329,9 +329,11 @@ fun HomeScreen(
     }
 
     val executeTakeDose: (String, LocalDateTime, String?, Double?) -> Unit = { entryId, resolvedDateTime, note, dosageOverride ->
-        val medName = todayEntries.find { it.scheduleEntry.entryId == entryId }?.medicine?.medicationName ?: ""
+        // Guard: Capture item snapshot before mutation in case Flow removes overdue carryover entries from todayEntries
+        val capturedItem = todayEntries.find { it.scheduleEntry.entryId == entryId }
+        val medName = capturedItem?.medicine?.medicationName ?: ""
         val lateAfter = currentUser?.lateAfterMinutes ?: 180
-        val targetScheduleEntry = todayEntries.find { it.scheduleEntry.entryId == entryId }?.scheduleEntry
+        val targetScheduleEntry = capturedItem?.scheduleEntry
         // Guard: Use isTakenLate so overdue doses past missedAfter are correctly recorded as TAKEN_LATE instead of reverting to on-time
         val isLate = if (targetScheduleEntry != null) {
             TimeCalculationUtils.isTakenLate(targetScheduleEntry.scheduledDateTime, resolvedDateTime, lateAfter)
@@ -357,7 +359,7 @@ fun HomeScreen(
                 duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed && allowUndo) {
-                undoConfirmTarget = todayEntries.find { it.scheduleEntry.entryId == entryId }
+                undoConfirmTarget = todayEntries.find { it.scheduleEntry.entryId == entryId } ?: capturedItem
             }
         }
     }
@@ -371,17 +373,22 @@ fun HomeScreen(
         val scheduledTimeStr = target?.scheduleEntry?.scheduledDateTime?.format(
             java.time.format.DateTimeFormatter.ofPattern(timePattern, activeLocale)
         ) ?: ""
-        IntakeSafeguardManager.startCountdown(
-            context = context,
-            entryId = entryId,
-            entryIds = listOf(entryId),
-            medicineName = medName,
-            medicineNames = listOf(medName),
-            scheduledTime = scheduledTimeStr,
-            durationSeconds = currentUser?.intakeCountdownSeconds ?: 120,
-            userId = currentUser?.userId,
-            notes = note
-        )
+        val countdownSeconds = currentUser?.intakeCountdownSeconds ?: 120
+        val safeguardUserId = currentUser?.userId
+        // Guard: Dispatch IntakeSafeguardManager off Main thread so AlarmScheduler and Room queries do not runBlocking on Main
+        coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            IntakeSafeguardManager.startCountdown(
+                context = context.applicationContext,
+                entryId = entryId,
+                entryIds = listOf(entryId),
+                medicineName = medName,
+                medicineNames = listOf(medName),
+                scheduledTime = scheduledTimeStr,
+                durationSeconds = countdownSeconds,
+                userId = safeguardUserId,
+                notes = note
+            )
+        }
     }
 
     val handleMarkAsTaken: (String) -> Unit = { entryId ->
@@ -763,7 +770,9 @@ fun HomeScreen(
         SkipReasonDialog(
             onConfirm = { reason ->
                 val targetId = skippingEntryId ?: return@SkipReasonDialog
-                val medName = todayEntries.find { it.scheduleEntry.entryId == targetId }?.medicine?.medicationName ?: ""
+                // Guard: Capture target before markAsSkipped removes previous-day SKIPPED carryover entries from todayEntries (#BUG-CARRYOVER-UNDO)
+                val capturedTarget = todayEntries.find { it.scheduleEntry.entryId == targetId }
+                val medName = capturedTarget?.medicine?.medicationName ?: ""
                 scheduleViewModel.markAsSkipped(targetId, reason)
                 skippingEntryId = null
                 val allowUndo = currentUser?.allowDoseUndo == true
@@ -779,7 +788,7 @@ fun HomeScreen(
                         duration = SnackbarDuration.Short
                     )
                     if (result == SnackbarResult.ActionPerformed && allowUndo) {
-                        undoConfirmTarget = todayEntries.find { it.scheduleEntry.entryId == targetId }
+                        undoConfirmTarget = todayEntries.find { it.scheduleEntry.entryId == targetId } ?: capturedTarget
                     }
                 }
             },

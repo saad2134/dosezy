@@ -343,7 +343,8 @@ fun validateMultiPhaseForm(
             intervalWeeksText = p.intervalWeeksText,
             isFiniteCourse = p.isFiniteCourse,
             durationDaysText = p.durationDaysText,
-            hasExistingEndDate = p.existingEndDate != null && !p.startDate.isAfter(p.existingEndDate),
+            // Guard: Require explicit positive durationDaysText for finite phases so clearing duration on Edit cannot silently pass validation
+            hasExistingEndDate = false,
             cycleActiveDaysText = p.cycleActiveDaysText,
             cycleRestDaysText = p.cycleRestDaysText,
             intervalHoursText = p.intervalHoursText,

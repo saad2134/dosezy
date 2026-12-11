@@ -1509,4 +1509,188 @@ class RecordDoseMissedAndUndoTest {
             diffFromTakenMinutes % 480L
         )
     }
+
+    @Test
+    fun multiPhaseRollingInterval_phase1IntakeAndUndoPreservePhase2_andEarlyUndoCleansOrphanedProjection() = runBlocking {
+        val today = java.time.LocalDate.now()
+        val phase1 = com.example.dosezy.data.model.MedicationPhase(
+            phaseId = "p_roll_1",
+            phaseNumber = 1,
+            startDate = today,
+            endDate = today.plusDays(1),
+            durationDays = 2,
+            frequency = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 4, isRollingInterval = true),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            timesPerDay = 1,
+            dosage = 2.0
+        )
+        val phase2 = com.example.dosezy.data.model.MedicationPhase(
+            phaseId = "p_fixed_2",
+            phaseNumber = 2,
+            startDate = today.plusDays(2),
+            endDate = today.plusDays(4),
+            durationDays = 3,
+            frequency = Frequency(FrequencyPattern.DAILY, isRollingInterval = false),
+            scheduledTimes = listOf(LocalTime.of(9, 0)),
+            timesPerDay = 1,
+            dosage = 1.0
+        )
+        val multiMed = testMedicine.copy(
+            medicineId = "med_multi_rolling_undo",
+            medicationName = "PhaseRollMed",
+            dosage = 2.0,
+            dosageUnit = DosageUnit.TABLET,
+            frequency = phase1.frequency,
+            scheduledTimes = phase1.scheduledTimes,
+            startDate = today,
+            endDate = today.plusDays(4),
+            durationDays = 5,
+            currentStock = 20.0,
+            phases = listOf(phase1, phase2)
+        )
+        db.medicineDao().insertMedicine(multiMed)
+        val initialEntries = multiMed.generateScheduleEntries(today, 10)
+        db.scheduleDao().insertScheduleEntries(initialEntries)
+
+        // Pick scheduled entry at today + 1 day, 12:00 and mark it taken early at 07:00 (> 4h early -> re-anchored at 11:00 < 12:00)
+        val targetSlot = LocalDateTime.of(today.plusDays(1), LocalTime.of(12, 0))
+        val targetEntry = db.scheduleDao().getScheduleEntriesByMedicine(multiMed.medicineId)
+            .first { it.scheduledDateTime == targetSlot }
+        val earlyTakenAt = LocalDateTime.of(today.plusDays(1), LocalTime.of(7, 0))
+        val expectedEarlyProjection = earlyTakenAt.plusHours(4) // 11:00 < 12:00
+
+        scheduleRepository.recordDoseTaken(
+            entryId = targetEntry.entryId,
+            status = "TAKEN_ON_TIME",
+            takenAtStr = earlyTakenAt.toString(),
+            context = context
+        )
+
+        val afterTakeEntries = db.scheduleDao().getScheduleEntriesByMedicine(multiMed.medicineId)
+        assertTrue(
+            "Phase 2 daily entries on day+2..day+4 must not be deleted or converted by Phase 1 rolling intake",
+            afterTakeEntries.count { it.scheduledDateTime.toLocalDate() >= today.plusDays(2) && it.dosage == 1.0 } == 3
+        )
+        assertTrue(
+            "Early rolling intake must project 11:00 before 12:00",
+            afterTakeEntries.any { it.status == MedicationStatus.PENDING && it.scheduledDateTime == expectedEarlyProjection }
+        )
+
+        scheduleRepository.undoDoseTaken(targetEntry.entryId, context)
+        val afterUndoEntries = db.scheduleDao().getScheduleEntriesByMedicine(multiMed.medicineId)
+        assertFalse(
+            "Undoing early rolling dose must delete stranded projection at $expectedEarlyProjection",
+            afterUndoEntries.any { it.scheduledDateTime == expectedEarlyProjection && it.status == MedicationStatus.PENDING }
+        )
+        assertTrue(
+            "Undone entry must return to PENDING",
+            afterUndoEntries.any { it.entryId == targetEntry.entryId && it.status == MedicationStatus.PENDING }
+        )
+        assertEquals(
+            "Phase 2 daily entries must remain intact after Phase 1 rolling undo",
+            3,
+            afterUndoEntries.count { it.scheduledDateTime.toLocalDate() >= today.plusDays(2) && it.dosage == 1.0 }
+        )
+    }
+
+    @Test
+    fun unarchiveMedicine_expiredMultiPhaseCourse_shiftsAllPhasesForwardFromToday() = runBlocking {
+        val today = java.time.LocalDate.now()
+        val oldP1Start = today.minusDays(10)
+        val oldP1End = today.minusDays(8)
+        val oldP2Start = today.minusDays(6)
+        val oldP2End = today.minusDays(4)
+        val slotTime = LocalTime.of(23, 59)
+        val phase1 = com.example.dosezy.data.model.MedicationPhase(
+            phaseId = "exp_p1",
+            phaseNumber = 1,
+            startDate = oldP1Start,
+            endDate = oldP1End,
+            durationDays = 3,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(slotTime),
+            timesPerDay = 1,
+            dosage = 2.0
+        )
+        val phase2 = com.example.dosezy.data.model.MedicationPhase(
+            phaseId = "exp_p2",
+            phaseNumber = 2,
+            startDate = oldP2Start,
+            endDate = oldP2End,
+            durationDays = 3,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(slotTime),
+            timesPerDay = 1,
+            dosage = 1.0
+        )
+        val expiredMulti = testMedicine.copy(
+            medicineId = "med_exp_multiphase",
+            medicationName = "Steroid Taper",
+            startDate = oldP1Start,
+            endDate = oldP2End,
+            durationDays = 7,
+            isArchived = true,
+            phases = listOf(phase1, phase2)
+        )
+        db.medicineDao().insertMedicine(expiredMulti)
+
+        medicineRepository.unarchiveMedicine(expiredMulti)
+
+        val unarchived = db.medicineDao().getMedicineByIdDirect(expiredMulti.medicineId)!!
+        assertFalse(unarchived.isArchived)
+        assertEquals(today, unarchived.phases!![0].startDate)
+        assertEquals(today.plusDays(2), unarchived.phases!![0].endDate)
+        assertEquals(today.plusDays(4), unarchived.phases!![1].startDate)
+        assertEquals(today.plusDays(6), unarchived.phases!![1].endDate)
+
+        val generated = db.scheduleDao().getScheduleEntriesByMedicine(expiredMulti.medicineId)
+        val includesToday = !LocalDateTime.of(today, slotTime).isBefore(LocalDateTime.now().minusMinutes(15))
+        val expectedP1Count = if (includesToday) 3 else 2
+        assertEquals("Both Phase 1 and Phase 2 entries must be generated from today", expectedP1Count + 3, generated.size)
+        assertEquals(expectedP1Count, generated.count { it.dosage == 2.0 })
+        assertEquals(3, generated.count { it.dosage == 1.0 })
+    }
+
+    @Test
+    fun recordDoseTaken_alreadyTakenWithNotes_preservesPartialStockAuditTag_andPrnUsesDateAwareDosage() = runBlocking {
+        val medId = "med_rerecord_partial"
+        val mondayMorning = LocalDateTime.of(2026, 12, 14, 9, 0) // Monday (dayOfWeek = 1)
+        val dowKey = Medicine.dayOfWeekKey(mondayMorning.dayOfWeek.value)
+        val partialMed = testMedicine.copy(
+            medicineId = medId,
+            dosage = 2.0,
+            dosageUnit = DosageUnit.TABLET,
+            customDosages = mapOf(dowKey to 3.0),
+            currentStock = 1.0,
+            autoDeductOnTake = true
+        )
+        db.medicineDao().insertMedicine(partialMed)
+
+        val slot = ScheduleEntry(
+            entryId = "entry_partial_rerecord",
+            userId = testUser.userId,
+            medicineId = medId,
+            scheduledDateTime = mondayMorning,
+            status = MedicationStatus.PENDING,
+            dosage = 2.0
+        )
+        db.scheduleDao().insertScheduleEntry(slot)
+
+        // Initial take consumes partial 1.0 of 2.0
+        scheduleRepository.recordDoseTaken(slot.entryId, "TAKEN_ON_TIME", mondayMorning.toString(), context)
+        // Re-record same already-taken entry with updated clinical notes
+        scheduleRepository.recordDoseTaken(slot.entryId, "TAKEN_ON_TIME", mondayMorning.toString(), context, notes = "With food")
+
+        val updated = db.scheduleDao().getScheduleEntryById(slot.entryId)!!
+        assertEquals("With food | [Partial Stock: Took 1 of 2]", updated.doseNotes)
+
+        // PRN dose on Monday resolves DOW_1 = 3.0 instead of base 2.0
+        val prnMed = partialMed.copy(medicineId = "med_prn_dow", currentStock = 10.0)
+        db.medicineDao().insertMedicine(prnMed)
+        scheduleRepository.logAsNeededDose(prnMed, testUser.userId, mondayMorning, context)
+        val prnEntries = db.scheduleDao().getScheduleEntriesByMedicine(prnMed.medicineId)
+        assertEquals(1, prnEntries.size)
+        assertEquals(3.0, prnEntries.first().dosage!!, 0.001)
+        assertEquals(7.0, db.medicineDao().getMedicineByIdDirect(prnMed.medicineId)!!.currentStock!!, 0.001)
+    }
 }

@@ -57,7 +57,10 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 return
             }
             IntakeSafeguardManager.ACTION_INTAKE_EXTEND -> {
-                IntakeSafeguardManager.extendCountdown(context, 60)
+                // Guard: Run extendCountdown under goAsync() and WakeLock on Dispatchers.IO to avoid main-thread Room/AlarmManager ANRs
+                runAsyncWithWakeLock(context, "Dosezy:NotifActionExtendWakeLock") {
+                    IntakeSafeguardManager.extendCountdown(context, 60)
+                }
                 return
             }
             IntakeSafeguardManager.ACTION_INTAKE_CANCEL -> {

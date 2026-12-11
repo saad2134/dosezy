@@ -213,7 +213,8 @@ fun MedicineStep2ScheduleSection(
             perDayDosages = activeDraft.perDayDosages,
             onPerDayDosagesChange = { map -> transformActiveDraft { it.copy(perDayDosages = map) } },
             invalidDayKeys = if (showValidationErrors) activeValidation.invalidDayKeys else emptySet(),
-            phaseHeaderLabel = if (isMultiPhase) stringResource(R.string.phase_tab_title, safePhaseIndex + 1) else null
+            phaseHeaderLabel = if (isMultiPhase) stringResource(R.string.phase_tab_title, safePhaseIndex + 1) else null,
+            stateKey = if (isMultiPhase) activeDraft.phaseId else "single"
         )
     }
 

@@ -109,17 +109,28 @@ class MedicineViewModel @Inject constructor(
         _sortMode.value = initialMode
         _customOrder.value = initialOrder
 
+        // Guard: Require both active and archived Room flows to emit before clearing _isLoading so EditMedScreen on an archived medicine does not flash Not Found
+        var activeReady = false
+        var archivedReady = false
+        fun markReady(active: Boolean = false, archived: Boolean = false) {
+            if (active) activeReady = true
+            if (archived) archivedReady = true
+            if (activeReady && archivedReady) {
+                _isLoading.value = false
+            }
+        }
+
         medicinesJob = viewModelScope.launch {
             try {
                 medicineRepository.getMedicinesByUser(userId).collect { medicines ->
                     _rawMedicines.value = medicines
                     applySorting()
-                    _isLoading.value = false
+                    markReady(active = true)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _isLoading.value = false
+                markReady(active = true)
                 android.util.Log.e("MedicineViewModel", "Error loading medicines", e)
             }
         }
@@ -128,10 +139,12 @@ class MedicineViewModel @Inject constructor(
                 medicineRepository.getArchivedMedicinesByUser(userId).collect { archived ->
                     _rawArchivedMedicines.value = archived
                     applySorting()
+                    markReady(archived = true)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
+                markReady(archived = true)
                 android.util.Log.e("MedicineViewModel", "Error loading archived medicines", e)
             }
         }

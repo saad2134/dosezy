@@ -92,7 +92,8 @@ fun MedicineTimingsAndDosagesCard(
     perDayDosages: Map<String, String> = emptyMap(),
     onPerDayDosagesChange: (Map<String, String>) -> Unit = {},
     invalidDayKeys: Set<String> = emptySet(),
-    phaseHeaderLabel: String? = null
+    phaseHeaderLabel: String? = null,
+    stateKey: Any? = null
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -162,7 +163,8 @@ fun MedicineTimingsAndDosagesCard(
                 asNeededIntervalHoursText = asNeededIntervalHoursText,
                 onAsNeededIntervalHoursChange = onAsNeededIntervalHoursChange,
                 asNeededNotifyEligible = asNeededNotifyEligible,
-                onAsNeededNotifyEligibleChange = onAsNeededNotifyEligibleChange
+                onAsNeededNotifyEligibleChange = onAsNeededNotifyEligibleChange,
+                stateKey = stateKey
             )
 
             if (isFrequencyError && !frequencyErrorMessage.isNullOrBlank()) {

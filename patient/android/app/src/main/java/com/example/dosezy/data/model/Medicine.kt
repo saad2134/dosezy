@@ -211,9 +211,13 @@ data class Medicine(
      *   defaulting to 1.0 if dosage is outside 0.1..10.0 or if an unusually large number like 500 was entered representing mg strength).
      * - For liquid / drops (ML, DROP, PUFF, SPRAY): deducts the specified dose quantity (at least 0.1).
      */
-    fun getStockDeductionAmount(time: LocalTime? = null, dosageOverride: Double? = null): Double {
-        // Guard: Use dosageOverride if provided to prevent stock deduction and restoration drift when a schedule entry has custom dosage (#123)
-        val targetDosage = dosageOverride ?: getDosageForTime(time)
+    fun getStockDeductionAmount(
+        time: LocalTime? = null,
+        dosageOverride: Double? = null,
+        dateTime: LocalDateTime? = null
+    ): Double {
+        // Guard: Prefer dosageOverride, then full LocalDateTime (DOW_ and phase-aware), then LocalTime fallback (#123, #132)
+        val targetDosage = dosageOverride ?: if (dateTime != null) getDosageForDateTime(dateTime) else getDosageForTime(time)
         return when (dosageUnit) {
             // Chemical strength units (MG, MCG, MEQ): stock is counted in physical dosage units (1 per intake)
             DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> 1.0
@@ -237,9 +241,9 @@ data class Medicine(
         // Guard: Exclude nasal/oral sprays from bottle drop defaults even when PillShape.DROPS is selected
         val isDrop = dosageUnit == DosageUnit.DROP || (dosageUnit != DosageUnit.SPRAY && pillShape == PillShape.DROPS)
 
-        // Guard: Multi-phase regimens sum exact scheduled intakes across each active phase's calendar bounds (#132)
+        // Guard: Anchor multi-phase supply refills at max(today, earliest phase start) so historical phases never skew remaining supply
         if (!phases.isNullOrEmpty()) {
-            val anchorStart = phases.minOf { it.startDate }
+            val anchorStart = maxOf(LocalDate.now(), phases.minOf { it.startDate })
             var totalUnits = 0.0
             for (offset in 0 until days) {
                 val d = anchorStart.plusDays(offset.toLong())

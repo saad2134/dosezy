@@ -116,8 +116,12 @@ fun ScheduleCalendar(
     val targetLocale = remember(currentUser?.language) {
         com.example.dosezy.utils.LocaleHelper.getLocale(currentUser?.language ?: com.example.dosezy.data.model.Language.SYSTEM)
     }
-    val firstDayOfWeek = remember(targetLocale) {
-        WeekFields.of(targetLocale).firstDayOfWeek
+    // Guard: Use region-qualified locale for WeekFields so Sunday/Saturday-first locales never collapse to ISO Monday
+    val calendarLocale = remember(currentUser?.language) {
+        com.example.dosezy.utils.LocaleHelper.getCalendarLocale(currentUser?.language ?: com.example.dosezy.data.model.Language.SYSTEM)
+    }
+    val firstDayOfWeek = remember(calendarLocale) {
+        WeekFields.of(calendarLocale).firstDayOfWeek
     }
 
     var currentWeekStart by remember(firstDayOfWeek) {
