@@ -49,6 +49,16 @@ class RealtimeService {
     }
   }
 
+  /** Deliver an event only to SSE clients that belong to the given caregivers. */
+  sendToCaregivers(caregiverIds: string[], event: string, data: unknown) {
+    const allowed = new Set(caregiverIds);
+    for (const [id, client] of this.clients.entries()) {
+      if (client.caregiverId && allowed.has(client.caregiverId)) {
+        this.sendToClient(id, event, data);
+      }
+    }
+  }
+
   getClientCount(): number {
     return this.clients.size;
   }

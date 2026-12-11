@@ -14,8 +14,14 @@ services:
       - HOST=0.0.0.0
       - DATABASE_URL=file:/data/dosezy.db
       - NODE_ENV=production
+      # Optional adherence risk scoring (see dosezy-adherence-ml). Off unless both are set.
+      - ADHERENCE_ML_URL=${ADHERENCE_ML_URL:-}
+      - ADHERENCE_ML_TOKEN=${ADHERENCE_SERVICE_TOKEN:-}
     volumes:
       - dosezy-data:/data
+    networks:
+      - default
+      - adherence-internal
 
   dosezy-caregiver-web:
     build:
@@ -28,5 +34,37 @@ services:
     depends_on:
       - dosezy-server
 
+  # Internal-only adherence risk scoring service. Opt-in: docker compose --profile adherence up
+  # No "ports:" mapping and only the internal network, so it is NOT reachable from the
+  # host or the internet. Only dosezy-server can call it, and only with the shared token.
+  dosezy-adherence-ml:
+    profiles: ["adherence"]
+    build:
+      context: ./dosezy-adherence-ml
+      dockerfile: Dockerfile
+    container_name: dosezy-adherence-ml
+    restart: unless-stopped
+    expose:
+      - "8000"
+    environment:
+      # The service refuses to start without a token of at least 16 characters.
+      - ADHERENCE_SERVICE_TOKEN=${ADHERENCE_SERVICE_TOKEN:-}
+      # Optional: pin the expected SHA-256 of the weights file.
+      - ADHERENCE_WEIGHTS_SHA256=${ADHERENCE_WEIGHTS_SHA256:-}
+    networks:
+      - adherence-internal
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   dosezy-data:
+
+networks:
+  # internal: true means no route to or from the outside world.
+  adherence-internal:
+    internal: true
