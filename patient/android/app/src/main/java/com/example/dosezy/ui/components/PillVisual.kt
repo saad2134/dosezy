@@ -80,6 +80,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.data.model.PillShape
 import com.example.dosezy.data.model.getLocalizedName
+import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -1497,11 +1499,11 @@ fun CustomPillColorDialog(
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Live Pill + Swatch Preview Card (theme-aware frame for both light and dark modes)
+                // Live Pill + Swatch Preview Card (theme-aware frame supporting borderless and Strong Borders modes)
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                    border = dosezyStrongBorder(width = 1.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -1558,7 +1560,7 @@ fun CustomPillColorDialog(
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                        border = dosezyStrongBorder(width = 1.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
@@ -1689,14 +1691,17 @@ fun CustomPillColorDialog(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(12.dp)
+            ) {
                 Text(stringResource(com.example.dosezy.R.string.cancel))
             }
         },
@@ -1707,6 +1712,7 @@ fun CustomPillColorDialog(
                     onColorConfirmed(confirmed)
                 },
                 enabled = !isHexError,
+                shape = RoundedCornerShape(12.dp), // Guard: Squircle dialog confirm button (Rule 12)
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF1193D4),
                     contentColor = Color.White
@@ -1890,11 +1896,22 @@ fun PillVisualDialog(
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(
-                text = stringResource(com.example.dosezy.R.string.med_shape_label),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Palette,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = stringResource(com.example.dosezy.R.string.med_shape_label),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         },
         text = {
             Column(
@@ -1947,6 +1964,7 @@ fun PillVisualDialog(
         confirmButton = {
             Button(
                 onClick = onDismiss,
+                shape = RoundedCornerShape(12.dp), // Guard: Squircle dialog confirm button (Rule 12)
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF1193D4),
                     contentColor = Color.White

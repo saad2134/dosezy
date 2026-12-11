@@ -386,27 +386,59 @@ fun ImageSourceDialog(
                 )
             }
         },
-        confirmButton = {
-            TextButton(onClick = onGallerySelected) {
-                Icon(
-                    imageVector = Icons.Default.PhotoLibrary,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(stringResource(R.string.image_picker_gallery), modifier = Modifier.padding(start = 8.dp))
-            }
-        },
         dismissButton = {
-            TextButton(onClick = onCameraSelected) {
-                Icon(
-                    imageVector = Icons.Default.CameraAlt,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(stringResource(R.string.image_picker_camera), modifier = Modifier.padding(start = 8.dp))
-            }
+            ImageSourceActionButton(
+                icon = Icons.Default.CameraAlt,
+                label = stringResource(R.string.image_picker_camera),
+                onClick = onCameraSelected
+            )
+        },
+        confirmButton = {
+            ImageSourceActionButton(
+                icon = Icons.Default.PhotoLibrary,
+                label = stringResource(R.string.image_picker_gallery),
+                onClick = onGallerySelected
+            )
         }
     )
+}
+
+@Composable
+private fun ImageSourceActionButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp), // Guard: Squircle action frame visible in both bordered and non-bordered modes (Rule 12)
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+        border = dosezyStrongBorder(
+            color = MaterialTheme.colorScheme.primary,
+            width = 1.dp,
+            alpha = 0.55f
+        ),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
 }
 
 // Utility function to create a file URI for camera

@@ -15,12 +15,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -380,12 +376,11 @@ fun EditMedScreen(
             )
         },
         bottomBar = {
-            if (isDataLoaded && (medicineId == null || medicineToEdit != null)) {
+            com.example.dosezy.ui.components.MedicineWizardBottomBarContainer(
+                visible = isDataLoaded && (medicineId == null || medicineToEdit != null)
+            ) {
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        // Guard: Use union of navigationBars and ime so the bar sits flush on keyboard without stacking navBar height
-                        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
                     color = MaterialTheme.colorScheme.surface,
                     shadowElevation = 8.dp

@@ -1399,7 +1399,14 @@ class EmergencyDialAndEditMedScreenTest {
                             onDismiss = {}
                         )
                     }
-                    com.example.dosezy.ui.theme.DosezyTheme(darkTheme = true) {
+                    com.example.dosezy.ui.theme.DosezyTheme(darkTheme = false, strongBorders = false) {
+                        com.example.dosezy.ui.components.ImageSourceDialog(
+                            onDismiss = {},
+                            onCameraSelected = {},
+                            onGallerySelected = {}
+                        )
+                    }
+                    com.example.dosezy.ui.theme.DosezyTheme(darkTheme = true, strongBorders = true) {
                         com.example.dosezy.ui.components.CustomPillColorDialog(
                             initialHex = "#0F172A",
                             selectedShape = com.example.dosezy.data.model.PillShape.CAPSULE,
@@ -1537,6 +1544,233 @@ class EmergencyDialAndEditMedScreenTest {
             decorView.layout(0, 0, 1080, 2400)
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
             assertTrue("Multi-phase layout with toggle above tabs must measure cleanly", decorView.measuredHeight > 0)
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun cyclePreset24_4_andDosePreset2x_preserveBothUpdatedFieldsInSingleAndMultiPhase() {
+        fun collectSemanticsRoots(view: android.view.View, out: MutableList<androidx.compose.ui.node.RootForTest>) {
+            if (view is androidx.compose.ui.node.RootForTest) out.add(view)
+            if (view is android.view.ViewGroup) {
+                for (i in 0 until view.childCount) collectSemanticsRoots(view.getChildAt(i), out)
+            }
+        }
+
+        fun findClickActionForText(decorView: android.view.View, targetText: String): (() -> Boolean)? {
+            val roots = mutableListOf<androidx.compose.ui.node.RootForTest>()
+            collectSemanticsRoots(decorView, roots)
+            fun visit(node: androidx.compose.ui.semantics.SemanticsNode): (() -> Boolean)? {
+                val textKey = androidx.compose.ui.semantics.SemanticsProperties.Text
+                val texts = if (node.config.contains(textKey)) node.config[textKey] else null
+                if (texts?.any { it.text == targetText } == true) {
+                    val clickKey = androidx.compose.ui.semantics.SemanticsActions.OnClick
+                    val directAction = if (node.config.contains(clickKey)) node.config[clickKey].action else null
+                    if (directAction != null) return directAction
+                    var p = node.parent
+                    while (p != null) {
+                        val parentAction = if (p.config.contains(clickKey)) p.config[clickKey].action else null
+                        if (parentAction != null) return parentAction
+                        p = p.parent
+                    }
+                }
+                for (child in node.children) {
+                    visit(child)?.let { return it }
+                }
+                return null
+            }
+            for (root in roots) {
+                visit(root.semanticsOwner.unmergedRootSemanticsNode)?.let { return it }
+            }
+            return null
+        }
+
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        val singleDraftState = androidx.compose.runtime.mutableStateOf(
+            com.example.dosezy.ui.components.form.PhaseFormDraft(
+                selectedFrequency = FrequencyPattern.CYCLICAL,
+                cycleActiveDaysText = "21",
+                cycleRestDaysText = "7",
+                selectedDosePreset = "1x",
+                scheduledTimesList = listOf(java.time.LocalTime.of(8, 0)),
+                dosage = "1"
+            )
+        )
+        val multiPhasesState = androidx.compose.runtime.mutableStateOf(
+            listOf(
+                com.example.dosezy.ui.components.form.PhaseFormDraft(
+                    selectedFrequency = FrequencyPattern.DAILY,
+                    selectedDosePreset = "1x",
+                    scheduledTimesList = listOf(java.time.LocalTime.of(8, 0)),
+                    dosage = "1",
+                    isFiniteCourse = true,
+                    durationDaysText = "7"
+                )
+            )
+        )
+        try {
+            val activity = controller.get()
+            activity.setContent {
+                val scrollState = androidx.compose.foundation.rememberScrollState()
+                val singleDraft = singleDraftState.value
+                val multiPhases = multiPhasesState.value
+                com.example.dosezy.ui.theme.DosezyTheme {
+                    androidx.compose.foundation.layout.Column {
+                        com.example.dosezy.ui.components.form.MedicineStep2ScheduleSection(
+                            isMultiPhase = false,
+                            onIsMultiPhaseChange = {},
+                            phases = emptyList(),
+                            onPhasesChange = {},
+                            selectedPhaseIndex = 0,
+                            onSelectedPhaseIndexChange = {},
+                            singlePhaseDraft = singleDraft,
+                            onSinglePhaseDraftChange = { singleDraftState.value = it },
+                            selectedDosageUnit = DosageUnit.TABLET,
+                            onDosageUnitChange = {},
+                            timeFormat = com.example.dosezy.data.model.TimeFormat.SYSTEM,
+                            defaultInitialTime = java.time.LocalTime.of(8, 0),
+                            onOpenTimePicker = { _, _ -> },
+                            singleValidation = com.example.dosezy.ui.components.validateMedicineForm(
+                                medicationName = "Pill",
+                                dosage = singleDraft.dosage,
+                                hasDifferentDosages = false,
+                                scheduledTimesList = singleDraft.scheduledTimesList,
+                                perTimeDosages = emptyMap(),
+                                selectedFrequency = singleDraft.selectedFrequency,
+                                selectedDaysOfWeek = emptyList(),
+                                selectedDaysOfMonth = emptyList(),
+                                intervalWeeksText = "2",
+                                isFiniteCourse = singleDraft.isFiniteCourse,
+                                durationDaysText = singleDraft.durationDaysText,
+                                cycleActiveDaysText = singleDraft.cycleActiveDaysText,
+                                cycleRestDaysText = singleDraft.cycleRestDaysText
+                            ),
+                            multiPhaseValidation = null,
+                            showValidationErrors = false,
+                            scrollState = scrollState
+                        )
+                        com.example.dosezy.ui.components.form.MedicineStep2ScheduleSection(
+                            isMultiPhase = true,
+                            onIsMultiPhaseChange = {},
+                            phases = multiPhases,
+                            onPhasesChange = { multiPhasesState.value = it },
+                            selectedPhaseIndex = 0,
+                            onSelectedPhaseIndexChange = {},
+                            singlePhaseDraft = singleDraft,
+                            onSinglePhaseDraftChange = {},
+                            selectedDosageUnit = DosageUnit.TABLET,
+                            onDosageUnitChange = {},
+                            timeFormat = com.example.dosezy.data.model.TimeFormat.SYSTEM,
+                            defaultInitialTime = java.time.LocalTime.of(8, 0),
+                            onOpenTimePicker = { _, _ -> },
+                            singleValidation = com.example.dosezy.ui.components.validateMedicineForm(
+                                medicationName = "Pill",
+                                dosage = "1",
+                                hasDifferentDosages = false,
+                                scheduledTimesList = listOf(java.time.LocalTime.of(8, 0)),
+                                perTimeDosages = emptyMap(),
+                                selectedFrequency = FrequencyPattern.DAILY,
+                                selectedDaysOfWeek = emptyList(),
+                                selectedDaysOfMonth = emptyList(),
+                                intervalWeeksText = "2",
+                                isFiniteCourse = true,
+                                durationDaysText = "7"
+                            ),
+                            multiPhaseValidation = null,
+                            showValidationErrors = false
+                        )
+                    }
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            val decorView = activity.window.decorView
+            decorView.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(4800, android.view.View.MeasureSpec.EXACTLY)
+            )
+            decorView.layout(0, 0, 1080, 4800)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+            val click24_4 = findClickActionForText(decorView, "24 / 4 (Extended)")
+            assertNotNull("24 / 4 (Extended) chip click action must exist", click24_4)
+            click24_4!!.invoke()
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+            assertEquals("24", singleDraftState.value.cycleActiveDaysText)
+            assertEquals("4", singleDraftState.value.cycleRestDaysText)
+
+            val click2x = findClickActionForText(decorView, "2x")
+            assertNotNull("2x dose preset chip click action must exist", click2x)
+            click2x!!.invoke()
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+            assertEquals("2x", multiPhasesState.value[0].selectedDosePreset)
+            assertEquals(2, multiPhasesState.value[0].scheduledTimesList.size)
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun scheduleTimeColumnParts_uppercaseAmPmAndKeepTextUnclipped() {
+        assertEquals(
+            Pair("8:30", "AM"),
+            com.example.dosezy.ui.components.formatScheduleColumnTimeParts("8:30 am", java.util.Locale.ENGLISH)
+        )
+        assertEquals(
+            Pair("12:45", "PM"),
+            com.example.dosezy.ui.components.formatScheduleColumnTimeParts("12:45\u202Fpm", java.util.Locale.ENGLISH)
+        )
+        assertEquals(
+            Pair("9:05", "AM"),
+            com.example.dosezy.ui.components.formatScheduleColumnTimeParts("9:05 a.m.", java.util.Locale.CANADA)
+        )
+        assertEquals(
+            Pair("21:15", null),
+            com.example.dosezy.ui.components.formatScheduleColumnTimeParts("21:15", java.util.Locale.ENGLISH)
+        )
+    }
+
+    @Test
+    fun medicineWizardBottomBarContainer_hidesForImeInsetsAndComposesCleanly() {
+        assertFalse(com.example.dosezy.ui.components.shouldHideWizardBottomBarForIme(0))
+        assertFalse(com.example.dosezy.ui.components.shouldHideWizardBottomBarForIme(-1))
+        assertTrue(com.example.dosezy.ui.components.shouldHideWizardBottomBarForIme(1))
+        assertTrue(com.example.dosezy.ui.components.shouldHideWizardBottomBarForIme(750))
+
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            activity.setContent {
+                com.example.dosezy.ui.theme.DosezyTheme {
+                    androidx.compose.material3.Scaffold(
+                        bottomBar = {
+                            com.example.dosezy.ui.components.MedicineWizardBottomBarContainer(visible = true) {
+                                androidx.compose.material3.Button(onClick = {}) {
+                                    androidx.compose.material3.Text("Next")
+                                }
+                            }
+                        }
+                    ) { inner ->
+                        assertNotNull(inner)
+                        androidx.compose.foundation.layout.Box(
+                            modifier = androidx.compose.ui.Modifier.width(100.dp)
+                        )
+                    }
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            val decorView = activity.window.decorView
+            decorView.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY)
+            )
+            decorView.layout(0, 0, 1080, 2400)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            assertTrue("Wizard bottom bar Scaffold must lay out cleanly", decorView.measuredHeight > 0)
         } finally {
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
             controller.destroy()

@@ -7,8 +7,21 @@ package com.example.dosezy.ui.components
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.PillShape
@@ -442,5 +455,38 @@ fun MedicineFormStepProgress(
     maxStepUnlocked = maxStepUnlocked,
     isStepValid = isStepValid
 )
+
+/**
+ * Returns true when the software keyboard (IME) occupies bottom screen space so wizard bottom
+ * navigation buttons can hide and reclaim vertical space during text entry.
+ */
+internal fun shouldHideWizardBottomBarForIme(imeBottomPx: Int): Boolean = imeBottomPx > 0
+
+/**
+ * Shared Scaffold bottomBar host for Add/Edit Medicine wizards: preserves system nav and keyboard
+ * window insets in [Scaffold]'s bottomBar while collapsing the navigation button strip whenever the keyboard is open.
+ */
+@Composable
+fun MedicineWizardBottomBarContainer(
+    visible: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    val density = LocalDensity.current
+    val isKeyboardOpen = shouldHideWizardBottomBarForIme(WindowInsets.ime.getBottom(density))
+    // Guard: Keep inset spacer active when buttons hide so Scaffold paddingValues continues lifting scrollable content above IME (#BUG-INSET-DOUBLE-PAD)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+    ) {
+        AnimatedVisibility(
+            visible = visible && !isKeyboardOpen,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            content()
+        }
+    }
+}
 
 

@@ -27,10 +27,17 @@ import com.example.dosezy.ui.components.MedicineFormValidationResult
 import com.example.dosezy.ui.components.MedicineTimingsAndDosagesCard
 import java.time.LocalTime
 
+private class Step2DraftStateHolder(
+    var activeDraft: PhaseFormDraft,
+    var phases: List<PhaseFormDraft>,
+    var safePhaseIndex: Int,
+    var isMultiPhase: Boolean
+)
+
 /**
  * Shared Step 2 ("When are you taking it?") orchestrator shared by AddMedScreen and EditMedScreen (#132).
  * Switches seamlessly between standard single-phase ordering (Timings -> Duration) and
- * multi-phase ordering (Phase Tabs + Overlap Banner -> Duration -> Timings & Dosages).
+ * multi-phase ordering (Multi-phase Toggle -> Phase Tabs + Overlap Banner -> Duration -> Timings & Dosages).
  */
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
@@ -72,19 +79,36 @@ fun MedicineStep2ScheduleSection(
         singleValidation
     }
 
-    val updateActiveDraft: (PhaseFormDraft) -> Unit = { updated ->
-        if (isMultiPhase && phases.isNotEmpty()) {
-            val enforced = if (!canSelectOngoing && !updated.isFiniteCourse) {
+    val stateHolder = remember {
+        Step2DraftStateHolder(activeDraft, phases, safePhaseIndex, isMultiPhase)
+    }
+    stateHolder.activeDraft = activeDraft
+    stateHolder.phases = phases
+    stateHolder.safePhaseIndex = safePhaseIndex
+    stateHolder.isMultiPhase = isMultiPhase
+
+    // Guard: Apply same-frame callbacks sequentially onto the latest draft so multi-property actions
+    // (such as "24 / 4 (Extended)" cycle preset or "2x" dose preset) do not overwrite earlier fields with stale snapshots
+    val transformActiveDraft: ((PhaseFormDraft) -> PhaseFormDraft) -> Unit = { transform ->
+        val next = transform(stateHolder.activeDraft).let { updated ->
+            val currentCanBeOngoing = !stateHolder.isMultiPhase || stateHolder.phases.size <= 1 || stateHolder.safePhaseIndex == stateHolder.phases.lastIndex
+            if (stateHolder.isMultiPhase && !currentCanBeOngoing && !updated.isFiniteCourse) {
                 val fallbackDays = updated.durationDaysText.ifBlank { "7" }
                 updated.copy(isFiniteCourse = true, durationDaysText = fallbackDays)
             } else {
                 updated
             }
-            val mutable = phases.toMutableList()
-            mutable[safePhaseIndex] = enforced
-            onPhasesChange(normalizeMultiPhaseOngoingFlags(mutable))
+        }
+        stateHolder.activeDraft = next
+        if (stateHolder.isMultiPhase && stateHolder.phases.isNotEmpty()) {
+            val mutable = stateHolder.phases.toMutableList()
+            val targetIdx = stateHolder.safePhaseIndex.coerceIn(0, mutable.lastIndex)
+            mutable[targetIdx] = next
+            val normalized = normalizeMultiPhaseOngoingFlags(mutable)
+            stateHolder.phases = normalized
+            onPhasesChange(normalized)
         } else {
-            onSinglePhaseDraftChange(updated)
+            onSinglePhaseDraftChange(next)
         }
     }
 
@@ -122,12 +146,12 @@ fun MedicineStep2ScheduleSection(
             isFiniteCourse = if (canSelectOngoing) activeDraft.isFiniteCourse else true,
             onIsFiniteCourseChange = { wantFinite ->
                 if (!canSelectOngoing && !wantFinite) return@MedicineCourseDurationCard
-                updateActiveDraft(activeDraft.copy(isFiniteCourse = wantFinite))
+                transformActiveDraft { it.copy(isFiniteCourse = wantFinite) }
             },
             selectedStartDate = activeDraft.startDate,
-            onStartDateChange = { updateActiveDraft(activeDraft.copy(startDate = it)) },
+            onStartDateChange = { date -> transformActiveDraft { it.copy(startDate = date) } },
             durationDaysText = activeDraft.durationDaysText,
-            onDurationDaysChange = { updateActiveDraft(activeDraft.copy(durationDaysText = it)) },
+            onDurationDaysChange = { days -> transformActiveDraft { it.copy(durationDaysText = days) } },
             calculatedEndDate = activeDraft.resolvedEndDate(),
             isDurationError = durationError,
             durationErrorMessage = stringResource(R.string.form_error_course_duration),
@@ -142,27 +166,27 @@ fun MedicineStep2ScheduleSection(
     val renderTimingsCard: @Composable () -> Unit = {
         MedicineTimingsAndDosagesCard(
             selectedFrequency = activeDraft.selectedFrequency,
-            onFrequencyChange = { updateActiveDraft(activeDraft.copy(selectedFrequency = it)) },
+            onFrequencyChange = { freq -> transformActiveDraft { it.copy(selectedFrequency = freq) } },
             intervalHoursText = activeDraft.intervalHoursText,
-            onIntervalHoursChange = { updateActiveDraft(activeDraft.copy(intervalHoursText = it)) },
+            onIntervalHoursChange = { hours -> transformActiveDraft { it.copy(intervalHoursText = hours) } },
             intervalDaysText = activeDraft.intervalDaysText,
-            onIntervalDaysChange = { updateActiveDraft(activeDraft.copy(intervalDaysText = it)) },
+            onIntervalDaysChange = { days -> transformActiveDraft { it.copy(intervalDaysText = days) } },
             intervalWeeksText = activeDraft.intervalWeeksText,
-            onIntervalWeeksChange = { updateActiveDraft(activeDraft.copy(intervalWeeksText = it)) },
+            onIntervalWeeksChange = { weeks -> transformActiveDraft { it.copy(intervalWeeksText = weeks) } },
             selectedDaysOfWeek = activeDraft.selectedDaysOfWeek,
-            onDaysOfWeekChange = { updateActiveDraft(activeDraft.copy(selectedDaysOfWeek = it)) },
+            onDaysOfWeekChange = { dow -> transformActiveDraft { it.copy(selectedDaysOfWeek = dow) } },
             selectedDaysOfMonth = activeDraft.selectedDaysOfMonth,
-            onDaysOfMonthChange = { updateActiveDraft(activeDraft.copy(selectedDaysOfMonth = it)) },
+            onDaysOfMonthChange = { dom -> transformActiveDraft { it.copy(selectedDaysOfMonth = dom) } },
             scheduledTimesList = activeDraft.scheduledTimesList,
-            onScheduledTimesChange = { updateActiveDraft(activeDraft.copy(scheduledTimesList = it)) },
+            onScheduledTimesChange = { times -> transformActiveDraft { it.copy(scheduledTimesList = times) } },
             selectedDosePreset = activeDraft.selectedDosePreset,
-            onDosePresetChange = { updateActiveDraft(activeDraft.copy(selectedDosePreset = it)) },
+            onDosePresetChange = { preset -> transformActiveDraft { it.copy(selectedDosePreset = preset) } },
             hasDifferentDosages = activeDraft.hasDifferentDosages,
-            onHasDifferentDosagesChange = { updateActiveDraft(activeDraft.copy(hasDifferentDosages = it)) },
+            onHasDifferentDosagesChange = { diff -> transformActiveDraft { it.copy(hasDifferentDosages = diff) } },
             perTimeDosages = activeDraft.perTimeDosages,
-            onPerTimeDosagesChange = { updateActiveDraft(activeDraft.copy(perTimeDosages = it)) },
+            onPerTimeDosagesChange = { map -> transformActiveDraft { it.copy(perTimeDosages = map) } },
             dosage = activeDraft.dosage,
-            onDosageChange = { updateActiveDraft(activeDraft.copy(dosage = it)) },
+            onDosageChange = { dose -> transformActiveDraft { it.copy(dosage = dose) } },
             selectedDosageUnit = selectedDosageUnit,
             onDosageUnitChange = onDosageUnitChange,
             timeFormat = timeFormat,
@@ -174,20 +198,20 @@ fun MedicineStep2ScheduleSection(
             isFrequencyError = isFrequencyError,
             frequencyErrorMessage = frequencyErrorMessage,
             isRollingInterval = activeDraft.isRollingInterval,
-            onRollingIntervalChange = { updateActiveDraft(activeDraft.copy(isRollingInterval = it)) },
+            onRollingIntervalChange = { rolling -> transformActiveDraft { it.copy(isRollingInterval = rolling) } },
             cycleActiveDaysText = activeDraft.cycleActiveDaysText,
-            onCycleActiveDaysChange = { updateActiveDraft(activeDraft.copy(cycleActiveDaysText = it)) },
+            onCycleActiveDaysChange = { days -> transformActiveDraft { it.copy(cycleActiveDaysText = days) } },
             cycleRestDaysText = activeDraft.cycleRestDaysText,
-            onCycleRestDaysChange = { updateActiveDraft(activeDraft.copy(cycleRestDaysText = it)) },
+            onCycleRestDaysChange = { days -> transformActiveDraft { it.copy(cycleRestDaysText = days) } },
             asNeededIntervalHoursText = activeDraft.asNeededIntervalHoursText,
-            onAsNeededIntervalHoursChange = { updateActiveDraft(activeDraft.copy(asNeededIntervalHoursText = it)) },
+            onAsNeededIntervalHoursChange = { hours -> transformActiveDraft { it.copy(asNeededIntervalHoursText = hours) } },
             asNeededNotifyEligible = activeDraft.asNeededNotifyEligible,
-            onAsNeededNotifyEligibleChange = { updateActiveDraft(activeDraft.copy(asNeededNotifyEligible = it)) },
+            onAsNeededNotifyEligibleChange = { notify -> transformActiveDraft { it.copy(asNeededNotifyEligible = notify) } },
             showSingleDosageRow = isMultiPhase,
             hasDayOfWeekDosages = activeDraft.hasDayOfWeekDosages,
-            onHasDayOfWeekDosagesChange = { updateActiveDraft(activeDraft.copy(hasDayOfWeekDosages = it)) },
+            onHasDayOfWeekDosagesChange = { dowDosage -> transformActiveDraft { it.copy(hasDayOfWeekDosages = dowDosage) } },
             perDayDosages = activeDraft.perDayDosages,
-            onPerDayDosagesChange = { updateActiveDraft(activeDraft.copy(perDayDosages = it)) },
+            onPerDayDosagesChange = { map -> transformActiveDraft { it.copy(perDayDosages = map) } },
             invalidDayKeys = if (showValidationErrors) activeValidation.invalidDayKeys else emptySet(),
             phaseHeaderLabel = if (isMultiPhase) stringResource(R.string.phase_tab_title, safePhaseIndex + 1) else null
         )
