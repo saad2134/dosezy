@@ -551,6 +551,13 @@
 
     <string name="med_shape_label">गोली का आकार और प्रकार</string>
     <string name="med_color_label">दृश्य रंग</string>
+    <string name="med_color_custom">कस्टम रंग</string>
+    <string name="med_color_custom_title">कस्टम दवा का रंग</string>
+    <string name="med_color_hex_label">हेक्स रंग</string>
+    <string name="med_color_hex_invalid">6 अंकों का हेक्स कोड दर्ज करें (जैसे #1193D4)</string>
+    <string name="med_color_brightness_label">चमक</string>
+    <string name="med_color_last_used">अंतिम कस्टम</string>
+    <string name="action_apply">लागू करें</string>
     <string name="pill_shape_round">गोल (Round)</string>
     <string name="pill_shape_capsule">कैप्सूल (Capsule)</string>
     <string name="pill_shape_oval">अंडाकार (Oval)</string>

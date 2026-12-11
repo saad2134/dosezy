@@ -5,32 +5,51 @@
 
 package com.example.dosezy.ui.components
 
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,16 +64,37 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.data.model.PillShape
 import com.example.dosezy.data.model.getLocalizedName
+import java.util.Locale
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+private const val PILL_COLOR_PREFS = "dosezy_pill_color_prefs"
+private const val KEY_LAST_CUSTOM_COLOR = "last_custom_pill_color"
 
 val PRESET_PILL_COLORS = listOf(
     "#1193D4", // Dosezy Blue
+    "#FFFFFF", // White (#177)
     "#10B981", // Emerald Green
     "#EF4444", // Red
     "#F59E0B", // Amber / Orange
@@ -68,7 +108,10 @@ val PRESET_PILL_COLORS = listOf(
 
 fun parseHexColor(hex: String, defaultColor: Color = Color(0xFF1193D4)): Color {
     return try {
-        val clean = hex.removePrefix("#")
+        val clean = hex.trim().removePrefix("#")
+        if (clean.isEmpty() || !clean.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+            return defaultColor
+        }
         val colorInt = clean.toLong(16)
         if (clean.length == 6) {
             Color(colorInt or 0x00000000FF000000)
@@ -80,6 +123,116 @@ fun parseHexColor(hex: String, defaultColor: Color = Color(0xFF1193D4)): Color {
     } catch (_: Exception) {
         defaultColor
     }
+}
+
+/**
+ * Validates and normalizes a 6-digit hex color input into "#RRGGBB" uppercase form, or returns null.
+ */
+fun normalizeHexColorInput(input: String): String? {
+    val clean = input.trim().removePrefix("#")
+    if (clean.length != 6 || !clean.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+        return null
+    }
+    return "#" + clean.uppercase(Locale.ROOT)
+}
+
+fun formatHexColor(color: Color): String {
+    val r = (color.red * 255f).roundToInt().coerceIn(0, 255)
+    val g = (color.green * 255f).roundToInt().coerceIn(0, 255)
+    val b = (color.blue * 255f).roundToInt().coerceIn(0, 255)
+    return String.format(Locale.ROOT, "#%02X%02X%02X", r, g, b)
+}
+
+fun rgbToHsv(color: Color): Triple<Float, Float, Float> {
+    val r = color.red.coerceIn(0f, 1f)
+    val g = color.green.coerceIn(0f, 1f)
+    val b = color.blue.coerceIn(0f, 1f)
+    val maxVal = max(r, max(g, b))
+    val minVal = min(r, min(g, b))
+    val delta = maxVal - minVal
+
+    val hue = when {
+        delta <= 1e-6f -> 0f
+        maxVal == r -> 60f * (((g - b) / delta) % 6f)
+        maxVal == g -> 60f * (((b - r) / delta) + 2f)
+        else -> 60f * (((r - g) / delta) + 4f)
+    }.let { if (it < 0f) it + 360f else it }
+
+    val saturation = if (maxVal <= 1e-6f) 0f else delta / maxVal
+    return Triple(hue.coerceIn(0f, 360f), saturation.coerceIn(0f, 1f), maxVal.coerceIn(0f, 1f))
+}
+
+fun hsvToHex(hue: Float, saturation: Float, value: Float): String {
+    val color = Color.hsv(
+        hue = hue.coerceIn(0f, 360f).let { if (it >= 360f) 0f else it },
+        saturation = saturation.coerceIn(0f, 1f),
+        value = value.coerceIn(0f, 1f)
+    )
+    return formatHexColor(color)
+}
+
+fun isPresetPillColor(hex: String): Boolean {
+    val normalized = normalizeHexColorInput(hex) ?: hex.trim()
+    return PRESET_PILL_COLORS.any { it.equals(normalized, ignoreCase = true) }
+}
+
+/**
+ * Returns high-contrast icon or checkmark ink for filled color swatches and badges.
+ */
+fun contrastingContentColor(background: Color): Color {
+    return if (background.luminance() > 0.52f) Color(0xFF0F172A) else Color.White
+}
+
+/**
+ * Guard: Ensures white, pastel, and dark custom pills never blend into light or dark theme backgrounds (#177).
+ */
+fun resolvePillContourColor(pillColor: Color, isDarkTheme: Boolean): Color {
+    val lum = pillColor.luminance()
+    return if (!isDarkTheme) {
+        if (lum > 0.72f) {
+            Color(0xFF64748B).copy(alpha = 0.65f)
+        } else {
+            Color(0xFF0F172A).copy(alpha = 0.16f)
+        }
+    } else {
+        when {
+            lum < 0.14f -> Color(0xFFCBD5E1).copy(alpha = 0.50f)
+            lum > 0.72f -> Color(0xFF94A3B8).copy(alpha = 0.40f)
+            else -> Color.White.copy(alpha = 0.14f)
+        }
+    }
+}
+
+/**
+ * Guard: Preserves visible swatch outlines for white pills in Light mode and very dark custom pills in Dark mode (#177).
+ */
+fun resolveSwatchBorderColor(
+    swatchColor: Color,
+    isSelected: Boolean,
+    isDarkTheme: Boolean,
+    selectedColor: Color,
+    outlineColor: Color
+): Color {
+    if (isSelected) return selectedColor
+    val lum = swatchColor.luminance()
+    return when {
+        !isDarkTheme && lum > 0.75f -> outlineColor.copy(alpha = 0.65f)
+        isDarkTheme && lum < 0.14f -> Color.White.copy(alpha = 0.45f)
+        else -> outlineColor.copy(alpha = 0.28f)
+    }
+}
+
+fun loadLastCustomPillColor(context: Context): String? {
+    val prefs = context.getSharedPreferences(PILL_COLOR_PREFS, Context.MODE_PRIVATE)
+    return prefs.getString(KEY_LAST_CUSTOM_COLOR, null)?.let(::normalizeHexColorInput)
+}
+
+fun saveLastCustomPillColor(context: Context, hex: String) {
+    val normalized = normalizeHexColorInput(hex) ?: return
+    context.getSharedPreferences(PILL_COLOR_PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putString(KEY_LAST_CUSTOM_COLOR, normalized)
+        .apply()
 }
 
 /**
@@ -117,6 +270,12 @@ fun PillShapeVisual(
     size: Dp = 48.dp
 ) {
     val pillColor = parseHexColor(colorHex)
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val contourColor = resolvePillContourColor(pillColor, isDarkTheme)
+    val pillLuminance = pillColor.luminance()
+    val isVeryLightPill = pillLuminance > 0.72f
+    val isVeryDarkPill = pillLuminance < 0.14f
+    val detailAccentColor = if (isVeryLightPill) Color(0xFF475569) else pillColor
 
     Box(
         modifier = modifier.size(size),
@@ -160,19 +319,27 @@ fun PillShapeVisual(
                         center = center
                     )
 
+                    // Guard: Theme-aware outer contour so white tablets on Light backgrounds and dark tablets on Dark backgrounds stay crisp (#177)
+                    drawCircle(
+                        color = contourColor,
+                        radius = w * 0.40f,
+                        center = center,
+                        style = Stroke(width = w * 0.025f)
+                    )
+
                     // 4. Debossed Pharmaceutical Score Line (vertical groove inside plateau; no prohibition sign)
                     val scoreTop = h * 0.26f
                     val scoreBottom = h * 0.74f
                     // Shadow groove
                     drawLine(
-                        color = pillColor.darken(0.45f),
+                        color = if (isVeryDarkPill) Color.Black.copy(alpha = 0.85f) else pillColor.darken(0.45f),
                         start = Offset(w * 0.49f, scoreTop),
                         end = Offset(w * 0.49f, scoreBottom),
                         strokeWidth = w * 0.045f
                     )
                     // Highlight bevel edge
                     drawLine(
-                        color = Color.White.copy(alpha = 0.60f),
+                        color = if (isVeryDarkPill) Color.White.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.60f),
                         start = Offset(w * 0.525f, scoreTop),
                         end = Offset(w * 0.525f, scoreBottom),
                         strokeWidth = w * 0.025f
@@ -180,7 +347,7 @@ fun PillShapeVisual(
 
                     // 5. Specular Gloss Arc on Upper-Left Rim (glossy coated tablet finish)
                     drawArc(
-                        color = Color.White.copy(alpha = 0.50f),
+                        color = Color.White.copy(alpha = if (isVeryDarkPill) 0.35f else 0.50f),
                         startAngle = 195f,
                         sweepAngle = 70f,
                         useCenter = false,
@@ -260,14 +427,17 @@ fun PillShapeVisual(
                                 )
                             )
                         }
-                        drawPath(glossPath, color = Color.White.copy(alpha = 0.50f))
+                        drawPath(glossPath, color = Color.White.copy(alpha = if (isVeryDarkPill) 0.30f else 0.50f))
 
                         // 4. Catchlight on left rounded tip
                         drawCircle(
-                            color = Color.White.copy(alpha = 0.65f),
+                            color = Color.White.copy(alpha = if (isVeryDarkPill) 0.40f else 0.65f),
                             radius = w * 0.035f,
                             center = Offset(left + radius * 0.65f, top + radius * 0.65f)
                         )
+
+                        // Guard: Theme-aware outer capsule contour
+                        drawPath(path = capsulePath, color = contourColor, style = Stroke(width = w * 0.025f))
                     }
                 }
 
@@ -301,22 +471,29 @@ fun PillShapeVisual(
                             topLeft = Offset(w * 0.18f, h * 0.29f),
                             size = Size(w * 0.64f, h * 0.40f)
                         )
+                        // Guard: Theme-aware oval contour
+                        drawOval(
+                            color = contourColor,
+                            topLeft = Offset(w * 0.12f, h * 0.24f),
+                            size = Size(w * 0.76f, h * 0.50f),
+                            style = Stroke(width = w * 0.025f)
+                        )
                         // Debossed vertical score line (within inner plateau)
                         drawLine(
-                            color = pillColor.darken(0.45f),
+                            color = if (isVeryDarkPill) Color.Black.copy(alpha = 0.85f) else pillColor.darken(0.45f),
                             start = Offset(w * 0.49f, h * 0.32f),
                             end = Offset(w * 0.49f, h * 0.66f),
                             strokeWidth = w * 0.045f
                         )
                         drawLine(
-                            color = Color.White.copy(alpha = 0.60f),
+                            color = if (isVeryDarkPill) Color.White.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.60f),
                             start = Offset(w * 0.525f, h * 0.32f),
                             end = Offset(w * 0.525f, h * 0.66f),
                             strokeWidth = w * 0.025f
                         )
                         // Specular catchlight arc on upper rim
                         drawArc(
-                            color = Color.White.copy(alpha = 0.50f),
+                            color = Color.White.copy(alpha = if (isVeryDarkPill) 0.35f else 0.50f),
                             startAngle = 195f,
                             sweepAngle = 70f,
                             useCenter = false,
@@ -375,29 +552,39 @@ fun PillShapeVisual(
                         end = Offset(w * 0.76f, h * 0.86f)
                     )
                     drawPath(path = liquidPath, brush = liquidBrush)
+                    drawPath(path = liquidPath, color = contourColor, style = Stroke(width = w * 0.018f))
 
                     // Meniscus highlight line
                     drawLine(
-                        color = Color.White.copy(alpha = 0.70f),
+                        color = if (isVeryLightPill) Color(0xFF94A3B8).copy(alpha = 0.70f) else Color.White.copy(alpha = 0.70f),
                         start = Offset(w * 0.26f, liquidTop),
                         end = Offset(w * 0.74f, liquidTop),
                         strokeWidth = w * 0.025f
                     )
 
-                    // Prescription cross badge on label
+                    // Prescription cross badge on label (Guard: clinical slate cross on white/light liquids so it never becomes white-on-white)
                     drawRoundRect(
                         color = Color.White.copy(alpha = 0.90f),
                         topLeft = Offset(w * 0.38f, h * 0.58f),
                         size = Size(w * 0.24f, h * 0.20f),
                         cornerRadius = CornerRadius(w * 0.03f, w * 0.03f)
                     )
+                    if (isVeryLightPill) {
+                        drawRoundRect(
+                            color = Color(0xFF94A3B8).copy(alpha = 0.55f),
+                            topLeft = Offset(w * 0.38f, h * 0.58f),
+                            size = Size(w * 0.24f, h * 0.20f),
+                            cornerRadius = CornerRadius(w * 0.03f, w * 0.03f),
+                            style = Stroke(width = w * 0.015f)
+                        )
+                    }
                     drawRect(
-                        color = pillColor,
+                        color = detailAccentColor,
                         topLeft = Offset(w * 0.475f, h * 0.61f),
                         size = Size(w * 0.05f, h * 0.14f)
                     )
                     drawRect(
-                        color = pillColor,
+                        color = detailAccentColor,
                         topLeft = Offset(w * 0.43f, h * 0.655f),
                         size = Size(w * 0.14f, h * 0.05f)
                     )
@@ -409,6 +596,9 @@ fun PillShapeVisual(
                         end = Offset(w * 0.28f, h * 0.84f),
                         strokeWidth = w * 0.035f
                     )
+
+                    // Glass contour
+                    drawPath(path = bodyPath, color = Color(0xFF64748B).copy(alpha = 0.40f), style = Stroke(width = w * 0.018f))
 
                     // Ribbed Screw Cap at top
                     val capBrush = Brush.linearGradient(
@@ -486,10 +676,11 @@ fun PillShapeVisual(
                         end = Offset(w * 0.88f, h * 0.80f)
                     )
                     drawPath(path = bootPath, brush = bootBrush)
+                    drawPath(path = bootPath, color = contourColor, style = Stroke(width = w * 0.022f))
 
                     // Mouthpiece ellipse opening rim
                     drawOval(
-                        color = pillColor.darken(0.35f),
+                        color = if (isVeryDarkPill) Color(0xFF475569) else pillColor.darken(0.35f),
                         topLeft = Offset(w * 0.83f, h * 0.57f),
                         size = Size(w * 0.06f, h * 0.20f)
                     )
@@ -501,7 +692,7 @@ fun PillShapeVisual(
 
                     // Directional gloss highlight on upper curve of boot
                     drawLine(
-                        color = Color.White.copy(alpha = 0.55f),
+                        color = Color.White.copy(alpha = if (isVeryDarkPill) 0.32f else 0.55f),
                         start = Offset(w * 0.30f, h * 0.30f),
                         end = Offset(w * 0.30f, h * 0.74f),
                         strokeWidth = w * 0.03f
@@ -549,6 +740,23 @@ fun PillShapeVisual(
                             topLeft = Offset(barrelLeft + w * 0.02f, barrelTop + barrelHeight - liquidHeight),
                             size = Size(barrelWidth - w * 0.04f, liquidHeight)
                         )
+                        if (isVeryLightPill || isVeryDarkPill) {
+                            drawRect(
+                                color = contourColor,
+                                topLeft = Offset(barrelLeft + w * 0.02f, barrelTop + barrelHeight - liquidHeight),
+                                size = Size(barrelWidth - w * 0.04f, liquidHeight),
+                                style = Stroke(width = w * 0.015f)
+                            )
+                        }
+
+                        // Barrel outline
+                        drawRoundRect(
+                            color = Color(0xFF64748B).copy(alpha = 0.40f),
+                            topLeft = Offset(barrelLeft, barrelTop),
+                            size = Size(barrelWidth, barrelHeight),
+                            cornerRadius = CornerRadius(w * 0.03f, w * 0.03f),
+                            style = Stroke(width = w * 0.015f)
+                        )
 
                         // Measurement tick marks (mL gradations)
                         for (i in 1..4) {
@@ -590,12 +798,25 @@ fun PillShapeVisual(
                             size = Size(w * 0.20f, h * 0.035f),
                             cornerRadius = CornerRadius(w * 0.015f, w * 0.015f)
                         )
+                        drawRoundRect(
+                            color = contourColor,
+                            topLeft = Offset(w * 0.40f, barrelTop - h * 0.20f),
+                            size = Size(w * 0.20f, h * 0.035f),
+                            cornerRadius = CornerRadius(w * 0.015f, w * 0.015f),
+                            style = Stroke(width = w * 0.015f)
+                        )
 
                         // Needle hub base
                         drawRect(
                             color = pillColor,
                             topLeft = Offset(w * 0.45f, barrelTop + barrelHeight),
                             size = Size(w * 0.10f, h * 0.05f)
+                        )
+                        drawRect(
+                            color = contourColor,
+                            topLeft = Offset(w * 0.45f, barrelTop + barrelHeight),
+                            size = Size(w * 0.10f, h * 0.05f),
+                            style = Stroke(width = w * 0.015f)
                         )
                         // Stainless steel needle
                         val needleBrush = Brush.linearGradient(
@@ -635,10 +856,11 @@ fun PillShapeVisual(
                         radius = w * 0.44f
                     )
                     drawPath(path = dropPath, brush = dropBrush)
+                    drawPath(path = dropPath, color = contourColor, style = Stroke(width = w * 0.025f))
 
                     // Caustic refraction glow along bottom-right curve
                     drawArc(
-                        color = pillColor.lighten(0.40f).copy(alpha = 0.70f),
+                        color = if (isVeryLightPill) Color(0xFF94A3B8).copy(alpha = 0.50f) else pillColor.lighten(0.40f).copy(alpha = 0.70f),
                         startAngle = 30f,
                         sweepAngle = 100f,
                         useCenter = false,
@@ -649,13 +871,13 @@ fun PillShapeVisual(
 
                     // Primary Specular catchlight (curved white gloss reflection at top-left)
                     drawOval(
-                        color = Color.White.copy(alpha = 0.80f),
+                        color = Color.White.copy(alpha = if (isVeryDarkPill) 0.45f else 0.80f),
                         topLeft = Offset(w * 0.36f, h * 0.36f),
                         size = Size(w * 0.14f, h * 0.22f)
                     )
                     // Secondary micro highlight dot
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.90f),
+                        color = Color.White.copy(alpha = if (isVeryDarkPill) 0.55f else 0.90f),
                         radius = w * 0.03f,
                         center = Offset(w * 0.42f, h * 0.32f)
                     )
@@ -688,6 +910,13 @@ fun PillShapeVisual(
                         size = Size(patchWidth, patchHeight),
                         cornerRadius = cornerRadius
                     )
+                    drawRoundRect(
+                        color = contourColor,
+                        topLeft = Offset(left, top),
+                        size = Size(patchWidth, patchHeight),
+                        cornerRadius = cornerRadius,
+                        style = Stroke(width = w * 0.024f)
+                    )
 
                     // Raised central drug reservoir pad
                     val padWidth = patchWidth * 0.55f
@@ -695,7 +924,7 @@ fun PillShapeVisual(
                     val padLeft = left + (patchWidth - padWidth) / 2f
                     val padTop = top + (patchHeight - padHeight) / 2f
                     val padBrush = Brush.radialGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.75f), pillColor.lighten(0.35f), pillColor.darken(0.10f)),
+                        colors = listOf(Color.White.copy(alpha = if (isVeryDarkPill) 0.35f else 0.75f), pillColor.lighten(0.35f), pillColor.darken(0.10f)),
                         center = Offset(padLeft + padWidth * 0.40f, padTop + padHeight * 0.40f),
                         radius = padWidth * 0.70f
                     )
@@ -707,18 +936,19 @@ fun PillShapeVisual(
                     )
                     // Pad bevel border
                     drawRoundRect(
-                        color = Color.White.copy(alpha = 0.50f),
+                        color = if (isVeryLightPill) Color(0xFF94A3B8).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.50f),
                         topLeft = Offset(padLeft, padTop),
                         size = Size(padWidth, padHeight),
                         cornerRadius = CornerRadius(w * 0.06f, w * 0.06f),
                         style = Stroke(width = w * 0.02f)
                     )
 
-                    // Breathable micropore dot pattern
+                    // Breathable micropore dot pattern (Guard: slate pores on white patches so pores stay visible)
+                    val poreColor = if (isVeryLightPill) Color(0xFF64748B).copy(alpha = 0.50f) else Color.White.copy(alpha = 0.45f)
                     for (dx in listOf(0.24f, 0.76f)) {
                         for (dy in listOf(0.35f, 0.50f, 0.65f)) {
                             drawCircle(
-                                color = Color.White.copy(alpha = 0.45f),
+                                color = poreColor,
                                 radius = w * 0.015f,
                                 center = Offset(w * dx, h * dy)
                             )
@@ -746,9 +976,16 @@ fun PillShapeVisual(
                         size = Size(w * 0.44f, h * 0.44f),
                         cornerRadius = CornerRadius(w * 0.08f, w * 0.08f)
                     )
+                    drawRoundRect(
+                        color = contourColor,
+                        topLeft = Offset(w * 0.28f, h * 0.44f),
+                        size = Size(w * 0.44f, h * 0.44f),
+                        cornerRadius = CornerRadius(w * 0.08f, w * 0.08f),
+                        style = Stroke(width = w * 0.024f)
+                    )
                     // Bottle specular reflection stripe
                     drawLine(
-                        color = Color.White.copy(alpha = 0.45f),
+                        color = Color.White.copy(alpha = if (isVeryDarkPill) 0.30f else 0.45f),
                         start = Offset(w * 0.36f, h * 0.46f),
                         end = Offset(w * 0.36f, h * 0.84f),
                         strokeWidth = w * 0.035f
@@ -798,8 +1035,8 @@ fun PillShapeVisual(
                         size = Size(w * 0.05f, h * 0.035f)
                     )
 
-                    // Fine atomized spray mist diffusion plume
-                    val mistColor = pillColor.lighten(0.20f).copy(alpha = 0.75f)
+                    // Fine atomized spray mist diffusion plume (Guard: cool slate mist on Light theme when pill is white)
+                    val mistColor = (if (!isDarkTheme && isVeryLightPill) Color(0xFF64748B) else pillColor.lighten(0.20f)).copy(alpha = 0.75f)
                     drawCircle(color = mistColor, radius = w * 0.030f, center = Offset(w * 0.66f, h * 0.15f))
                     drawCircle(color = mistColor.copy(alpha = 0.65f), radius = w * 0.040f, center = Offset(w * 0.76f, h * 0.13f))
                     drawCircle(color = mistColor.copy(alpha = 0.55f), radius = w * 0.032f, center = Offset(w * 0.73f, h * 0.23f))
@@ -832,6 +1069,13 @@ fun PillShapeVisual(
                         topLeft = Offset(left, top),
                         size = Size(pouchWidth, pouchHeight),
                         cornerRadius = cornerRadius
+                    )
+                    drawRoundRect(
+                        color = contourColor,
+                        topLeft = Offset(left, top),
+                        size = Size(pouchWidth, pouchHeight),
+                        cornerRadius = cornerRadius,
+                        style = Stroke(width = w * 0.024f)
                     )
 
                     // Top crimped heat-seal band with embossed texture ribs
@@ -875,7 +1119,7 @@ fun PillShapeVisual(
                         lineTo(left + pouchWidth, notchY + h * 0.06f)
                         close()
                     }
-                    drawPath(notchPath, color = pillColor.darken(0.45f))
+                    drawPath(notchPath, color = if (isVeryDarkPill) Color.Black else pillColor.darken(0.45f))
                     drawLine(
                         color = Color.White.copy(alpha = 0.70f),
                         start = Offset(left + pouchWidth, notchY),
@@ -883,15 +1127,24 @@ fun PillShapeVisual(
                         strokeWidth = w * 0.02f
                     )
 
-                    // Pill/Powder indicator graphic on packet center
+                    // Pill/Powder indicator graphic on packet center (Guard: clinical slate center emblem on white sachets)
                     drawRoundRect(
                         color = Color.White.copy(alpha = 0.85f),
                         topLeft = Offset(w * 0.38f, h * 0.44f),
                         size = Size(w * 0.24f, h * 0.16f),
                         cornerRadius = CornerRadius(w * 0.03f, w * 0.03f)
                     )
+                    if (isVeryLightPill) {
+                        drawRoundRect(
+                            color = Color(0xFF94A3B8).copy(alpha = 0.55f),
+                            topLeft = Offset(w * 0.38f, h * 0.44f),
+                            size = Size(w * 0.24f, h * 0.16f),
+                            cornerRadius = CornerRadius(w * 0.03f, w * 0.03f),
+                            style = Stroke(width = w * 0.015f)
+                        )
+                    }
                     drawCircle(
-                        color = pillColor,
+                        color = detailAccentColor,
                         radius = w * 0.04f,
                         center = Offset(w * 0.50f, h * 0.52f)
                     )
@@ -977,13 +1230,24 @@ fun PillShapeSelector(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PillColorSelector(
     selectedColorHex: String,
     onColorSelected: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selectedShape: PillShape = PillShape.ROUND
 ) {
+    val context = LocalContext.current
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    var showCustomColorPicker by remember { mutableStateOf(false) }
+    var lastCustomColorHex by remember { mutableStateOf(loadLastCustomPillColor(context)) }
+    val isCustomSelected = !isPresetPillColor(selectedColorHex)
+    val customButtonCd = stringResource(com.example.dosezy.R.string.med_color_custom)
+
+    // Guard: Two equal 6-column rows (11 preset swatches including White + 1 Custom picker trigger) prevent overflow on narrow screens (#177)
+    val firstRowPresets = PRESET_PILL_COLORS.take(6)
+    val secondRowPresets = PRESET_PILL_COLORS.drop(6)
+
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = stringResource(com.example.dosezy.R.string.med_color_label),
@@ -996,81 +1260,622 @@ fun PillColorSelector(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            PRESET_PILL_COLORS.take(5).forEach { hex ->
-                val color = parseHexColor(hex)
-                val isSelected = hex.equals(selectedColorHex, ignoreCase = true)
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onColorSelected(hex) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(color)
-                            .border(
-                                width = if (isSelected) 3.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.White.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(10.dp)
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
+            firstRowPresets.forEach { hex ->
+                PresetColorSwatchCell(
+                    hex = hex,
+                    isSelected = hex.equals(selectedColorHex.trim(), ignoreCase = true),
+                    isDarkTheme = isDarkTheme,
+                    onClick = { onColorSelected(hex) },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
+
         Spacer(modifier = Modifier.height(8.dp))
+
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            PRESET_PILL_COLORS.drop(5).forEach { hex ->
-                val color = parseHexColor(hex)
-                val isSelected = hex.equals(selectedColorHex, ignoreCase = true)
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onColorSelected(hex) },
-                    contentAlignment = Alignment.Center
-                ) {
+            secondRowPresets.forEach { hex ->
+                PresetColorSwatchCell(
+                    hex = hex,
+                    isSelected = hex.equals(selectedColorHex.trim(), ignoreCase = true),
+                    isDarkTheme = isDarkTheme,
+                    onClick = { onColorSelected(hex) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // Custom Color Picker Trigger (Slot 12)
+            val customColor = parseHexColor(selectedColorHex)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = customButtonCd
+                    }
+                    .clickable {
+                        lastCustomColorHex = loadLastCustomPillColor(context)
+                        showCustomColorPicker = true
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                if (isCustomSelected) {
+                    val customBorderColor = resolveSwatchBorderColor(
+                        swatchColor = customColor,
+                        isSelected = true,
+                        isDarkTheme = isDarkTheme,
+                        selectedColor = MaterialTheme.colorScheme.onSurface,
+                        outlineColor = MaterialTheme.colorScheme.outline
+                    )
                     Box(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(color)
+                            .background(customColor)
                             .border(
-                                width = if (isSelected) 3.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.White.copy(alpha = 0.4f),
+                                width = 3.dp,
+                                color = customBorderColor,
                                 shape = RoundedCornerShape(10.dp)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = contrastingContentColor(customColor),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                } else {
+                    val spectrumBrush = remember {
+                        Brush.sweepGradient(
+                            colors = listOf(
+                                Color(0xFFEF4444),
+                                Color(0xFFF59E0B),
+                                Color(0xFF10B981),
+                                Color(0xFF06B6D4),
+                                Color(0xFF3B82F6),
+                                Color(0xFF8B5CF6),
+                                Color(0xFFEC4899),
+                                Color(0xFFEF4444)
                             )
-                        }
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(brush = spectrumBrush)
+                            .padding(2.5.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surface),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
         }
+    }
+
+    if (showCustomColorPicker) {
+        val initialHex = if (isCustomSelected) {
+            normalizeHexColorInput(selectedColorHex) ?: "#1193D4"
+        } else {
+            lastCustomColorHex ?: normalizeHexColorInput(selectedColorHex) ?: "#1193D4"
+        }
+        CustomPillColorDialog(
+            initialHex = initialHex,
+            selectedShape = selectedShape,
+            lastCustomColorHex = lastCustomColorHex,
+            onDismiss = { showCustomColorPicker = false },
+            onColorConfirmed = { pickedHex ->
+                saveLastCustomPillColor(context, pickedHex)
+                lastCustomColorHex = pickedHex
+                onColorSelected(pickedHex)
+                showCustomColorPicker = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun PresetColorSwatchCell(
+    hex: String,
+    isSelected: Boolean,
+    isDarkTheme: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val color = parseHexColor(hex)
+    val borderColor = resolveSwatchBorderColor(
+        swatchColor = color,
+        isSelected = isSelected,
+        isDarkTheme = isDarkTheme,
+        selectedColor = MaterialTheme.colorScheme.onSurface,
+        outlineColor = MaterialTheme.colorScheme.outline
+    )
+    Box(
+        modifier = modifier
+            .height(44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(color)
+                .border(
+                    width = if (isSelected) 3.dp else 1.dp,
+                    color = borderColor,
+                    shape = RoundedCornerShape(10.dp)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isSelected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = contrastingContentColor(color),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun CustomPillColorDialog(
+    initialHex: String,
+    selectedShape: PillShape,
+    lastCustomColorHex: String?,
+    onDismiss: () -> Unit,
+    onColorConfirmed: (String) -> Unit
+) {
+    val initialColor = remember(initialHex) { parseHexColor(initialHex) }
+    val initialHsv = remember(initialColor) { rgbToHsv(initialColor) }
+    var hue by remember(initialHex) { mutableFloatStateOf(initialHsv.first) }
+    var saturation by remember(initialHex) { mutableFloatStateOf(initialHsv.second) }
+    var brightness by remember(initialHex) { mutableFloatStateOf(initialHsv.third) }
+    var hexInput by remember(initialHex) { mutableStateOf(normalizeHexColorInput(initialHex) ?: "#1193D4") }
+    var isHexError by remember { mutableStateOf(false) }
+
+    val currentHex = remember(hue, saturation, brightness) { hsvToHex(hue, saturation, brightness) }
+    val currentColor = remember(currentHex) { parseHexColor(currentHex) }
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    fun syncFromValidHex(normalizedHex: String) {
+        val parsed = parseHexColor(normalizedHex)
+        val (h, s, v) = rgbToHsv(parsed)
+        if (s > 0.001f) {
+            hue = h
+        }
+        saturation = s
+        brightness = v
+        hexInput = normalizedHex
+        isHexError = false
+    }
+
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Palette,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = stringResource(com.example.dosezy.R.string.med_color_custom_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Live Pill + Swatch Preview Card (theme-aware frame for both light and dark modes)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        PillShapeVisual(
+                            shape = selectedShape,
+                            colorHex = currentHex,
+                            size = 48.dp
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = currentHex,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = selectedShape.getLocalizedName(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(currentColor)
+                                .border(
+                                    width = 1.dp,
+                                    color = resolveSwatchBorderColor(
+                                        swatchColor = currentColor,
+                                        isSelected = false,
+                                        isDarkTheme = isDarkTheme,
+                                        selectedColor = MaterialTheme.colorScheme.onSurface,
+                                        outlineColor = MaterialTheme.colorScheme.outline
+                                    ),
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                        )
+                    }
+                }
+
+                // Quick-reuse last picked custom color if available and distinct from current preview
+                if (!lastCustomColorHex.isNullOrBlank()) {
+                    val lastColor = parseHexColor(lastCustomColorHex)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { syncFromValidHex(lastCustomColorHex) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.History,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(com.example.dosezy.R.string.med_color_last_used),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(lastColor)
+                                    .border(
+                                        width = 1.dp,
+                                        color = resolveSwatchBorderColor(
+                                            swatchColor = lastColor,
+                                            isSelected = false,
+                                            isDarkTheme = isDarkTheme,
+                                            selectedColor = MaterialTheme.colorScheme.onSurface,
+                                            outlineColor = MaterialTheme.colorScheme.outline
+                                        ),
+                                        shape = RoundedCornerShape(6.dp)
+                                    )
+                            )
+                            Text(
+                                text = lastCustomColorHex,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Interactive HSV Color Wheel
+                HsvColorWheel(
+                    hue = hue,
+                    saturation = saturation,
+                    brightness = brightness,
+                    selectedColor = currentColor,
+                    isDarkTheme = isDarkTheme,
+                    onHueSaturationChanged = { newHue, newSat ->
+                        hue = newHue
+                        saturation = newSat
+                        hexInput = hsvToHex(newHue, newSat, brightness)
+                        isHexError = false
+                    },
+                    modifier = Modifier.size(184.dp)
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Brightness / Value Bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(com.example.dosezy.R.string.med_color_brightness_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${(brightness * 100f).roundToInt()}%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                BrightnessSliderBar(
+                    hue = hue,
+                    saturation = saturation,
+                    brightness = brightness,
+                    onBrightnessChanged = { newValue ->
+                        brightness = newValue
+                        hexInput = hsvToHex(hue, saturation, newValue)
+                        isHexError = false
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(30.dp)
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Direct Hex Input (#RRGGBB)
+                OutlinedTextField(
+                    value = hexInput,
+                    onValueChange = { raw ->
+                        val cleaned = raw.uppercase(Locale.ROOT).take(7)
+                        hexInput = cleaned
+                        val normalized = normalizeHexColorInput(cleaned)
+                        if (normalized != null) {
+                            syncFromValidHex(normalized)
+                        } else {
+                            isHexError = cleaned.isNotBlank()
+                        }
+                    },
+                    label = { Text(stringResource(com.example.dosezy.R.string.med_color_hex_label)) },
+                    placeholder = { Text("#1193D4") },
+                    singleLine = true,
+                    isError = isHexError,
+                    supportingText = if (isHexError) {
+                        { Text(stringResource(com.example.dosezy.R.string.med_color_hex_invalid)) }
+                    } else null,
+                    shape = RoundedCornerShape(12.dp),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(com.example.dosezy.R.string.cancel))
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val confirmed = normalizeHexColorInput(hexInput) ?: currentHex
+                    onColorConfirmed(confirmed)
+                },
+                enabled = !isHexError,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF1193D4),
+                    contentColor = Color.White
+                )
+            ) {
+                Text(stringResource(com.example.dosezy.R.string.action_apply))
+            }
+        }
+    )
+}
+
+@Composable
+private fun HsvColorWheel(
+    hue: Float,
+    saturation: Float,
+    brightness: Float,
+    selectedColor: Color,
+    isDarkTheme: Boolean,
+    onHueSaturationChanged: (Float, Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val outlineColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isDarkTheme) 0.45f else 0.35f)
+
+    fun updateFromOffset(offset: Offset, size: Size) {
+        val radius = min(size.width, size.height) / 2f
+        if (radius <= 0f) return
+        val dx = offset.x - (size.width / 2f)
+        val dy = offset.y - (size.height / 2f)
+        val distance = hypot(dx, dy)
+        val sat = (distance / radius).coerceIn(0f, 1f)
+        var angleDeg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
+        if (angleDeg < 0f) angleDeg += 360f
+        onHueSaturationChanged(angleDeg.coerceIn(0f, 360f), sat)
+    }
+
+    Canvas(
+        modifier = modifier
+            .aspectRatio(1f)
+            .pointerInput(Unit) {
+                detectTapGestures { pos ->
+                    updateFromOffset(pos, Size(size.width.toFloat(), size.height.toFloat()))
+                }
+            }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { start ->
+                        updateFromOffset(start, Size(size.width.toFloat(), size.height.toFloat()))
+                    }
+                ) { change, _ ->
+                    change.consume()
+                    updateFromOffset(change.position, Size(size.width.toFloat(), size.height.toFloat()))
+                }
+            }
+    ) {
+        val radius = min(size.width, size.height) / 2f
+        val hueStops = listOf(0f, 60f, 120f, 180f, 240f, 300f, 360f).map { deg ->
+            Color.hsv(deg % 360f, 1f, brightness.coerceIn(0f, 1f))
+        }
+        drawCircle(
+            brush = Brush.sweepGradient(colors = hueStops, center = center),
+            radius = radius,
+            center = center
+        )
+
+        val centerDesat = Color.hsv(0f, 0f, brightness.coerceIn(0f, 1f))
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(centerDesat, centerDesat.copy(alpha = 0f)),
+                center = center,
+                radius = radius
+            ),
+            radius = radius,
+            center = center
+        )
+
+        drawCircle(
+            color = outlineColor,
+            radius = radius,
+            center = center,
+            style = Stroke(width = 1.5.dp.toPx())
+        )
+
+        // Thumb indicator
+        val rad = Math.toRadians(hue.toDouble())
+        val dist = saturation.coerceIn(0f, 1f) * radius
+        val thumbCenter = Offset(
+            x = center.x + (cos(rad) * dist).toFloat(),
+            y = center.y + (sin(rad) * dist).toFloat()
+        )
+        val thumbRadius = 9.dp.toPx()
+        drawCircle(color = selectedColor, radius = thumbRadius, center = thumbCenter)
+        drawCircle(
+            color = Color.White,
+            radius = thumbRadius,
+            center = thumbCenter,
+            style = Stroke(width = 2.5.dp.toPx())
+        )
+        drawCircle(
+            color = Color.Black.copy(alpha = 0.65f),
+            radius = thumbRadius + 1.5.dp.toPx(),
+            center = thumbCenter,
+            style = Stroke(width = 1.dp.toPx())
+        )
+    }
+}
+
+@Composable
+private fun BrightnessSliderBar(
+    hue: Float,
+    saturation: Float,
+    brightness: Float,
+    onBrightnessChanged: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val outlineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+    val fullBrightColor = Color.hsv(hue.coerceIn(0f, 360f).let { if (it >= 360f) 0f else it }, saturation.coerceIn(0f, 1f), 1f)
+    val currentColor = Color.hsv(hue.coerceIn(0f, 360f).let { if (it >= 360f) 0f else it }, saturation.coerceIn(0f, 1f), brightness.coerceIn(0f, 1f))
+
+    fun updateFromX(x: Float, width: Float) {
+        if (width <= 0f) return
+        onBrightnessChanged((x / width).coerceIn(0f, 1f))
+    }
+
+    Canvas(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .pointerInput(Unit) {
+                detectTapGestures { pos ->
+                    updateFromX(pos.x, size.width.toFloat())
+                }
+            }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { start ->
+                        updateFromX(start.x, size.width.toFloat())
+                    }
+                ) { change, _ ->
+                    change.consume()
+                    updateFromX(change.position.x, size.width.toFloat())
+                }
+            }
+    ) {
+        val corner = CornerRadius(10.dp.toPx(), 10.dp.toPx())
+        drawRoundRect(
+            brush = Brush.horizontalGradient(listOf(Color.Black, fullBrightColor)),
+            cornerRadius = corner
+        )
+        drawRoundRect(
+            color = outlineColor,
+            cornerRadius = corner,
+            style = Stroke(width = 1.2.dp.toPx())
+        )
+
+        val thumbX = (brightness.coerceIn(0f, 1f) * size.width).coerceIn(10.dp.toPx(), (size.width - 10.dp.toPx()).coerceAtLeast(10.dp.toPx()))
+        val thumbCenter = Offset(thumbX, size.height / 2f)
+        val thumbRadius = 9.dp.toPx()
+        drawCircle(color = currentColor, radius = thumbRadius, center = thumbCenter)
+        drawCircle(
+            color = Color.White,
+            radius = thumbRadius,
+            center = thumbCenter,
+            style = Stroke(width = 2.5.dp.toPx())
+        )
+        drawCircle(
+            color = Color.Black.copy(alpha = 0.65f),
+            radius = thumbRadius + 1.5.dp.toPx(),
+            center = thumbCenter,
+            style = Stroke(width = 1.dp.toPx())
+        )
     }
 }
 
@@ -1097,18 +1902,27 @@ fun PillVisualDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
-                // Live Preview
+                // Live Preview inside theme-aware squircle frame so white or dark pills remain clearly visible in Light/Dark modes
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    PillShapeVisual(
-                        shape = selectedShape,
-                        colorHex = selectedColorHex,
-                        size = 64.dp
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                        modifier = Modifier.size(88.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            PillShapeVisual(
+                                shape = selectedShape,
+                                colorHex = selectedColorHex,
+                                size = 64.dp
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -1125,14 +1939,15 @@ fun PillVisualDialog(
                 // Color Palette
                 PillColorSelector(
                     selectedColorHex = selectedColorHex,
-                    onColorSelected = onColorSelected
+                    onColorSelected = onColorSelected,
+                    selectedShape = selectedShape
                 )
             }
         },
         confirmButton = {
-            androidx.compose.material3.Button(
+            Button(
                 onClick = onDismiss,
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF1193D4),
                     contentColor = Color.White
                 )

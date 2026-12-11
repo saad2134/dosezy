@@ -535,6 +535,13 @@
 
     <string name="med_shape_label">Форма и тип таблетки</string>
     <string name="med_color_label">Визуальный цвет</string>
+    <string name="med_color_custom">Свой цвет</string>
+    <string name="med_color_custom_title">Свой цвет препарата</string>
+    <string name="med_color_hex_label">HEX-цвет</string>
+    <string name="med_color_hex_invalid">Введите 6-значный HEX-код (напр. #1193D4)</string>
+    <string name="med_color_brightness_label">Яркость</string>
+    <string name="med_color_last_used">Последний свой</string>
+    <string name="action_apply">Применить</string>
     <string name="pill_shape_round">Круглая</string>
     <string name="pill_shape_capsule">Капсула</string>
     <string name="pill_shape_oval">Овальная</string>

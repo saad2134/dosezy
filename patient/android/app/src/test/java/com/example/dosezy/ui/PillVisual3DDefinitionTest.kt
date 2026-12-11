@@ -10,9 +10,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.dosezy.data.model.PillShape
 import com.example.dosezy.ui.components.PRESET_PILL_COLORS
+import com.example.dosezy.ui.components.contrastingContentColor
+import com.example.dosezy.ui.components.formatHexColor
+import com.example.dosezy.ui.components.hsvToHex
+import com.example.dosezy.ui.components.isPresetPillColor
+import com.example.dosezy.ui.components.normalizeHexColorInput
 import com.example.dosezy.ui.components.parseHexColor
+import com.example.dosezy.ui.components.resolvePillContourColor
+import com.example.dosezy.ui.components.resolveSwatchBorderColor
+import com.example.dosezy.ui.components.rgbToHsv
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,11 +58,74 @@ class PillVisual3DDefinitionTest {
         // Invalid hex falls back to default Dosezy Blue
         val fallback = parseHexColor("invalid_hex")
         assertEquals(Color(0xFF1193D4), fallback)
+        assertEquals(Color(0xFF1193D4), parseHexColor("-112233"))
 
-        // All preset colors parse into non-null distinct colors
-        assertEquals(10, PRESET_PILL_COLORS.size)
+        // White preset (#FFFFFF) is included alongside all 10 chromatic presets (#177)
+        assertEquals(11, PRESET_PILL_COLORS.size)
+        assertTrue(PRESET_PILL_COLORS.contains("#FFFFFF"))
         val parsedPresets = PRESET_PILL_COLORS.map { parseHexColor(it) }.toSet()
-        assertEquals(10, parsedPresets.size)
+        assertEquals(11, parsedPresets.size)
+    }
+
+    @Test
+    fun testCustomColorHexNormalizationAndHsvRoundTrip() {
+        assertEquals("#FFFFFF", normalizeHexColorInput(" #ffffff "))
+        assertEquals("#3B82F6", normalizeHexColorInput("3b82f6"))
+        assertNull(normalizeHexColorInput("-112233"))
+        assertNull(normalizeHexColorInput("#12345"))
+        assertNull(normalizeHexColorInput("#GGGGGG"))
+
+        assertTrue(isPresetPillColor("#ffffff"))
+        assertFalse(isPresetPillColor("#7C3AED"))
+
+        // Round-trip primary, white, black, and custom hues cleanly
+        listOf("#EF4444", "#10B981", "#1193D4", "#FFFFFF", "#000000", "#7C3AED").forEach { hex ->
+            val color = parseHexColor(hex)
+            assertEquals(hex, formatHexColor(color))
+            val (h, s, v) = rgbToHsv(color)
+            assertEquals(hex, hsvToHex(h, s, v))
+        }
+    }
+
+    @Test
+    fun testLightAndDarkThemeContrastHelpersForWhiteAndDarkCustomPills() {
+        // White pill checkmark / icon ink must switch to dark ink instead of white-on-white
+        val whiteCheckTint = contrastingContentColor(Color.White)
+        assertEquals(Color(0xFF0F172A), whiteCheckTint)
+        assertEquals(Color.White, contrastingContentColor(Color(0xFF1193D4)))
+        assertEquals(Color.White, contrastingContentColor(Color.Black))
+
+        // White pill in Light Mode must emit a visible slate contour border (not invisible white)
+        val lightModeWhiteContour = resolvePillContourColor(Color.White, isDarkTheme = false)
+        assertTrue(lightModeWhiteContour.alpha >= 0.5f)
+        assertTrue(lightModeWhiteContour.red < 0.5f)
+
+        // Very dark custom pill in Dark Mode must emit a visible light rim contour
+        val darkModeBlackContour = resolvePillContourColor(Color.Black, isDarkTheme = true)
+        assertTrue(darkModeBlackContour.alpha >= 0.4f)
+        assertTrue(darkModeBlackContour.red > 0.7f)
+
+        // Unselected White swatch in Light Mode uses strong outline border
+        val whiteSwatchBorderLight = resolveSwatchBorderColor(
+            swatchColor = Color.White,
+            isSelected = false,
+            isDarkTheme = false,
+            selectedColor = Color.Black,
+            outlineColor = Color(0xFF64748B)
+        )
+        assertTrue(whiteSwatchBorderLight.alpha >= 0.6f)
+        assertTrue(whiteSwatchBorderLight.red < 0.5f)
+
+        // Unselected Black swatch in Dark Mode uses bright subtle border
+        val blackSwatchBorderDark = resolveSwatchBorderColor(
+            swatchColor = Color.Black,
+            isSelected = false,
+            isDarkTheme = true,
+            selectedColor = Color.White,
+            outlineColor = Color(0xFF94A3B8)
+        )
+        assertTrue(blackSwatchBorderDark.alpha >= 0.4f)
+        assertTrue(blackSwatchBorderDark.red > 0.9f)
     }
 
     @Test

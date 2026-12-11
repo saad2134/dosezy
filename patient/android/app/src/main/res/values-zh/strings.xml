@@ -551,6 +551,13 @@
 
     <string name="med_shape_label">药丸形状与剂型</string>
     <string name="med_color_label">外观颜色</string>
+    <string name="med_color_custom">自定义颜色</string>
+    <string name="med_color_custom_title">自定义药物颜色</string>
+    <string name="med_color_hex_label">十六进制颜色</string>
+    <string name="med_color_hex_invalid">请输入 6 位十六进制颜色代码（例如 #1193D4）</string>
+    <string name="med_color_brightness_label">亮度</string>
+    <string name="med_color_last_used">上次自定义</string>
+    <string name="action_apply">应用</string>
     <string name="pill_shape_round">圆形 (Round)</string>
     <string name="pill_shape_capsule">胶囊 (Capsule)</string>
     <string name="pill_shape_oval">椭圆形 (Oval)</string>

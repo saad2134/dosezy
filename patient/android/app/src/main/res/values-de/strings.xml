@@ -535,6 +535,13 @@ Möchten Sie fortfahren?</string>
 
     <string name="med_shape_label">Tablettenform &amp; Darreichung</string>
     <string name="med_color_label">Visuelle Farbe</string>
+    <string name="med_color_custom">Benutzerdefinierte Farbe</string>
+    <string name="med_color_custom_title">Benutzerdefinierte Pillenfarbe</string>
+    <string name="med_color_hex_label">Hex-Farbe</string>
+    <string name="med_color_hex_invalid">6-stelligen Hex-Code eingeben (z. B. #1193D4)</string>
+    <string name="med_color_brightness_label">Helligkeit</string>
+    <string name="med_color_last_used">Zuletzt verwendet</string>
+    <string name="action_apply">Übernehmen</string>
     <string name="pill_shape_round">Rund</string>
     <string name="pill_shape_capsule">Kapsel</string>
     <string name="pill_shape_oval">Oval</string>

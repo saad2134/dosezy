@@ -535,6 +535,13 @@ Voulez-vous continuer ?</string>
 
     <string name="med_shape_label">Forme et type de médicament</string>
     <string name="med_color_label">Couleur visuelle</string>
+    <string name="med_color_custom">Couleur personnalisée</string>
+    <string name="med_color_custom_title">Couleur personnalisée du comprimé</string>
+    <string name="med_color_hex_label">Code hexadécimal</string>
+    <string name="med_color_hex_invalid">Saisissez un code hex à 6 chiffres (ex. #1193D4)</string>
+    <string name="med_color_brightness_label">Luminosité</string>
+    <string name="med_color_last_used">Dernière personnalisée</string>
+    <string name="action_apply">Appliquer</string>
     <string name="pill_shape_round">Rond</string>
     <string name="pill_shape_capsule">Gélule</string>
     <string name="pill_shape_oval">Ovale</string>

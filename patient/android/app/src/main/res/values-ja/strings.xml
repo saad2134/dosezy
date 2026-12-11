@@ -535,6 +535,13 @@
 
     <string name="med_shape_label">薬の形状・剤形</string>
     <string name="med_color_label">視覚カラー</string>
+    <string name="med_color_custom">カスタムカラー</string>
+    <string name="med_color_custom_title">カスタム薬カラー</string>
+    <string name="med_color_hex_label">16進カラーコード</string>
+    <string name="med_color_hex_invalid">6桁の16進コードを入力してください (例: #1193D4)</string>
+    <string name="med_color_brightness_label">明るさ</string>
+    <string name="med_color_last_used">前回のカスタム</string>
+    <string name="action_apply">適用</string>
     <string name="pill_shape_round">丸型 (Round)</string>
     <string name="pill_shape_capsule">カプセル (Capsule)</string>
     <string name="pill_shape_oval">楕円型 (Oval)</string>

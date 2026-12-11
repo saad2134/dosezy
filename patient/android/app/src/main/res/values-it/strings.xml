@@ -535,6 +535,13 @@ Vuoi continuare?</string>
 
     <string name="med_shape_label">Forma e tipologia di farmaco</string>
     <string name="med_color_label">Colore visivo</string>
+    <string name="med_color_custom">Colore personalizzato</string>
+    <string name="med_color_custom_title">Colore pillola personalizzato</string>
+    <string name="med_color_hex_label">Colore Hex</string>
+    <string name="med_color_hex_invalid">Inserisci un codice hex a 6 cifre (es. #1193D4)</string>
+    <string name="med_color_brightness_label">Luminosità</string>
+    <string name="med_color_last_used">Ultimo personalizzato</string>
+    <string name="action_apply">Applica</string>
     <string name="pill_shape_round">Rotonda</string>
     <string name="pill_shape_capsule">Capsula</string>
     <string name="pill_shape_oval">Ovale</string>

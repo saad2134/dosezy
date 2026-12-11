@@ -535,6 +535,13 @@
 
     <string name="med_shape_label">ওষুধের আকার ও ধরন</string>
     <string name="med_color_label">দৃশ্যমান রঙ</string>
+    <string name="med_color_custom">কাস্টম রঙ</string>
+    <string name="med_color_custom_title">কাস্টম ওষুধের রঙ</string>
+    <string name="med_color_hex_label">হেক্স রঙ</string>
+    <string name="med_color_hex_invalid">৬ অঙ্কের হেক্স কোড লিখুন (যেমন #1193D4)</string>
+    <string name="med_color_brightness_label">উজ্জ্বলতা</string>
+    <string name="med_color_last_used">সর্বশেষ কাস্টম</string>
+    <string name="action_apply">প্রয়োগ করুন</string>
     <string name="pill_shape_round">গোলাকার (Round)</string>
     <string name="pill_shape_capsule">ক্যাপসুল (Capsule)</string>
     <string name="pill_shape_oval">ডিম্বাকৃতি (Oval)</string>

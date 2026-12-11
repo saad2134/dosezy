@@ -1376,6 +1376,54 @@ class EmergencyDialAndEditMedScreenTest {
             controller.destroy()
         }
     }
+
+    @Test
+    fun pillColorSelector_persistsLastCustomColorAndRendersLightAndDarkThemes() {
+        context.getSharedPreferences("dosezy_pill_color_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+        assertNull(com.example.dosezy.ui.components.loadLastCustomPillColor(context))
+
+        com.example.dosezy.ui.components.saveLastCustomPillColor(context, "#7c3aed")
+        assertEquals("#7C3AED", com.example.dosezy.ui.components.loadLastCustomPillColor(context))
+
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            activity.setContent {
+                androidx.compose.foundation.layout.Column {
+                    com.example.dosezy.ui.theme.DosezyTheme(darkTheme = false) {
+                        com.example.dosezy.ui.components.PillVisualDialog(
+                            selectedShape = com.example.dosezy.data.model.PillShape.ROUND,
+                            selectedColorHex = "#FFFFFF",
+                            onShapeSelected = {},
+                            onColorSelected = {},
+                            onDismiss = {}
+                        )
+                    }
+                    com.example.dosezy.ui.theme.DosezyTheme(darkTheme = true) {
+                        com.example.dosezy.ui.components.CustomPillColorDialog(
+                            initialHex = "#0F172A",
+                            selectedShape = com.example.dosezy.data.model.PillShape.CAPSULE,
+                            lastCustomColorHex = "#7C3AED",
+                            onDismiss = {},
+                            onColorConfirmed = {}
+                        )
+                    }
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            val decorView = activity.window.decorView
+            decorView.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY)
+            )
+            decorView.layout(0, 0, 1080, 2400)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            assertTrue("DecorView must lay out pill visual and custom color dialogs cleanly", decorView.measuredHeight > 0)
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller.destroy()
+        }
+    }
 }
 
 

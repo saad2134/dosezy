@@ -551,6 +551,13 @@
 
     <string name="med_shape_label">Forma y tipo de pastilla</string>
     <string name="med_color_label">Color visual</string>
+    <string name="med_color_custom">Color personalizado</string>
+    <string name="med_color_custom_title">Color personalizado de la pastilla</string>
+    <string name="med_color_hex_label">Color hexadecimal</string>
+    <string name="med_color_hex_invalid">Ingresa un código hex de 6 dígitos (ej. #1193D4)</string>
+    <string name="med_color_brightness_label">Brillo</string>
+    <string name="med_color_last_used">Último personalizado</string>
+    <string name="action_apply">Aplicar</string>
     <string name="pill_shape_round">Redonda</string>
     <string name="pill_shape_capsule">Cápsula</string>
     <string name="pill_shape_oval">Ovalada</string>

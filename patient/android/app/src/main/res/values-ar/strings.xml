@@ -535,6 +535,13 @@
 
     <string name="med_shape_label">شكل ونوع الدواء</string>
     <string name="med_color_label">اللون البصري</string>
+    <string name="med_color_custom">لون مخصص</string>
+    <string name="med_color_custom_title">لون دواء مخصص</string>
+    <string name="med_color_hex_label">رمز اللون (Hex)</string>
+    <string name="med_color_hex_invalid">أدخل رمز سداسي عشري من 6 خانات (مثل #1193D4)</string>
+    <string name="med_color_brightness_label">السطوع</string>
+    <string name="med_color_last_used">آخر لون مخصص</string>
+    <string name="action_apply">تطبيق</string>
     <string name="pill_shape_round">قرص دائري</string>
     <string name="pill_shape_capsule">كبسولة</string>
     <string name="pill_shape_oval">بيضاوي</string>

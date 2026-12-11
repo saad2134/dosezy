@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -731,6 +733,15 @@ fun MedicinePhotoVisualPicker(
                 )
 
                 // Segment 2: Pill Visual / Appearance Style
+                val parsedPillColor = parseHexColor(pillColor)
+                val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                val indicatorBorder = resolveSwatchBorderColor(
+                    swatchColor = parsedPillColor,
+                    isSelected = false,
+                    isDarkTheme = isDarkTheme,
+                    selectedColor = MaterialTheme.colorScheme.onSurface,
+                    outlineColor = MaterialTheme.colorScheme.outline
+                )
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp))
@@ -743,12 +754,20 @@ fun MedicinePhotoVisualPicker(
                         imageVector = Icons.Default.Palette,
                         contentDescription = null,
                         modifier = Modifier.size(15.dp),
-                        tint = parseHexColor(pillColor)
+                        tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
                         text = stringResource(R.string.form_pill_appearance),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
+                    )
+                    // Guard: Bordered mini swatch keeps white (#FFFFFF) and dark custom colors visible on light/dark button backgrounds (#177)
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(parsedPillColor)
+                            .border(1.dp, indicatorBorder, RoundedCornerShape(4.dp))
                     )
                 }
             }
@@ -797,4 +816,4 @@ fun MedicinePhotoVisualPicker(
             }
         )
     }
-}
+}
