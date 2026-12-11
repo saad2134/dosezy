@@ -1,0 +1,5 @@
+# The weights file is verified by SHA-256, so its bytes must never be rewritten
+# (for example LF to CRLF on Windows checkouts).
+models/** -text
+# Generated Kotlin stays LF so regeneration produces no diff.
+edge/kotlin/*.kt text eol=lf

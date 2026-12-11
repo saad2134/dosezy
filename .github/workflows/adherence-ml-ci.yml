@@ -1,0 +1,94 @@
+name: "Adherence ML CI"
+
+on:
+  pull_request:
+    paths:
+      - "dosezy-adherence-ml/**"
+      - "api/openapi.yaml"
+      - "docker-compose.yml"
+      - "server/src/services/adherence*"
+      - "server/src/services/realtimeService*"
+      - "server/src/services/syncService.ts"
+      - ".github/workflows/adherence-ml-ci.yml"
+  push:
+    branches: [v3-development]
+    paths:
+      - "dosezy-adherence-ml/**"
+      - "api/openapi.yaml"
+      - "docker-compose.yml"
+      - "server/src/services/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adherence-ml-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KOTLIN_VERSION: "2.1.0"
+  KOTLIN_SHA256: "b6698d5728ad8f9edcdd01617d638073191d8a03139cc538a391b4e3759ad297"
+
+jobs:
+  python:
+    name: "Lint, type check, tests, Kotlin parity (Python 3.11)"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dosezy-adherence-ml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: dosezy-adherence-ml/requirements-dev.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Kotlin compiler (checksum pinned)
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL -o kotlin.zip "https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip"
+          echo "${KOTLIN_SHA256}  kotlin.zip" | sha256sum -c -
+          unzip -q kotlin.zip -d "$HOME"
+          echo "$HOME/kotlinc/bin" >> "$GITHUB_PATH"
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: flake8
+        run: flake8 src tests
+      - name: mypy
+        run: mypy src
+      - name: pytest (includes Python vs Kotlin parity, OpenAPI and compose checks)
+        run: pytest -q --cov=src/adherence --cov-report=term-missing
+      - name: Kotlin parity actually ran (not skipped)
+        run: |
+          pytest -q tests/test_kotlin_parity.py -rs > parity.log || { cat parity.log; exit 1; }
+          cat parity.log
+          if grep -qi "skipped" parity.log; then echo "Kotlin parity was skipped"; exit 1; fi
+      - name: Negative test ratio gate (>= 60%)
+        run: |
+          total=$(pytest --collect-only -q | grep -c "::")
+          neg=$(pytest --collect-only -q -m negative | grep -c "::")
+          echo "negative tests: $neg / $total"
+          python -c "import sys; sys.exit(0 if $neg * 100 >= 60 * $total else 1)"
+
+  server:
+    name: "Server adherence hook (Node 22)"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit -p .
+      - name: Adherence hook and targeted-delivery tests
+        run: npx tsx --test src/services/adherenceService.test.ts src/services/realtimeService.test.ts
