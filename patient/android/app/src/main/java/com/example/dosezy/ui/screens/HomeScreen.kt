@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.UnfoldLess
 import androidx.compose.material.icons.filled.UnfoldMore
@@ -626,7 +627,8 @@ fun HomeScreen(
                     }
 
                     // --- As-Needed (PRN) Medications Section ---
-                    val prnMedicines = userMedicines.filter { it.frequency.pattern == FrequencyPattern.AS_NEEDED }
+                    // Guard: Evaluate active phase on today's date so Phase-2+ PRN courses appear once active and Phase-1 PRN hides afterward
+                    val prnMedicines = userMedicines.filter { it.isAsNeededOnDate(currentTime.toLocalDate()) }
                     homePrnSection(
                         prnMedicines = prnMedicines,
                         isPrnExpanded = isPrnExpanded,
@@ -661,13 +663,20 @@ fun HomeScreen(
                 },
                 onExtend = {
                     if (profileActiveIntake != null) {
-                        IntakeSafeguardManager.extendCountdown(context, 60)
+                        // Guard: Dispatch extendCountdown off Main thread so AlarmScheduler IPC and Room user queries never runBlocking on UI thread
+                        val appCtx = context.applicationContext
+                        coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            IntakeSafeguardManager.extendCountdown(appCtx, 60)
+                        }
                     }
                 },
                 onCancel = {
                     if (profileActiveIntake != null) {
-                        // Guard: User explicitly cancelled countdown; restore reminder notification and nagging if still pending (#BUG-SAFEGUARD-CANCEL-RESTORE)
-                        IntakeSafeguardManager.cancelCountdown(context, restoreReminderIfPending = true)
+                        // Guard: Dispatch cancelCountdown off Main thread so AlarmManager/prefs/widget IPC never stalls UI (#BUG-SAFEGUARD-CANCEL-RESTORE)
+                        val appCtx = context.applicationContext
+                        coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            IntakeSafeguardManager.cancelCountdown(appCtx, restoreReminderIfPending = true)
+                        }
                         coroutineScope.launch {
                             snackbarHostState.showSnackbar(
                                 message = context.getString(R.string.home_intake_cancelled),
@@ -695,7 +704,7 @@ fun HomeScreen(
                     text = stringResource(
                         R.string.prn_confirm_log_msg,
                         med.medicationName,
-                        med.getLocalizedDosageDisplay()
+                        med.getLocalizedDosageDisplay(dateTime = currentTime)
                     )
                 )
             },
@@ -714,6 +723,7 @@ fun HomeScreen(
                             )
                         }
                     },
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1193D4))
                 ) {
                     Text(stringResource(R.string.btn_log_prn_dose))
@@ -971,6 +981,7 @@ fun HomeScreen(
                             }
                         }
                     },
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
                     Text(stringResource(R.string.take_all))

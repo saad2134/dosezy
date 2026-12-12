@@ -69,6 +69,7 @@ import androidx.navigation.NavController
 import com.example.dosezy.R
 import com.example.dosezy.data.model.Language
 import com.example.dosezy.data.model.MedicationStatus
+import com.example.dosezy.data.model.getLocalizedDosageDisplay
 import com.example.dosezy.data.model.getLocalizedFrequencyDisplay
 import com.example.dosezy.domain.ConsumptionDurationSpan
 import com.example.dosezy.domain.MedicineConsumptionSummary
@@ -531,8 +532,10 @@ fun MedicineHistoryScreen(
                                         }
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))
+                                    val nowDt = java.time.LocalDateTime.now()
+                                    // Guard: Format dosage in active locale and resolve active phase instead of hardcoded English Phase-1 root fields
                                     Text(
-                                        text = "${DosageFormatUtils.formatDosageDisplay(medicine.dosage, medicine.dosageUnit)} • ${medicine.getLocalizedFrequencyDisplay()}",
+                                        text = "${medicine.getLocalizedDosageDisplay(dateTime = nowDt)} • ${medicine.getLocalizedFrequencyDisplay(nowDt.toLocalDate())}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

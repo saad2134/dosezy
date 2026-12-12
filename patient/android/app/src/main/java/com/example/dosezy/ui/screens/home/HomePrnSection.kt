@@ -126,6 +126,8 @@ fun LazyListScope.homePrnSection(
                             modifier = Modifier.size(48.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
+                        val today = java.time.LocalDate.now()
+                        val activePrnFreq = prnMed.effectiveFrequency(today)
                         Column {
                             Text(
                                 text = prnMed.medicationName,
@@ -134,13 +136,14 @@ fun LazyListScope.homePrnSection(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = prnMed.getLocalizedDosageDisplay(),
+                                text = prnMed.getLocalizedDosageDisplay(dateTime = java.time.LocalDateTime.now()),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            if (prnMed.frequency.asNeededIntervalHours != null && prnMed.frequency.asNeededIntervalHours > 0) {
+                            val intervalHours = activePrnFreq.asNeededIntervalHours
+                            if (intervalHours != null && intervalHours > 0) {
                                 Text(
-                                    text = stringResource(R.string.prn_min_interval_badge, prnMed.frequency.asNeededIntervalHours),
+                                    text = stringResource(R.string.prn_min_interval_badge, intervalHours),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color(0xFF1193D4),
                                     maxLines = 1

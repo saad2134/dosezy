@@ -77,6 +77,44 @@ data class Medicine(
     }
 
     /**
+     * Resolves the currently relevant phase for UI display/sorting on [date]:
+     * active phase covering [date], else earliest upcoming phase, else most recently ended phase.
+     */
+    fun resolveDisplayPhase(date: LocalDate = LocalDate.now()): MedicationPhase? {
+        val phaseList = phases?.takeIf { it.isNotEmpty() } ?: return null
+        return resolvePhaseForDate(date)
+            ?: phaseList.filter { !date.isAfter(it.startDate) }.minByOrNull { it.startDate }
+            ?: phaseList.maxByOrNull { it.startDate }
+    }
+
+    fun effectiveFrequency(date: LocalDate = LocalDate.now()): Frequency =
+        resolveDisplayPhase(date)?.frequency ?: frequency
+
+    fun effectiveTimesPerDay(date: LocalDate = LocalDate.now()): Int =
+        resolveDisplayPhase(date)?.timesPerDay ?: timesPerDay
+
+    fun effectiveScheduledTimes(date: LocalDate = LocalDate.now()): List<LocalTime> =
+        resolveDisplayPhase(date)?.scheduledTimes ?: scheduledTimes
+
+    // Guard: Evaluate active phase on date so Phase-2+ PRN regimens surface when active and Phase-1 PRN hides after Phase 1 ends
+    fun isAsNeededOnDate(date: LocalDate = LocalDate.now()): Boolean {
+        if (phases.isNullOrEmpty()) return frequency.pattern == FrequencyPattern.AS_NEEDED
+        return resolvePhaseForDate(date)?.frequency?.pattern == FrequencyPattern.AS_NEEDED
+    }
+
+    // Guard: Resolve display dosage via override -> full dateTime (phase + DOW) -> active display phase -> base/time fallback
+    internal fun resolveDisplayDosage(
+        time: LocalTime? = null,
+        dosageOverride: Double? = null,
+        dateTime: LocalDateTime? = null
+    ): Double {
+        if (dosageOverride != null) return dosageOverride
+        if (dateTime != null) return getDosageForDateTime(dateTime)
+        val activePhase = resolveDisplayPhase(LocalDate.now())
+        return activePhase?.getDosageForTime(time) ?: getDosageForTime(time)
+    }
+
+    /**
      * Returns true when this medication has any day-of-week dosage overrides ("DOW_1".."DOW_7").
      */
     fun hasDayOfWeekDosages(): Boolean {
@@ -128,20 +166,28 @@ data class Medicine(
     /**
      * Gets a display string for the dosage (e.g., "100 mg", "½ tablet", "1½ tablets"), optionally for a specific scheduled time or override.
      */
-    fun getDosageDisplay(time: LocalTime? = null, dosageOverride: Double? = null): String {
-        // Guard: Use dosageOverride if provided (e.g. from ScheduleEntry) to reflect actual logged intake (#123)
-        val targetDosage = dosageOverride ?: getDosageForTime(time)
+    @JvmOverloads
+    fun getDosageDisplay(
+        time: LocalTime? = null,
+        dosageOverride: Double? = null,
+        dateTime: LocalDateTime? = null
+    ): String {
+        // Guard: Prefer override, then full dateTime (phase + DOW), then active phase display dosage (#123, #132)
+        val targetDosage = resolveDisplayDosage(time, dosageOverride, dateTime)
         return com.example.dosezy.utils.DosageFormatUtils.formatDosageDisplay(targetDosage, dosageUnit)
     }
 
     /**
-     * Gets a display string for the frequency (e.g., "Daily", "3 times per week")
+     * Gets a display string for the frequency (e.g., "Daily", "3 times per week"), honoring active phase on [date].
      */
-    fun getFrequencyDisplay(): String {
-        val base = when (frequency.pattern) {
-            FrequencyPattern.DAILY -> if (timesPerDay > 1) "${timesPerDay}x Daily" else "Daily"
+    @JvmOverloads
+    fun getFrequencyDisplay(date: LocalDate = LocalDate.now()): String {
+        val targetFreq = effectiveFrequency(date)
+        val targetTimesPerDay = effectiveTimesPerDay(date)
+        val base = when (targetFreq.pattern) {
+            FrequencyPattern.DAILY -> if (targetTimesPerDay > 1) "${targetTimesPerDay}x Daily" else "Daily"
             FrequencyPattern.AS_NEEDED -> {
-                val interval = frequency.asNeededIntervalHours
+                val interval = targetFreq.asNeededIntervalHours
                 if (interval != null && interval > 0) {
                     "As Needed (min $interval hrs)"
                 } else {
@@ -149,23 +195,23 @@ data class Medicine(
                 }
             }
             FrequencyPattern.CYCLICAL -> {
-                val active = frequency.cycleActiveDays ?: 21
-                val rest = frequency.cycleRestDays ?: 7
+                val active = targetFreq.cycleActiveDays ?: 21
+                val rest = targetFreq.cycleRestDays ?: 7
                 "Cycle ($active on, $rest off)"
             }
-            FrequencyPattern.EVERY_X_HOURS -> "Every ${frequency.intervalHours ?: 4} Hours"
-            FrequencyPattern.EVERY_X_DAYS -> "Every ${frequency.intervalDays ?: 2} Days"
+            FrequencyPattern.EVERY_X_HOURS -> "Every ${targetFreq.intervalHours ?: 4} Hours"
+            FrequencyPattern.EVERY_X_DAYS -> "Every ${targetFreq.intervalDays ?: 2} Days"
             FrequencyPattern.WEEKLY -> {
-                val days = frequency.daysPerWeek ?: 7
+                val days = targetFreq.daysPerWeek ?: 7
                 "$days times per week"
             }
             FrequencyPattern.MONTHLY -> {
-                val days = frequency.daysPerMonth ?: 30
+                val days = targetFreq.daysPerMonth ?: 30
                 "$days times per month"
             }
             FrequencyPattern.CUSTOM -> {
-                val interval = frequency.intervalWeeks ?: 1
-                val days = frequency.selectedDaysOfWeek
+                val interval = targetFreq.intervalWeeks ?: 1
+                val days = targetFreq.selectedDaysOfWeek
                 val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
                 if (interval > 1 && !days.isNullOrEmpty()) {
                     val formattedDays = days.sorted().mapNotNull { dayVal ->
@@ -184,7 +230,7 @@ data class Medicine(
                 }
             }
         }
-        return if (frequency.isRollingInterval) "$base (Rolling)" else base
+        return if (targetFreq.isRollingInterval) "$base (Rolling)" else base
     }
 
     /**
@@ -544,17 +590,33 @@ fun FrequencyPattern.getLocalizedName(): String {
 }
 
 @androidx.compose.runtime.Composable
-fun Medicine.getLocalizedDosageDisplay(time: LocalTime? = null, dosageOverride: Double? = null): String {
-    val targetDosage = dosageOverride ?: getDosageForTime(time)
+fun Medicine.getLocalizedDosageDisplay(
+    time: LocalTime? = null,
+    dosageOverride: Double? = null,
+    dateTime: LocalDateTime? = null
+): String {
+    val targetDosage = resolveDisplayDosage(time, dosageOverride, dateTime)
     return com.example.dosezy.utils.DosageFormatUtils.formatLocalizedDosageDisplay(targetDosage, dosageUnit)
 }
 
+// Guard: Context-aware overload for widgets, alarms, and notification receivers that use LocaleHelper localizedContext
+fun Medicine.getLocalizedDosageDisplay(
+    context: android.content.Context,
+    time: LocalTime? = null,
+    dosageOverride: Double? = null,
+    dateTime: LocalDateTime? = null
+): String {
+    val targetDosage = resolveDisplayDosage(time, dosageOverride, dateTime)
+    return com.example.dosezy.utils.DosageFormatUtils.formatLocalizedDosageDisplay(context, targetDosage, dosageUnit)
+}
+
 @androidx.compose.runtime.Composable
-fun Medicine.getLocalizedFrequencyDisplay(): String {
-    val base = when (frequency.pattern) {
+fun Medicine.getLocalizedFrequencyDisplay(date: LocalDate = LocalDate.now()): String {
+    val targetFreq = effectiveFrequency(date)
+    val base = when (targetFreq.pattern) {
         FrequencyPattern.DAILY -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_daily)
         FrequencyPattern.AS_NEEDED -> {
-            val interval = frequency.asNeededIntervalHours
+            val interval = targetFreq.asNeededIntervalHours
             if (interval != null && interval > 0) {
                 androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_as_needed_interval_format, interval)
             } else {
@@ -562,28 +624,28 @@ fun Medicine.getLocalizedFrequencyDisplay(): String {
             }
         }
         FrequencyPattern.CYCLICAL -> {
-            val active = frequency.cycleActiveDays ?: 21
-            val rest = frequency.cycleRestDays ?: 7
+            val active = targetFreq.cycleActiveDays ?: 21
+            val rest = targetFreq.cycleRestDays ?: 7
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_cycle_format, active, rest)
         }
         FrequencyPattern.EVERY_X_HOURS -> {
-            val hours = frequency.intervalHours ?: 4
+            val hours = targetFreq.intervalHours ?: 4
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_every_hours_format, hours)
         }
         FrequencyPattern.EVERY_X_DAYS -> {
-            val days = frequency.intervalDays ?: 2
+            val days = targetFreq.intervalDays ?: 2
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_every_days_format, days)
         }
         FrequencyPattern.WEEKLY -> {
-            val days = frequency.daysPerWeek ?: 7
+            val days = targetFreq.daysPerWeek ?: 7
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.times_per_week_format, days)
         }
         FrequencyPattern.MONTHLY -> {
-            val days = frequency.daysPerMonth ?: 30
+            val days = targetFreq.daysPerMonth ?: 30
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.times_per_month_format, days)
         }
         FrequencyPattern.CUSTOM -> {
-            val interval = frequency.intervalWeeks ?: 1
+            val interval = targetFreq.intervalWeeks ?: 1
             if (interval > 1) {
                 androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_every_x_weeks_format, interval)
             } else {
@@ -591,7 +653,7 @@ fun Medicine.getLocalizedFrequencyDisplay(): String {
             }
         }
     }
-    return if (frequency.isRollingInterval) {
+    return if (targetFreq.isRollingInterval) {
         "$base (${androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_rolling_badge)})"
     } else {
         base

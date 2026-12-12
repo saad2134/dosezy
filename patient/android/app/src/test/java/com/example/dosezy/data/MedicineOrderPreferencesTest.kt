@@ -342,5 +342,44 @@ class MedicineOrderPreferencesTest {
             java.util.Locale.setDefault(originalLocale)
         }
     }
+
+    @Test
+    fun sortMedicines_timeAsc_multiPhaseMedicine_usesActivePhaseTimes() {
+        val today = java.time.LocalDate.of(2026, 6, 10)
+        val multiPhaseMed = createMedicine("multi", "TaperingMed", listOf(LocalTime.of(22, 0))).copy(
+            phases = listOf(
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p1",
+                    phaseNumber = 1,
+                    startDate = java.time.LocalDate.of(2026, 6, 1),
+                    endDate = java.time.LocalDate.of(2026, 6, 7),
+                    durationDays = 7,
+                    frequency = Frequency(FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(LocalTime.of(22, 0)),
+                    timesPerDay = 1,
+                    dosage = 2.0
+                ),
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p2",
+                    phaseNumber = 2,
+                    startDate = java.time.LocalDate.of(2026, 6, 8),
+                    endDate = null,
+                    frequency = Frequency(FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(LocalTime.of(7, 0)),
+                    timesPerDay = 1,
+                    dosage = 1.0
+                )
+            )
+        )
+        val noonMed = createMedicine("noon", "NoonMed", listOf(LocalTime.of(12, 0)))
+
+        val sorted = MedicineOrderPreferences.sortMedicines(
+            medicines = listOf(noonMed, multiPhaseMed),
+            mode = MedicineSortMode.TIME_ASC,
+            customOrder = emptyList(),
+            referenceDate = today
+        )
+        assertEquals(listOf("multi", "noon"), sorted.map { it.medicineId })
+    }
 }
 

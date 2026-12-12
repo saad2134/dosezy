@@ -678,4 +678,62 @@ class DataExporterArchivedAndSanitizationTest {
         assertFalse("Must not pluralize 0.5 spray as '(0.5 sprays)'", orderText.contains("(0.5 sprays)"))
         assertTrue("Expected plural '(2 tablets)' in title, got:\n$orderText", orderText.contains("(2 tablets)"))
     }
+
+    @Test
+    fun testPharmacyOrderText_multiPhaseActivePhaseDosageInTitle() {
+        val mockUserRepo = mockk<UserRepository>(relaxed = true)
+        val mockMedRepo = mockk<MedicineRepository>(relaxed = true)
+        val mockSchedRepo = mockk<ScheduleRepository>(relaxed = true)
+        val exporter = DataExporter(context, mockUserRepo, mockMedRepo, mockSchedRepo)
+
+        val today = java.time.LocalDate.now()
+        val user = User(
+            userId = "u_phase_order",
+            fullName = "Taper Order User",
+            age = 55,
+            gender = Gender.FEMALE,
+            contactNumber = ""
+        )
+        val phasedMed = Medicine(
+            medicineId = "med_phase_order",
+            userId = user.userId,
+            medicationName = "Prednisone",
+            dosage = 4.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            phases = listOf(
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p1",
+                    phaseNumber = 1,
+                    startDate = today.minusDays(7),
+                    endDate = today.minusDays(1),
+                    durationDays = 7,
+                    frequency = Frequency(FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(LocalTime.of(8, 0)),
+                    timesPerDay = 1,
+                    dosage = 4.0
+                ),
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p2",
+                    phaseNumber = 2,
+                    startDate = today,
+                    endDate = null,
+                    frequency = Frequency(FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(LocalTime.of(8, 0)),
+                    timesPerDay = 1,
+                    dosage = 1.0
+                )
+            )
+        )
+
+        val orderText = exporter.generateConsolidatedPharmacyOrderText(
+            profilesWithMedicines = listOf(user to listOf(phasedMed)),
+            supplyDays = 30,
+            includeDosage = true
+        )
+        assertTrue("Expected active Phase-2 singular '(1 tablet)' in order title, got:\n$orderText", orderText.contains("(1 tablet)"))
+        assertFalse("Must not render obsolete Phase-1 '(4 tablets)' when Phase 2 is active", orderText.contains("(4 tablets)"))
+    }
 }

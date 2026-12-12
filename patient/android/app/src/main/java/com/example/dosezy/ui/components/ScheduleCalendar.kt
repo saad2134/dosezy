@@ -795,7 +795,7 @@ fun ScheduleListItem(
                                 }
                             }
                             Text(
-                                text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage)
+                                text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage, dateTime = entry.scheduledDateTime)
                                     ?: stringResource(R.string.unknown_dosage),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

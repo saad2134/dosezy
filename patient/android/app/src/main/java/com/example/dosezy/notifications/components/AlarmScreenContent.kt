@@ -67,6 +67,7 @@ import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.ScheduleEntry
 import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.data.model.User
+import com.example.dosezy.data.model.getLocalizedDosageDisplay
 import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.ui.components.MedicationNoteChip
 import com.example.dosezy.ui.components.MedicationStockBadge
@@ -471,13 +472,14 @@ fun AlarmScreenContent(
                                         }
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))
+                                    // Guard: Use localized dosage formatter and full scheduledDateTime for alarm checklist unit translation and phase fallback
                                     Text(
-                                        text = med.getDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage),
+                                        text = med.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage, dateTime = entry.scheduledDateTime),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     med.currentStock?.let { stock ->
-                                        val doseAmount = med.getStockDeductionAmount(entry.scheduledDateTime.toLocalTime(), entry.dosage)
+                                        val doseAmount = med.getStockDeductionAmount(entry.scheduledDateTime.toLocalTime(), entry.dosage, dateTime = entry.scheduledDateTime)
                                         MedicationStockBadge(
                                             currentStock = stock,
                                             doseAmount = doseAmount,

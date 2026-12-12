@@ -120,6 +120,27 @@ class PdfReportGenerator(private val context: Context) {
         }
     }
 
+    // Guard: Format multi-phase titration/taper breakdowns for clinical PDF medication tables (#132)
+    internal fun formatPhaseSummaryLines(medicine: Medicine): List<String> {
+        val phaseList = medicine.phases?.takeIf { it.size > 1 } ?: return emptyList()
+        return phaseList.map { phase ->
+            val endStr = phase.effectiveEndDate()?.toString() ?: "Ongoing"
+            val phaseView = medicine.copy(
+                startDate = phase.startDate,
+                endDate = phase.effectiveEndDate(),
+                frequency = phase.frequency,
+                scheduledTimes = phase.scheduledTimes,
+                timesPerDay = phase.timesPerDay,
+                dosage = phase.dosage,
+                customDosages = phase.customDosages,
+                phases = null
+            )
+            val doseStr = phaseView.getDosageDisplay()
+            val freqStr = phaseView.getFrequencyDisplay()
+            "  Phase ${phase.phaseNumber} (${phase.startDate} to $endStr): $doseStr | $freqStr"
+        }
+    }
+
     // Guard: Separate active vs discontinued/archived medications so doctors reading clinical reports are not misled into believing stopped drugs are currently active
     internal fun partitionMedicines(medicines: List<Medicine>): Pair<List<Medicine>, List<Medicine>> =
         medicines.partition { !it.isArchived }
@@ -380,6 +401,15 @@ class PdfReportGenerator(private val context: Context) {
             subtitlePaint.isFakeBoldText = false
         }
 
+        fun drawMultiPhaseRows(med: Medicine, onNewPageHeader: () -> Unit) {
+            val phaseLines = formatPhaseSummaryLines(med)
+            phaseLines.forEach { phaseLine ->
+                checkPageBreak(14f, onNewPage = onNewPageHeader)
+                canvas.drawText(truncateTextToWidth(phaseLine, subtitlePaint, 495f), 50f, y, subtitlePaint)
+                y += 13f
+            }
+        }
+
         // Guard: Reserve 66f so section title, column header row, and first medication row stay together without orphaned bottom headers
         checkPageBreak(66f)
         canvas.drawText(formatActiveMedicationsHeader(activeMeds.size), 40f, y, headerPaint)
@@ -398,6 +428,7 @@ class PdfReportGenerator(private val context: Context) {
             val freqLabel = truncateTextToWidth(med.getFrequencyDisplay(), textPaint, 195f)
             canvas.drawText(freqLabel, 360f, y, textPaint)
             y += 16f
+            drawMultiPhaseRows(med, drawActiveMedHeaders)
         }
         if (activeMeds.isEmpty()) {
             canvas.drawText("No active medications recorded.", 40f, y, textPaint)
@@ -438,6 +469,7 @@ class PdfReportGenerator(private val context: Context) {
                 canvas.drawText(truncateTextToWidth(med.getDosageDisplay(), textPaint, 130f), 220f, y, textPaint)
                 canvas.drawText("Discontinued", 360f, y, textPaint)
                 y += 16f
+                drawMultiPhaseRows(med, drawArchivedMedHeaders)
             }
         }
 

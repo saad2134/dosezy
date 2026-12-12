@@ -1001,6 +1001,7 @@ fun EditMedScreen(
                         navController.popBackStackSafe()
                     },
                     enabled = deleteCountdown == 0,
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFDC2626),
                         contentColor = Color.White,

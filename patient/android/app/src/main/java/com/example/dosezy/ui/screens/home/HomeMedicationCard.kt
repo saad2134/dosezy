@@ -179,7 +179,7 @@ fun HomeMedicationCard(
 
                         // 2. Qty / Dosage
                         Text(
-                            text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage)
+                            text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage, dateTime = entry.scheduledDateTime)
                                 ?: stringResource(R.string.unknown_dosage),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -187,7 +187,7 @@ fun HomeMedicationCard(
 
                         // 3. Refill warning / stock badge
                         medicine?.currentStock?.let { stock ->
-                            val doseAmount = medicine.getStockDeductionAmount(entry.scheduledDateTime.toLocalTime(), entry.dosage)
+                            val doseAmount = medicine.getStockDeductionAmount(entry.scheduledDateTime.toLocalTime(), entry.dosage, dateTime = entry.scheduledDateTime)
                             MedicationStockBadge(
                                 currentStock = stock,
                                 doseAmount = doseAmount,

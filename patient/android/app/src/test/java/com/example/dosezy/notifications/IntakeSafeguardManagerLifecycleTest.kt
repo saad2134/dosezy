@@ -18,6 +18,7 @@ import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.Frequency
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.Gender
+import com.example.dosezy.data.model.Language
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.ReminderType
@@ -2345,6 +2346,79 @@ class IntakeSafeguardManagerLifecycleTest {
             IntakeSafeguardManager.CountdownEndReason.CONFIRMED,
             IntakeSafeguardManager.getLastEndReason(listOf("e_reason_confirm"))
         )
+    }
+
+    @Test
+    fun restorePendingReminders_usesTargetProfileLocalizedDosageUnits() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        try {
+            val esUser = User(
+                userId = "u_restore_es",
+                fullName = "Carlos",
+                age = 45,
+                gender = Gender.MALE,
+                contactNumber = "+1000",
+                language = Language.SPANISH
+            )
+            val pastTime = LocalDateTime.now().minusMinutes(10).withSecond(0).withNano(0)
+            val med = Medicine(
+                medicineId = "med_restore_es",
+                userId = esUser.userId,
+                medicationName = "Aspirina",
+                dosage = 2.0,
+                dosageUnit = DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(pastTime.toLocalTime())
+            )
+            val entry = ScheduleEntry(
+                entryId = "e_restore_es",
+                userId = esUser.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = pastTime,
+                status = MedicationStatus.PENDING,
+                dosage = 2.0
+            )
+            db.userDao().insertUser(esUser)
+            db.medicineDao().insertMedicine(med)
+            db.scheduleDao().insertScheduleEntry(entry)
+
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            nm.cancelAll()
+            val shadowNm = org.robolectric.Shadows.shadowOf(nm)
+
+            val state = IntakeSafeguardManager.IntakeCountdownState(
+                entryId = entry.entryId,
+                entryIds = listOf(entry.entryId),
+                medicineName = med.medicationName,
+                medicineNames = listOf(med.medicationName),
+                scheduledTime = "08:00 AM",
+                startTimestamp = System.currentTimeMillis(),
+                targetTimestamp = System.currentTimeMillis() + 60_000L,
+                totalDurationSeconds = 120,
+                userId = esUser.userId
+            )
+            IntakeSafeguardManager.restorePendingReminders(context, state)
+
+            val localizedEs = com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, Language.SPANISH)
+            val expectedSpanishUnit = localizedEs.getString(com.example.dosezy.R.string.unit_tablets)
+            val posted = shadowNm.allNotifications.firstOrNull()
+            assertNotNull("Restored reminder notification must be posted", posted)
+            val textContent = (posted!!.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString() ?: "") +
+                " " + (posted.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString() ?: "")
+            assertTrue(
+                "Restored safeguard reminder must format dosage in target profile locale ($expectedSpanishUnit): $textContent",
+                textContent.contains(expectedSpanishUnit) && !textContent.contains("2 tablets")
+            )
+        } finally {
+            IntakeSafeguardManager.cancelCountdown(context)
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
     }
 }
 

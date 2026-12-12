@@ -419,13 +419,15 @@ class DataExporter(
 
             // Medicines Section
             csvBuilder.append("MEDICINES\n")
-            // Guard: Include Refill Threshold, Auto Deduct Stock, Is Archived, Custom Dosages, Days of Week/Month, Rolling Interval, and Cyclical/PRN fields in CSV exports
-            csvBuilder.append("Medicine ID,User ID,Medication Name,Dosage,Dosage Unit,Times Per Day,Frequency Pattern,Interval Hours,Interval Days,Interval Weeks,Rolling Interval,Days Per Week,Days Per Month,Selected Days Of Week,Selected Days Of Month,Scheduled Times,Pill Shape,Pill Color,Doctor Notes,Start Date,End Date,Duration Days,Stock,Refill Threshold,Auto Deduct Stock,Is Archived,Custom Dosages,Image URI,Reminder Type,Cycle Active Days,Cycle Rest Days,As-Needed Min Interval Hours,As-Needed Notify Eligible\n")
+            // Guard: Include Refill Threshold, Auto Deduct Stock, Is Archived, Custom Dosages, Days of Week/Month, Rolling Interval, Cyclical/PRN, and Phases fields in CSV exports
+            csvBuilder.append("Medicine ID,User ID,Medication Name,Dosage,Dosage Unit,Times Per Day,Frequency Pattern,Interval Hours,Interval Days,Interval Weeks,Rolling Interval,Days Per Week,Days Per Month,Selected Days Of Week,Selected Days Of Month,Scheduled Times,Pill Shape,Pill Color,Doctor Notes,Start Date,End Date,Duration Days,Stock,Refill Threshold,Auto Deduct Stock,Is Archived,Custom Dosages,Image URI,Reminder Type,Cycle Active Days,Cycle Rest Days,As-Needed Min Interval Hours,As-Needed Notify Eligible,Phases\n")
+            val converters = com.example.dosezy.data.converters.Converters()
             medicines.forEach { medicine ->
                 val scheduledTimesStr = medicine.scheduledTimes.joinToString(";") { it.toString() }
                 val customDosagesStr = medicine.customDosages?.entries?.joinToString(";") { "${it.key}:${it.value}" } ?: ""
                 val selectedDaysOfWeekStr = medicine.frequency.selectedDaysOfWeek?.joinToString(";") ?: ""
                 val selectedDaysOfMonthStr = medicine.frequency.selectedDaysOfMonth?.joinToString(";") ?: ""
+                val phasesStr = converters.fromMedicationPhaseList(medicine.phases) ?: ""
                 csvBuilder.append(
                     "${escapeCsv(medicine.medicineId)}," +
                     "${escapeCsv(medicine.userId)}," +
@@ -459,7 +461,8 @@ class DataExporter(
                     "${medicine.frequency.cycleActiveDays ?: ""}," +
                     "${medicine.frequency.cycleRestDays ?: ""}," +
                     "${medicine.frequency.asNeededIntervalHours ?: ""}," +
-                    "${medicine.frequency.asNeededNotifyEligible}\n"
+                    "${medicine.frequency.asNeededNotifyEligible}," +
+                    "${escapeCsv(phasesStr)}\n"
                 )
             }
             csvBuilder.append("\n")
@@ -594,19 +597,22 @@ class DataExporter(
                 // Guard: Coerce custom refill quantities to non-negative to prevent ordering negative units (#BUG-PHARMACY-ORDER-BOUNDS)
                 val totalNeeded = customQuantities[med.medicineId]?.coerceAtLeast(0) ?: med.calculateRefillQuantity(safeSupplyDays)
 
+                // Guard: Resolve active phase dosage on today's date so multi-phase titles do not display stale Phase-1 strength (#132)
+                val today = java.time.LocalDate.now()
+                val titleDosage = med.resolveDisplayPhase(today)?.dosage ?: med.dosage
                 val showDosageInTitle = includeDosage && when (med.dosageUnit) {
                     com.example.dosezy.data.model.DosageUnit.MG,
                     com.example.dosezy.data.model.DosageUnit.MCG,
                     com.example.dosezy.data.model.DosageUnit.ML,
                     com.example.dosezy.data.model.DosageUnit.MEQ -> true
-                    else -> med.dosage > 0
+                    else -> titleDosage > 0
                 }
                 // Guard: Format dosage using DosageFormatUtils to preserve vulgar fractions for discrete units and clean decimals (#123)
-                val dosageDisplay = if (med.dosage > 0) {
-                    com.example.dosezy.utils.DosageFormatUtils.formatDosageAmount(med.dosage, med.dosageUnit)
+                val dosageDisplay = if (titleDosage > 0) {
+                    com.example.dosezy.utils.DosageFormatUtils.formatDosageAmount(titleDosage, med.dosageUnit)
                 } else ""
                 // Guard: Singularize fractional dosages (<= 1.0) in pharmacy order exports (e.g. "0.5 spray")
-                val strengthUnitStr = med.dosageUnit.getLocalizedName(context, isPlural = med.dosage > 1.0)
+                val strengthUnitStr = med.dosageUnit.getLocalizedName(context, isPlural = titleDosage > 1.0)
 
                 // Guard: Format order unit via DosageFormatUtils to accurately show countable units instead of chemical strengths (#129)
                 val orderUnitStr = com.example.dosezy.utils.DosageFormatUtils.formatOrderUnit(

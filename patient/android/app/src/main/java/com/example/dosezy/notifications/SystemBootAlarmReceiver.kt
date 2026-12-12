@@ -21,7 +21,6 @@ class SystemBootAlarmReceiver : BroadcastReceiver() {
         internal val ALLOWED_SYSTEM_ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             "android.intent.action.QUICKBOOT_POWERON",
-            "android.intent.action.LOCKED_BOOT_COMPLETED",
             Intent.ACTION_REBOOT,
             Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_TIME_CHANGED,
@@ -37,6 +36,14 @@ class SystemBootAlarmReceiver : BroadcastReceiver() {
         if (action !in ALLOWED_SYSTEM_ACTIONS) {
             Log.w(TAG, "Ignoring non-allowlisted action on exported receiver: $action")
             return
+        }
+        // Guard: Prevent accessing Credential-Encrypted Room/SharedPreferences while user storage is still locked on FBE API 24+ devices
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+            val userManager = context.getSystemService(Context.USER_SERVICE) as? android.os.UserManager
+            if (userManager != null && !userManager.isUserUnlocked) {
+                Log.w(TAG, "Deferring alarm reschedule because credential-encrypted storage is locked")
+                return
+            }
         }
 
         Log.d(TAG, "Received system broadcast action: $action - rescheduling all alarms")

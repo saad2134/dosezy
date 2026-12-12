@@ -268,6 +268,7 @@ fun MedicinesScreen(
                         medicineToPermanentlyDelete = null
                     },
                     enabled = deleteCountdown == 0,
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFDC2626),
                         disabledContainerColor = Color(0xFFDC2626).copy(alpha = 0.4f),
@@ -821,7 +822,10 @@ fun ReorderMedicinesDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss) {
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(12.dp)
+            ) {
                 Text(stringResource(R.string.close))
             }
         }
@@ -1094,7 +1098,7 @@ fun MedicineItem(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            val doseAmount = medicine.getStockDeductionAmount()
+                            val doseAmount = medicine.getStockDeductionAmount(dateTime = java.time.LocalDateTime.now())
                             MedicationStockBadge(
                                 currentStock = stock,
                                 doseAmount = doseAmount,
@@ -1301,14 +1305,20 @@ fun EmptyMedicinesState(onAddMedicineClick: () -> Unit = {}) {
 
 @Composable
 private fun formatDosageInfo(medicine: Medicine): String {
-    val dosageText = medicine.getLocalizedDosageDisplay()
-    if (medicine.frequency.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED) {
+    // Guard: Resolve active phase metadata for today so Phase-2+ titrations/tapers never render stale Phase-1 dosage or cadence
+    val today = java.time.LocalDate.now()
+    val activeTimes = medicine.effectiveScheduledTimes(today)
+    val referenceDt = java.time.LocalDateTime.of(today, activeTimes.firstOrNull() ?: java.time.LocalTime.NOON)
+    val dosageText = medicine.getLocalizedDosageDisplay(dateTime = referenceDt)
+    val activeFreq = medicine.effectiveFrequency(today)
+    if (activeFreq.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED) {
         return "$dosageText, ${stringResource(R.string.freq_as_needed)}"
     }
-    val timesText = if (medicine.timesPerDay == 1) {
-        stringResource(R.string.time_per_day_format, medicine.timesPerDay)
+    val effectiveTimesPerDay = medicine.effectiveTimesPerDay(today)
+    val timesText = if (effectiveTimesPerDay == 1) {
+        stringResource(R.string.time_per_day_format, effectiveTimesPerDay)
     } else {
-        stringResource(R.string.times_per_day_format, medicine.timesPerDay)
+        stringResource(R.string.times_per_day_format, effectiveTimesPerDay)
     }
     return "$dosageText, $timesText"
 }

@@ -177,7 +177,7 @@ fun ScheduleActionDialog(
                     }
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage) ?: "",
+                        text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage, dateTime = entry.scheduledDateTime) ?: "",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

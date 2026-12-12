@@ -17,6 +17,7 @@ import com.example.dosezy.MainActivity
 import com.example.dosezy.R
 import com.example.dosezy.data.DosezyDatabase
 import com.example.dosezy.data.model.MedicationStatus
+import com.example.dosezy.data.model.getLocalizedDosageDisplay
 import com.example.dosezy.data.repository.ScheduleRepository
 import com.example.dosezy.utils.TimeCalculationUtils
 import kotlinx.coroutines.CoroutineScope
@@ -368,9 +369,17 @@ object IntakeSafeguardManager {
                 if (activePrimary.scheduledDateTime.isAfter(now)) {
                     return
                 }
+                val targetLanguage = user?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
+                val localizedContext = com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, targetLanguage)
                 val activeMedDetails = activeEntries.mapNotNull { e ->
                     val m = db.medicineDao().getMedicineByIdDirect(e.medicineId) ?: return@mapNotNull null
-                    val dose = m.getDosageDisplay(e.scheduledDateTime.toLocalTime(), e.dosage)
+                    // Guard: Format restored notification dosage with target profile localizedContext and full scheduledDateTime
+                    val dose = m.getLocalizedDosageDisplay(
+                        context = localizedContext,
+                        time = e.scheduledDateTime.toLocalTime(),
+                        dosageOverride = e.dosage,
+                        dateTime = e.scheduledDateTime
+                    )
                     Pair(m.medicationName, dose)
                 }
                 // Guard: Keep 1:1 non-distinct name alignment with activeEntryIds so cancelSnooze/cancelNagging never loses names on duplicate meds

@@ -15,6 +15,7 @@ import com.example.dosezy.data.DosezyDatabase
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.ScheduleEntry
 import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.data.model.getLocalizedDosageDisplay
 import com.example.dosezy.data.repository.MedicineOrderPreferences
 import com.example.dosezy.utils.LocaleHelper
 import java.time.LocalDate
@@ -151,7 +152,15 @@ class DosezyRemoteViewsFactory(
 
                 displayEntries.forEach { entry ->
                     val med = medicines[entry.medicineId]
-                    val doseStr = if (med != null) med.getDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage) else ""
+                    // Guard: Use localizedContext + full scheduledDateTime so widget units translate cleanly and preserve multi-phase/DOW dosage fallback
+                    val doseStr = if (med != null) {
+                        med.getLocalizedDosageDisplay(
+                            context = localizedContext,
+                            time = entry.scheduledDateTime.toLocalTime(),
+                            dosageOverride = entry.dosage,
+                            dateTime = entry.scheduledDateTime
+                        )
+                    } else ""
                     newItems.add(
                         WidgetItem(
                             entryId = entry.entryId,

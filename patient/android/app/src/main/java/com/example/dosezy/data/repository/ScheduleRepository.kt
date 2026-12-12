@@ -229,52 +229,59 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             }
 
             // Schedule grouped alarms for strictly future pending entries within the 7-day window
-            var scheduledCount = 0
             val pendingEntries = activeEntries.filter {
                 it.status == MedicationStatus.PENDING &&
                 it.scheduledDateTime.isAfter(now) &&
                 it.scheduledDateTime.isBefore(limitTime)
             }
-
-            val user = database.userDao().getUserByIdDirect(userId)
-            val userTimeFormat = user?.timeFormat
-            val userLanguage = user?.language
-            val defaultReminderType = user?.reminderType ?: com.example.dosezy.data.model.ReminderType.ALARM
-            // Guard: Preload ONLY non-archived active medicines once per user so restored/archived meds never arm alarms
-            val medicinesById = database.medicineDao().getActiveMedicinesByUserDirect(userId).associateBy { it.medicineId }
-
-            // Group entries by exact scheduled time slot
-            val groupedByTime = pendingEntries.groupBy { it.scheduledDateTime.withSecond(0).withNano(0) }
-
-            groupedByTime.forEach { (slotDateTime, entriesInSlot) ->
-                val entriesWithMeds = entriesInSlot.mapNotNull { entry ->
-                    medicinesById[entry.medicineId]?.let { Pair(entry, it) }
-                }
-
-                if (entriesWithMeds.isNotEmpty()) {
-                    val entriesList = entriesWithMeds.map { it.first }
-                    val namesList = entriesWithMeds.map { it.second.medicationName }
-                    val isAlarmMode = entriesWithMeds.any { (_, med) ->
-                        (med.reminderType ?: defaultReminderType) == com.example.dosezy.data.model.ReminderType.ALARM
-                    }
-                    // Guard: Pass preloaded userLanguage and isAlarmMode to avoid blocking DB queries during BroadcastReceiver goAsync()
-                    alarmScheduler.scheduleGroupedMedicineAlarm(
-                        scheduledDateTime = slotDateTime,
-                        entries = entriesList,
-                        medicineNames = namesList,
-                        timeFormat = userTimeFormat,
-                        userLanguage = userLanguage,
-                        isAlarmOverride = isAlarmMode
-                    )
-                    scheduledCount += entriesWithMeds.size
-                }
-            }
+            val scheduledCount = scheduleSlotAlarmsForEntries(userId, pendingEntries, alarmScheduler)
 
             Log.d(TAG, "Rescheduled $scheduledCount alarms for user: $userId (from ${activeEntries.size} window entries, limit 7 days)")
         } catch (e: Exception) {
             Log.e(TAG, "Error rescheduling alarms for user: $userId", e)
             throw e
         }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private suspend fun scheduleSlotAlarmsForEntries(
+        userId: String,
+        pendingEntries: List<ScheduleEntry>,
+        alarmScheduler: AlarmScheduler
+    ): Int {
+        if (pendingEntries.isEmpty()) return 0
+        val user = database.userDao().getUserByIdDirect(userId)
+        val userTimeFormat = user?.timeFormat
+        val userLanguage = user?.language
+        val defaultReminderType = user?.reminderType ?: com.example.dosezy.data.model.ReminderType.ALARM
+        // Guard: Preload ONLY non-archived active medicines once per user so restored/archived meds never arm alarms
+        val medicinesById = database.medicineDao().getActiveMedicinesByUserDirect(userId).associateBy { it.medicineId }
+
+        var scheduledCount = 0
+        val groupedByTime = pendingEntries.groupBy { it.scheduledDateTime.withSecond(0).withNano(0) }
+        groupedByTime.forEach { (slotDateTime, entriesInSlot) ->
+            val entriesWithMeds = entriesInSlot.mapNotNull { entry ->
+                medicinesById[entry.medicineId]?.let { Pair(entry, it) }
+            }
+            if (entriesWithMeds.isNotEmpty()) {
+                val entriesList = entriesWithMeds.map { it.first }
+                val namesList = entriesWithMeds.map { it.second.medicationName }
+                val isAlarmMode = entriesWithMeds.any { (_, med) ->
+                    (med.reminderType ?: defaultReminderType) == com.example.dosezy.data.model.ReminderType.ALARM
+                }
+                // Guard: Pass preloaded userLanguage and isAlarmMode to avoid blocking DB queries during BroadcastReceiver goAsync()
+                alarmScheduler.scheduleGroupedMedicineAlarm(
+                    scheduledDateTime = slotDateTime,
+                    entries = entriesList,
+                    medicineNames = namesList,
+                    timeFormat = userTimeFormat,
+                    userLanguage = userLanguage,
+                    isAlarmOverride = isAlarmMode
+                )
+                scheduledCount += entriesWithMeds.size
+            }
+        }
+        return scheduledCount
     }
 
     // method to schedule alarms for a specific date range
@@ -287,27 +294,11 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             val endMillis = endDate.atTime(java.time.LocalTime.MAX).atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
             val entries = database.scheduleDao().getScheduleForDateRange(userId, startMillis, endMillis).first()
 
-            var scheduledCount = 0
             val pendingEntries = entries.filter {
                 it.status == MedicationStatus.PENDING &&
                 it.scheduledDateTime.isAfter(LocalDateTime.now())
             }
-            val user = database.userDao().getUserByIdDirect(userId)
-            val userTimeFormat = user?.timeFormat
-            val groupedByTime = pendingEntries.groupBy { it.scheduledDateTime.withSecond(0).withNano(0) }
-            groupedByTime.forEach { (slotDateTime, entriesInSlot) ->
-                val entriesWithNames = entriesInSlot.mapNotNull { entry ->
-                    val med = database.medicineDao().getMedicineByIdDirect(entry.medicineId)
-                    med?.let { Pair(entry, it.medicationName) }
-                }
-                if (entriesWithNames.isNotEmpty()) {
-                    val entriesList = entriesWithNames.map { it.first }
-                    val namesList = entriesWithNames.map { it.second }
-                    // Guard: Pass user's timeFormat so scheduled alarm intent contains user's preferred 12h/24h time string
-                    alarmScheduler.scheduleGroupedMedicineAlarm(slotDateTime, entriesList, namesList, timeFormat = userTimeFormat)
-                    scheduledCount += entriesWithNames.size
-                }
-            }
+            val scheduledCount = scheduleSlotAlarmsForEntries(userId, pendingEntries, alarmScheduler)
 
             Log.d(TAG, "Scheduled $scheduledCount alarms for date range $startDate to $endDate")
         } catch (e: Exception) {
@@ -1152,10 +1143,11 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             }
         }
 
-        // Guard: If as-needed medicine has a minimum interval configured, schedule an alert only when the eligible timestamp is in the future (#142)
-        if (context != null && freshMedicine.frequency.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED) {
-            val intervalHours = freshMedicine.frequency.asNeededIntervalHours
-            if (intervalHours != null && intervalHours > 0 && freshMedicine.frequency.asNeededNotifyEligible) {
+        // Guard: If active phase on dateTime is as-needed with a minimum interval configured, schedule eligible alert when timestamp is in future (#142, #132)
+        val activeFreq = freshMedicine.effectiveFrequency(dateTime.toLocalDate())
+        if (context != null && activeFreq.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED) {
+            val intervalHours = activeFreq.asNeededIntervalHours
+            if (intervalHours != null && intervalHours > 0 && activeFreq.asNeededNotifyEligible) {
                 val triggerEpochMillis = dateTime.plusHours(intervalHours.toLong())
                     .atZone(java.time.ZoneId.systemDefault())
                     .toInstant()
