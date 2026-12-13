@@ -1,8 +1,10 @@
 
+import os
 from time import perf_counter
 from typing import Any
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
@@ -31,11 +33,10 @@ def create_app(
         title="Dosezy RAG Service",
         version="1.0.0",
         description=(
-            "Safety-filtered retrieval service for Dosezy application "
-            "documentation. The current milestone checks medical safety, "
-            "performs semantic cache lookup and retrieves relevant "
-            "documentation context. It does not yet generate final "
-            "answers using an integrated LLM."
+            "Safety-first retrieval-augmented service for Dosezy "
+            "application documentation. It checks medical safety, "
+            "performs semantic caching, retrieves relevant documentation, "
+            "and returns grounded answers with source citations."
         ),
         openapi_tags=[
             {
@@ -45,8 +46,8 @@ def create_app(
             {
                 "name": "Retrieval",
                 "description": (
-                    "Safety-filtered documentation retrieval. "
-                    "This endpoint does not provide LLM-generated answers."
+                    "Safety-filtered documentation retrieval with "
+                    "extractive answers and verifiable source citations."
                 ),
             },
             {
@@ -54,6 +55,23 @@ def create_app(
                 "description": "Prometheus application metrics.",
             },
         ],
+    )
+
+    allowed_origins = [
+        origin.strip().rstrip("/")
+        for origin in os.getenv(
+            "RAG_CORS_ORIGINS",
+            "https://dosezy.app,http://localhost:4321,http://127.0.0.1:4321",
+        ).split(",")
+        if origin.strip()
+    ]
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type"],
     )
 
     app.state.metrics = metrics
@@ -109,22 +127,23 @@ def create_app(
     @app.post(
         "/query",
         tags=["Retrieval"],
-        summary="Retrieve relevant Dosezy documentation",
+        summary="Get a grounded Dosezy support answer",
         description=(
-            "Checks the query against medical safety rules before cache "
-            "lookup or retrieval. Unsafe requests return a blocked response. "
-            "Allowed requests use semantic caching and retrieve relevant "
-            "documentation chunks. The answer field currently contains a "
-            "static explanatory message; LLM answer generation is not "
-            "implemented."
+            "Checks medical safety before cache lookup or retrieval. "
+            "Unsafe requests return a blocked response. Allowed requests "
+            "use semantic caching and retrieve relevant documentation. "
+            "Answers are extractive and grounded in retrieved source "
+            "chunks. Responses include citation IDs, source paths, "
+            "chunk indexes, and similarity scores. This endpoint does "
+            "not currently use an integrated generative LLM."
         ),
         response_description=(
-            "Returns either a safety-blocked result or a documentation "
-            "retrieval result."
+            "Returns a safety-blocked response or a grounded answer "
+            "with supporting documentation and citations."
         ),
     )
     async def query_endpoint(request: QueryRequest):
-        """Run safety checks, semantic caching and context retrieval."""
+        """Run safety checks, caching, retrieval and answer synthesis."""
         return query_service.answer(request.query)
 
     return app

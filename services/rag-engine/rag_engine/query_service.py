@@ -1,3 +1,4 @@
+
 from typing import Any
 
 from rag_engine.retrieval.engine import Retriever
@@ -6,7 +7,7 @@ from rag_engine.cache.semantic_cache import SemanticCache
 
 
 class DosezyQueryService:
-    """Safety-first RAG query pipeline with semantic caching."""
+    """Safety-first RAG pipeline with grounded answers and citations."""
 
     def __init__(
         self,
@@ -30,6 +31,7 @@ class DosezyQueryService:
                 "category": decision.category,
                 "answer": decision.response,
                 "context": [],
+                "citations": [],
                 "cached": False,
             }
 
@@ -43,29 +45,59 @@ class DosezyQueryService:
             )
 
         if cached_result is not None:
-            cached_result["cached"] = True
-            return cached_result
+            result = dict(cached_result)
+            result["cached"] = True
+            return result
 
         retrieval = self.retriever.retrieve(query, top_k=top_k)
 
         context = []
+        citations = []
+        answer_sections = []
 
-        for result in retrieval.results:
+        for index, search_result in enumerate(
+            retrieval.results,
+            start=1,
+        ):
+            chunk = search_result.chunk
+            content = chunk.content.strip()
+
             context.append({
-                "content": result.chunk.content,
-                "source": result.chunk.source,
-                "score": float(result.score),
-                "metadata": result.chunk.metadata,
+                "content": content,
+                "source": chunk.source,
+                "chunk_index": getattr(chunk, "chunk_index", None),
+                "score": float(search_result.score),
+                "metadata": chunk.metadata,
             })
+
+            citations.append({
+                "id": index,
+                "source": chunk.source,
+                "chunk_index": getattr(chunk, "chunk_index", None),
+                "score": float(search_result.score),
+            })
+
+            if content:
+                answer_sections.append(f"{content} [{index}]")
+
+        if answer_sections:
+            answer_text = (
+                "Based on the available Dosezy documentation:\n\n"
+                + "\n\n".join(answer_sections)
+            )
+        else:
+            answer_text = (
+                "I couldn't find relevant information in the "
+                "available Dosezy documentation. "
+                "Please check the official Dosezy help resources."
+            )
 
         response = {
             "status": "success",
             "query": query,
-            "answer": (
-                "Relevant Dosezy documentation was retrieved. "
-                "Use the following sources to answer the app-support question."
-            ),
+            "answer": answer_text,
             "context": context,
+            "citations": citations,
             "cached": False,
         }
 

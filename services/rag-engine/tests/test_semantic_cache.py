@@ -28,6 +28,8 @@ def make_vector(index=0):
     return vector
 
 
+# Original cache tests
+
 def test_cache_stores_and_retrieves_response(cache):
     payload = {"answer": "Configure reminders in settings."}
 
@@ -135,5 +137,90 @@ def test_cache_write_failure_fails_open():
 
     cache = SemanticCache(client=BrokenWriteRedis())
 
-    # Should not raise an exception.
     cache.set(make_vector(), {"answer": "Test"})
+
+
+# New optimization regression tests
+
+def test_matrix_grows_and_stays_synchronized(cache):
+    for index in range(40):
+        cache.set(
+            make_vector(index),
+            {"id": index},
+        )
+
+    assert cache._size == 40
+    assert len(cache._keys) == 40
+    assert cache._capacity >= 40
+    assert cache._matrix.shape[0] == cache._capacity
+
+    for index in range(40):
+        key = cache._keys[index]
+        row, payload, _ = cache._entries[key]
+
+        assert row == index
+        assert payload == {"id": index}
+
+        np.testing.assert_allclose(
+            cache._matrix[row],
+            make_vector(index),
+        )
+
+
+def test_expired_entries_are_removed_and_matrix_compacted(cache):
+    cache.set(make_vector(0), {"id": 0})
+    cache.set(make_vector(1), {"id": 1})
+
+    expired_key = cache._keys[0]
+    row, payload, _ = cache._entries[expired_key]
+
+    cache._entries[expired_key] = (
+        row,
+        payload,
+        -1.0,
+    )
+
+    cache._expiry_heap[0] = (-1.0, expired_key)
+
+    assert cache.get_similar(make_vector(0)) is None
+
+    assert expired_key not in cache._entries
+    assert cache._size == 1
+    assert len(cache._keys) == 1
+
+    remaining_key = cache._keys[0]
+
+    assert cache._entries[remaining_key][0] == 0
+
+    assert cache.get_similar(make_vector(1)) == {"id": 1}
+
+
+def test_cache_returns_independent_payload_copy(cache):
+    payload = {"answer": "Original"}
+
+    cache.set(make_vector(), payload)
+
+    result = cache.get_similar(make_vector())
+    result["answer"] = "Modified"
+
+    assert cache.get_similar(make_vector()) == {
+        "answer": "Original"
+    }
+
+
+def test_cache_handles_ten_thousand_entries(cache):
+    rng = np.random.default_rng(42)
+
+    vectors = rng.normal(
+        size=(10000, 384)
+    ).astype(np.float32)
+
+    for index, vector in enumerate(vectors):
+        cache.set(vector, {"id": index})
+
+    assert cache._size == 10000
+    assert len(cache._entries) == 10000
+
+    result = cache.get_similar(vectors[0])
+
+    assert result == {"id": 0}
