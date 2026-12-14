@@ -1,15 +1,16 @@
+
 ---
 ---
 
-<!-- Fixed Floating AI Assistant Chat Widget (Bottom Right) -->
+<!-- Fixed Floating AI Assistant Chat Widget -->
 <div id="ai-chat-widget" class="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-50 font-sans pointer-events-none">
-  
-  <!-- Chat Window Drawer (Anchored Absolutely Above Squircle Trigger) -->
-  <div 
-    id="ai-chat-window" 
+
+  <!-- Chat Window -->
+  <div
+    id="ai-chat-window"
     class="hidden pointer-events-auto absolute bottom-16 right-0 w-[calc(100vw-2.5rem)] max-w-sm sm:w-96 bg-[#0a0c10]/95 backdrop-blur-2xl border border-white/20 rounded-3xl shadow-[0_25px_60px_rgba(0,0,0,0.9)] overflow-hidden transform opacity-0 scale-95 transition-all duration-300 origin-bottom-right"
   >
-    <!-- Header Bar -->
+    <!-- Header -->
     <div class="px-4 py-3.5 bg-[#12151c]/90 border-b border-white/10 flex items-center justify-between">
       <div class="flex items-center space-x-2.5">
         <div class="relative w-8 h-8 rounded-xl bg-gradient-to-tr from-sky-500/20 to-blue-600/20 border border-white/10 p-[1px] shadow-md flex items-center justify-center shrink-0">
@@ -18,15 +19,12 @@
           </div>
         </div>
         <div>
-          <h4 class="font-bold text-white text-xs font-display">
-            Dosezy AI Assistant
-          </h4>
-          <p class="text-[10px] text-neutral-400 font-mono">Local-First Guide & Support</p>
+          <h4 class="font-bold text-white text-xs font-display">Dosezy AI Assistant</h4>
+          <p class="text-[10px] text-neutral-400 font-mono">Local-First Guide &amp; Support</p>
         </div>
       </div>
 
-      <!-- Close Button -->
-      <button 
+      <button
         id="ai-chat-close-btn"
         type="button"
         class="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/10 transition-colors focus:outline-none cursor-pointer"
@@ -38,9 +36,8 @@
       </button>
     </div>
 
-    <!-- Chat Messages Scroll Container -->
+    <!-- Chat Messages -->
     <div id="ai-chat-messages" class="p-4 h-72 overflow-y-auto space-y-3.5 text-xs leading-relaxed bg-grid-pattern">
-      <!-- Initial AI Greeting -->
       <div class="flex items-start space-x-2.5">
         <div class="w-6 h-6 rounded-lg bg-sky-500/10 border border-sky-500/20 flex items-center justify-center shrink-0 mt-0.5 p-1">
           <img src="/icons/star.png" alt="Dosezy AI" class="w-full h-full object-contain" />
@@ -51,7 +48,7 @@
         </div>
       </div>
 
-      <!-- Quick Action Suggestion Chips -->
+      <!-- Quick Action Chips -->
       <div id="ai-quick-chips" class="pt-1 flex flex-wrap gap-1.5 pl-8">
         <button data-query="How does local-first offline privacy work?" class="chip-btn text-[10px] font-mono px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 text-sky-300 border border-white/10 hover:border-sky-500/30 transition-all text-left cursor-pointer">
           🔒 Offline Privacy
@@ -68,17 +65,18 @@
       </div>
     </div>
 
-    <!-- Input Form Footer -->
+    <!-- Input Form -->
     <form id="ai-chat-form" class="p-2.5 bg-[#12151c]/90 border-t border-white/10 flex items-center space-x-2">
-      <input 
+      <input
         type="text"
         id="ai-chat-input"
         placeholder="Type a question about Dosezy..."
         required
         autocomplete="off"
+        maxlength="2000"
         class="flex-1 px-3.5 py-2 rounded-xl bg-[#030407] border border-white/10 text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-sky-500/60 transition-colors"
       />
-      <button 
+      <button
         type="submit"
         class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs font-bold transition-all shadow-md flex items-center justify-center shrink-0 cursor-pointer"
         aria-label="Send Message"
@@ -90,75 +88,42 @@
     </form>
   </div>
 
-  <!-- Go to Top Button (Positioned to the left of AI Assistant) -->
-  <button 
+  <!-- Scroll To Top Button -->
+  <button
     id="scroll-to-top-btn"
     type="button"
     class="opacity-0 scale-75 translate-y-2 pointer-events-none absolute right-[3.5rem] sm:right-[3.75rem] bottom-0 w-12 h-12 rounded-2xl bg-gradient-to-b from-[#040711]/98 via-[#020409]/98 to-[#010205]/98 hover:from-[#080e1e] hover:via-[#040710] hover:to-[#020308] backdrop-blur-2xl shadow-[inset_0_1px_1px_0_rgba(56,189,248,0.2),0_8px_30px_rgba(0,0,0,0.6)] hover:shadow-[inset_0_1px_1px_0_rgba(56,189,248,0.45),0_0_25px_rgba(14,165,233,0.4)] active:scale-95 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center cursor-pointer overflow-hidden group text-neutral-300 hover:text-white"
     aria-label="Back to top"
     title="Back to top"
   >
-    <!-- Resting Border Fading Out Downwards -->
     <div class="absolute inset-0 rounded-2xl pointer-events-none border border-sky-500/25 transition-opacity duration-300 group-hover:opacity-0 [mask-image:linear-gradient(180deg,black_0%,black_20%,transparent_85%)] [-webkit-mask-image:linear-gradient(180deg,black_0%,black_20%,transparent_85%)]"></div>
-
-    <!-- Hover Border Fading Out Downwards -->
     <div class="absolute inset-0 rounded-2xl pointer-events-none border border-sky-400/90 opacity-0 group-hover:opacity-100 transition-opacity duration-300 [mask-image:linear-gradient(180deg,black_0%,black_25%,transparent_95%)] [-webkit-mask-image:linear-gradient(180deg,black_0%,black_25%,transparent_95%)]"></div>
-
-    <!-- Specular Topline Highlight -->
     <div class="absolute inset-0 rounded-2xl pointer-events-none border border-transparent [border-top-color:rgba(255,255,255,0.7)] [border-left-color:rgba(56,189,248,0.35)] [border-right-color:rgba(56,189,248,0.35)] opacity-0 group-hover:opacity-100 transition-opacity duration-300 [mask-image:linear-gradient(180deg,black_0%,transparent_50%)] [-webkit-mask-image:linear-gradient(180deg,black_0%,transparent_50%)]"></div>
-
-    <!-- Ambient Blue Caustic Glow (Subtle Dark Underglow) -->
     <div class="absolute inset-0 bg-gradient-to-tr from-sky-500/10 via-blue-600/5 to-transparent opacity-40 group-hover:opacity-80 transition-opacity duration-300 pointer-events-none"></div>
-
-    <!-- Arrow Icon -->
     <svg class="w-4 h-4 sm:w-5 sm:h-5 text-neutral-300 group-hover:text-white transition-transform duration-200 group-hover:-translate-y-0.5 relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
     </svg>
   </button>
 
-  <!-- Squircle Trigger Button (Dark Obsidian Midnight Glass, Star Emblem) -->
-  <button 
+  <!-- Chat Trigger -->
+  <button
     id="ai-chat-trigger-btn"
     type="button"
     class="pointer-events-auto relative w-12 h-12 rounded-2xl bg-gradient-to-b from-[#040711]/98 via-[#020409]/98 to-[#010205]/98 hover:from-[#080e1e] hover:via-[#040710] hover:to-[#020308] backdrop-blur-2xl shadow-[inset_0_1px_1px_0_rgba(56,189,248,0.2),0_8px_30px_rgba(0,0,0,0.6)] hover:shadow-[inset_0_1px_1px_0_rgba(56,189,248,0.45),0_0_25px_rgba(14,165,233,0.4)] active:scale-95 transition-all duration-200 flex items-center justify-center cursor-pointer overflow-hidden group"
     aria-label="Open Dosezy AI Assistant"
   >
-    <!-- Resting Border Fading Out Downwards -->
     <div class="absolute inset-0 rounded-2xl pointer-events-none border border-sky-500/25 transition-opacity duration-300 group-hover:opacity-0 [mask-image:linear-gradient(180deg,black_0%,black_20%,transparent_85%)] [-webkit-mask-image:linear-gradient(180deg,black_0%,black_20%,transparent_85%)]"></div>
-
-    <!-- Hover Border Fading Out Downwards -->
     <div class="absolute inset-0 rounded-2xl pointer-events-none border border-sky-400/90 opacity-0 group-hover:opacity-100 transition-opacity duration-300 [mask-image:linear-gradient(180deg,black_0%,black_25%,transparent_95%)] [-webkit-mask-image:linear-gradient(180deg,black_0%,black_25%,transparent_95%)]"></div>
-
-    <!-- Specular Topline Highlight -->
     <div class="absolute inset-0 rounded-2xl pointer-events-none border border-transparent [border-top-color:rgba(255,255,255,0.7)] [border-left-color:rgba(56,189,248,0.35)] [border-right-color:rgba(56,189,248,0.35)] opacity-0 group-hover:opacity-100 transition-opacity duration-300 [mask-image:linear-gradient(180deg,black_0%,transparent_50%)] [-webkit-mask-image:linear-gradient(180deg,black_0%,transparent_50%)]"></div>
-
-    <!-- Ambient Blue Caustic Glow (Subtle Dark Underglow) -->
     <div class="absolute inset-0 bg-gradient-to-tr from-sky-500/10 via-blue-600/5 to-transparent opacity-40 group-hover:opacity-80 transition-opacity duration-300 pointer-events-none"></div>
-
-    <!-- Star Icon Container with Ambient Backlight -->
     <div class="relative w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center pointer-events-none z-10 transition-transform duration-200 group-hover:scale-110 drop-shadow-[0_0_8px_rgba(56,189,248,0.3)]">
-      <!-- Static Star (Default resting state) -->
-      <img 
-        src="/icons/star.png" 
-        alt="" 
-        width="24" 
-        height="24" 
-        class="w-full h-full object-contain select-none transition-opacity duration-200 group-hover:opacity-0" 
-      />
-      <!-- Animated APNG Star (Smooth 60-frame loop on hover) -->
-      <img 
-        src="/icons/star-a.apng" 
-        alt="Dosezy AI Assistant" 
-        width="24" 
-        height="24" 
-        class="w-full h-full object-contain select-none absolute inset-0 m-auto transition-opacity duration-200 opacity-0 group-hover:opacity-100" 
-      />
+      <img src="/icons/star.png" alt="" width="24" height="24" class="w-full h-full object-contain select-none transition-opacity duration-200 group-hover:opacity-0" />
+      <img src="/icons/star-a.apng" alt="Dosezy AI Assistant" width="24" height="24" class="w-full h-full object-contain select-none absolute inset-0 m-auto transition-opacity duration-200 opacity-0 group-hover:opacity-100" />
     </div>
   </button>
-
 </div>
 
-<!-- Client Interactive Script for AI Assistant Chat Widget -->
+<!-- Client Interactive Script -->
 <script>
   document.addEventListener('DOMContentLoaded', () => {
     const triggerBtn = document.getElementById('ai-chat-trigger-btn');
@@ -168,9 +133,21 @@
     const chatForm = document.getElementById('ai-chat-form') as HTMLFormElement | null;
     const chatInput = document.getElementById('ai-chat-input') as HTMLInputElement | null;
     const chipBtns = document.querySelectorAll('.chip-btn');
-
-    // Scroll To Top Handler (Attenomy physics easeOutCubic engine)
     const scrollToTopBtn = document.getElementById('scroll-to-top-btn');
+
+    const RAG_API_URL = (
+      import.meta.env.PUBLIC_RAG_API_URL || ''
+    ).trim().replace(/\/+$/, '');
+
+    const KNOWLEDGE_BASE: Record<string, string> = {
+      privacy: "🔒 **100% Local Privacy**: Dosezy omits `android.permission.INTERNET` from its core Android manifest. Your prescription schedules and medical history stay 100% offline inside an encrypted local SQLite Room database.",
+      grid: "⏰ **12-Hour Grid Time Picker**: Designed specifically for geriatric accessibility and tremor reduction! Replaces rotating radial clock dials with 12 stationary, high-contrast touch targets (48 × 48 dp min). Learn more in [/manual](/manual).",
+      cloud: "☁️ **Dosezy Cloud**: An optional managed service for families. Provides caregiver web portal monitoring at [caregiver.dosezy.app](https://caregiver.dosezy.app) with real-time missed dose push alerts and patient-controlled E2EE consent.",
+      selfhost: "🐳 **Self-Hosting**: You can deploy your own private sync node on Docker Compose & PostgreSQL (`server/`). See [/self-host](/self-host) for complete hardware sovereignty with zero external API calls.",
+      download: "📱 **Downloading Dosezy**: Patient App (v2.5.14) is free and available via direct APK sideload or F-Droid! Check out [/patient](/patient) for download packages."
+    };
+
+    // Scroll to top
     if (scrollToTopBtn) {
       const handleScroll = () => {
         if (window.scrollY > 350) {
@@ -186,85 +163,83 @@
       handleScroll();
 
       scrollToTopBtn.addEventListener('click', () => {
-        const startPosition = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
+        const startPosition =
+          window.pageYOffset ||
+          document.documentElement.scrollTop ||
+          document.body.scrollTop ||
+          0;
+
         if (startPosition === 0) return;
 
-        // Smooth duration scaled between 600ms and 850ms based on scroll distance
         const duration = Math.min(850, Math.max(600, Math.sqrt(startPosition) * 14));
         let startTime: number | null = null;
 
-        // Ease Out Cubic: starts with physical momentum and glides smoothly to rest
         const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
         const step = (currentTime: number) => {
           if (!startTime) startTime = currentTime;
+
           const elapsed = currentTime - startTime;
           const progress = Math.min(elapsed / duration, 1);
           const easedProgress = easeOutCubic(progress);
 
           window.scrollTo(0, Math.round(startPosition * (1 - easedProgress)));
 
-          if (progress < 1) {
-            requestAnimationFrame(step);
-          }
+          if (progress < 1) requestAnimationFrame(step);
         };
 
         requestAnimationFrame(step);
       });
     }
 
-    const KNOWLEDGE_BASE: Record<string, string> = {
-      privacy: "🔒 **100% Local Privacy**: Dosezy omits `android.permission.INTERNET` from its core Android manifest. Your prescription schedules and medical history stay 100% offline inside an encrypted local SQLite Room database.",
-      grid: "⏰ **12-Hour Grid Time Picker**: Designed specifically for geriatric accessibility and tremor reduction! Replaces rotating radial clock dials with 12 stationary, high-contrast touch targets (48 × 48 dp min). Learn more in [/manual](/manual).",
-      cloud: "☁️ **Dosezy Cloud**: An optional managed service for families. Provides caregiver web portal monitoring at [caregiver.dosezy.app](https://caregiver.dosezy.app) with real-time missed dose push alerts and patient-controlled E2EE consent.",
-      selfhost: "🐳 **Self-Hosting**: You can deploy your own private sync node on Docker Compose & PostgreSQL (`server/`). See [/self-host](/self-host) for complete hardware sovereignty with zero external API calls.",
-      download: "📱 **Downloading Dosezy**: Patient App (v2.5.14) is free and available via direct APK sideload or F-Droid! Check out [/patient](/patient) for download packages."
-    };
-
     function renderMarkdown(md: string): string {
       if (!md) return '';
 
-      // 1. Escape raw HTML tags
       let html = md
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
 
-      // 2. Multi-line Code blocks (```lang ... ```)
-      html = html.replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+      html = html.replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_match, _lang, code) => {
         return `<pre class="p-2.5 my-2 rounded-xl bg-black/60 border border-white/10 overflow-x-auto font-mono text-[11px] text-sky-300"><code>${code.trim()}</code></pre>`;
       });
 
-      // 3. Inline code (`code`)
       html = html.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded-md bg-white/10 text-sky-300 font-mono text-[11px] border border-white/15">$1</code>');
 
-      // 4. Bold + Italic (***text*** or ___text___)
       html = html.replace(/(\*\*\*|___)(.*?)\1/g, '<strong class="font-bold text-white"><em class="italic">$2</em></strong>');
-
-      // 5. Bold (**text** or __text__)
       html = html.replace(/(\*\*|__)(.*?)\1/g, '<strong class="font-semibold text-white">$2</strong>');
-
-      // 6. Italic (*text* or _text_)
       html = html.replace(/(?<!\*)\*([^*]+)\*(?!\*)|(?<!_)_([^_]+)_(?!_)/g, '<em class="italic text-neutral-300">$1$2</em>');
 
-      // 7. Markdown Links ([text](url))
-      html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, text, url) => {
-        const isExternal = url.startsWith('http://') || url.startsWith('https://');
-        const target = isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
-        return `<a href="${url}"${target} class="text-sky-400 hover:text-sky-300 underline underline-offset-2 transition-colors">${text}</a>`;
+      // Only allow safe HTTP(S) and same-site relative links.
+      html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, linkText, rawUrl) => {
+        const url = rawUrl.trim();
+
+        const safeRelative = url.startsWith('/') && !url.startsWith('//');
+        let safeExternal = false;
+
+        try {
+          const parsed = new URL(url);
+          safeExternal = parsed.protocol === 'https:' || parsed.protocol === 'http:';
+        } catch {
+          safeExternal = false;
+        }
+
+        if (!safeRelative && !safeExternal) return linkText;
+
+        const target = safeExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
+
+        return `<a href="${url.replace(/"/g, '&quot;')}"${target} class="text-sky-400 hover:text-sky-300 underline underline-offset-2 transition-colors">${linkText}</a>`;
       });
 
-      // 8. Bullet list items (- item or * item)
       html = html.replace(/^[*-]\s+(.+)$/gm, '<li class="ml-4 list-disc text-neutral-300">$1</li>');
+
       html = html.replace(/((?:<li class="ml-4 list-disc text-neutral-300">.*?<\/li>\n?)+)/g, (match) => {
         return `<ul class="my-1.5 space-y-1">${match.replace(/\n/g, '')}</ul>`;
       });
 
-      // 9. Line breaks: preserve paragraphs
       html = html.replace(/\n\n+/g, '</p><p class="mt-2">');
       html = html.replace(/\n/g, '<br />');
 
-      // 10. Clean up empty/nested paragraphs
       html = html.replace(/<p>\s*<\/p>/g, '');
       html = html.replace(/<p><ul/g, '<ul');
       html = html.replace(/<\/ul><\/p>/g, '</ul>');
@@ -276,9 +251,15 @@
 
     function toggleChat(show?: boolean) {
       if (!chatWindow) return;
-      const willShow = show !== undefined ? show : chatWindow.classList.contains('hidden');
+
+      const willShow =
+        show !== undefined
+          ? show
+          : chatWindow.classList.contains('hidden');
+
       if (willShow) {
         chatWindow.classList.remove('hidden');
+
         requestAnimationFrame(() => {
           chatWindow.classList.remove('opacity-0', 'scale-95');
           chatWindow.classList.add('opacity-100', 'scale-100');
@@ -286,6 +267,7 @@
       } else {
         chatWindow.classList.remove('opacity-100', 'scale-100');
         chatWindow.classList.add('opacity-0', 'scale-95');
+
         setTimeout(() => {
           chatWindow.classList.add('hidden');
         }, 200);
@@ -297,71 +279,169 @@
 
     function appendUserMessage(text: string) {
       if (!chatMessages) return;
+
       const msgDiv = document.createElement('div');
       msgDiv.className = 'flex justify-end';
-      const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      msgDiv.innerHTML = `
-        <div class="bg-sky-600 text-white p-3 rounded-2xl max-w-[85%] text-xs shadow-md">
-          ${escaped}
-        </div>
-      `;
+
+      const messageBubble = document.createElement('div');
+      messageBubble.className = 'bg-sky-600 text-white p-3 rounded-2xl max-w-[85%] text-xs shadow-md';
+      messageBubble.textContent = text;
+
+      msgDiv.appendChild(messageBubble);
       chatMessages.appendChild(msgDiv);
       chatMessages.scrollTop = chatMessages.scrollHeight;
     }
 
     function appendAiReply(replyText: string) {
       if (!chatMessages) return;
+
       const msgDiv = document.createElement('div');
       msgDiv.className = 'flex items-start space-x-2.5 animate-fade-in';
-      msgDiv.innerHTML = `
-        <div class="w-6 h-6 rounded-lg bg-sky-500/10 border border-sky-500/20 flex items-center justify-center shrink-0 mt-0.5 p-1">
-          <img src="/icons/star.png" alt="Dosezy AI" class="w-full h-full object-contain" />
-        </div>
-        <div class="bg-[#12151c] p-3 rounded-2xl border border-white/10 text-neutral-200 leading-relaxed max-w-[85%] text-xs space-y-1">
-          ${renderMarkdown(replyText)}
-        </div>
-      `;
+
+      const iconContainer = document.createElement('div');
+      iconContainer.className = 'w-6 h-6 rounded-lg bg-sky-500/10 border border-sky-500/20 flex items-center justify-center shrink-0 mt-0.5 p-1';
+
+      const icon = document.createElement('img');
+      icon.src = '/icons/star.png';
+      icon.alt = 'Dosezy AI';
+      icon.className = 'w-full h-full object-contain';
+      iconContainer.appendChild(icon);
+
+      const replyBubble = document.createElement('div');
+      replyBubble.className = 'bg-[#12151c] p-3 rounded-2xl border border-white/10 text-neutral-200 leading-relaxed max-w-[85%] text-xs space-y-1';
+      replyBubble.innerHTML = renderMarkdown(replyText);
+
+      msgDiv.appendChild(iconContainer);
+      msgDiv.appendChild(replyBubble);
+
       chatMessages.appendChild(msgDiv);
       chatMessages.scrollTop = chatMessages.scrollHeight;
     }
 
-    function handleQuery(query: string) {
-      appendUserMessage(query);
-
+    function getOfflineResponse(query: string): string {
       const q = query.toLowerCase();
-      let response = "I'm glad you asked! Dosezy is an open-source, local-first medicine tracker. You can explore our [Patient Application](/patient), [Caregiver Cloud](/caregiver), [Self-Hosting](/self-host), or [Architecture Specs](/architecture) anytime from the top navigation bar.";
 
       if (q.includes('privac') || q.includes('offlin') || q.includes('data')) {
-        response = KNOWLEDGE_BASE.privacy;
-      } else if (q.includes('grid') || q.includes('time') || q.includes('picker') || q.includes('clock')) {
-        response = KNOWLEDGE_BASE.grid;
-      } else if (q.includes('cloud') || q.includes('caregiver') || q.includes('sync') || q.includes('alert')) {
-        response = KNOWLEDGE_BASE.cloud;
-      } else if (q.includes('host') || q.includes('docker') || q.includes('server')) {
-        response = KNOWLEDGE_BASE.selfhost;
-      } else if (q.includes('download') || q.includes('apk') || q.includes('fdroid') || q.includes('app')) {
-        response = KNOWLEDGE_BASE.download;
+        return KNOWLEDGE_BASE.privacy;
       }
 
-      setTimeout(() => {
-        appendAiReply(response);
-      }, 500);
+      if (q.includes('grid') || q.includes('time') || q.includes('picker') || q.includes('clock')) {
+        return KNOWLEDGE_BASE.grid;
+      }
+
+      if (q.includes('cloud') || q.includes('caregiver') || q.includes('sync') || q.includes('alert')) {
+        return KNOWLEDGE_BASE.cloud;
+      }
+
+      if (q.includes('host') || q.includes('docker') || q.includes('server')) {
+        return KNOWLEDGE_BASE.selfhost;
+      }
+
+      if (q.includes('download') || q.includes('apk') || q.includes('fdroid') || q.includes('app')) {
+        return KNOWLEDGE_BASE.download;
+      }
+
+      return "I'm glad you asked! Dosezy is an open-source, local-first medicine tracker. Explore our [Patient Application](/patient), [Caregiver Cloud](/caregiver), [Self-Hosting](/self-host), or [Architecture Specs](/architecture).";
     }
 
-    chipBtns.forEach(btn => {
+    async function handleQuery(query: string) {
+      appendUserMessage(query);
+
+      const loadingMessage = document.createElement('div');
+      loadingMessage.className = 'text-[11px] text-neutral-400 pl-8 animate-pulse';
+      loadingMessage.textContent = 'Dosezy AI is searching documentation...';
+
+      chatMessages?.appendChild(loadingMessage);
+
+      if (chatMessages) {
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+
+      let response = '';
+
+      try {
+        if (!RAG_API_URL) {
+          throw new Error('RAG API URL is not configured.');
+        }
+
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 12000);
+
+        try {
+          const apiResponse = await fetch(`${RAG_API_URL}/query`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ query }),
+            signal: controller.signal,
+          });
+
+          if (!apiResponse.ok) {
+            throw new Error(`RAG API returned ${apiResponse.status}.`);
+          }
+
+          const data = await apiResponse.json();
+
+          if (
+            typeof data.answer !== 'string' ||
+            !['success', 'blocked'].includes(data.status)
+          ) {
+            throw new Error('Invalid RAG API response.');
+          }
+
+          response = data.answer;
+
+          if (Array.isArray(data.citations) && data.citations.length > 0) {
+            const sources = data.citations.map((citation: any) => {
+              const source = String(citation.source || 'Unknown source')
+                .replace(/[\r\n]/g, ' ');
+
+              const chunk = Number.isInteger(citation.chunk_index)
+                ? ` - chunk ${citation.chunk_index}`
+                : '';
+
+              return `- [${citation.id}] \`${source}\`${chunk}`;
+            }).join('\n');
+
+            response += `\n\n**Sources**\n${sources}`;
+          }
+        } finally {
+          window.clearTimeout(timeoutId);
+        }
+      } catch (error) {
+        console.warn(
+          'Dosezy RAG API unavailable; using offline knowledge base.',
+          error
+        );
+
+        response =
+          getOfflineResponse(query) +
+          '\n\n*Offline support response: live documentation service is currently unavailable.*';
+      } finally {
+        loadingMessage.remove();
+      }
+
+      appendAiReply(response);
+    }
+
+    chipBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         const query = btn.getAttribute('data-query');
-        if (query) handleQuery(query);
+        if (query) void handleQuery(query);
       });
     });
 
     if (chatForm && chatInput) {
-      chatForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const text = chatInput.value.trim();
-        if (!text) return;
+      chatForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+
+        const query = chatInput.value.trim();
+
+        if (!query) return;
+
         chatInput.value = '';
-        handleQuery(text);
+        void handleQuery(query);
       });
     }
   });
