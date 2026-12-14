@@ -7,7 +7,7 @@ import pytest
 yaml = pytest.importorskip("yaml")
 
 ROOT = Path(__file__).resolve().parents[1]
-COMPOSE = ROOT.parent / "docker-compose.yml"
+COMPOSE = ROOT.parents[1] / "docker-compose.yml"
 
 
 @pytest.fixture(scope="module")

@@ -33,7 +33,7 @@ backend integration without touching the offline-first `patient/android` release
   side of the 0.3 and 0.7 tier boundaries) must match scikit-learn, the Python
   scorer and Kotlin to 1e-9. Measured maximum difference: 2.2e-16.
 - Tiers: Low below 0.3, Moderate from 0.3 to 0.7 inclusive, High above 0.7.
-- The Kotlin code lives inside `dosezy-adherence-ml/edge/kotlin` for now. It is
+- The Kotlin code lives inside `server/adherence-ml/edge/kotlin` for now. It is
   not wired into `patient/android`, so the v2.5.x release track is unchanged.
   Computing the feature vector on the phone from Room data is future work.
 

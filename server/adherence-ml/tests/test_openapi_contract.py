@@ -1,6 +1,6 @@
 """The OpenAPI document and the Pydantic models must describe the same contract.
 
-Needs the repository's api/openapi.yaml (one folder above this project); skipped
+Needs the repository's api/openapi.yaml (two folders above this project); skipped
 when the project is used on its own.
 """
 
@@ -19,7 +19,7 @@ from adherence.api import (  # noqa: E402
     ScoreResponse,
 )
 
-SPEC_PATH = Path(__file__).resolve().parents[2] / "api" / "openapi.yaml"
+SPEC_PATH = Path(__file__).resolve().parents[3] / "api" / "openapi.yaml"
 pytestmark = pytest.mark.skipif(not SPEC_PATH.exists(), reason="api/openapi.yaml not found")
 
 

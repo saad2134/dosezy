@@ -40,7 +40,7 @@ services:
   dosezy-adherence-ml:
     profiles: ["adherence"]
     build:
-      context: ./dosezy-adherence-ml
+      context: ./server/adherence-ml
       dockerfile: Dockerfile
     container_name: dosezy-adherence-ml
     restart: unless-stopped
@@ -73,7 +73,7 @@ services:
   dosezy-rag-engine:
     profiles: ["rag"]
     build:
-      context: ./services/rag-engine
+      context: ./server/rag-engine
       dockerfile: Dockerfile
     container_name: dosezy-rag-engine
     restart: unless-stopped
