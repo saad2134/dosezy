@@ -103,11 +103,12 @@ fun ScheduleScreen(navController: NavController) {
         return if (isPastDate) swm.scheduleEntry.scheduledDateTime else LocalDateTime.now()
     }
 
-    // Guard: Helper function to execute dose taking on the schedule screen with retrospective audit tagging (#109)
+    // Guard: Helper function to execute dose taking on the schedule screen with retrospective audit tagging (#109, #132)
     fun executeTakeScheduleDose(
         swm: ScheduleWithMedicine,
         takenDateTime: LocalDateTime,
-        userNote: String?
+        userNote: String?,
+        dosageOverride: Double? = null
     ) {
         val entryId = swm.scheduleEntry.entryId
         val medName = swm.medicine?.medicationName ?: ""
@@ -121,7 +122,7 @@ fun ScheduleScreen(navController: NavController) {
             userNote
         }
 
-        scheduleViewModel.markAsTaken(entryId, takenDateTime.toString(), effectiveNote)
+        scheduleViewModel.markAsTaken(entryId, takenDateTime.toString(), effectiveNote, dosageOverride = dosageOverride)
 
         coroutineScope.launch {
             val message = if (medName.isNotBlank()) {
@@ -246,17 +247,23 @@ fun ScheduleScreen(navController: NavController) {
                             )
                             val today = currentTime.toLocalDate()
                             if (selectedDate != today) {
-                                androidx.compose.material3.TextButton(
+                                // Guard: Squircle jump-to-today control supporting both bordered and borderless accessibility modes
+                                androidx.compose.material3.Surface(
                                     onClick = { scheduleViewModel.setSelectedDate(today) },
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.primary
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                    border = com.example.dosezy.ui.theme.dosezyStrongBorder(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        width = 1.dp,
+                                        alpha = 0.45f
                                     )
                                 ) {
                                     Text(
                                         text = stringResource(R.string.btn_jump_to_today),
                                         fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.labelLarge
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }
                             }
@@ -335,6 +342,13 @@ fun ScheduleScreen(navController: NavController) {
                     executeTakeScheduleDose(swm, resolveDefaultDoseTime(swm), null)
                 }
             },
+            onTakeAdjustedDose = if (currentUser?.allowDoseAdjustment == true) {
+                { adjustedDose ->
+                    val swm = targetSwm
+                    actionDialogEntry = null
+                    executeTakeScheduleDose(swm, resolveDefaultDoseTime(swm), null, dosageOverride = adjustedDose)
+                }
+            } else null,
             onSkipDose = {
                 val swm = targetSwm
                 actionDialogEntry = null
@@ -356,18 +370,22 @@ fun ScheduleScreen(navController: NavController) {
         )
     }
 
-    // Record Dose Time Dialog for manual timestamp and notes (#109)
+    // Record Dose Time Dialog for manual timestamp and notes (#109, #132)
     if (manualRecordEntry != null) {
         val target = manualRecordEntry!!
+        val scheduledBaseline = target.scheduleEntry.dosage ?: target.medicine?.getDosageForDateTime(target.scheduleEntry.scheduledDateTime)
         RecordDoseTimeDialog(
             entry = target.scheduleEntry,
             medicineName = target.medicine?.medicationName ?: "",
             timeFormat = timeFormat,
             allowDoseNotes = currentUser?.allowDoseNotes == true,
+            allowDoseAdjustment = currentUser?.allowDoseAdjustment == true,
+            scheduledDosage = scheduledBaseline,
+            dosageUnit = target.medicine?.dosageUnit,
             onDismiss = { manualRecordEntry = null },
-            onConfirm = { resolvedDateTime, note ->
+            onConfirmWithDosage = { resolvedDateTime, note, dosageOverride ->
                 manualRecordEntry = null
-                executeTakeScheduleDose(target, resolvedDateTime, note)
+                executeTakeScheduleDose(target, resolvedDateTime, note, dosageOverride = dosageOverride)
             }
         )
     }

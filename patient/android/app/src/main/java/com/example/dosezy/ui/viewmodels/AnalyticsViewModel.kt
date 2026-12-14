@@ -6,10 +6,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.dosezy.R
 import com.example.dosezy.data.model.MedicationStatus
+import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.ScheduleEntry
 import com.example.dosezy.data.model.User
+import com.example.dosezy.data.repository.MedicineRepository
 import com.example.dosezy.data.repository.ScheduleRepository
 import com.example.dosezy.data.repository.UserRepository
+import com.example.dosezy.domain.MedicineConsumptionHistoryCalculator
+import com.example.dosezy.domain.MedicineConsumptionSummary
 import com.example.dosezy.utils.LocaleHelper
 import com.example.dosezy.utils.TimeCalculationUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -79,7 +83,8 @@ data class AnalyticsUiState(
     val breakdown: AnalyticsBreakdown = AnalyticsBreakdown(),
     val past7Days: List<DayStat> = emptyList(),
     val earliestDate: LocalDate? = null,
-    val currentUser: User? = null
+    val currentUser: User? = null,
+    val medicineHistories: List<MedicineConsumptionSummary> = emptyList()
 ) {
     val selectedData: RangeAdherenceData
         get() = rangeDataList.find { it.range == selectedRange }
@@ -92,7 +97,8 @@ data class AnalyticsUiState(
 @HiltViewModel
 class AnalyticsViewModel @Inject constructor(
     private val scheduleRepository: ScheduleRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val medicineRepository: MedicineRepository
 ) : ViewModel() {
 
     private val _selectedRange = MutableStateFlow(AdherenceRange.TOTAL)
@@ -129,8 +135,11 @@ class AnalyticsViewModel @Inject constructor(
                     if (user == null) {
                         flowOf(AnalyticsUiState(isLoading = false, isEmpty = true, selectedRange = _selectedRange.value))
                     } else {
-                        scheduleRepository.getScheduleForUser(user.userId).map { entries ->
-                            calculateAnalytics(entries, user, _selectedRange.value)
+                        kotlinx.coroutines.flow.combine(
+                            scheduleRepository.getScheduleForUser(user.userId),
+                            medicineRepository.getAllMedicinesByUser(user.userId)
+                        ) { entries, medicines ->
+                            calculateAnalytics(entries, medicines, user, _selectedRange.value)
                         }
                     }
                 }.flowOn(Dispatchers.Default)
@@ -152,6 +161,7 @@ class AnalyticsViewModel @Inject constructor(
 
     private fun calculateAnalytics(
         scheduleEntries: List<ScheduleEntry>,
+        medicines: List<Medicine>,
         user: User,
         selectedRange: AdherenceRange
     ): AnalyticsUiState {
@@ -269,6 +279,14 @@ class AnalyticsViewModel @Inject constructor(
             it.scheduledDateTime.toLocalDate() <= today && !it.entryId.startsWith("PRN_")
         }
 
+        val medicineHistories = MedicineConsumptionHistoryCalculator.calculateHistories(
+            medicines = medicines,
+            scheduleEntries = scheduleEntries,
+            missedAfterMinutes = missedAfterMinutes,
+            today = today,
+            now = now
+        )
+
         return AnalyticsUiState(
             isLoading = false,
             isEmpty = totalAllTimeEntries == 0,
@@ -277,7 +295,8 @@ class AnalyticsViewModel @Inject constructor(
             breakdown = activeBreakdown,
             past7Days = past7Days,
             earliestDate = earliestDate,
-            currentUser = user
+            currentUser = user,
+            medicineHistories = medicineHistories
         )
     }
 }

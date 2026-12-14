@@ -49,29 +49,100 @@ data class Medicine(
     val isArchived: Boolean = false,
     val customDosages: Map<String, Double>? = null,
     // Guard: Per-medication reminder type override; null inherits user profile default (#111)
-    val reminderType: ReminderType? = null
+    val reminderType: ReminderType? = null,
+    // Guard: Optional sequential multi-phase regimen definitions sharing this medicine's single stock pool (#132)
+    val phases: List<MedicationPhase>? = null
 ) {
+
+    companion object {
+        const val DOW_KEY_PREFIX = "DOW_"
+
+        fun dayOfWeekKey(dayOfWeekValue: Int): String = "$DOW_KEY_PREFIX$dayOfWeekValue"
+
+        fun dayOfWeekTimeKey(dayOfWeekValue: Int, time: LocalTime): String =
+            String.format(java.util.Locale.US, "%s%d_%02d:%02d", DOW_KEY_PREFIX, dayOfWeekValue, time.hour, time.minute)
+    }
+
+    /**
+     * Returns true when this medication defines a multi-phase regimen.
+     */
+    fun hasMultiPhaseRegimen(): Boolean = !phases.isNullOrEmpty()
+
+    /**
+     * Finds the active phase covering [date], or null if single-phase or date falls in a washout gap.
+     */
+    fun resolvePhaseForDate(date: LocalDate): MedicationPhase? {
+        val phaseList = phases ?: return null
+        return phaseList.firstOrNull { it.coversDate(date) }
+    }
+
+    /**
+     * Resolves the currently relevant phase for UI display/sorting on [date]:
+     * active phase covering [date], else earliest upcoming phase, else most recently ended phase.
+     */
+    fun resolveDisplayPhase(date: LocalDate = LocalDate.now()): MedicationPhase? {
+        val phaseList = phases?.takeIf { it.isNotEmpty() } ?: return null
+        return resolvePhaseForDate(date)
+            ?: phaseList.filter { !date.isAfter(it.startDate) }.minByOrNull { it.startDate }
+            ?: phaseList.maxByOrNull { it.startDate }
+    }
+
+    fun effectiveFrequency(date: LocalDate = LocalDate.now()): Frequency =
+        resolveDisplayPhase(date)?.frequency ?: frequency
+
+    fun effectiveTimesPerDay(date: LocalDate = LocalDate.now()): Int =
+        resolveDisplayPhase(date)?.timesPerDay ?: timesPerDay
+
+    fun effectiveScheduledTimes(date: LocalDate = LocalDate.now()): List<LocalTime> =
+        resolveDisplayPhase(date)?.scheduledTimes ?: scheduledTimes
+
+    // Guard: Evaluate active phase on date so Phase-2+ PRN regimens surface when active and Phase-1 PRN hides after Phase 1 ends
+    fun isAsNeededOnDate(date: LocalDate = LocalDate.now()): Boolean {
+        if (phases.isNullOrEmpty()) return frequency.pattern == FrequencyPattern.AS_NEEDED
+        return resolvePhaseForDate(date)?.frequency?.pattern == FrequencyPattern.AS_NEEDED
+    }
+
+    // Guard: Resolve display dosage via override -> full dateTime (phase + DOW) -> active display phase -> base/time fallback
+    internal fun resolveDisplayDosage(
+        time: LocalTime? = null,
+        dosageOverride: Double? = null,
+        dateTime: LocalDateTime? = null
+    ): Double {
+        if (dosageOverride != null) return dosageOverride
+        if (dateTime != null) return getDosageForDateTime(dateTime)
+        val activePhase = resolveDisplayPhase(LocalDate.now())
+        return activePhase?.getDosageForTime(time) ?: getDosageForTime(time)
+    }
+
+    /**
+     * Returns true when this medication has any day-of-week dosage overrides ("DOW_1".."DOW_7").
+     */
+    fun hasDayOfWeekDosages(): Boolean {
+        return customDosages?.keys?.any { it.startsWith(DOW_KEY_PREFIX) } == true ||
+            phases?.any { it.hasDayOfWeekDosages() } == true
+    }
+
+    /**
+     * Resolves dosage for a specific scheduled date and time.
+     * For multi-phase regimens, delegates to the phase covering that date first.
+     * Precedence within a phase: "DOW_<day>_HH:mm" -> "DOW_<day>" -> "HH:mm" -> base dosage.
+     */
+    fun getDosageForDateTime(dateTime: LocalDateTime?): Double {
+        if (dateTime == null) return dosage
+        if (!phases.isNullOrEmpty()) {
+            resolvePhaseForDate(dateTime.toLocalDate())?.let { phase ->
+                return phase.getDosageForDateTime(dateTime)
+            }
+        }
+        return resolveDateTimeDosageFromCustomMap(dosage, customDosages, dateTime)
+    }
 
     /**
      * Resolves dosage for a specific scheduled time, falling back to base dosage.
      * Uses Locale.US to ensure time slot keys ("HH:mm") remain invariant across all system/app locales.
      */
     fun getDosageForTime(time: LocalTime?): Double {
-        if (time == null || customDosages.isNullOrEmpty()) return dosage
-        val key = String.format(java.util.Locale.US, "%02d:%02d", time.hour, time.minute)
-        val directMatch = customDosages[key]
-        if (directMatch != null) return directMatch
-
-        // Guard: Support unpadded single-digit hours ("H:mm", e.g. "8:00") to prevent falling back to base dosage on legacy or imported keys
-        val unpaddedKey = String.format(java.util.Locale.US, "%d:%02d", time.hour, time.minute)
-        val unpaddedMatch = customDosages[unpaddedKey]
-        if (unpaddedMatch != null) return unpaddedMatch
-
-        // Backward-compatibility fallback if medicine was saved previously with localized Arabic-Indic numerals
-        val normalizedMap = customDosages.entries.associate { (k, v) ->
-            k.normalizeArabicDigits() to v
-        }
-        return normalizedMap[key] ?: normalizedMap[unpaddedKey] ?: dosage
+        return resolveTimeDosageFromCustomMap(dosage, customDosages, time)
     }
 
     /**
@@ -95,20 +166,28 @@ data class Medicine(
     /**
      * Gets a display string for the dosage (e.g., "100 mg", "½ tablet", "1½ tablets"), optionally for a specific scheduled time or override.
      */
-    fun getDosageDisplay(time: LocalTime? = null, dosageOverride: Double? = null): String {
-        // Guard: Use dosageOverride if provided (e.g. from ScheduleEntry) to reflect actual logged intake (#123)
-        val targetDosage = dosageOverride ?: getDosageForTime(time)
+    @JvmOverloads
+    fun getDosageDisplay(
+        time: LocalTime? = null,
+        dosageOverride: Double? = null,
+        dateTime: LocalDateTime? = null
+    ): String {
+        // Guard: Prefer override, then full dateTime (phase + DOW), then active phase display dosage (#123, #132)
+        val targetDosage = resolveDisplayDosage(time, dosageOverride, dateTime)
         return com.example.dosezy.utils.DosageFormatUtils.formatDosageDisplay(targetDosage, dosageUnit)
     }
 
     /**
-     * Gets a display string for the frequency (e.g., "Daily", "3 times per week")
+     * Gets a display string for the frequency (e.g., "Daily", "3 times per week"), honoring active phase on [date].
      */
-    fun getFrequencyDisplay(): String {
-        val base = when (frequency.pattern) {
-            FrequencyPattern.DAILY -> if (timesPerDay > 1) "${timesPerDay}x Daily" else "Daily"
+    @JvmOverloads
+    fun getFrequencyDisplay(date: LocalDate = LocalDate.now()): String {
+        val targetFreq = effectiveFrequency(date)
+        val targetTimesPerDay = effectiveTimesPerDay(date)
+        val base = when (targetFreq.pattern) {
+            FrequencyPattern.DAILY -> if (targetTimesPerDay > 1) "${targetTimesPerDay}x Daily" else "Daily"
             FrequencyPattern.AS_NEEDED -> {
-                val interval = frequency.asNeededIntervalHours
+                val interval = targetFreq.asNeededIntervalHours
                 if (interval != null && interval > 0) {
                     "As Needed (min $interval hrs)"
                 } else {
@@ -116,23 +195,23 @@ data class Medicine(
                 }
             }
             FrequencyPattern.CYCLICAL -> {
-                val active = frequency.cycleActiveDays ?: 21
-                val rest = frequency.cycleRestDays ?: 7
+                val active = targetFreq.cycleActiveDays ?: 21
+                val rest = targetFreq.cycleRestDays ?: 7
                 "Cycle ($active on, $rest off)"
             }
-            FrequencyPattern.EVERY_X_HOURS -> "Every ${frequency.intervalHours ?: 4} Hours"
-            FrequencyPattern.EVERY_X_DAYS -> "Every ${frequency.intervalDays ?: 2} Days"
+            FrequencyPattern.EVERY_X_HOURS -> "Every ${targetFreq.intervalHours ?: 4} Hours"
+            FrequencyPattern.EVERY_X_DAYS -> "Every ${targetFreq.intervalDays ?: 2} Days"
             FrequencyPattern.WEEKLY -> {
-                val days = frequency.daysPerWeek ?: 7
+                val days = targetFreq.daysPerWeek ?: 7
                 "$days times per week"
             }
             FrequencyPattern.MONTHLY -> {
-                val days = frequency.daysPerMonth ?: 30
+                val days = targetFreq.daysPerMonth ?: 30
                 "$days times per month"
             }
             FrequencyPattern.CUSTOM -> {
-                val interval = frequency.intervalWeeks ?: 1
-                val days = frequency.selectedDaysOfWeek
+                val interval = targetFreq.intervalWeeks ?: 1
+                val days = targetFreq.selectedDaysOfWeek
                 val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
                 if (interval > 1 && !days.isNullOrEmpty()) {
                     val formattedDays = days.sorted().mapNotNull { dayVal ->
@@ -151,7 +230,7 @@ data class Medicine(
                 }
             }
         }
-        return if (frequency.isRollingInterval) "$base (Rolling)" else base
+        return if (targetFreq.isRollingInterval) "$base (Rolling)" else base
     }
 
     /**
@@ -178,9 +257,13 @@ data class Medicine(
      *   defaulting to 1.0 if dosage is outside 0.1..10.0 or if an unusually large number like 500 was entered representing mg strength).
      * - For liquid / drops (ML, DROP, PUFF, SPRAY): deducts the specified dose quantity (at least 0.1).
      */
-    fun getStockDeductionAmount(time: LocalTime? = null, dosageOverride: Double? = null): Double {
-        // Guard: Use dosageOverride if provided to prevent stock deduction and restoration drift when a schedule entry has custom dosage (#123)
-        val targetDosage = dosageOverride ?: getDosageForTime(time)
+    fun getStockDeductionAmount(
+        time: LocalTime? = null,
+        dosageOverride: Double? = null,
+        dateTime: LocalDateTime? = null
+    ): Double {
+        // Guard: Prefer dosageOverride, then full LocalDateTime (DOW_ and phase-aware), then LocalTime fallback (#123, #132)
+        val targetDosage = dosageOverride ?: if (dateTime != null) getDosageForDateTime(dateTime) else getDosageForTime(time)
         return when (dosageUnit) {
             // Chemical strength units (MG, MCG, MEQ): stock is counted in physical dosage units (1 per intake)
             DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> 1.0
@@ -203,6 +286,105 @@ data class Medicine(
         val days = supplyDays.coerceAtLeast(1)
         // Guard: Exclude nasal/oral sprays from bottle drop defaults even when PillShape.DROPS is selected
         val isDrop = dosageUnit == DosageUnit.DROP || (dosageUnit != DosageUnit.SPRAY && pillShape == PillShape.DROPS)
+
+        // Guard: Anchor multi-phase supply refills at max(today, earliest phase start) so historical phases never skew remaining supply
+        if (!phases.isNullOrEmpty()) {
+            val anchorStart = maxOf(LocalDate.now(), phases.minOf { it.startDate })
+            var totalUnits = 0.0
+            for (offset in 0 until days) {
+                val d = anchorStart.plusDays(offset.toLong())
+                val phase = resolvePhaseForDate(d) ?: continue
+                if (phase.frequency.pattern == FrequencyPattern.AS_NEEDED) continue
+                if (phase.frequency.pattern == FrequencyPattern.EVERY_X_HOURS) {
+                    val intervalHrs = (phase.frequency.intervalHours ?: 4).coerceIn(1, 24)
+                    val firstTime = (phase.scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0)).withSecond(0).withNano(0)
+                    var cursor = LocalDateTime.of(phase.startDate, firstTime)
+                    val dayStart = d.atStartOfDay()
+                    val dayEnd = d.plusDays(1).atStartOfDay()
+                    if (cursor.isBefore(dayStart)) {
+                        val hoursDiff = java.time.Duration.between(cursor, dayStart).toHours()
+                        val steps = (hoursDiff / intervalHrs).coerceAtLeast(0)
+                        cursor = cursor.plusHours(steps * intervalHrs)
+                        while (cursor.isBefore(dayStart)) cursor = cursor.plusHours(intervalHrs.toLong())
+                    }
+                    while (cursor.isBefore(dayEnd)) {
+                        totalUnits += unitConsumptionForSlot(phase.getDosageForDateTime(cursor), isDrop)
+                        cursor = cursor.plusHours(intervalHrs.toLong())
+                    }
+                } else {
+                    val evalPhaseMed = copy(
+                        startDate = phase.startDate,
+                        endDate = phase.effectiveEndDate(),
+                        frequency = phase.frequency,
+                        scheduledTimes = phase.scheduledTimes,
+                        timesPerDay = phase.timesPerDay,
+                        dosage = phase.dosage,
+                        customDosages = phase.customDosages,
+                        phases = null
+                    )
+                    if (com.example.dosezy.domain.ScheduleRecurrenceEngine.shouldTakeOnDate(evalPhaseMed, d)) {
+                        val phaseTimes = if (phase.scheduledTimes.isNotEmpty()) {
+                            phase.scheduledTimes
+                        } else {
+                            val count = phase.timesPerDay.coerceAtLeast(1)
+                            List(count) { idx -> LocalTime.of(8, 0).plusHours((idx * (12 / count.coerceAtLeast(1))).toLong()) }
+                        }
+                        for (t in phaseTimes) {
+                            totalUnits += unitConsumptionForSlot(phase.getDosageForDateTime(LocalDateTime.of(d, t)), isDrop)
+                        }
+                    }
+                }
+            }
+            return if (isDrop) {
+                kotlin.math.ceil(totalUnits / 100.0).toInt().coerceAtLeast(1)
+            } else {
+                kotlin.math.ceil(totalUnits).toInt().coerceAtLeast(1)
+            }
+        }
+
+        // Guard: When day-of-week variable dosing ("DOW_1".."DOW_7") is configured, sum exact day-by-day schedule over the supply window
+        if (hasDayOfWeekDosages() && frequency.pattern != FrequencyPattern.AS_NEEDED) {
+            if (frequency.pattern == FrequencyPattern.EVERY_X_HOURS) {
+                val intervalHrs = (frequency.intervalHours ?: 4).coerceIn(1, 24)
+                val startDt = (startDate ?: LocalDate.now()).atTime(scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0))
+                val totalHours = days.toLong() * 24L
+                var cursor = startDt
+                val limit = startDt.plusHours(totalHours)
+                var totalUnits = 0.0
+                while (cursor.isBefore(limit)) {
+                    totalUnits += unitConsumptionForSlot(getDosageForDateTime(cursor), isDrop)
+                    cursor = cursor.plusHours(intervalHrs.toLong())
+                }
+                return if (isDrop) {
+                    kotlin.math.ceil(totalUnits / 100.0).toInt().coerceAtLeast(1)
+                } else {
+                    kotlin.math.ceil(totalUnits).toInt().coerceAtLeast(1)
+                }
+            } else {
+                val anchorStart = startDate ?: LocalDate.now()
+                val evalMed = copy(startDate = anchorStart, endDate = null)
+                val effectiveTimes = if (scheduledTimes.isNotEmpty()) {
+                    scheduledTimes
+                } else {
+                    val count = timesPerDay.coerceAtLeast(1)
+                    List(count) { idx -> LocalTime.of(8, 0).plusHours((idx * (12 / count.coerceAtLeast(1))).toLong()) }
+                }
+                var totalUnits = 0.0
+                for (offset in 0 until days) {
+                    val d = anchorStart.plusDays(offset.toLong())
+                    if (com.example.dosezy.domain.ScheduleRecurrenceEngine.shouldTakeOnDate(evalMed, d)) {
+                        for (t in effectiveTimes) {
+                            totalUnits += unitConsumptionForSlot(getDosageForDateTime(LocalDateTime.of(d, t)), isDrop)
+                        }
+                    }
+                }
+                return if (isDrop) {
+                    kotlin.math.ceil(totalUnits / 100.0).toInt().coerceAtLeast(1)
+                } else {
+                    kotlin.math.ceil(totalUnits).toInt().coerceAtLeast(1)
+                }
+            }
+        }
 
         val totalIntakes: Double = when (frequency.pattern) {
             FrequencyPattern.DAILY -> {
@@ -301,6 +483,17 @@ data class Medicine(
 
         return kotlin.math.ceil(totalIntakes * dosesPerIntake).toInt().coerceAtLeast(1)
     }
+
+    private fun unitConsumptionForSlot(slotDose: Double, isDrop: Boolean): Double {
+        return when (dosageUnit) {
+            DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ, DosageUnit.DROP ->
+                if (isDrop) (if (slotDose > 0) slotDose else 1.0) else 1.0
+            DosageUnit.TABLET, DosageUnit.CAPSULE, DosageUnit.AMPULE, DosageUnit.SACHET, DosageUnit.SCOOP ->
+                if (slotDose in 0.1..10.0) slotDose else 1.0
+            DosageUnit.ML, DosageUnit.PUFF, DosageUnit.SPRAY ->
+                if (slotDose > 0) slotDose else 1.0
+        }
+    }
 }
 
 enum class DosageUnit {
@@ -397,17 +590,33 @@ fun FrequencyPattern.getLocalizedName(): String {
 }
 
 @androidx.compose.runtime.Composable
-fun Medicine.getLocalizedDosageDisplay(time: LocalTime? = null, dosageOverride: Double? = null): String {
-    val targetDosage = dosageOverride ?: getDosageForTime(time)
+fun Medicine.getLocalizedDosageDisplay(
+    time: LocalTime? = null,
+    dosageOverride: Double? = null,
+    dateTime: LocalDateTime? = null
+): String {
+    val targetDosage = resolveDisplayDosage(time, dosageOverride, dateTime)
     return com.example.dosezy.utils.DosageFormatUtils.formatLocalizedDosageDisplay(targetDosage, dosageUnit)
 }
 
+// Guard: Context-aware overload for widgets, alarms, and notification receivers that use LocaleHelper localizedContext
+fun Medicine.getLocalizedDosageDisplay(
+    context: android.content.Context,
+    time: LocalTime? = null,
+    dosageOverride: Double? = null,
+    dateTime: LocalDateTime? = null
+): String {
+    val targetDosage = resolveDisplayDosage(time, dosageOverride, dateTime)
+    return com.example.dosezy.utils.DosageFormatUtils.formatLocalizedDosageDisplay(context, targetDosage, dosageUnit)
+}
+
 @androidx.compose.runtime.Composable
-fun Medicine.getLocalizedFrequencyDisplay(): String {
-    val base = when (frequency.pattern) {
+fun Medicine.getLocalizedFrequencyDisplay(date: LocalDate = LocalDate.now()): String {
+    val targetFreq = effectiveFrequency(date)
+    val base = when (targetFreq.pattern) {
         FrequencyPattern.DAILY -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_daily)
         FrequencyPattern.AS_NEEDED -> {
-            val interval = frequency.asNeededIntervalHours
+            val interval = targetFreq.asNeededIntervalHours
             if (interval != null && interval > 0) {
                 androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_as_needed_interval_format, interval)
             } else {
@@ -415,28 +624,28 @@ fun Medicine.getLocalizedFrequencyDisplay(): String {
             }
         }
         FrequencyPattern.CYCLICAL -> {
-            val active = frequency.cycleActiveDays ?: 21
-            val rest = frequency.cycleRestDays ?: 7
+            val active = targetFreq.cycleActiveDays ?: 21
+            val rest = targetFreq.cycleRestDays ?: 7
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_cycle_format, active, rest)
         }
         FrequencyPattern.EVERY_X_HOURS -> {
-            val hours = frequency.intervalHours ?: 4
+            val hours = targetFreq.intervalHours ?: 4
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_every_hours_format, hours)
         }
         FrequencyPattern.EVERY_X_DAYS -> {
-            val days = frequency.intervalDays ?: 2
+            val days = targetFreq.intervalDays ?: 2
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_every_days_format, days)
         }
         FrequencyPattern.WEEKLY -> {
-            val days = frequency.daysPerWeek ?: 7
+            val days = targetFreq.daysPerWeek ?: 7
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.times_per_week_format, days)
         }
         FrequencyPattern.MONTHLY -> {
-            val days = frequency.daysPerMonth ?: 30
+            val days = targetFreq.daysPerMonth ?: 30
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.times_per_month_format, days)
         }
         FrequencyPattern.CUSTOM -> {
-            val interval = frequency.intervalWeeks ?: 1
+            val interval = targetFreq.intervalWeeks ?: 1
             if (interval > 1) {
                 androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_every_x_weeks_format, interval)
             } else {
@@ -444,7 +653,7 @@ fun Medicine.getLocalizedFrequencyDisplay(): String {
             }
         }
     }
-    return if (frequency.isRollingInterval) {
+    return if (targetFreq.isRollingInterval) {
         "$base (${androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_rolling_badge)})"
     } else {
         base

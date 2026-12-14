@@ -11,6 +11,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -43,6 +46,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -52,6 +58,7 @@ import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.getLocalizedName
+import com.example.dosezy.data.reference.MedicineReferenceVariant
 
 /**
  * Step 1: Dosage & Strength Card (#145, F13)
@@ -66,7 +73,11 @@ fun MedicineDosageCard(
     onDosageUnitChange: (DosageUnit) -> Unit,
     modifier: Modifier = Modifier,
     isDosageError: Boolean = false,
-    dosageErrorMessage: String? = null
+    dosageErrorMessage: String? = null,
+    referenceStrengthOptions: List<MedicineReferenceVariant> = emptyList(),
+    referenceOptionsIncludeForm: Boolean = false,
+    selectedReferenceVariant: MedicineReferenceVariant? = null,
+    onReferenceVariantSelected: ((MedicineReferenceVariant) -> Unit)? = null
 ) {
     var dosageUnitExpanded by remember { mutableStateOf(false) }
 
@@ -101,6 +112,16 @@ fun MedicineDosageCard(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+
+            if (onReferenceVariantSelected != null && referenceStrengthOptions.isNotEmpty()) {
+                ReferenceStrengthOptions(
+                    options = referenceStrengthOptions,
+                    includeForm = referenceOptionsIncludeForm,
+                    selected = selectedReferenceVariant,
+                    onSelected = onReferenceVariantSelected
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -220,3 +241,88 @@ fun MedicineDosageCard(
         }
     }
 }
+
+/**
+ * Strengths/forms the medicine picked from offline search is sold in. Tapping one fills the dose
+ * amount and unit (or only the unit for liquids and combinations), so the medicine name stays clean.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReferenceStrengthOptions(
+    options: List<MedicineReferenceVariant>,
+    includeForm: Boolean,
+    selected: MedicineReferenceVariant?,
+    onSelected: (MedicineReferenceVariant) -> Unit
+) {
+    var showAll by remember(options) { mutableStateOf(false) }
+    // Guard: Keep the selected option visible even when it sits beyond the collapsed limit
+    val visible = if (showAll || options.size <= COLLAPSED_STRENGTH_OPTIONS) {
+        options
+    } else {
+        (options.take(COLLAPSED_STRENGTH_OPTIONS) + listOfNotNull(selected?.takeIf { it !in options.take(COLLAPSED_STRENGTH_OPTIONS) }))
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.form_med_strengths_title),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            visible.forEach { option ->
+                val isSelected = option == selected
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) Color(0xFF1193D4).copy(alpha = 0.15f) else MaterialTheme.colorScheme.surface,
+                    border = if (isSelected) BorderStroke(1.5.dp, Color(0xFF1193D4)) else dosezyStrongBorder(width = 1.dp),
+                    modifier = Modifier
+                        // Guard: Tremor-friendly touch target for each strength option
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .semantics { this.selected = isSelected }
+                        .clickable(role = Role.RadioButton) { onSelected(option) }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = option.optionLabel(includeForm),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = if (isSelected) Color(0xFF1193D4) else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+            if (!showAll && options.size > COLLAPSED_STRENGTH_OPTIONS) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button) { showAll = true }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.form_med_strengths_show_all, options.size),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val COLLAPSED_STRENGTH_OPTIONS = 12

@@ -398,4 +398,23 @@ class MedicineViewModelTest {
         assertEquals(listOf("a1"), com.example.dosezy.ui.screens.filterMedicinesByQuery(arch, "STATIN").map { it.medicineId })
         assertEquals(listOf("a1", "a2"), com.example.dosezy.ui.screens.filterMedicinesByQuery(arch, "   ").map { it.medicineId })
     }
+
+    @Test
+    fun loadUserMedicines_keepsIsLoadingTrueUntilBothActiveAndArchivedFlowsEmit() = runTest {
+        val activeFlow = kotlinx.coroutines.flow.MutableSharedFlow<List<Medicine>>(replay = 0)
+        val archivedFlow = kotlinx.coroutines.flow.MutableSharedFlow<List<Medicine>>(replay = 0)
+        every { userRepository.getAllUsers() } returns flowOf(listOf(testUser))
+        every { medicineRepository.getMedicinesByUser(testUser.userId) } returns activeFlow
+        every { medicineRepository.getArchivedMedicinesByUser(testUser.userId) } returns archivedFlow
+
+        val vm = MedicineViewModel(medicineRepository, userRepository, orderPreferences)
+        assertTrue("isLoading must remain true initially", vm.isLoading.value)
+
+        activeFlow.emit(listOf(activeMedicine))
+        assertTrue("isLoading must remain true until archived flow also emits", vm.isLoading.value)
+
+        archivedFlow.emit(listOf(archivedMedicine))
+        assertFalse("isLoading must become false once both active and archived flows emit", vm.isLoading.value)
+        assertEquals(listOf(archivedMedicine.medicineId), vm.archivedMedicines.value.map { it.medicineId })
+    }
 }

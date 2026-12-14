@@ -81,6 +81,24 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
+import java.util.Locale
+
+internal fun formatScheduleColumnTimeParts(
+    formattedTime: String,
+    locale: Locale = Locale.getDefault()
+): Pair<String, String?> {
+    // Guard: Java Regex \s omits Unicode Zs separators (such as ICU \u202F narrow no-break space on Android 14+); include \p{Zs} explicitly
+    val parts = formattedTime.trim().split(Regex("[\\s\\p{Zs}]+"), limit = 2)
+    val timeMain = parts.firstOrNull().orEmpty()
+    val period = parts.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }?.let { rawPeriod ->
+        when {
+            rawPeriod.equals("a.m.", ignoreCase = true) || rawPeriod.equals("am", ignoreCase = true) -> "AM"
+            rawPeriod.equals("p.m.", ignoreCase = true) || rawPeriod.equals("pm", ignoreCase = true) -> "PM"
+            else -> rawPeriod.uppercase(locale)
+        }
+    }
+    return Pair(timeMain, period)
+}
 
 @Composable
 fun ScheduleCalendar(
@@ -98,8 +116,12 @@ fun ScheduleCalendar(
     val targetLocale = remember(currentUser?.language) {
         com.example.dosezy.utils.LocaleHelper.getLocale(currentUser?.language ?: com.example.dosezy.data.model.Language.SYSTEM)
     }
-    val firstDayOfWeek = remember(targetLocale) {
-        WeekFields.of(targetLocale).firstDayOfWeek
+    // Guard: Use region-qualified locale for WeekFields so Sunday/Saturday-first locales never collapse to ISO Monday
+    val calendarLocale = remember(currentUser?.language) {
+        com.example.dosezy.utils.LocaleHelper.getCalendarLocale(currentUser?.language ?: com.example.dosezy.data.model.Language.SYSTEM)
+    }
+    val firstDayOfWeek = remember(calendarLocale) {
+        WeekFields.of(calendarLocale).firstDayOfWeek
     }
 
     var currentWeekStart by remember(firstDayOfWeek) {
@@ -220,45 +242,52 @@ private fun CalendarNavigation(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(
             onClick = onPrevious,
-            modifier = Modifier.size(36.dp)
+            modifier = Modifier.size(40.dp)
         ) {
             Icon(
                 imageVector = Icons.Default.ChevronLeft,
                 contentDescription = prevDescription,
-                modifier = Modifier.mirrorInRtl()
+                modifier = Modifier
+                    .size(26.dp)
+                    .mirrorInRtl()
             )
         }
 
-        // Center: Clickable Month/Year Title with expand/collapse chevron
+        // Center: Larger clickable Month/Year Title with expand/collapse chevron
         Row(
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
             modifier = Modifier
+                .weight(1f)
                 .clip(RoundedCornerShape(10.dp))
                 .clickable(
                     role = Role.Button,
                     onClickLabel = stringResource(if (isMonthView) R.string.calendar_view_week else R.string.calendar_view_month),
                     onClick = onToggleViewMode
                 )
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.width(4.dp))
             Icon(
                 imageVector = if (isMonthView) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
 
@@ -268,38 +297,50 @@ private fun CalendarNavigation(
         ) {
             // View Mode Toggle Pill (One-tap Month/Week)
             Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                modifier = Modifier.clickable(onClick = onToggleViewMode)
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                border = dosezyStrongBorder(
+                    color = MaterialTheme.colorScheme.primary,
+                    width = 1.dp,
+                    alpha = 0.45f
+                ),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onToggleViewMode)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Icon(
                         imageVector = if (isMonthView) Icons.Default.CalendarViewWeek else Icons.Default.CalendarMonth,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                     Text(
                         text = if (isMonthView) stringResource(R.string.calendar_view_week) else stringResource(R.string.calendar_view_month),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1
                     )
                 }
             }
 
             IconButton(
                 onClick = onNext,
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(40.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.ChevronRight,
                     contentDescription = nextDescription,
-                    modifier = Modifier.mirrorInRtl()
+                    modifier = Modifier
+                        .size(26.dp)
+                        .mirrorInRtl()
                 )
             }
         }
@@ -650,39 +691,48 @@ fun ScheduleListItem(
     // Guard: Cleanly format dose notes, phrasing partial doses as "Took X of Y" without raw debug bracket tags
     val displayNotes = com.example.dosezy.utils.DosageFormatUtils.formatDoseNoteForDisplay(entry.doseNotes)
     val formattedTime = TimeFormatUtils.formatTime(entry.scheduledDateTime, timeFormat, targetLocale, context)
-    val timeParts = formattedTime.trim().split(" ", limit = 2)
+    val (timeMainText, timePeriodText) = formatScheduleColumnTimeParts(formattedTime, targetLocale)
 
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Time column cleanly positioned to the left of the medicine card
+        // Time column keeps exact 56.dp total footprint (52.dp text + 4.dp spacer) so larger digits & uppercase AM/PM never clip
         Column(
-            modifier = Modifier
-                .width(56.dp)
-                .padding(end = 8.dp),
+            modifier = Modifier.width(52.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = timeParts.first(),
-                style = MaterialTheme.typography.titleSmall,
+                text = timeMainText,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 17.sp,
+                    lineHeight = 20.sp,
+                    letterSpacing = (-0.3).sp
+                ),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
+                softWrap = false,
                 maxLines = 1
             )
-            if (timeParts.size > 1) {
+            if (timePeriodText != null) {
                 Text(
-                    text = timeParts[1],
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    text = timePeriodText,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 16.sp,
+                        letterSpacing = 0.2.sp
+                    ),
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center,
+                    softWrap = false,
                     maxLines = 1
                 )
             }
         }
+        Spacer(modifier = Modifier.width(4.dp))
 
         // Medicine Card Surface
         Surface(
@@ -745,7 +795,7 @@ fun ScheduleListItem(
                                 }
                             }
                             Text(
-                                text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage)
+                                text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage, dateTime = entry.scheduledDateTime)
                                     ?: stringResource(R.string.unknown_dosage),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

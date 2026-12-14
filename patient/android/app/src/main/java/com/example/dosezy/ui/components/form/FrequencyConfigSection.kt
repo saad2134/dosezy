@@ -107,7 +107,8 @@ fun FrequencyConfigSection(
     asNeededIntervalHoursText: String = "",
     onAsNeededIntervalHoursChange: (String) -> Unit = {},
     asNeededNotifyEligible: Boolean = true,
-    onAsNeededNotifyEligibleChange: (Boolean) -> Unit = {}
+    onAsNeededNotifyEligibleChange: (Boolean) -> Unit = {},
+    stateKey: Any? = null
 ) {
     var frequencyExpanded by remember { mutableStateOf(false) }
 
@@ -195,9 +196,9 @@ fun FrequencyConfigSection(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
-            // Guard: Interval preset chips with squircle corners (None, 4h, 6h, 8h, Custom) and Arabic-Indic normalization (#142)
+            // Guard: Interval preset chips with squircle corners (None, 4h, 6h, 8h, Custom) keyed by phase identity so switching multi-phase tabs never leaks PRN custom mode (#142, #132)
             val currentIntervalInt = asNeededIntervalHoursText.normalizeArabicDigits().toIntOrNull()
-            var isCustomIntervalSelected by remember(selectedFrequency) {
+            var isCustomIntervalSelected by remember(selectedFrequency, stateKey) {
                 mutableStateOf(
                     currentIntervalInt != null &&
                         currentIntervalInt > 0 &&

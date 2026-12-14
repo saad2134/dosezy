@@ -23,6 +23,7 @@ import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,9 +33,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import com.example.dosezy.MainActivity
 import com.example.dosezy.R
 import com.example.dosezy.data.model.Theme
 import com.example.dosezy.notifications.components.AlarmScreenContent
+import com.example.dosezy.notifications.components.IntakeCountdownAlarmContent
 import com.example.dosezy.ui.theme.DosezyTheme
 import com.example.dosezy.ui.viewmodels.AlarmViewModel
 import com.example.dosezy.utils.LocaleHelper
@@ -104,6 +107,72 @@ class AlarmActivity : ComponentActivity() {
     private val activeUserIdState = mutableStateOf<String?>(null)
     // Guard: Keep re-alert flag in Compose state so onNewIntent updates the warning badge even when entry IDs are identical
     private val isIntakeReAlertState = mutableStateOf(false)
+
+    // ADHD intake countdown view: shown in place of the alarm after swiping Take while the Intake Countdown Safeguard is enabled
+    private val isCountdownModeState = mutableStateOf(false)
+    // Guard: Entry IDs this alarm started a countdown for, so a countdown started elsewhere for other medicines is never mistaken for ours
+    private val countdownEntryIdsState = mutableStateOf<List<String>>(emptyList())
+    // Guard: Suppress the external-end watcher while this screen is itself confirming intake
+    private val countdownResolvingLocallyState = mutableStateOf(false)
+    // Incremented on every switch into countdown view so countdown action locks reset
+    private val countdownSessionState = mutableStateOf(0)
+
+    private fun enterCountdownMode(entryIds: List<String>) {
+        countdownEntryIdsState.value = entryIds
+        countdownResolvingLocallyState.value = false
+        countdownSessionState.value += 1
+        isCountdownModeState.value = true
+        // Guard: Release the alarm screen's single-submit lock so swiping Take on a later re-alert works again
+        unlockResetCounterState.value += 1
+    }
+
+    private fun exitCountdownMode() {
+        isCountdownModeState.value = false
+        countdownResolvingLocallyState.value = false
+        countdownEntryIdsState.value = emptyList()
+    }
+
+    // Guard: Countdown ended without this screen confirming it (expired, confirmed/cancelled from shade or Home, or replaced by another countdown)
+    private fun handleCountdownEndedExternally() {
+        val ids = countdownEntryIdsState.value
+        val endReason = IntakeSafeguardManager.getLastEndReason(ids)
+        alarmViewModel.checkCohortStillPending(ids) { stillPending ->
+            // A re-alert intent may already have switched this screen back to the alarm view
+            if (!isCountdownModeState.value || isFinishing || isDestroyed) return@checkCohortStillPending
+            if (endReason == IntakeSafeguardManager.CountdownEndReason.EXPIRED && stillPending) {
+                // Guard: Only reopen re-alert UI when the countdown actually expired unconfirmed; Cancelled/Confirmed/Preempted closes cleanly
+                exitCountdownMode()
+                isIntakeReAlertState.value = true
+                activeEntryIdsState.value = ids
+                resetLegacyUnlockState()
+                alarmViewModel.loadCohort(ids)
+            } else {
+                stopAlarm()
+                finish()
+            }
+        }
+    }
+
+    // Guard: Back from the countdown returns to Dosezy's Home screen for the right profile; the countdown keeps running with its shade notification
+    private fun openHomeAndFinish() {
+        val state = IntakeSafeguardManager.activeCountdown.value
+        val targetEntryId = state?.entryId ?: countdownEntryIdsState.value.firstOrNull()
+        val targetTime = state?.scheduledTime ?: activeScheduledTimeState.value
+        val mainIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("fragment", "home")
+            if (!targetEntryId.isNullOrEmpty()) {
+                putExtra("target_entry_id", targetEntryId)
+                putExtra("target_time", targetTime)
+            }
+            (state?.userId ?: activeUserIdState.value)?.let { putExtra("switch_to_user_id", it) }
+        }
+        try {
+            startActivity(mainIntent)
+        } catch (_: Exception) {}
+        stopAlarm()
+        finish()
+    }
 
     private val isKeyguardLockedState = mutableStateOf(false)
     // Guard: Incremented whenever keyguard unlock is cancelled/errored so SlideToConfirmButton unlocks and springs back (#BUG-SLIDE-UNLOCK-CANCEL)
@@ -234,6 +303,8 @@ class AlarmActivity : ComponentActivity() {
         activeScheduledTimeState.value = newSchedTime
         activeSnoozeMinutesState.value = newSnoozeMinutes
         isIntakeReAlertState.value = intent.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_INTAKE_REALERT, false)
+        // Guard: Any new alarm (including a safeguard re-alert) replaces the countdown view with the alarm view
+        exitCountdownMode()
         if (newUserId != null) {
             activeUserIdState.value = newUserId
         }
@@ -346,7 +417,7 @@ class AlarmActivity : ComponentActivity() {
             val currentSnoozeMinutes by activeSnoozeMinutesState
             val currentIsIntakeReAlert by isIntakeReAlertState
 
-            val dismissAction: () -> Unit = {
+            val clearCohortNotifications: () -> Unit = {
                 val allTargetIds = (currentEntryIds + uiState.medicinesList.map { it.first.entryId }).filter { it.isNotEmpty() }.distinct()
                 allTargetIds.forEach { id ->
                     if (id.isNotEmpty()) {
@@ -356,6 +427,10 @@ class AlarmActivity : ComponentActivity() {
                         } catch (_: Exception) {}
                     }
                 }
+            }
+
+            val dismissAction: () -> Unit = {
+                clearCohortNotifications()
                 stopAlarm()
                 finish()
             }
@@ -374,10 +449,16 @@ class AlarmActivity : ComponentActivity() {
                     alarmViewModel.confirmTakeWithSafeguardOrComplete(
                         entryIds = allTargetIds,
                         fallbackMedName = currentMedName,
-                        scheduledTime = currentSchedTime,
-                        isIntakeReAlert = currentIsIntakeReAlert,
-                        onComplete = dismissAction
-                    )
+                        scheduledTime = currentSchedTime
+                    ) { countdownStarted ->
+                        if (countdownStarted) {
+                            // Guard: Keep the alarm window (over lockscreen/other apps) open and switch it to the countdown view
+                            clearCohortNotifications()
+                            enterCountdownMode(allTargetIds)
+                        } else {
+                            dismissAction()
+                        }
+                    }
                 }
             }
 
@@ -398,6 +479,26 @@ class AlarmActivity : ComponentActivity() {
                 }
             }
 
+            val isCountdownMode by isCountdownModeState
+            val countdownEntryIds by countdownEntryIdsState
+            val countdownResolvingLocally by countdownResolvingLocallyState
+            val countdownSession by countdownSessionState
+            val activeCountdown by IntakeSafeguardManager.activeCountdown.collectAsState()
+            // Guard: Only treat the global countdown as ours when it covers one of the entries this alarm started it for
+            val ownedCountdown = activeCountdown?.takeIf { cd ->
+                cd.entryIds.any { it in countdownEntryIds } || cd.entryId in countdownEntryIds
+            }
+            val countdownLock = remember(countdownSession) { java.util.concurrent.atomic.AtomicBoolean(false) }
+            val backLock = remember(countdownSession) { java.util.concurrent.atomic.AtomicBoolean(false) }
+            var isCountdownBusy by remember(countdownSession) { mutableStateOf(false) }
+
+            LaunchedEffect(isCountdownMode, ownedCountdown?.targetTimestamp, countdownResolvingLocally) {
+                if (!isCountdownMode || countdownResolvingLocally) return@LaunchedEffect
+                if (ownedCountdown == null) {
+                    handleCountdownEndedExternally()
+                }
+            }
+
             CompositionLocalProvider(
                 LocalLayoutDirection provides layoutDirection,
                 LocalContext provides localizedContext,
@@ -407,54 +508,111 @@ class AlarmActivity : ComponentActivity() {
                     darkTheme = isDark,
                     strongBorders = user?.thickerCalendarDayHighlight == true
                 ) {
-                    AlarmScreenContent(
-                        initialMedicineName = currentMedName,
-                        initialScheduledTime = currentSchedTime,
-                        initialSnoozeMinutes = currentSnoozeMinutes,
-                        medicinesList = uiState.medicinesList,
-                        user = user,
-                        isLoaded = uiState.isLoaded,
-                        isDarkTheme = isDark,
-                        isDetailsMasked = isDetailsMasked,
-                        isIntakeReAlert = currentIsIntakeReAlert,
-                        slideResetTrigger = unlockResetCounter,
-                        actionsEnabled = !isActionSubmitting,
-                        onUnlockRequest = { callback -> requestDeviceUnlock(callback) },
-                        onTakeAction = handleTakeAction,
-                        // Guard: Support dynamic snooze duration chosen directly on alarm screen (#103)
-                        onSnoozeAction = { minutes ->
-                            if (submitLock.compareAndSet(false, true)) {
-                                isActionSubmitting = true
-                                // Guard: Stop alarm audio immediately on snooze to prevent sound continuing during IO write
-                                stopAlarm()
-                                try {
-                                    // Guard: Use localizedContext so snooze confirmation toast renders in the active alarm recipient's language (#BUG-ALARM-SNOOZE-TOAST-LOCALE)
-                                    Toast.makeText(
-                                        context,
-                                        localizedContext.getString(R.string.alarm_snoozed_toast, minutes),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                } catch (_: Exception) {}
-                                // Guard: Scope snooze cohort strictly to active user's medicines list to prevent multi-profile contamination (#BUG-ALARM-ISOLATE)
-                                val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
-                                alarmViewModel.snoozeCohort(allTargetIds, minutes, currentMedName) {
-                                    dismissAction()
+                    if (isCountdownMode) {
+                        IntakeCountdownAlarmContent(
+                            state = ownedCountdown,
+                            isDetailsMasked = isDetailsMasked,
+                            actionsEnabled = !isCountdownBusy,
+                            onExtend = {
+                                if (!isCountdownBusy) {
+                                    alarmViewModel.extendCountdown(60)
+                                }
+                            },
+                            onConfirm = {
+                                val runConfirm: () -> Unit = {
+                                    if (countdownLock.compareAndSet(false, true)) {
+                                        isCountdownBusy = true
+                                        countdownResolvingLocallyState.value = true
+                                        val medName = ownedCountdown?.medicineName.orEmpty()
+                                        alarmViewModel.confirmCountdownIntake { confirmed ->
+                                            if (confirmed) {
+                                                if (!isDetailsMasked && medName.isNotBlank()) {
+                                                    try {
+                                                        Toast.makeText(
+                                                            context,
+                                                            localizedContext.getString(R.string.home_intake_confirmed, medName),
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    } catch (_: Exception) {}
+                                                }
+                                                stopAlarm()
+                                                finish()
+                                            } else {
+                                                // Countdown already ended (e.g. expired at the same moment); let the watcher decide what to show
+                                                countdownLock.set(false)
+                                                isCountdownBusy = false
+                                                countdownResolvingLocallyState.value = false
+                                            }
+                                        }
+                                    }
+                                }
+                                // Guard: Require device unlock before recording intake from a locked screen when lockscreen details are hidden, same as swiping Take
+                                if (isDetailsMasked) requestDeviceUnlock { runConfirm() } else runConfirm()
+                            },
+                            onBack = {
+                                if (!isCountdownBusy && backLock.compareAndSet(false, true)) {
+                                    if (isKeyguardLocked) {
+                                        requestDeviceUnlock {
+                                            openHomeAndFinish()
+                                        }
+                                        // Release lock if keyguard dismissal was cancelled/deferred so user can retry Back
+                                        backLock.set(false)
+                                    } else {
+                                        openHomeAndFinish()
+                                    }
                                 }
                             }
-                        },
-                        onSkipAction = { reason ->
-                            if (submitLock.compareAndSet(false, true)) {
-                                isActionSubmitting = true
-                                // Guard: Stop alarm audio immediately on skip to prevent sound continuing during IO write
-                                stopAlarm()
-                                // Guard: Scope skip cohort strictly to active user's medicines list to prevent multi-profile contamination (#BUG-ALARM-ISOLATE)
-                                val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
-                                alarmViewModel.skipCohort(allTargetIds, reason) {
-                                    dismissAction()
+                        )
+                    } else {
+                        AlarmScreenContent(
+                            initialMedicineName = currentMedName,
+                            initialScheduledTime = currentSchedTime,
+                            initialSnoozeMinutes = currentSnoozeMinutes,
+                            medicinesList = uiState.medicinesList,
+                            user = user,
+                            isLoaded = uiState.isLoaded,
+                            isDarkTheme = isDark,
+                            isDetailsMasked = isDetailsMasked,
+                            isIntakeReAlert = currentIsIntakeReAlert,
+                            slideResetTrigger = unlockResetCounter,
+                            actionsEnabled = !isActionSubmitting,
+                            onUnlockRequest = { callback -> requestDeviceUnlock(callback) },
+                            onTakeAction = handleTakeAction,
+                            // Guard: Support dynamic snooze duration chosen directly on alarm screen (#103)
+                            onSnoozeAction = { minutes ->
+                                if (submitLock.compareAndSet(false, true)) {
+                                    isActionSubmitting = true
+                                    // Guard: Stop alarm audio immediately on snooze to prevent sound continuing during IO write
+                                    stopAlarm()
+                                    try {
+                                        // Guard: Use localizedContext so snooze confirmation toast renders in the active alarm recipient's language (#BUG-ALARM-SNOOZE-TOAST-LOCALE)
+                                        Toast.makeText(
+                                            context,
+                                            localizedContext.getString(R.string.alarm_snoozed_toast, minutes),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } catch (_: Exception) {}
+                                    // Guard: Scope snooze cohort strictly to active user's medicines list to prevent multi-profile contamination (#BUG-ALARM-ISOLATE)
+                                    val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
+                                    alarmViewModel.snoozeCohort(allTargetIds, minutes, currentMedName) {
+                                        dismissAction()
+                                    }
+                                }
+                            },
+                            onSkipAction = { reason ->
+                                if (submitLock.compareAndSet(false, true)) {
+                                    isActionSubmitting = true
+                                    // Guard: Stop alarm audio immediately on skip to prevent sound continuing during IO write
+                                    stopAlarm()
+                                    // Guard: Scope skip cohort strictly to active user's medicines list to prevent multi-profile contamination (#BUG-ALARM-ISOLATE)
+                                    val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
+                                    alarmViewModel.skipCohort(allTargetIds, reason) {
+                                        dismissAction()
+                                    }
                                 }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
             }
         }

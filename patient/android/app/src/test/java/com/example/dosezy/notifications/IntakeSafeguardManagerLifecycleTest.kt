@@ -18,6 +18,7 @@ import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.Frequency
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.Gender
+import com.example.dosezy.data.model.Language
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.ReminderType
@@ -2257,6 +2258,167 @@ class IntakeSafeguardManagerLifecycleTest {
             extended!!.targetTimestamp >= System.currentTimeMillis() + 50_000L
         )
         IntakeSafeguardManager.cancelCountdown(context)
+    }
+
+    @Test
+    fun getLastEndReason_distinguishesCancelPreemptConfirmAndExpiryDeterministically() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        IntakeSafeguardManager.cancelCountdown(context)
+
+        // 1. User cancellation sets CANCELLED (even near expiry)
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "e_reason_cancel",
+            entryIds = listOf("e_reason_cancel"),
+            medicineName = "Med A",
+            medicineNames = listOf("Med A"),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 120,
+            userId = "u_reason"
+        )
+        assertNull(IntakeSafeguardManager.getLastEndReason(listOf("e_reason_cancel")))
+        IntakeSafeguardManager.cancelCountdown(context)
+        assertEquals(
+            IntakeSafeguardManager.CountdownEndReason.CANCELLED,
+            IntakeSafeguardManager.getLastEndReason(listOf("e_reason_cancel"))
+        )
+
+        // 2. Preemption by another entry sets PREEMPTED on prior entry and clears reason for new entry
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "e_reason_old",
+            entryIds = listOf("e_reason_old"),
+            medicineName = "Med Old",
+            medicineNames = listOf("Med Old"),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 120,
+            userId = "u_reason"
+        )
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "e_reason_new",
+            entryIds = listOf("e_reason_new"),
+            medicineName = "Med New",
+            medicineNames = listOf("Med New"),
+            scheduledTime = "09:00 AM",
+            durationSeconds = 120,
+            userId = "u_reason"
+        )
+        assertEquals(
+            IntakeSafeguardManager.CountdownEndReason.PREEMPTED,
+            IntakeSafeguardManager.getLastEndReason(listOf("e_reason_old"))
+        )
+        assertNull(IntakeSafeguardManager.getLastEndReason(listOf("e_reason_new")))
+
+        // 3. Expiration sets EXPIRED
+        val latch = java.util.concurrent.CountDownLatch(1)
+        IntakeSafeguardManager.handleCountdownExpired(
+            context = context,
+            entryId = "e_reason_new",
+            medicineName = "Med New",
+            entryIds = listOf("e_reason_new"),
+            medicineNames = listOf("Med New"),
+            scheduledTime = "09:00 AM",
+            userId = "u_reason",
+            onComplete = { latch.countDown() }
+        )
+        assertEquals(
+            IntakeSafeguardManager.CountdownEndReason.EXPIRED,
+            IntakeSafeguardManager.getLastEndReason(listOf("e_reason_new"))
+        )
+        latch.await(5, java.util.concurrent.TimeUnit.SECONDS)
+
+        // 4. Confirm sets CONFIRMED
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = "e_reason_confirm",
+            entryIds = listOf("e_reason_confirm"),
+            medicineName = "Med Confirm",
+            medicineNames = listOf("Med Confirm"),
+            scheduledTime = "10:00 AM",
+            durationSeconds = 120,
+            userId = "u_reason"
+        )
+        val db = DosezyDatabase.getInstance(context)
+        val confirmed = IntakeSafeguardManager.confirmIntake(context, db)
+        assertTrue(confirmed)
+        assertEquals(
+            IntakeSafeguardManager.CountdownEndReason.CONFIRMED,
+            IntakeSafeguardManager.getLastEndReason(listOf("e_reason_confirm"))
+        )
+    }
+
+    @Test
+    fun restorePendingReminders_usesTargetProfileLocalizedDosageUnits() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        try {
+            val esUser = User(
+                userId = "u_restore_es",
+                fullName = "Carlos",
+                age = 45,
+                gender = Gender.MALE,
+                contactNumber = "+1000",
+                language = Language.SPANISH
+            )
+            val pastTime = LocalDateTime.now().minusMinutes(10).withSecond(0).withNano(0)
+            val med = Medicine(
+                medicineId = "med_restore_es",
+                userId = esUser.userId,
+                medicationName = "Aspirina",
+                dosage = 2.0,
+                dosageUnit = DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(pastTime.toLocalTime())
+            )
+            val entry = ScheduleEntry(
+                entryId = "e_restore_es",
+                userId = esUser.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = pastTime,
+                status = MedicationStatus.PENDING,
+                dosage = 2.0
+            )
+            db.userDao().insertUser(esUser)
+            db.medicineDao().insertMedicine(med)
+            db.scheduleDao().insertScheduleEntry(entry)
+
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            nm.cancelAll()
+            val shadowNm = org.robolectric.Shadows.shadowOf(nm)
+
+            val state = IntakeSafeguardManager.IntakeCountdownState(
+                entryId = entry.entryId,
+                entryIds = listOf(entry.entryId),
+                medicineName = med.medicationName,
+                medicineNames = listOf(med.medicationName),
+                scheduledTime = "08:00 AM",
+                startTimestamp = System.currentTimeMillis(),
+                targetTimestamp = System.currentTimeMillis() + 60_000L,
+                totalDurationSeconds = 120,
+                userId = esUser.userId
+            )
+            IntakeSafeguardManager.restorePendingReminders(context, state)
+
+            val localizedEs = com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, Language.SPANISH)
+            val expectedSpanishUnit = localizedEs.getString(com.example.dosezy.R.string.unit_tablets)
+            val posted = shadowNm.allNotifications.firstOrNull()
+            assertNotNull("Restored reminder notification must be posted", posted)
+            val textContent = (posted!!.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString() ?: "") +
+                " " + (posted.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString() ?: "")
+            assertTrue(
+                "Restored safeguard reminder must format dosage in target profile locale ($expectedSpanishUnit): $textContent",
+                textContent.contains(expectedSpanishUnit) && !textContent.contains("2 tablets")
+            )
+        } finally {
+            IntakeSafeguardManager.cancelCountdown(context)
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
     }
 }
 

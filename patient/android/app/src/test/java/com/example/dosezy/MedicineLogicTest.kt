@@ -3,6 +3,7 @@ package com.example.dosezy
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.Frequency
 import com.example.dosezy.data.model.FrequencyPattern
+import com.example.dosezy.data.model.MedicationPhase
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.ScheduleEntry
@@ -922,5 +923,54 @@ class MedicineLogicTest {
         // European comma decimal separator
         assertEquals("12.5", "12,5".normalizeArabicDigits())
         assertEquals("100", "100".normalizeArabicDigits())
+    }
+
+    @Test
+    fun multiPhaseMedicine_resolveDisplayPhaseAndPrnAndDateTimeFallback() {
+        val phase1 = MedicationPhase(
+            phaseId = "p1",
+            phaseNumber = 1,
+            startDate = LocalDate.of(2026, 6, 1),
+            endDate = LocalDate.of(2026, 6, 7),
+            durationDays = 7,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
+            timesPerDay = 2,
+            dosage = 2.0
+        )
+        val phase2 = MedicationPhase(
+            phaseId = "p2",
+            phaseNumber = 2,
+            startDate = LocalDate.of(2026, 6, 9),
+            endDate = null,
+            durationDays = null,
+            frequency = Frequency(FrequencyPattern.AS_NEEDED, asNeededIntervalHours = 6),
+            scheduledTimes = emptyList(),
+            timesPerDay = 0,
+            dosage = 1.0
+        )
+        val multiPhaseMed = med(
+            dosage = phase1.dosage,
+            unit = DosageUnit.TABLET,
+            freq = phase1.frequency,
+            times = phase1.scheduledTimes
+        ).copy(phases = listOf(phase1, phase2))
+
+        // Phase 1 active day
+        assertFalse(multiPhaseMed.isAsNeededOnDate(LocalDate.of(2026, 6, 3)))
+        assertEquals(2, multiPhaseMed.effectiveTimesPerDay(LocalDate.of(2026, 6, 3)))
+        assertEquals("2 tablets", multiPhaseMed.getDosageDisplay(dateTime = LocalDateTime.of(2026, 6, 3, 8, 0)))
+        assertEquals("2x Daily", multiPhaseMed.getFrequencyDisplay(LocalDate.of(2026, 6, 3)))
+
+        // Washout gap day (June 8): not AS_NEEDED yet, upcoming display phase points to Phase 2
+        assertFalse(multiPhaseMed.isAsNeededOnDate(LocalDate.of(2026, 6, 8)))
+        assertEquals("p2", multiPhaseMed.resolveDisplayPhase(LocalDate.of(2026, 6, 8))?.phaseId)
+
+        // Phase 2 active day (June 10): PRN active with Phase 2 dosage and interval
+        assertTrue(multiPhaseMed.isAsNeededOnDate(LocalDate.of(2026, 6, 10)))
+        assertEquals(FrequencyPattern.AS_NEEDED, multiPhaseMed.effectiveFrequency(LocalDate.of(2026, 6, 10)).pattern)
+        assertEquals(6, multiPhaseMed.effectiveFrequency(LocalDate.of(2026, 6, 10)).asNeededIntervalHours)
+        assertEquals("1 tablet", multiPhaseMed.getDosageDisplay(dateTime = LocalDateTime.of(2026, 6, 10, 12, 0)))
+        assertEquals("As Needed (min 6 hrs)", multiPhaseMed.getFrequencyDisplay(LocalDate.of(2026, 6, 10)))
     }
 }

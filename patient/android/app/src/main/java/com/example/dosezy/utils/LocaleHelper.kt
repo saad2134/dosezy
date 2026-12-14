@@ -91,6 +91,39 @@ object LocaleHelper {
 
     fun getLocale(language: Language): Locale = getLocale(language, null)
 
+    /**
+     * Resolves a region-qualified Locale for calendar week-start computation ([WeekFields.of]).
+     * Avoids ICU ISO-8601 Monday fallback on regionless tags ("en", "ar", "ja", "zh") while keeping
+     * [getLocale] language-only tags unchanged for string resource lookup.
+     */
+    fun getCalendarLocale(language: Language, context: Context? = null): Locale {
+        if (language == Language.SYSTEM) {
+            return getLocale(Language.SYSTEM, context)
+        }
+        val base = getLocale(language, context)
+        if (base.country.isNotEmpty()) return base
+        val sys = getSystemDefaultLocale(context)
+        if (sys.language == base.language && sys.country.isNotEmpty()) {
+            return sys
+        }
+        val defaultRegion = when (language) {
+            Language.ENGLISH -> "en-US"
+            Language.SPANISH -> "es-ES"
+            Language.HINDI -> "hi-IN"
+            Language.CHINESE -> "zh-CN"
+            Language.PORTUGUESE -> "pt-BR"
+            Language.ARABIC -> "ar-SA"
+            Language.FRENCH -> "fr-FR"
+            Language.GERMAN -> "de-DE"
+            Language.JAPANESE -> "ja-JP"
+            Language.RUSSIAN -> "ru-RU"
+            Language.ITALIAN -> "it-IT"
+            Language.BENGALI -> "bn-BD"
+            Language.SYSTEM -> return sys
+        }
+        return Locale.forLanguageTag(defaultRegion)
+    }
+
     fun getSystemLanguageDisplayName(context: Context? = null): String {
         val sysLocale = getSystemDefaultLocale(context)
         val langName = sysLocale.getDisplayLanguage(Locale.ENGLISH).replaceFirstChar { it.titlecase(Locale.ROOT) }

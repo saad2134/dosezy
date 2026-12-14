@@ -44,6 +44,8 @@ data class User(
     val alarmDurationSeconds: Int = 0, // 0 = Continuous, -1 = Once, 15 = 15s, 30 = 30s, 60 = 1m, 120 = 2m, 300 = 5m
     val allowDoseSkipping: Boolean = false,
     val allowCustomDoseTime: Boolean = false,
+    // Guard: Allow one-off ad-hoc dose amount adjustments at intake; disabled by default for clinical safety (#132)
+    val allowDoseAdjustment: Boolean = false,
     val hideAddMedicineNavButton: Boolean = false,
     val allowDoseUndo: Boolean = false,
     val allowDoseNotes: Boolean = false,

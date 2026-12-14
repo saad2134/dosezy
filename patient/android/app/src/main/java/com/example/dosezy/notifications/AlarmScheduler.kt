@@ -60,7 +60,7 @@ class AlarmScheduler(private val context: Context) {
     private fun resolveUserId(entryId: String): String? {
         return try {
             val db = com.example.dosezy.data.DosezyDatabase.getInstance(context)
-            runBlocking {
+            runBlocking(kotlinx.coroutines.Dispatchers.IO) {
                 withTimeoutOrNull(300L) {
                     db.scheduleDao().getScheduleEntryById(entryId)?.userId
                 }
@@ -74,7 +74,7 @@ class AlarmScheduler(private val context: Context) {
         if (userId == null) return com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
         return try {
             val db = com.example.dosezy.data.DosezyDatabase.getInstance(context)
-            runBlocking {
+            runBlocking(kotlinx.coroutines.Dispatchers.IO) {
                 withTimeoutOrNull(300L) {
                     db.userDao().getUserByIdDirect(userId)?.language
                 }
@@ -89,7 +89,7 @@ class AlarmScheduler(private val context: Context) {
         if (entries.isEmpty()) return true
         return try {
             val db = com.example.dosezy.data.DosezyDatabase.getInstance(context)
-            runBlocking {
+            runBlocking(kotlinx.coroutines.Dispatchers.IO) {
                 withTimeoutOrNull(300L) {
                     val primaryUserId = entries.first().userId
                     val user = db.userDao().getUserByIdDirect(primaryUserId)
@@ -110,7 +110,7 @@ class AlarmScheduler(private val context: Context) {
         if (entryIds.isEmpty()) return true
         return try {
             val db = com.example.dosezy.data.DosezyDatabase.getInstance(context)
-            runBlocking {
+            runBlocking(kotlinx.coroutines.Dispatchers.IO) {
                 withTimeoutOrNull(300L) {
                     val user = if (userId != null) db.userDao().getUserByIdDirect(userId) else null
                     val defaultReminderType = user?.reminderType ?: com.example.dosezy.data.model.ReminderType.ALARM
@@ -523,11 +523,11 @@ class AlarmScheduler(private val context: Context) {
                     // Guard: Resolve user profile's explicit timeFormat and language to prevent format and locale flipping during snooze group transfers (#BUG-SNOOZE-CANCEL-LOCALE)
                     val targetUser = try {
                         val db = com.example.dosezy.data.DosezyDatabase.getInstance(context)
-                        val entry = kotlinx.coroutines.runBlocking {
+                        val entry = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
                             kotlinx.coroutines.withTimeoutOrNull(500L) { db.scheduleDao().getScheduleEntryById(primaryId) }
                         }
                         val uId = entry?.userId ?: resolveUserId(primaryId)
-                        uId?.let { uid -> kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(300L) { db.userDao().getUserByIdDirect(uid) } } }
+                        uId?.let { uid -> kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.withTimeoutOrNull(300L) { db.userDao().getUserByIdDirect(uid) } } }
                     } catch (_: Exception) { null }
                     val userTimeFormat = targetUser?.timeFormat
                     val targetUserId = targetUser?.userId ?: resolveUserId(primaryId)

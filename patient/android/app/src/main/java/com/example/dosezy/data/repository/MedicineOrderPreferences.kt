@@ -31,10 +31,12 @@ class MedicineOrderPreferences @Inject constructor(
         /**
          * Pure function to sort a list of medicines according to the active sort mode and custom order.
          */
+        @JvmOverloads
         fun sortMedicines(
             medicines: List<Medicine>,
             mode: MedicineSortMode,
-            customOrder: List<String>
+            customOrder: List<String>,
+            referenceDate: java.time.LocalDate = java.time.LocalDate.now()
         ): List<Medicine> {
             return when (mode) {
                 MedicineSortMode.DEFAULT -> medicines
@@ -46,7 +48,8 @@ class MedicineOrderPreferences @Inject constructor(
                 )
                 MedicineSortMode.TIME_ASC -> medicines.sortedWith(
                     compareBy<Medicine> {
-                        it.scheduledTimes.minOrNull() ?: LocalTime.MAX
+                        // Guard: Sort by currently active phase's earliest scheduled time instead of stale Phase-1 root field (#132)
+                        it.effectiveScheduledTimes(referenceDate).minOrNull() ?: LocalTime.MAX
                     }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.medicationName.trim() }
                 )
                 MedicineSortMode.CUSTOM -> {

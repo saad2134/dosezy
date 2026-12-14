@@ -1,7 +1,11 @@
 package com.example.dosezy
 
 import androidx.compose.ui.graphics.Color
+import com.example.dosezy.data.model.DosageUnit
+import com.example.dosezy.data.model.Frequency
+import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.MedicationStatus
+import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.ScheduleEntry
 import com.example.dosezy.ui.components.getDateStatusColor
 import com.example.dosezy.utils.TimeCalculationUtils
@@ -536,14 +540,16 @@ class AdherenceAndAnalyticsTest {
             )
             val userRepo = io.mockk.mockk<com.example.dosezy.data.repository.UserRepository>()
             val scheduleRepo = io.mockk.mockk<com.example.dosezy.data.repository.ScheduleRepository>()
+            val medicineRepo = io.mockk.mockk<com.example.dosezy.data.repository.MedicineRepository>()
             io.mockk.every { userRepo.getAllUsers() } returns kotlinx.coroutines.flow.flowOf(listOf(user))
+            io.mockk.every { medicineRepo.getAllMedicinesByUser("usr_refresh") } returns kotlinx.coroutines.flow.flowOf(emptyList())
             var emissionCount = 0
             io.mockk.every { scheduleRepo.getScheduleForUser("usr_refresh") } returns kotlinx.coroutines.flow.flow {
                 emissionCount++
                 emit(listOf(entry(0, MedicationStatus.TAKEN_ON_TIME)))
             }
 
-            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo)
+            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo, medicineRepo)
             val deadline1 = System.currentTimeMillis() + 3000L
             while (emissionCount < 1 && System.currentTimeMillis() < deadline1) {
                 testScheduler.advanceUntilIdle()
@@ -572,15 +578,87 @@ class AdherenceAndAnalyticsTest {
         try {
             val userRepo = io.mockk.mockk<com.example.dosezy.data.repository.UserRepository>()
             val scheduleRepo = io.mockk.mockk<com.example.dosezy.data.repository.ScheduleRepository>()
+            val medicineRepo = io.mockk.mockk<com.example.dosezy.data.repository.MedicineRepository>()
             val usersFlow = kotlinx.coroutines.flow.MutableSharedFlow<List<com.example.dosezy.data.model.User>>()
             io.mockk.every { userRepo.getAllUsers() } returns usersFlow
 
-            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo)
+            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo, medicineRepo)
             testScheduler.advanceTimeBy(50L)
 
             val initialState = vm.uiState.value
             assertTrue("isLoading must remain true before Room emits initial users", initialState.isLoading)
             org.junit.Assert.assertFalse("isEmpty must stay false before Room emits initial users", initialState.isEmpty)
+        } finally {
+            kotlinx.coroutines.Dispatchers.resetMain()
+        }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun analyticsViewModel_populatesPerMedicineConsumptionHistoriesForActiveAndArchived() = kotlinx.coroutines.test.runTest {
+        val testDispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)
+        kotlinx.coroutines.Dispatchers.setMain(testDispatcher)
+        try {
+            val user = com.example.dosezy.data.model.User(
+                userId = "usr_hist",
+                fullName = "History User",
+                age = 40,
+                gender = com.example.dosezy.data.model.Gender.FEMALE,
+                contactNumber = "555",
+                isCurrentUser = true
+            )
+            val activeMed = Medicine(
+                medicineId = "med_active",
+                userId = "usr_hist",
+                medicationName = "Amoxicillin",
+                dosage = 500.0,
+                dosageUnit = DosageUnit.MG,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(java.time.LocalTime.of(9, 0)),
+                startDate = LocalDate.now().minusMonths(3)
+            )
+            val archivedMed = Medicine(
+                medicineId = "med_archived",
+                userId = "usr_hist",
+                medicationName = "Vitamin D",
+                dosage = 1.0,
+                dosageUnit = DosageUnit.CAPSULE,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(java.time.LocalTime.of(8, 0)),
+                startDate = LocalDate.now().minusMonths(6),
+                isArchived = true
+            )
+            val takenAmox = ScheduleEntry(
+                entryId = "med_active_taken_1",
+                userId = "usr_hist",
+                medicineId = "med_active",
+                scheduledDateTime = LocalDateTime.now().minusMonths(3),
+                status = MedicationStatus.TAKEN_ON_TIME,
+                takenAt = LocalDateTime.now().minusMonths(3)
+            )
+
+            val userRepo = io.mockk.mockk<com.example.dosezy.data.repository.UserRepository>()
+            val scheduleRepo = io.mockk.mockk<com.example.dosezy.data.repository.ScheduleRepository>()
+            val medicineRepo = io.mockk.mockk<com.example.dosezy.data.repository.MedicineRepository>()
+            io.mockk.every { userRepo.getAllUsers() } returns kotlinx.coroutines.flow.flowOf(listOf(user))
+            io.mockk.every { medicineRepo.getAllMedicinesByUser("usr_hist") } returns kotlinx.coroutines.flow.flowOf(listOf(archivedMed, activeMed))
+            io.mockk.every { scheduleRepo.getScheduleForUser("usr_hist") } returns kotlinx.coroutines.flow.flowOf(listOf(takenAmox))
+
+            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo, medicineRepo)
+            val deadline = System.currentTimeMillis() + 3000L
+            while (vm.uiState.value.isLoading && System.currentTimeMillis() < deadline) {
+                testScheduler.advanceUntilIdle()
+                Thread.sleep(15)
+            }
+
+            val histories = vm.uiState.value.medicineHistories
+            assertEquals(2, histories.size)
+            assertEquals("med_active", histories[0].medicine.medicineId)
+            assertEquals(1, histories[0].takenCount)
+            assertEquals("med_archived", histories[1].medicine.medicineId)
+            assertTrue(histories[1].medicine.isArchived)
         } finally {
             kotlinx.coroutines.Dispatchers.resetMain()
         }

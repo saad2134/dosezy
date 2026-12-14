@@ -54,12 +54,19 @@ interface ScheduleDao {
     @Query("UPDATE schedule_entries SET doseNotes = :notes WHERE entryId = :entryId")
     suspend fun updateDoseNotes(entryId: String, notes: String?)
 
+    @Query("UPDATE schedule_entries SET dosage = :dosage WHERE entryId = :entryId")
+    suspend fun updateScheduleEntryDosage(entryId: String, dosage: Double?)
+
     @Query("UPDATE schedule_entries SET status = :status, takenAt = :takenAt, skipReason = :skipReason WHERE entryId = :entryId")
     suspend fun updateMedicationStatusWithReason(entryId: String, status: String, takenAt: Long?, skipReason: String?)
 
     // Guard: Preserve user-authored clinical notes when resetting status on undo rather than unconditionally setting doseNotes = NULL (#BUG-04)
     @Query("UPDATE schedule_entries SET status = 'PENDING', takenAt = NULL, skipReason = NULL, doseNotes = :notes WHERE entryId = :entryId")
     suspend fun resetScheduleEntryToPendingWithNotes(entryId: String, notes: String?)
+
+    // Guard: Restore scheduled baseline dosage alongside notes on undo when an intake had an ad-hoc dosage override (#132)
+    @Query("UPDATE schedule_entries SET status = 'PENDING', takenAt = NULL, skipReason = NULL, doseNotes = :notes, dosage = :dosage WHERE entryId = :entryId")
+    suspend fun resetScheduleEntryToPendingWithNotesAndDosage(entryId: String, notes: String?, dosage: Double?)
 
     @Query("UPDATE schedule_entries SET status = 'PENDING', takenAt = NULL, skipReason = NULL, doseNotes = NULL WHERE entryId = :entryId")
     suspend fun resetScheduleEntryToPending(entryId: String)
@@ -91,6 +98,10 @@ interface ScheduleDao {
     // Delete only future pending schedule entries for a specific medicine
     @Query("DELETE FROM schedule_entries WHERE medicineId = :medicineId AND status = 'PENDING' AND scheduledDateTime >= :fromEpochMillis")
     suspend fun deleteFuturePendingScheduleEntries(medicineId: String, fromEpochMillis: Long)
+
+    // Guard: Bound pending entry deletion to phase window so rolling re-anchoring never deletes Phase 2+ entries
+    @Query("DELETE FROM schedule_entries WHERE medicineId = :medicineId AND status = 'PENDING' AND scheduledDateTime >= :fromEpochMillis AND scheduledDateTime <= :toEpochMillis")
+    suspend fun deletePendingScheduleEntriesInRange(medicineId: String, fromEpochMillis: Long, toEpochMillis: Long)
 
     // Delete all untaken (pending or untaken missed) schedule entries for a specific medicine from a timestamp onwards
     @Query("DELETE FROM schedule_entries WHERE medicineId = :medicineId AND (status = 'PENDING' OR (status = 'MISSED' AND takenAt IS NULL)) AND scheduledDateTime >= :fromEpochMillis")

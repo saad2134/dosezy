@@ -418,4 +418,52 @@ class PdfReportGeneratorTest {
         val clampedFooter = generator.truncateTextToWidth(longDisclaimer, paint, 470f)
         assertTrue(paint.measureText(clampedFooter) <= 470f)
     }
+
+    @Test
+    fun formatPhaseSummaryLines_and_buildPdfDocument_includeMultiPhaseRegimenDetails() {
+        val phasedMed = Medicine(
+            medicineId = "med_pdf_phase",
+            userId = "usr_1",
+            medicationName = "Steroid Taper",
+            dosage = 2.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(java.time.LocalTime.of(8, 0)),
+            phases = listOf(
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p1",
+                    phaseNumber = 1,
+                    startDate = java.time.LocalDate.of(2026, 6, 1),
+                    endDate = java.time.LocalDate.of(2026, 6, 7),
+                    durationDays = 7,
+                    frequency = Frequency(FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(java.time.LocalTime.of(8, 0)),
+                    timesPerDay = 1,
+                    dosage = 2.0
+                ),
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p2",
+                    phaseNumber = 2,
+                    startDate = java.time.LocalDate.of(2026, 6, 8),
+                    endDate = null,
+                    frequency = Frequency(FrequencyPattern.EVERY_X_DAYS, intervalDays = 2),
+                    scheduledTimes = listOf(java.time.LocalTime.of(8, 0)),
+                    timesPerDay = 1,
+                    dosage = 1.0
+                )
+            )
+        )
+
+        val summaryLines = generator.formatPhaseSummaryLines(phasedMed)
+        assertEquals(2, summaryLines.size)
+        assertTrue(summaryLines[0].contains("Phase 1 (2026-06-01 to 2026-06-07): 2 tablets | Daily"))
+        assertTrue(summaryLines[1].contains("Phase 2 (2026-06-08 to Ongoing): 1 tablet | Every 2 Days"))
+
+        val paint = android.graphics.Paint().apply { textSize = 10f }
+        summaryLines.forEach { line ->
+            val clamped = generator.truncateTextToWidth(line, paint, 495f)
+            assertTrue("Multi-phase PDF row must fit 495f column width", paint.measureText(clamped) <= 495f)
+        }
+    }
 }

@@ -220,12 +220,12 @@ class AlarmViewModel @Inject constructor(
     }
 
     // Guard: Resolve loaded user from Room before routing Take action so premature taps before loadCohort finishes cannot bypass IntakeSafeguardManager
+    // Guard: onComplete receives true when an ADHD intake countdown was started (alarm screen should switch to countdown view) and false when intake was recorded directly
     fun confirmTakeWithSafeguardOrComplete(
         entryIds: List<String>,
         fallbackMedName: String,
         scheduledTime: String,
-        isIntakeReAlert: Boolean,
-        onComplete: () -> Unit
+        onComplete: (countdownStarted: Boolean) -> Unit
     ) {
         viewModelScope.launch(ioDispatcher) {
             val state = _uiState.value
@@ -245,7 +245,9 @@ class AlarmViewModel @Inject constructor(
             val allTargetIds = (userEntryIds + state.medicinesList.map { it.first.entryId })
                 .filter { it.isNotEmpty() }.distinct()
 
-            if (resolvedUser?.intakeSafeguardEnabled == true && !isIntakeReAlert) {
+            // Guard: Swiping Take on a safeguard re-alert restarts the countdown instead of recording intake, so intake is only ever recorded by explicit confirmation
+            val countdownStarted = resolvedUser != null && resolvedUser.intakeSafeguardEnabled
+            if (resolvedUser != null && resolvedUser.intakeSafeguardEnabled) {
                 val medNames = state.medicinesList.map { it.second.medicationName }.ifEmpty {
                     allTargetIds.mapNotNull { id ->
                         val e = database.scheduleDao().getScheduleEntryById(id)
@@ -269,7 +271,48 @@ class AlarmViewModel @Inject constructor(
                 }
             }
             withContext(Dispatchers.Main) {
-                onComplete()
+                onComplete(countdownStarted)
+            }
+        }
+    }
+
+    // Guard: Confirm the active ADHD intake countdown from the alarm countdown screen inside NonCancellable so finishing the activity cannot abort Room persistence
+    fun confirmCountdownIntake(onComplete: (confirmed: Boolean) -> Unit) {
+        viewModelScope.launch(ioDispatcher) {
+            val confirmed = withContext(NonCancellable) {
+                try {
+                    com.example.dosezy.notifications.IntakeSafeguardManager.confirmIntake(context.applicationContext, database)
+                } catch (_: Exception) {
+                    false
+                }
+            }
+            withContext(Dispatchers.Main) {
+                onComplete(confirmed)
+            }
+        }
+    }
+
+    // Guard: Extend countdown off the main thread since shade notification refresh performs a bounded Room lookup
+    fun extendCountdown(additionalSeconds: Int = 60) {
+        viewModelScope.launch(ioDispatcher) {
+            com.example.dosezy.notifications.IntakeSafeguardManager.extendCountdown(context.applicationContext, additionalSeconds)
+        }
+    }
+
+    // Guard: Resolve whether any cohort entry is still PENDING/MISSED after a countdown ends outside the alarm screen (confirmed from shade/Home, or expired)
+    fun checkCohortStillPending(entryIds: List<String>, onResult: (stillPending: Boolean) -> Unit) {
+        viewModelScope.launch(ioDispatcher) {
+            val stillPending = try {
+                entryIds.filter { it.isNotEmpty() }.distinct().any { id ->
+                    val status = database.scheduleDao().getScheduleEntryById(id)?.status
+                    status == com.example.dosezy.data.model.MedicationStatus.PENDING ||
+                        status == com.example.dosezy.data.model.MedicationStatus.MISSED
+                }
+            } catch (_: Exception) {
+                false
+            }
+            withContext(Dispatchers.Main) {
+                onResult(stillPending)
             }
         }
     }

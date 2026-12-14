@@ -49,6 +49,7 @@ import com.example.dosezy.ui.subscreens.AboutScreen
 import com.example.dosezy.ui.subscreens.AddMedScreen
 import com.example.dosezy.ui.subscreens.EditMedScreen
 import com.example.dosezy.ui.subscreens.AnalyticsScreen
+import com.example.dosezy.ui.subscreens.MedicineHistoryScreen
 import com.example.dosezy.ui.subscreens.BackupRestoreScreen
 import com.example.dosezy.ui.subscreens.CaregiverSharingScreen
 import com.example.dosezy.ui.subscreens.CloudSetupScreen
@@ -526,9 +527,16 @@ private fun MainNavAppHost(
                 )
             }
 
-            // Analytics Screen
+            // Analytics & Medicine History Screens
             composable("analytics") {
                 AnalyticsScreen(navController)
+            }
+            composable("medicine_history/{medicineId}") { backStackEntry ->
+                val medicineId = backStackEntry.arguments?.getString("medicineId") ?: ""
+                MedicineHistoryScreen(
+                    navController = navController,
+                    medicineId = medicineId
+                )
             }
 
             // Support Screens

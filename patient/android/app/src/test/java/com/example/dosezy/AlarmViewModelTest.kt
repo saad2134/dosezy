@@ -327,18 +327,20 @@ class AlarmViewModelTest {
         val viewModel = AlarmViewModel(database, scheduleRepository, context, testDispatcher)
 
         var completed = false
+        var countdownStarted = false
         // Invoke before loadCohort completes so _uiState.value.user is still null
         viewModel.confirmTakeWithSafeguardOrComplete(
             entryIds = listOf("entry_123"),
             fallbackMedName = "Aspirin",
-            scheduledTime = "08:00 AM",
-            isIntakeReAlert = false
-        ) {
+            scheduledTime = "08:00 AM"
+        ) { started ->
             completed = true
+            countdownStarted = started
         }
         advanceUntilIdle()
 
         assertTrue(completed)
+        assertTrue("Alarm screen must be told to switch to the countdown view", countdownStarted)
         assertNotNull(
             "Safeguard countdown must start even when confirm Take is tapped before loadCohort populates user",
             com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
@@ -347,6 +349,25 @@ class AlarmViewModelTest {
             scheduleRepository.recordDoseTaken(any(), any(), any<String>(), any(), any(), any())
         }
         com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+    }
+
+    @Test
+    fun checkCohortStillPending_distinguishesExpiredCountdownFromConfirmedElsewhere() = runTest(testDispatcher) {
+        val takenEntry = testEntry.copy(entryId = "entry_taken", status = MedicationStatus.TAKEN_ON_TIME)
+        coEvery { scheduleDao.getScheduleEntryById("entry_123") } returns testEntry
+        coEvery { scheduleDao.getScheduleEntryById("entry_taken") } returns takenEntry
+
+        val viewModel = AlarmViewModel(database, scheduleRepository, context, testDispatcher)
+
+        var pendingResult: Boolean? = null
+        viewModel.checkCohortStillPending(listOf("entry_123", "entry_taken")) { pendingResult = it }
+        advanceUntilIdle()
+        assertEquals("Unconfirmed cohort must re-show the alarm after countdown expiry", true, pendingResult)
+
+        var takenResult: Boolean? = null
+        viewModel.checkCohortStillPending(listOf("entry_taken")) { takenResult = it }
+        advanceUntilIdle()
+        assertEquals("Cohort confirmed from shade/Home must close the countdown screen", false, takenResult)
     }
 
     @Test
@@ -400,5 +421,71 @@ class AlarmViewModelTest {
             "Audio player must remain silent when cancelPendingPlayback cancels an in-flight lookup",
             com.example.dosezy.notifications.AlarmAudioPlayer.isPlaying()
         )
+    }
+
+    @Test
+    fun confirmCountdownIntake_and_extendCountdown_manageActiveSafeguardState() = runTest(testDispatcher) {
+        // Use an in-memory Room DB with direct executors so RoomDatabase.withTransaction inside confirmIntake executes deterministically
+        val directExecutor = java.util.concurrent.Executor { it.run() }
+        val inMemoryDb = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .setTransactionExecutor(directExecutor)
+            .setQueryExecutor(directExecutor)
+            .build()
+        try {
+            inMemoryDb.userDao().insertUser(testUser)
+            inMemoryDb.medicineDao().insertMedicine(testMedicine)
+            inMemoryDb.scheduleDao().insertScheduleEntry(testEntry)
+
+            val realRepo = ScheduleRepository(inMemoryDb)
+            val viewModel = AlarmViewModel(inMemoryDb, realRepo, context, testDispatcher)
+            com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+
+            // Confirming when no countdown is active must return false safely
+            var initialConfirmed: Boolean? = null
+            viewModel.confirmCountdownIntake { initialConfirmed = it }
+            advanceUntilIdle()
+            assertEquals(false, initialConfirmed)
+
+            // Start safeguard countdown and extend by 60s
+            val started = com.example.dosezy.notifications.IntakeSafeguardManager.startCountdown(
+                context = context,
+                entryId = "entry_123",
+                entryIds = listOf("entry_123"),
+                medicineName = "Aspirin",
+                medicineNames = listOf("Aspirin"),
+                scheduledTime = "08:00 AM",
+                durationSeconds = 120,
+                userId = "user_123"
+            )
+            val initialTarget = started.targetTimestamp
+
+            viewModel.extendCountdown(60)
+            advanceUntilIdle()
+            val extendedState = com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
+            assertNotNull(extendedState)
+            assertTrue(
+                "extendCountdown must shift targetTimestamp forward by ~60s",
+                extendedState!!.targetTimestamp >= initialTarget + 55_000L
+            )
+
+            var confirmResult: Boolean? = null
+            viewModel.confirmCountdownIntake { confirmResult = it }
+            advanceUntilIdle()
+            assertEquals(true, confirmResult)
+            org.junit.Assert.assertNull(com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value)
+            assertEquals(
+                com.example.dosezy.notifications.IntakeSafeguardManager.CountdownEndReason.CONFIRMED,
+                com.example.dosezy.notifications.IntakeSafeguardManager.getLastEndReason(listOf("entry_123"))
+            )
+            val savedEntry = inMemoryDb.scheduleDao().getScheduleEntryById("entry_123")
+            assertTrue(
+                "confirmCountdownIntake must persist taken status in Room",
+                savedEntry?.status == MedicationStatus.TAKEN_ON_TIME || savedEntry?.status == MedicationStatus.TAKEN_LATE
+            )
+        } finally {
+            com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+            inMemoryDb.close()
+        }
     }
 }

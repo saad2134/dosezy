@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.UnfoldLess
 import androidx.compose.material.icons.filled.UnfoldMore
@@ -79,6 +80,8 @@ import com.example.dosezy.ui.screens.home.HomeTimeSection
 import com.example.dosezy.ui.screens.home.HomeTimelineView
 import com.example.dosezy.ui.screens.home.NoMedicationsState
 import com.example.dosezy.ui.screens.home.NoScheduledDosesToday
+import com.example.dosezy.ui.screens.home.buildHomeScheduleSlotGroups
+import com.example.dosezy.ui.screens.home.filterHomeVisibleScheduleEntries
 import com.example.dosezy.ui.screens.home.homePrnSection
 import com.example.dosezy.ui.theme.DosezyTheme
 import com.example.dosezy.ui.viewmodels.MedicineViewModel
@@ -120,11 +123,6 @@ fun HomeScreen(
     // Guard: Treat mismatched ScheduleViewModel user ID as loading so switching profiles never flashes previous profile's doses or drops target scroll
     val isProfileSchedulePending = currentUser?.userId != null && loadedTodayUserId != currentUser?.userId
     val effectiveIsTodayLoading = isTodayLoading || isProfileSchedulePending
-    // Guard: Filter ad-hoc PRN doses out of today's scheduled dose groups so PRN intake never creates phantom time slots or false "All Good" completion
-    val todayEntries = remember(rawTodayEntries, isProfileSchedulePending) {
-        if (isProfileSchedulePending) emptyList()
-        else rawTodayEntries.filter { !it.scheduleEntry.entryId.startsWith("PRN_") }
-    }
 
     val context = LocalContext.current
     val database = remember { DosezyDatabase.getInstance(context) }
@@ -142,6 +140,17 @@ fun HomeScreen(
     val activeLocale = remember(currentLang, context) { LocaleHelper.getLocale(currentLang, context) }
     // State for real-time updates
     var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
+    // Guard: Include active/recently-taken previous-day carryover doses until missed threshold expires while excluding ad-hoc PRN entries (#175)
+    val missedAfterMinutes = currentUser?.missedAfterMinutes ?: 360
+    val todayEntries = remember(rawTodayEntries, isProfileSchedulePending, currentTime, missedAfterMinutes) {
+        if (isProfileSchedulePending) emptyList()
+        else filterHomeVisibleScheduleEntries(
+            rawEntries = rawTodayEntries,
+            today = currentTime.toLocalDate(),
+            currentTime = currentTime,
+            missedAfterMinutes = missedAfterMinutes
+        )
+    }
     // Guard: Key dayOfWeek on active date so TopBar updates immediately upon crossing midnight
     val dayOfWeek = remember(activeLocale, currentTime.toLocalDate()) {
         DateUtils.getCurrentDayOfWeekLegacy(activeLocale)
@@ -264,23 +273,16 @@ fun HomeScreen(
     // Check if there are any medications
     val hasMedications = todayEntries.isNotEmpty()
 
-    // Group entries by time and order intra-slot medicines according to user's custom or sorted medicine roster (#120)
+    // Group entries by (calendar date, time) and order intra-slot medicines according to user's sorted roster (#120, #175)
     val timeFormat = TimeFormatUtils.resolve(currentUser?.timeFormat, context)
-    val groupedEntries = remember(todayEntries, userMedicines, timeFormat, activeLocale) {
-        val medOrderMap = userMedicines.mapIndexed { index, med -> med.medicineId to index }.toMap()
-        todayEntries.groupBy { entry ->
-            TimeFormatUtils.formatTime(entry.scheduleEntry.scheduledDateTime, timeFormat, activeLocale)
-        }.mapValues { (_, entries) ->
-            // Guard: Sort intra-slot entries using active medicine roster order so home dose cards follow user-defined sequence
-            entries.sortedWith(
-                compareBy(
-                    { medOrderMap[it.scheduleEntry.medicineId] ?: Int.MAX_VALUE },
-                    { it.medicine?.medicationName?.lowercase() ?: "" }
-                )
-            )
-        }.toList().sortedBy { (_, entries) ->
-            entries.firstOrNull()?.scheduleEntry?.scheduledDateTime
-        }
+    val groupedEntries = remember(todayEntries, userMedicines, currentTime.toLocalDate(), timeFormat, activeLocale) {
+        buildHomeScheduleSlotGroups(
+            entries = todayEntries,
+            userMedicines = userMedicines,
+            today = currentTime.toLocalDate(),
+            timeFormat = timeFormat,
+            locale = activeLocale
+        )
     }
 
     // Guard: Auto-scroll LazyColumn only after active user AND ScheduleViewModel loaded user match targetUserId (#BUG-HOME-TARGET-USER)
@@ -291,22 +293,24 @@ fun HomeScreen(
             }
             if (groupedEntries.isNotEmpty()) {
                 val entryMatchIdx = if (targetEntryId != null) {
-                    groupedEntries.indexOfFirst { (_, entries) ->
-                        entries.any { it.scheduleEntry.entryId == targetEntryId }
+                    groupedEntries.indexOfFirst { group ->
+                        group.entries.any { it.scheduleEntry.entryId == targetEntryId }
                     }
                 } else -1
                 val slotIndex = if (entryMatchIdx >= 0) {
                     entryMatchIdx
                 } else if (targetTime != null) {
-                    groupedEntries.indexOfFirst { (time, _) ->
-                        time.equals(targetTime, ignoreCase = true)
+                    groupedEntries.indexOfFirst { group ->
+                        group.timeLabel.equals(targetTime, ignoreCase = true) && !group.isCarryoverFromPreviousDay
+                    }.takeIf { it >= 0 } ?: groupedEntries.indexOfFirst { group ->
+                        group.timeLabel.equals(targetTime, ignoreCase = true)
                     }
                 } else -1
 
                 if (slotIndex >= 0) {
-                    val targetTimeSlot = groupedEntries[slotIndex].first
-                    if (targetTimeSlot in collapsedSlots) {
-                        collapsedSlots = collapsedSlots - targetTimeSlot
+                    val targetSlotKey = groupedEntries[slotIndex].slotKey
+                    if (targetSlotKey in collapsedSlots) {
+                        collapsedSlots = collapsedSlots - targetSlotKey
                     }
                     val bannerOffset = if (allCompleted && hasTaken) 1 else 0
                     val targetIndex = if (currentUser?.timelineModeEnabled == true) {
@@ -325,10 +329,12 @@ fun HomeScreen(
         }
     }
 
-    val executeTakeDose: (String, LocalDateTime, String?) -> Unit = { entryId, resolvedDateTime, note ->
-        val medName = todayEntries.find { it.scheduleEntry.entryId == entryId }?.medicine?.medicationName ?: ""
+    val executeTakeDose: (String, LocalDateTime, String?, Double?) -> Unit = { entryId, resolvedDateTime, note, dosageOverride ->
+        // Guard: Capture item snapshot before mutation in case Flow removes overdue carryover entries from todayEntries
+        val capturedItem = todayEntries.find { it.scheduleEntry.entryId == entryId }
+        val medName = capturedItem?.medicine?.medicationName ?: ""
         val lateAfter = currentUser?.lateAfterMinutes ?: 180
-        val targetScheduleEntry = todayEntries.find { it.scheduleEntry.entryId == entryId }?.scheduleEntry
+        val targetScheduleEntry = capturedItem?.scheduleEntry
         // Guard: Use isTakenLate so overdue doses past missedAfter are correctly recorded as TAKEN_LATE instead of reverting to on-time
         val isLate = if (targetScheduleEntry != null) {
             TimeCalculationUtils.isTakenLate(targetScheduleEntry.scheduledDateTime, resolvedDateTime, lateAfter)
@@ -336,9 +342,9 @@ fun HomeScreen(
 
         val takenAt = resolvedDateTime.toString()
         if (isLate) {
-            scheduleViewModel.markAsLate(entryId, takenAt, note)
+            scheduleViewModel.markAsLate(entryId, takenAt, note, dosageOverride = dosageOverride)
         } else {
-            scheduleViewModel.markAsTaken(entryId, takenAt, note)
+            scheduleViewModel.markAsTaken(entryId, takenAt, note, dosageOverride = dosageOverride)
         }
 
         coroutineScope.launch {
@@ -354,7 +360,7 @@ fun HomeScreen(
                 duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed && allowUndo) {
-                undoConfirmTarget = todayEntries.find { it.scheduleEntry.entryId == entryId }
+                undoConfirmTarget = todayEntries.find { it.scheduleEntry.entryId == entryId } ?: capturedItem
             }
         }
     }
@@ -368,17 +374,22 @@ fun HomeScreen(
         val scheduledTimeStr = target?.scheduleEntry?.scheduledDateTime?.format(
             java.time.format.DateTimeFormatter.ofPattern(timePattern, activeLocale)
         ) ?: ""
-        IntakeSafeguardManager.startCountdown(
-            context = context,
-            entryId = entryId,
-            entryIds = listOf(entryId),
-            medicineName = medName,
-            medicineNames = listOf(medName),
-            scheduledTime = scheduledTimeStr,
-            durationSeconds = currentUser?.intakeCountdownSeconds ?: 120,
-            userId = currentUser?.userId,
-            notes = note
-        )
+        val countdownSeconds = currentUser?.intakeCountdownSeconds ?: 120
+        val safeguardUserId = currentUser?.userId
+        // Guard: Dispatch IntakeSafeguardManager off Main thread so AlarmScheduler and Room queries do not runBlocking on Main
+        coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            IntakeSafeguardManager.startCountdown(
+                context = context.applicationContext,
+                entryId = entryId,
+                entryIds = listOf(entryId),
+                medicineName = medName,
+                medicineNames = listOf(medName),
+                scheduledTime = scheduledTimeStr,
+                durationSeconds = countdownSeconds,
+                userId = safeguardUserId,
+                notes = note
+            )
+        }
     }
 
     val handleMarkAsTaken: (String) -> Unit = { entryId ->
@@ -389,7 +400,7 @@ fun HomeScreen(
             } else if (currentUser?.intakeSafeguardEnabled == true) {
                 startIntakeSafeguard(entryId, target, null)
             } else {
-                executeTakeDose(entryId, LocalDateTime.now(), null)
+                executeTakeDose(entryId, LocalDateTime.now(), null, null)
             }
         } else if (currentUser?.allowDoseNotes == true && currentUser?.promptDoseNotes == true) {
             if (target != null) {
@@ -397,12 +408,12 @@ fun HomeScreen(
             } else if (currentUser?.intakeSafeguardEnabled == true) {
                 startIntakeSafeguard(entryId, target, null)
             } else {
-                executeTakeDose(entryId, LocalDateTime.now(), null)
+                executeTakeDose(entryId, LocalDateTime.now(), null, null)
             }
         } else if (currentUser?.intakeSafeguardEnabled == true) {
             startIntakeSafeguard(entryId, target, null)
         } else {
-            executeTakeDose(entryId, LocalDateTime.now(), null)
+            executeTakeDose(entryId, LocalDateTime.now(), null, null)
         }
     }
 
@@ -414,7 +425,7 @@ fun HomeScreen(
             } else if (currentUser?.intakeSafeguardEnabled == true) {
                 startIntakeSafeguard(entryId, target, null)
             } else {
-                executeTakeDose(entryId, LocalDateTime.now(), null)
+                executeTakeDose(entryId, LocalDateTime.now(), null, null)
             }
         } else if (currentUser?.allowDoseNotes == true && currentUser?.promptDoseNotes == true) {
             if (target != null) {
@@ -422,12 +433,12 @@ fun HomeScreen(
             } else if (currentUser?.intakeSafeguardEnabled == true) {
                 startIntakeSafeguard(entryId, target, null)
             } else {
-                executeTakeDose(entryId, LocalDateTime.now(), null)
+                executeTakeDose(entryId, LocalDateTime.now(), null, null)
             }
         } else if (currentUser?.intakeSafeguardEnabled == true) {
             startIntakeSafeguard(entryId, target, null)
         } else {
-            executeTakeDose(entryId, LocalDateTime.now(), null)
+            executeTakeDose(entryId, LocalDateTime.now(), null, null)
         }
     }
 
@@ -452,13 +463,13 @@ fun HomeScreen(
                     if (hasMedications) {
                         // Guard: Show Expand All / Collapse All button when slot rollup preference is enabled in either standard or timeline view (#138, #156)
                         if (isRollupEnabled) {
-                            val allCollapsed = groupedEntries.isNotEmpty() && groupedEntries.all { it.first in collapsedSlots }
+                            val allCollapsed = groupedEntries.isNotEmpty() && groupedEntries.all { it.slotKey in collapsedSlots }
                             IconButton(
                                 onClick = {
                                     collapsedSlots = if (allCollapsed) {
                                         emptySet()
                                     } else {
-                                        groupedEntries.map { it.first }.toSet()
+                                        groupedEntries.map { it.slotKey }.toSet()
                                     }
                                 }
                             ) {
@@ -509,16 +520,16 @@ fun HomeScreen(
                         if (currentUser?.timelineModeEnabled == true) {
                             item(key = "timeline_view") {
                                 HomeTimelineView(
-                                    groupedEntries = groupedEntries,
+                                    slotGroups = groupedEntries,
                                     currentDateTime = currentTime,
                                     currentUser = currentUser,
                                     isCollapsible = isRollupEnabled,
                                     collapsedSlots = collapsedSlots,
-                                    onToggleCollapse = { time ->
-                                        collapsedSlots = if (time in collapsedSlots) {
-                                            collapsedSlots - time
+                                    onToggleCollapse = { slotKey ->
+                                        collapsedSlots = if (slotKey in collapsedSlots) {
+                                            collapsedSlots - slotKey
                                         } else {
-                                            collapsedSlots + time
+                                            collapsedSlots + slotKey
                                         }
                                     },
                                     onMarkAsTaken = handleMarkAsTaken,
@@ -553,20 +564,24 @@ fun HomeScreen(
                                 )
                             }
                         } else {
-                            groupedEntries.forEach { (time, entries) ->
-                                item(key = "time_section_$time") {
+                            groupedEntries.forEach { group ->
+                                val time = group.timeLabel
+                                item(key = "time_section_${group.slotKey}") {
                                     HomeTimeSection(
                                         time = time,
-                                        entries = entries,
+                                        entries = group.entries,
                                         currentDateTime = currentTime,
                                         currentUser = currentUser,
+                                        dayLabel = if (group.isCarryoverFromPreviousDay) {
+                                            stringResource(R.string.home_yesterday_badge)
+                                        } else null,
                                         isCollapsible = isRollupEnabled,
-                                        isCollapsed = isRollupEnabled && time in collapsedSlots,
+                                        isCollapsed = isRollupEnabled && group.slotKey in collapsedSlots,
                                         onToggleCollapse = {
-                                            collapsedSlots = if (time in collapsedSlots) {
-                                                collapsedSlots - time
+                                            collapsedSlots = if (group.slotKey in collapsedSlots) {
+                                                collapsedSlots - group.slotKey
                                             } else {
-                                                collapsedSlots + time
+                                                collapsedSlots + group.slotKey
                                             }
                                         },
                                         onMarkAsTaken = handleMarkAsTaken,
@@ -612,7 +627,8 @@ fun HomeScreen(
                     }
 
                     // --- As-Needed (PRN) Medications Section ---
-                    val prnMedicines = userMedicines.filter { it.frequency.pattern == FrequencyPattern.AS_NEEDED }
+                    // Guard: Evaluate active phase on today's date so Phase-2+ PRN courses appear once active and Phase-1 PRN hides afterward
+                    val prnMedicines = userMedicines.filter { it.isAsNeededOnDate(currentTime.toLocalDate()) }
                     homePrnSection(
                         prnMedicines = prnMedicines,
                         isPrnExpanded = isPrnExpanded,
@@ -647,13 +663,20 @@ fun HomeScreen(
                 },
                 onExtend = {
                     if (profileActiveIntake != null) {
-                        IntakeSafeguardManager.extendCountdown(context, 60)
+                        // Guard: Dispatch extendCountdown off Main thread so AlarmScheduler IPC and Room user queries never runBlocking on UI thread
+                        val appCtx = context.applicationContext
+                        coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            IntakeSafeguardManager.extendCountdown(appCtx, 60)
+                        }
                     }
                 },
                 onCancel = {
                     if (profileActiveIntake != null) {
-                        // Guard: User explicitly cancelled countdown; restore reminder notification and nagging if still pending (#BUG-SAFEGUARD-CANCEL-RESTORE)
-                        IntakeSafeguardManager.cancelCountdown(context, restoreReminderIfPending = true)
+                        // Guard: Dispatch cancelCountdown off Main thread so AlarmManager/prefs/widget IPC never stalls UI (#BUG-SAFEGUARD-CANCEL-RESTORE)
+                        val appCtx = context.applicationContext
+                        coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            IntakeSafeguardManager.cancelCountdown(appCtx, restoreReminderIfPending = true)
+                        }
                         coroutineScope.launch {
                             snackbarHostState.showSnackbar(
                                 message = context.getString(R.string.home_intake_cancelled),
@@ -681,7 +704,7 @@ fun HomeScreen(
                     text = stringResource(
                         R.string.prn_confirm_log_msg,
                         med.medicationName,
-                        med.getLocalizedDosageDisplay()
+                        med.getLocalizedDosageDisplay(dateTime = currentTime)
                     )
                 )
             },
@@ -700,6 +723,7 @@ fun HomeScreen(
                             )
                         }
                     },
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1193D4))
                 ) {
                     Text(stringResource(R.string.btn_log_prn_dose))
@@ -728,6 +752,12 @@ fun HomeScreen(
                 actionDialogEntry = null
                 handleMarkAsTaken(targetSwm.scheduleEntry.entryId)
             },
+            onTakeAdjustedDose = if (currentUser?.allowDoseAdjustment == true) {
+                { adjustedDose ->
+                    actionDialogEntry = null
+                    executeTakeDose(targetSwm.scheduleEntry.entryId, LocalDateTime.now(), null, adjustedDose)
+                }
+            } else null,
             onSkipDose = {
                 actionDialogEntry = null
                 skippingEntryId = targetSwm.scheduleEntry.entryId
@@ -750,7 +780,9 @@ fun HomeScreen(
         SkipReasonDialog(
             onConfirm = { reason ->
                 val targetId = skippingEntryId ?: return@SkipReasonDialog
-                val medName = todayEntries.find { it.scheduleEntry.entryId == targetId }?.medicine?.medicationName ?: ""
+                // Guard: Capture target before markAsSkipped removes previous-day SKIPPED carryover entries from todayEntries (#BUG-CARRYOVER-UNDO)
+                val capturedTarget = todayEntries.find { it.scheduleEntry.entryId == targetId }
+                val medName = capturedTarget?.medicine?.medicationName ?: ""
                 scheduleViewModel.markAsSkipped(targetId, reason)
                 skippingEntryId = null
                 val allowUndo = currentUser?.allowDoseUndo == true
@@ -766,7 +798,7 @@ fun HomeScreen(
                         duration = SnackbarDuration.Short
                     )
                     if (result == SnackbarResult.ActionPerformed && allowUndo) {
-                        undoConfirmTarget = todayEntries.find { it.scheduleEntry.entryId == targetId }
+                        undoConfirmTarget = todayEntries.find { it.scheduleEntry.entryId == targetId } ?: capturedTarget
                     }
                 }
             },
@@ -778,23 +810,27 @@ fun HomeScreen(
 
     if (manualRecordEntry != null) {
         val target = manualRecordEntry!!
+        val scheduledBaseline = target.scheduleEntry.dosage ?: target.medicine?.getDosageForDateTime(target.scheduleEntry.scheduledDateTime)
         RecordDoseTimeDialog(
             entry = target.scheduleEntry,
             medicineName = target.medicine?.medicationName ?: "",
             timeFormat = timeFormat,
             allowDoseNotes = currentUser?.allowDoseNotes == true,
-            onDismiss = { manualRecordEntry = null },
-            onConfirm = { resolvedDateTime, note ->
+            allowDoseAdjustment = currentUser?.allowDoseAdjustment == true,
+            scheduledDosage = scheduledBaseline,
+            dosageUnit = target.medicine?.dosageUnit,
+            onConfirmWithDosage = { resolvedDateTime, note, dosageOverride ->
                 val targetId = target.scheduleEntry.entryId
                 manualRecordEntry = null
-                // Guard: If ADHD safeguard is enabled and resolved dose time is current (within 5 min of now), start countdown buffer with note instead of bypassing safeguard (#BUG-SAFEGUARD-BYPASS)
+                // Guard: Execute directly when explicit dosageOverride is chosen so countdown safeguard does not discard adjusted dose (#132)
                 val isRecent = !resolvedDateTime.isBefore(LocalDateTime.now().minusMinutes(5))
-                if (currentUser?.intakeSafeguardEnabled == true && isRecent) {
+                if (currentUser?.intakeSafeguardEnabled == true && isRecent && dosageOverride == null) {
                     startIntakeSafeguard(targetId, target, note?.takeIf { it.isNotBlank() })
                 } else {
-                    executeTakeDose(targetId, resolvedDateTime, note)
+                    executeTakeDose(targetId, resolvedDateTime, note, dosageOverride)
                 }
-            }
+            },
+            onDismiss = { manualRecordEntry = null }
         )
     }
 
@@ -839,7 +875,7 @@ fun HomeScreen(
                 if (currentUser?.intakeSafeguardEnabled == true) {
                     startIntakeSafeguard(entryId, target, trimmedNote)
                 } else {
-                    executeTakeDose(entryId, LocalDateTime.now(), trimmedNote)
+                    executeTakeDose(entryId, LocalDateTime.now(), trimmedNote, null)
                 }
             },
             onSkip = {
@@ -848,7 +884,7 @@ fun HomeScreen(
                 if (currentUser?.intakeSafeguardEnabled == true) {
                     startIntakeSafeguard(entryId, target, null)
                 } else {
-                    executeTakeDose(entryId, LocalDateTime.now(), null)
+                    executeTakeDose(entryId, LocalDateTime.now(), null, null)
                 }
             },
             onDismiss = {
@@ -945,6 +981,7 @@ fun HomeScreen(
                             }
                         }
                     },
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
                     Text(stringResource(R.string.take_all))

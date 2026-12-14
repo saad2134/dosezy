@@ -81,10 +81,12 @@ class ScheduleViewModel @Inject constructor(
         todayJob?.cancel()
         _isTodayLoading.value = true
         val today = LocalDate.now()
+        val yesterday = today.minusDays(1)
         currentObservedTodayDate = today
         todayJob = viewModelScope.launch {
             try {
-                scheduleRepository.getScheduleWithMedicineForDate(userId, today).collect { entries ->
+                // Guard: Observe yesterday alongside today so active/recently-taken previous-day doses stay on Home until missed threshold expires (#175)
+                scheduleRepository.getScheduleWithMedicineForDateRange(userId, yesterday, today).collect { entries ->
                     _todayScheduleWithMedicine.value = entries
                     _loadedTodayUserId.value = userId
                     _isTodayLoading.value = false
@@ -227,7 +229,7 @@ class ScheduleViewModel @Inject constructor(
         }
     }
 
-    fun markAsTaken(entryId: String, takenAt: String, notes: String? = null) {
+    fun markAsTaken(entryId: String, takenAt: String, notes: String? = null, dosageOverride: Double? = null) {
         if (!inFlightEntryIds.add(entryId)) return
         viewModelScope.launch {
             try {
@@ -236,13 +238,18 @@ class ScheduleViewModel @Inject constructor(
                 val user = userId?.let { userRepository.getUserByIdSync(it) } ?: userRepository.getAllUsersList().find { it.isCurrentUser }
                 val lateAfter = user?.lateAfterMinutes ?: 180
                 val parsedTakenAt = try { LocalDateTime.parse(takenAt) } catch (_: Exception) { LocalDateTime.now() }
-                // Guard: Evaluate isTakenLate so overdue doses marked taken via ScheduleViewModel are accurately recorded as TAKEN_LATE rather than TAKEN_ON_TIME (#BUG-VM-LATE-STATUS)
+                // Guard: Evaluate isTakenLate so overdue doses past considerLateAfter threshold record TAKEN_LATE (#BUG-VM-LATE-STATUS)
                 val status = if (entry != null && TimeCalculationUtils.isTakenLate(entry.scheduledDateTime, parsedTakenAt, lateAfter)) {
                     "TAKEN_LATE"
                 } else {
                     "TAKEN_ON_TIME"
                 }
-                scheduleRepository.recordDoseTaken(entryId, status, takenAt, context, notes)
+                val validOverride = dosageOverride?.takeIf { it.isFinite() && it > 0.0 }
+                if (validOverride != null) {
+                    scheduleRepository.recordDoseTakenWithOverride(entryId, status, takenAt, context, notes, dosageOverride = validOverride)
+                } else {
+                    scheduleRepository.recordDoseTaken(entryId, status, takenAt, context, notes)
+                }
                 currentCalendarUserId = null
                 // Refresh the schedule after updating status
                 _currentUserId.value?.let { activeUserId ->
@@ -256,11 +263,16 @@ class ScheduleViewModel @Inject constructor(
         }
     }
 
-    fun markAsLate(entryId: String, takenAt: String, notes: String? = null) {
+    fun markAsLate(entryId: String, takenAt: String, notes: String? = null, dosageOverride: Double? = null) {
         if (!inFlightEntryIds.add(entryId)) return
         viewModelScope.launch {
             try {
-                scheduleRepository.recordDoseTaken(entryId, "TAKEN_LATE", takenAt, context, notes)
+                val validOverride = dosageOverride?.takeIf { it.isFinite() && it > 0.0 }
+                if (validOverride != null) {
+                    scheduleRepository.recordDoseTakenWithOverride(entryId, "TAKEN_LATE", takenAt, context, notes, dosageOverride = validOverride)
+                } else {
+                    scheduleRepository.recordDoseTaken(entryId, "TAKEN_LATE", takenAt, context, notes)
+                }
                 currentCalendarUserId = null
                 // Refresh the schedule after updating status
                 _currentUserId.value?.let { userId ->

@@ -25,6 +25,7 @@ import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.ScheduleEntry
 import com.example.dosezy.data.model.User
+import com.example.dosezy.data.repository.ScheduleRepository
 import com.example.dosezy.data.repository.UserRepository
 import com.example.dosezy.domain.usecases.GenerateSchedulesUseCase
 import com.example.dosezy.notifications.MedicineAlarmReceiver
@@ -1169,6 +1170,146 @@ class ScheduleStatusAndUserRepositoryDirectTest {
                 com.example.dosezy.notifications.MedicineAlarmReceiver.ACTION_PRN_ELIGIBLE_ALERT
         }
         assertEquals("Retrospective PRN dose already past interval must not schedule past AlarmManager trigger", prnAlarmsBefore, prnAlarmsAfter)
+    }
+
+    @Test
+    fun scheduleAlarmsForDateRange_skipsArchivedMedicines_andPropagatesLanguageAndReminderMode() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = ScheduleRepository(db)
+            val user = User(
+                userId = "u_range_alarm",
+                fullName = "Range User",
+                age = 40,
+                gender = Gender.MALE,
+                contactNumber = "+1333",
+                timeFormat = com.example.dosezy.data.model.TimeFormat.HOUR_12,
+                language = com.example.dosezy.data.model.Language.ARABIC,
+                reminderType = com.example.dosezy.data.model.ReminderType.NOTIFICATION
+            )
+            val futureDay = LocalDate.now().plusDays(1)
+            val slotTime1 = java.time.LocalTime.of(9, 0)
+            val slotTime2 = java.time.LocalTime.of(15, 0)
+            val activeMed = Medicine(
+                medicineId = "med_range_act",
+                userId = user.userId,
+                medicationName = "ActiveRange",
+                dosage = 1.0,
+                dosageUnit = DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(slotTime1)
+            )
+            val archivedMed = activeMed.copy(
+                medicineId = "med_range_arch",
+                medicationName = "ArchivedRange",
+                isArchived = true,
+                scheduledTimes = listOf(slotTime2)
+            )
+            val eActive = ScheduleEntry("e_r_act", user.userId, activeMed.medicineId, futureDay.atTime(slotTime1), status = MedicationStatus.PENDING)
+            val eArchived = ScheduleEntry("e_r_arch", user.userId, archivedMed.medicineId, futureDay.atTime(slotTime2), status = MedicationStatus.PENDING)
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(activeMed)
+            db.medicineDao().insertMedicine(archivedMed)
+            db.scheduleDao().insertScheduleEntries(listOf(eActive, eArchived))
+
+            val am = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+            val shadowAm = org.robolectric.Shadows.shadowOf(am)
+            val beforeCount = shadowAm.scheduledAlarms.size
+
+            repo.scheduleAlarmsForDateRange(user.userId, futureDay, futureDay, context)
+
+            val newAlarms = shadowAm.scheduledAlarms.drop(beforeCount)
+            assertEquals("Only non-archived medicine slot must be scheduled", 1, newAlarms.size)
+            val scheduledAlarm = newAlarms.first()
+            assertNull(
+                "NOTIFICATION reminderType override must not arm AlarmClock showIntent",
+                scheduledAlarm.showIntent
+            )
+            val intent = org.robolectric.Shadows.shadowOf(scheduledAlarm.operation).savedIntent
+            assertEquals("e_r_act", intent.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID))
+            val scheduledTimeExtra = intent.getStringExtra(MedicineAlarmReceiver.EXTRA_SCHEDULED_TIME) ?: ""
+            assertFalse(
+                "User Arabic language must localize 12h period marker instead of English AM: $scheduledTimeExtra",
+                scheduledTimeExtra.contains("AM")
+            )
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun logAsNeededDose_multiPhaseActivePrn_schedulesEligibleNotification() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = ScheduleRepository(db)
+            val today = LocalDate.now()
+            val user = User(
+                userId = "u_phase2_prn",
+                fullName = "PRN User",
+                age = 35,
+                gender = Gender.FEMALE,
+                contactNumber = "+1444"
+            )
+            val phase2PrnMed = Medicine(
+                medicineId = "med_phase2_prn",
+                userId = user.userId,
+                medicationName = "Phase2PRN",
+                dosage = 2.0,
+                dosageUnit = DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(java.time.LocalTime.of(8, 0)),
+                phases = listOf(
+                    com.example.dosezy.data.model.MedicationPhase(
+                        phaseId = "p1",
+                        phaseNumber = 1,
+                        startDate = today.minusDays(5),
+                        endDate = today.minusDays(1),
+                        durationDays = 5,
+                        frequency = Frequency(FrequencyPattern.DAILY),
+                        scheduledTimes = listOf(java.time.LocalTime.of(8, 0)),
+                        timesPerDay = 1,
+                        dosage = 2.0
+                    ),
+                    com.example.dosezy.data.model.MedicationPhase(
+                        phaseId = "p2",
+                        phaseNumber = 2,
+                        startDate = today,
+                        endDate = null,
+                        frequency = Frequency(FrequencyPattern.AS_NEEDED, asNeededIntervalHours = 4, asNeededNotifyEligible = true),
+                        scheduledTimes = emptyList(),
+                        timesPerDay = 0,
+                        dosage = 1.0
+                    )
+                )
+            )
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(phase2PrnMed)
+
+            val am = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+            val shadowAm = org.robolectric.Shadows.shadowOf(am)
+            val beforePrnCount = shadowAm.scheduledAlarms.count {
+                org.robolectric.Shadows.shadowOf(it.operation).savedIntent.action ==
+                    MedicineAlarmReceiver.ACTION_PRN_ELIGIBLE_ALERT
+            }
+
+            repo.logAsNeededDose(phase2PrnMed, user.userId, java.time.LocalDateTime.now(), context)
+
+            val afterPrnCount = shadowAm.scheduledAlarms.count {
+                org.robolectric.Shadows.shadowOf(it.operation).savedIntent.action ==
+                    MedicineAlarmReceiver.ACTION_PRN_ELIGIBLE_ALERT
+            }
+            assertEquals("Phase-2 AS_NEEDED medicine must schedule PRN eligible alarm when logged", beforePrnCount + 1, afterPrnCount)
+        } finally {
+            db.close()
+        }
     }
 }
 

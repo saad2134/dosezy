@@ -81,13 +81,18 @@ import com.example.dosezy.ui.subscreens.preferences.MissedAfterSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.PreferenceSection
 import com.example.dosezy.ui.subscreens.preferences.PreferenceSectionCard
 import com.example.dosezy.ui.subscreens.preferences.ReminderTypeSelectionDialog
+import com.example.dosezy.ui.subscreens.preferences.ResetPreferencesCard
+import com.example.dosezy.ui.subscreens.preferences.ResetPreferencesConfirmationDialog
 import com.example.dosezy.ui.subscreens.preferences.SnoozeSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.ThemeSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.TimeFormatSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.appearancePreferencesSection
 import com.example.dosezy.ui.subscreens.preferences.doseTrackingPreferencesSection
 import com.example.dosezy.ui.subscreens.preferences.generalPreferencesSection
+import com.example.dosezy.ui.subscreens.preferences.hasModifiedPreferences
 import com.example.dosezy.ui.subscreens.preferences.notificationAlarmPreferencesSection
+import com.example.dosezy.ui.subscreens.preferences.preferenceSectionResetFooter
+import com.example.dosezy.ui.subscreens.preferences.withResetPreferences
 import com.example.dosezy.ui.viewmodels.UserViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -130,6 +135,34 @@ fun PreferencesScreen(navController: NavController) {
     var showNaggingRepeatsDialog by remember { mutableStateOf(false) }
     var showIntakeDurationDialog by remember { mutableStateOf(false) }
     var showReminderTypeDialog by remember { mutableStateOf(false) }
+    var showResetDialog by remember { mutableStateOf(false) }
+    var resetTargetSection by remember { mutableStateOf<PreferenceSection?>(null) }
+
+    val performPreferencesReset: (PreferenceSection?) -> Unit = { targetSection ->
+        val userSnapshot = currentUser
+        if (userSnapshot != null) {
+            val oldCustomPath = userSnapshot.customAlarmSoundPath
+            val shouldCancelSafeguard = targetSection == null || targetSection == PreferenceSection.DOSE_TRACKING
+            val shouldCleanCustomAudio = (targetSection == null || targetSection == PreferenceSection.NOTIFICATIONS) && oldCustomPath != null
+            val resetToastMessage = context.getString(R.string.pref_reset_done)
+            userViewModel.updateCurrentUser(
+                onComplete = {
+                    if (shouldCleanCustomAudio) {
+                        // Guard: Delete orphaned custom alarm sound on IO only after Room update commits (#170)
+                        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                            com.example.dosezy.utils.SoundUtils.deleteCustomAudio(context, oldCustomPath)
+                        }
+                    }
+                    android.widget.Toast.makeText(context, resetToastMessage, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            ) { user ->
+                user.withResetPreferences(targetSection)
+            }
+            if (shouldCancelSafeguard) {
+                com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+            }
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -303,6 +336,9 @@ fun PreferencesScreen(navController: NavController) {
                             onAllowCustomDoseTimeChange = { isChecked ->
                                 userViewModel.updateCurrentUser { it.copy(allowCustomDoseTime = isChecked) }
                             },
+                            onAllowDoseAdjustmentChange = { isChecked ->
+                                userViewModel.updateCurrentUser { it.copy(allowDoseAdjustment = isChecked) }
+                            },
                             onAllowDoseUndoChange = { isChecked ->
                                 userViewModel.updateCurrentUser { it.copy(allowDoseUndo = isChecked) }
                             },
@@ -407,6 +443,15 @@ fun PreferencesScreen(navController: NavController) {
                                         onClick = { selectedSection = PreferenceSection.DOSE_TRACKING }
                                     )
                                 }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                ResetPreferencesCard(
+                                    section = null,
+                                    enabled = currentUser?.hasModifiedPreferences(null) == true,
+                                    onClick = {
+                                        resetTargetSection = null
+                                        showResetDialog = true
+                                    }
+                                )
                                 Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                                 Spacer(modifier = Modifier.height(32.dp))
                             }
@@ -419,10 +464,14 @@ fun PreferencesScreen(navController: NavController) {
                                     onTimeFormatClick = { showTimeFormatDialog = true },
                                     showHeader = false
                                 )
-                                item {
-                                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-                                    Spacer(modifier = Modifier.height(32.dp))
-                                }
+                                preferenceSectionResetFooter(
+                                    section = activeSection,
+                                    enabled = currentUser?.hasModifiedPreferences(activeSection) == true,
+                                    onClick = {
+                                        resetTargetSection = activeSection
+                                        showResetDialog = true
+                                    }
+                                )
                             }
                         }
                         PreferenceSection.APPEARANCE -> {
@@ -444,10 +493,14 @@ fun PreferencesScreen(navController: NavController) {
                                     },
                                     showHeader = false
                                 )
-                                item {
-                                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-                                    Spacer(modifier = Modifier.height(32.dp))
-                                }
+                                preferenceSectionResetFooter(
+                                    section = activeSection,
+                                    enabled = currentUser?.hasModifiedPreferences(activeSection) == true,
+                                    onClick = {
+                                        resetTargetSection = activeSection
+                                        showResetDialog = true
+                                    }
+                                )
                             }
                         }
                         PreferenceSection.NOTIFICATIONS -> {
@@ -479,10 +532,14 @@ fun PreferencesScreen(navController: NavController) {
                                     onNaggingRepeatsClick = { showNaggingRepeatsDialog = true },
                                     showHeader = false
                                 )
-                                item {
-                                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-                                    Spacer(modifier = Modifier.height(32.dp))
-                                }
+                                preferenceSectionResetFooter(
+                                    section = activeSection,
+                                    enabled = currentUser?.hasModifiedPreferences(activeSection) == true,
+                                    onClick = {
+                                        resetTargetSection = activeSection
+                                        showResetDialog = true
+                                    }
+                                )
                             }
                         }
                         PreferenceSection.DOSE_TRACKING -> {
@@ -494,6 +551,9 @@ fun PreferencesScreen(navController: NavController) {
                                     },
                                     onAllowCustomDoseTimeChange = { isChecked ->
                                         userViewModel.updateCurrentUser { it.copy(allowCustomDoseTime = isChecked) }
+                                    },
+                                    onAllowDoseAdjustmentChange = { isChecked ->
+                                        userViewModel.updateCurrentUser { it.copy(allowDoseAdjustment = isChecked) }
                                     },
                                     onAllowDoseUndoChange = { isChecked ->
                                         userViewModel.updateCurrentUser { it.copy(allowDoseUndo = isChecked) }
@@ -521,10 +581,14 @@ fun PreferencesScreen(navController: NavController) {
                                     onMissedAfterClick = { showMissedAfterDialog = true },
                                     showHeader = false
                                 )
-                                item {
-                                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-                                    Spacer(modifier = Modifier.height(32.dp))
-                                }
+                                preferenceSectionResetFooter(
+                                    section = activeSection,
+                                    enabled = currentUser?.hasModifiedPreferences(activeSection) == true,
+                                    onClick = {
+                                        resetTargetSection = activeSection
+                                        showResetDialog = true
+                                    }
+                                )
                             }
                         }
                     }
@@ -728,6 +792,19 @@ fun PreferencesScreen(navController: NavController) {
                 onDismiss = { showReminderTypeDialog = false }
             )
         }
+
+        // Reset Preferences Confirmation Dialog (#170)
+        if (showResetDialog) {
+            ResetPreferencesConfirmationDialog(
+                section = resetTargetSection,
+                onConfirm = {
+                    val target = resetTargetSection
+                    showResetDialog = false
+                    performPreferencesReset(target)
+                },
+                onDismiss = { showResetDialog = false }
+            )
+        }
     }
 }
 
@@ -819,6 +896,7 @@ private fun hasAnyPreferenceMatches(
     // Dose Tracking
     if (stringResource(R.string.pref_allow_skip_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_skip_desc).contains(q, ignoreCase = true)) return true
     if (stringResource(R.string.pref_manually_record_dose_time_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_manually_record_dose_time_desc).contains(q, ignoreCase = true)) return true
+    if (stringResource(R.string.pref_allow_dose_adjustment_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_dose_adjustment_desc).contains(q, ignoreCase = true)) return true
     if (stringResource(R.string.pref_allow_undo_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_undo_desc).contains(q, ignoreCase = true)) return true
     if (stringResource(R.string.pref_allow_dose_notes_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_allow_dose_notes_desc).contains(q, ignoreCase = true) || stringResource(R.string.pref_prompt_dose_notes_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_prompt_dose_notes_desc).contains(q, ignoreCase = true)) return true
     if (stringResource(R.string.pref_intake_safeguard_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_intake_safeguard_desc).contains(q, ignoreCase = true) || stringResource(R.string.pref_intake_duration_title).contains(q, ignoreCase = true)) return true

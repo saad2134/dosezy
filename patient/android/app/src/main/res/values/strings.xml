@@ -40,6 +40,10 @@
     <string name="form_medicine_image">Medicine Image</string>
     <string name="form_med_name">Medication Name</string>
     <string name="form_med_name_placeholder">e.g. Amoxicillin</string>
+    <string name="form_med_suggestions_title">Matching medicines</string>
+    <string name="form_med_suggestions_source">Offline suggestions from U.S. FDA data. Always check against your prescription label.</string>
+    <string name="form_med_strengths_title">Available strengths</string>
+    <string name="form_med_strengths_show_all">Show all (%1$d)</string>
     <string name="form_dosage">Dosage</string>
     <string name="form_dosage_unit">Dosage Unit</string>
     <string name="form_dosage_placeholder">e.g. 500mg, 1 tablet</string>
@@ -49,8 +53,8 @@
     <string name="form_save_changes">Save Changes</string>
     <string name="form_delete">Delete Medicine</string>
     <string name="form_delete_medicine">Delete Medication</string>
-    <string name="form_upload_img">Upload Medicine Image</string>
-    <string name="form_change_img">Change Medicine Image</string>
+    <string name="form_upload_img">Upload Image</string>
+    <string name="form_change_img">Change Image</string>
     <string name="form_error_med_name_required">Medication name is required</string>
     <string name="form_error_dosage_required">Dosage is required</string>
     <string name="form_error_dosage_invalid">Dosage must be a positive number</string>
@@ -568,6 +572,13 @@ Do you want to continue?</string>
     <!-- Pill Shapes & Colors (#45) -->
     <string name="med_shape_label">Pill Shape &amp; Type</string>
     <string name="med_color_label">Color Visual</string>
+    <string name="med_color_custom">Custom color</string>
+    <string name="med_color_custom_title">Custom Pill Color</string>
+    <string name="med_color_hex_label">Hex Color</string>
+    <string name="med_color_hex_invalid">Enter a 6-digit hex code (e.g. #1193D4)</string>
+    <string name="med_color_brightness_label">Brightness</string>
+    <string name="med_color_last_used">Last custom</string>
+    <string name="action_apply">Apply</string>
     <string name="pill_shape_round">Round</string>
     <string name="pill_shape_capsule">Capsule</string>
     <string name="pill_shape_oval">Oval</string>
@@ -1003,7 +1014,7 @@ Do you want to continue?</string>
     <string name="form_step_extras">Extras</string>
     <string name="form_step_counter">Step %1$d of %2$d</string>
     <string name="btn_next">Next</string>
-    <string name="form_pill_appearance">Pill Style</string>
+    <string name="form_pill_appearance">Create Icon</string>
     <string name="form_dosage_card_title">Dosage &amp; Strength</string>
 
     <!-- Schedule Effective Date Selector (#105) -->
@@ -1097,4 +1108,73 @@ Do you want to continue?</string>
     <string name="cd_error">Error</string>
     <string name="backup_no_connected_instances">No connected instances yet</string>
     <string name="backup_connect_instance_btn">Connect an Instance</string>
+
+    <!-- Preference Reset (#170) -->
+    <string name="pref_reset_all">Reset All Preferences</string>
+    <string name="pref_reset_all_desc">Restore all categories to factory defaults</string>
+    <string name="pref_reset_category">Reset %1$s</string>
+    <string name="pref_reset_category_desc">Restore settings in this category to defaults</string>
+    <string name="pref_reset_already_default">Already using default settings</string>
+    <string name="pref_reset_all_confirm_title">Reset all preferences?</string>
+    <string name="pref_reset_category_confirm_title">Reset %1$s preferences?</string>
+    <string name="pref_reset_all_confirm_msg">All settings across General, Appearance, Notifications &amp; Alarms, and Dose Tracking will be restored to defaults. Your profile, medications, and dose logs will not be affected.</string>
+    <string name="pref_reset_category_confirm_msg">All settings in %1$s will be restored to defaults. Your profile, medications, and dose logs will not be affected.</string>
+    <string name="pref_reset_confirm_btn">Reset</string>
+    <string name="pref_reset_done">Preferences reset to defaults</string>
+
+    <!-- Medicine Consumption History (#171) -->
+    <string name="history_screen_title">Consumption History</string>
+    <string name="history_section_title">Medicine Consumption History</string>
+    <string name="history_status_active">Active</string>
+    <string name="history_status_discontinued">Discontinued</string>
+    <string name="history_view_details_cd">View consumption history</string>
+    <string name="history_duration_today">Today</string>
+    <string name="history_year_single">1 year</string>
+    <string name="history_years_plural">%1$d years</string>
+    <string name="history_month_single">1 month</string>
+    <string name="history_months_plural">%1$d months</string>
+    <string name="history_day_single">1 day</string>
+    <string name="history_days_plural">%1$d days</string>
+    <string name="history_taking_for_since">Taking for %1$s · Since %2$s</string>
+    <string name="history_started_today">Started today (%1$s)</string>
+    <string name="history_scheduled_since_none">Since %1$s · No doses taken yet</string>
+    <string name="history_no_doses_yet">No doses logged yet</string>
+    <string name="history_taken_for_range">Taken for %1$s (%2$s - %3$s)</string>
+    <string name="history_taken_on_date">Taken on %1$s</string>
+    <string name="history_discontinued_none">Discontinued · No doses taken</string>
+    <string name="history_dose_single">1 dose</string>
+    <string name="history_doses_logged_count">%1$d doses</string>
+    <string name="history_last_taken">Last taken: %1$s</string>
+    <string name="history_total_doses_taken">Doses Taken</string>
+    <string name="history_dose_timeline_title">Dose History Log</string>
+    <string name="history_no_matching_logs">No logged doses match this filter</string>
+    <string name="history_medicine_not_found">Medication record not found</string>
+    <string name="history_scheduled_at">Scheduled %1$s</string>
+
+    <!-- Previous-day carryover badge (#175) -->
+    <string name="home_yesterday_badge">Yesterday</string>
+
+    <!-- Variable Day-of-Week Dosing & Ad-Hoc Intake Adjustment (#132) -->
+    <string name="med_day_of_week_dosages_toggle">Different dose by day of week</string>
+    <string name="med_day_of_week_dosages_hint">Set the dose for each day (Mon-Sun). Unchanged days use the default dose.</string>
+    <string name="med_day_of_week_dosages_override_note">Day-of-week doses override per-time doses on matching days.</string>
+    <string name="schedule_action_adjust_dose">Adjust Dose &amp; Take</string>
+    <string name="adjust_dose_confirm_button">Record Adjusted Dose</string>
+    <string name="adjust_dose_planned_row">Dose taken: %1$s</string>
+    <string name="adjust_dose_button_short">Adjust</string>
+    <string name="adjust_dose_label">Dose Taken</string>
+    <string name="adjust_dose_planned_badge">Planned: %1$s</string>
+
+    <!-- Multi-Phase Medication Regimen (#132) -->
+    <string name="course_multi_phase_toggle">Multi-phase regimen</string>
+    <string name="course_multi_phase_desc">Vary doses or schedules across treatment phases</string>
+    <string name="course_only_last_phase_ongoing">Only the final phase can be ongoing</string>
+    <string name="phase_tab_title">Phase %1$d</string>
+    <string name="phase_add_button">Add Phase</string>
+    <string name="phase_remove_cd">Remove phase %1$d</string>
+    <string name="phase_overlap_error">Phase %1$d overlaps with Phase %2$d. Adjust start dates or durations so phases do not overlap.</string>
+
+    <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
+    <string name="pref_allow_dose_adjustment_title">Allow Dose Adjustment</string>
+    <string name="pref_allow_dose_adjustment_desc">Let users change the dose quantity when recording an intake.</string>
 </resources>

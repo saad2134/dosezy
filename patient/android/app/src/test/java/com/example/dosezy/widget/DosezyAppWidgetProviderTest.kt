@@ -21,6 +21,7 @@ import com.example.dosezy.data.model.ScheduleEntry
 import com.example.dosezy.data.repository.MedicineOrderPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -439,6 +440,84 @@ class DosezyAppWidgetProviderTest {
         assertTrue("Repeated widget refreshes with same theme must produce filterEquals-stable service Intents", intent1.filterEquals(intent2))
         assertEquals(intent1.data, intent2.data)
         assertFalse("Theme toggle must alter service Intent data URI to trigger clean rebind", intent1.filterEquals(intentDark))
+    }
+
+    @Test
+    fun widgetServiceRemoteViewsFactory_localizesDosageUnitAndUsesDateTimePhaseFallback() = kotlinx.coroutines.runBlocking {
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, com.example.dosezy.data.DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        com.example.dosezy.data.DosezyDatabase.setInstance(db)
+        try {
+            val user = com.example.dosezy.data.model.User(
+                userId = "user_widget_es",
+                fullName = "Paciente Widget",
+                age = 50,
+                gender = com.example.dosezy.data.model.Gender.FEMALE,
+                contactNumber = "+1222",
+                language = com.example.dosezy.data.model.Language.SPANISH,
+                isCurrentUser = true
+            )
+            val today = java.time.LocalDate.now()
+            val nowTime = java.time.LocalTime.now().withSecond(0).withNano(0)
+            val todaySlot = today.atTime(nowTime)
+            val phasedMed = Medicine(
+                medicineId = "w_med_es_phase",
+                userId = user.userId,
+                medicationName = "Prednisona",
+                dosage = 1.0,
+                dosageUnit = DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(nowTime),
+                phases = listOf(
+                    com.example.dosezy.data.model.MedicationPhase(
+                        phaseId = "p1",
+                        phaseNumber = 1,
+                        startDate = today.minusDays(5),
+                        endDate = today.minusDays(1),
+                        durationDays = 5,
+                        frequency = Frequency(FrequencyPattern.DAILY),
+                        scheduledTimes = listOf(nowTime),
+                        timesPerDay = 1,
+                        dosage = 1.0
+                    ),
+                    com.example.dosezy.data.model.MedicationPhase(
+                        phaseId = "p2",
+                        phaseNumber = 2,
+                        startDate = today,
+                        endDate = null,
+                        frequency = Frequency(FrequencyPattern.DAILY),
+                        scheduledTimes = listOf(nowTime),
+                        timesPerDay = 1,
+                        dosage = 2.0
+                    )
+                )
+            )
+            // Null entry.dosage tests dateTime phase fallback as well as Spanish translation
+            val entry = ScheduleEntry("w_e_es", user.userId, phasedMed.medicineId, todaySlot, status = MedicationStatus.PENDING, dosage = null)
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(phasedMed)
+            db.scheduleDao().insertScheduleEntry(entry)
+            DosezyWidgetPrefs.saveWidgetProfile(context, 405, user.userId)
+
+            val factory = DosezyRemoteViewsFactory(context, 405, isDark = false)
+            factory.onDataSetChanged()
+            assertEquals(1, factory.count)
+            val rv = factory.getViewAt(0)
+            assertNotNull(rv)
+
+            val localizedEs = com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, com.example.dosezy.data.model.Language.SPANISH)
+            val expectedUnitPlural = localizedEs.getString(com.example.dosezy.R.string.unit_tablets)
+            val expectedDosage = "2 $expectedUnitPlural"
+
+            val inflated = rv!!.apply(context, android.widget.FrameLayout(context))
+            val doseView = inflated.findViewById<android.widget.TextView>(com.example.dosezy.R.id.widget_item_dose)
+            assertEquals("Widget must render Phase 2 dosage with Spanish plural unit", expectedDosage, doseView.text.toString())
+        } finally {
+            com.example.dosezy.data.DosezyDatabase.setInstance(null)
+            db.close()
+        }
     }
 }
 

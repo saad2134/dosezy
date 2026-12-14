@@ -2230,6 +2230,58 @@ class AlarmAndNotificationRegressionTest {
         assertTrue("ORIENTATION_TRANSVERSE must produce a transformed bitmap instead of returning input", transverse !== src2)
         transverse.recycle()
     }
+
+    @Test
+    fun medicineAlarmReceiver_adaptiveLauncherBitmapAndValidPartialWakeLockFlags_succeedWithoutCrash() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val bitmap = MedicineAlarmReceiver.resolveLauncherLargeIconBitmap(context)
+        assertNotNull("resolveLauncherLargeIconBitmap must resolve adaptive/raster launcher icon", bitmap)
+        assertTrue(bitmap!!.width > 0 && bitmap.height > 0)
+
+        val receiver = MedicineAlarmReceiver()
+        val safeguardExpired = Intent(context, MedicineAlarmReceiver::class.java).apply {
+            action = MedicineAlarmReceiver.ACTION_INTAKE_SAFEGUARD_EXPIRED
+            putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, "nonexistent_safeguard_entry")
+            putExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAME, "Aspirin")
+        }
+        receiver.onReceive(context, safeguardExpired)
+
+        val normalAlarm = Intent(context, MedicineAlarmReceiver::class.java).apply {
+            putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, "nonexistent_alarm_entry")
+            putExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAME, "Aspirin")
+            putExtra(MedicineAlarmReceiver.EXTRA_SCHEDULED_TIME, "08:00")
+        }
+        receiver.onReceive(context, normalAlarm)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    }
+
+    @Test
+    fun systemBootAlarmReceiver_excludesLockedBootCompleted_andDefersWhenStorageLocked() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertFalse(
+            "LOCKED_BOOT_COMPLETED must not be allowlisted without directBootAware DE storage handling",
+            SystemBootAlarmReceiver.ALLOWED_SYSTEM_ACTIONS.contains("android.intent.action.LOCKED_BOOT_COMPLETED")
+        )
+
+        val matchedLockedBootReceivers = context.packageManager.queryBroadcastReceivers(
+            Intent("android.intent.action.LOCKED_BOOT_COMPLETED"),
+            android.content.pm.PackageManager.MATCH_ALL
+        )
+        assertFalse(
+            "SystemBootAlarmReceiver must not declare LOCKED_BOOT_COMPLETED intent filter",
+            matchedLockedBootReceivers.any { it.activityInfo.name == SystemBootAlarmReceiver::class.java.name }
+        )
+
+        // Simulate FBE locked state and ensure onReceive exits safely without accessing encrypted Room DB
+        val userManager = context.getSystemService(Context.USER_SERVICE) as android.os.UserManager
+        org.robolectric.Shadows.shadowOf(userManager).setUserUnlocked(false)
+        try {
+            val receiver = SystemBootAlarmReceiver()
+            receiver.onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+        } finally {
+            org.robolectric.Shadows.shadowOf(userManager).setUserUnlocked(true)
+        }
+    }
 }
 
 

@@ -33,6 +33,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -598,6 +599,77 @@ fun ReminderTypeSelectionDialog(
         currentSelection = currentReminderType,
         onOptionSelected = onReminderTypeSelected,
         onDismiss = onDismiss
+    )
+}
+
+/**
+ * Confirmation dialog shown before resetting either all preferences ([section] == null)
+ * or a single [PreferenceSection] to factory defaults (#170, Rule 12).
+ */
+@Composable
+fun ResetPreferencesConfirmationDialog(
+    section: PreferenceSection?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sectionTitle = section?.let { stringResource(it.titleRes) }
+    val title = if (sectionTitle == null) {
+        stringResource(R.string.pref_reset_all_confirm_title)
+    } else {
+        stringResource(R.string.pref_reset_category_confirm_title, sectionTitle)
+    }
+    val message = if (sectionTitle == null) {
+        stringResource(R.string.pref_reset_all_confirm_msg)
+    } else {
+        stringResource(R.string.pref_reset_category_confirm_msg, sectionTitle)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        tonalElevation = 0.dp,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(24.dp), // Guard: Strict squircle geometry (Rule 12)
+        title = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        text = {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                )
+            ) {
+                Text(
+                    text = stringResource(R.string.pref_reset_confirm_btn),
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.cancel),
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
     )
 }
 

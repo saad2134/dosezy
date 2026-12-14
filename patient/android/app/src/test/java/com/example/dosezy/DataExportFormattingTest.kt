@@ -270,4 +270,49 @@ class DataExportFormattingTest {
         assertTrue("CSV row for rolling med must output true", csv.contains("EVERY_X_HOURS,6,,,true,"))
         assertTrue("CSV row for non-rolling med must output false", csv.contains("DAILY,,,,false,"))
     }
+
+    @Test
+    fun dataExporter_buildCsvContent_includesPhasesColumnAndPayload() {
+        val user = com.example.dosezy.data.model.User(
+            userId = "usr_phase_exp",
+            fullName = "Taper Patient",
+            age = 40,
+            gender = com.example.dosezy.data.model.Gender.MALE,
+            contactNumber = "+1000000"
+        )
+        val phasedMed = sampleMed(
+            name = "Prednisone Taper",
+            dosage = 2.0,
+            unit = DosageUnit.TABLET,
+            stock = 30.0
+        ).copy(
+            phases = listOf(
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p1",
+                    phaseNumber = 1,
+                    startDate = java.time.LocalDate.of(2026, 6, 1),
+                    endDate = java.time.LocalDate.of(2026, 6, 7),
+                    durationDays = 7,
+                    frequency = Frequency(FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(LocalTime.of(8, 0)),
+                    timesPerDay = 1,
+                    dosage = 2.0
+                ),
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p2",
+                    phaseNumber = 2,
+                    startDate = java.time.LocalDate.of(2026, 6, 8),
+                    endDate = null,
+                    frequency = Frequency(FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(LocalTime.of(8, 0)),
+                    timesPerDay = 1,
+                    dosage = 1.0
+                )
+            )
+        )
+
+        val csv = com.example.dosezy.data.export.DataExporter.buildCsvContent(user, listOf(phasedMed), emptyList())
+        assertTrue("CSV MEDICINES header must include trailing Phases column", csv.contains("As-Needed Notify Eligible,Phases"))
+        assertTrue("CSV row must include serialized phase ids/structure", csv.contains("phaseNumber") && csv.contains("Prednisone Taper"))
+    }
 }
