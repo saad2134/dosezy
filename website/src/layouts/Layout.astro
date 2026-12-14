@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import AiAssistantChat from '../components/AiAssistantChat.astro';
+import StoreQrModal from '../components/StoreQrModal.astro';
 
 interface Props {
 	title?: string;
@@ -129,10 +130,38 @@ const schemaOrgData = {
 		<!-- Google Fonts -->
 		<link rel="preconnect" href="https://fonts.googleapis.com">
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-		<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+		<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 	</head>
-	<body class="bg-[#030407] text-[#ededed] min-h-screen flex flex-col font-sans antialiased selection:bg-sky-500/30 selection:text-white">
+	<body class="bg-[#07080d] text-[#f1f5f9] min-h-screen flex flex-col font-sans antialiased selection:bg-sky-400/25 selection:text-white">
 		<slot />
+		<StoreQrModal />
 		<AiAssistantChat />
+		<script>
+			const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			const canHover = window.matchMedia('(hover: hover)').matches;
+			if (!prefersReducedMotion && canHover) {
+				let rafPending = false;
+				let lastX = -600;
+				let lastY = -600;
+				const updateCards = () => {
+					rafPending = false;
+					const cards = document.querySelectorAll<HTMLElement>('.bento-card, .surface-panel, .vercel-card');
+					for (const card of cards) {
+						const rect = card.getBoundingClientRect();
+						if (rect.bottom < -120 || rect.top > window.innerHeight + 120) continue;
+						card.style.setProperty('--mouse-x', `${lastX - rect.left}px`);
+						card.style.setProperty('--mouse-y', `${lastY - rect.top}px`);
+					}
+				};
+				document.addEventListener('pointermove', (e) => {
+					lastX = e.clientX;
+					lastY = e.clientY;
+					if (!rafPending) {
+						rafPending = true;
+						requestAnimationFrame(updateCards);
+					}
+				}, { passive: true });
+			}
+		</script>
 	</body>
 </html>

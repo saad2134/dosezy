@@ -4,28 +4,27 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 ---
 
-<Layout 
-	title="Server & Cloud Platform ✦ Dosezy Managed Cloud & Self-Hosting"
+<Layout
+	title="Server & Cloud Platform - Dosezy Managed Cloud & Self-Hosting"
 	description="Dosezy Server and Cloud Platform documentation. Deploy scalable Fastify and PostgreSQL backends for caregiver sync or leverage our self-hostable Docker stack."
 >
 	<Header />
-	<main class="flex-grow pt-28 sm:pt-32 pb-16 bg-[#030407] bg-grid-pattern">
+	<main class="flex-grow pt-28 sm:pt-32 pb-20 bg-[#07080d] bg-grid-pattern">
 		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-			
-			<!-- Hero Header -->
-			<div class="text-center max-w-3xl mx-auto mb-16">
-				<span class="px-3 py-1 rounded-full text-xs font-mono font-semibold bg-sky-500/10 text-sky-300 border border-sky-500/20">
-					SERVER & CLOUD INFRASTRUCTURE
-				</span>
-				<h1 class="mt-4 text-4xl sm:text-6xl font-extrabold text-white font-display">
-					Server & Cloud Platform
-				</h1>
-				<p class="mt-4 text-neutral-400 text-lg leading-relaxed">
-					Whether you prefer a zero-setup Managed Cloud Plan or hosting your own open-source Docker server, Dosezy provides E2EE encrypted synchronization with zero privacy compromises.
-				</p>
 
-				<div class="mt-8 flex items-center justify-center space-x-4">
-					<a href="/pricing" class="px-6 py-3 rounded-xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white text-sm font-bold hover:shadow-lg transition-all">
+			<!-- Editorial Header -->
+			<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end mb-14 pb-10 divider-b-fade">
+				<div class="lg:col-span-8">
+					<span class="section-kicker">Server & Cloud Infrastructure</span>
+					<h1 class="mt-3 text-4xl sm:text-5xl font-extrabold text-white font-display tracking-[-0.03em]">
+						Server & Cloud Platform
+					</h1>
+					<p class="mt-4 text-neutral-400 text-base sm:text-lg leading-relaxed max-w-2xl">
+						Whether you prefer a zero-setup Managed Cloud Plan or hosting your own open-source Docker server, Dosezy provides E2EE encrypted synchronization with zero privacy compromises.
+					</p>
+				</div>
+				<div class="lg:col-span-4 flex lg:justify-end">
+					<a href="/pricing" class="btn-optical-primary h-10 px-5 text-xs">
 						View Pricing & Cloud Plans
 					</a>
 				</div>
@@ -33,90 +32,94 @@ import Footer from '../components/Footer.astro';
 
 			<!-- Two Deployment Options Grid -->
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-16">
-				
+
 				<!-- Option A: Managed Cloud Plan -->
-				<div class="vercel-card p-8 rounded-3xl border border-sky-500/30 bg-[#0a0c10]/95 flex flex-col justify-between group">
+				<div class="bento-card p-7 sm:p-8 rounded-[30px] flex flex-col justify-between">
 					<div>
 						<div class="flex items-center justify-between mb-6">
-							<div class="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400 text-2xl">
-								☁️
+							<div class="w-11 h-11 rounded-[14px] surface-recessed flex items-center justify-center text-sky-400">
+								<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 00-9.78 2.096A4.001 4.001 0 003 15z" />
+								</svg>
 							</div>
-							<span class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-sky-500/10 text-sky-300 border border-sky-500/20">
-								MANAGED SERVICE
+							<span class="px-3 py-1 rounded-[9px] text-[11px] font-mono bg-sky-500/15 text-sky-300 border border-sky-500/25">
+								Managed Service
 							</span>
 						</div>
 
 						<h2 class="text-2xl font-bold text-white font-display">Dosezy Caregiver Cloud</h2>
-						<p class="text-xs font-mono text-sky-400 mt-1">api.dosezy.app • caregiver.dosezy.app</p>
-						
+						<p class="text-xs font-mono text-sky-400 mt-1">api.dosezy.app - caregiver.dosezy.app</p>
+
 						<p class="mt-4 text-neutral-400 text-sm leading-relaxed">
 							Fully managed cloud infrastructure for families who want zero-setup multi-device sync, caregiver web monitoring, and real-time missed dose push alerts without maintaining servers.
 						</p>
 
 						<ul class="mt-6 space-y-2.5 text-xs text-neutral-300">
-							<li class="flex items-center space-x-2">
-								<span class="text-sky-400 font-bold">✓</span>
-								<span>Caregiver Web Portal (`caregiver.dosezy.app`)</span>
+							<li class="flex items-center gap-2.5">
+								<svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+								<span>Caregiver Web Portal (<code class="text-sky-300 font-mono">caregiver.dosezy.app</code>)</span>
 							</li>
-							<li class="flex items-center space-x-2">
-								<span class="text-sky-400 font-bold">✓</span>
+							<li class="flex items-center gap-2.5">
+								<svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
 								<span>Real-Time Instant Missed Dose Push & SMS Alerts</span>
 							</li>
-							<li class="flex items-center space-x-2">
-								<span class="text-sky-400 font-bold">✓</span>
-								<span>Zero Maintenance • End-to-End Encryption</span>
+							<li class="flex items-center gap-2.5">
+								<svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+								<span>Zero Maintenance - End-to-End Encryption</span>
 							</li>
 						</ul>
 					</div>
 
-					<div class="mt-8 pt-6 border-t border-white/10 flex items-center justify-between">
-						<button disabled class="px-5 py-2.5 rounded-xl bg-white/10 text-neutral-400 border border-white/10 text-xs font-bold cursor-not-allowed">
+					<div class="mt-8 pt-6 divider-t-fade flex items-center justify-between">
+						<button disabled class="btn-optical-secondary h-9 px-4 text-xs opacity-60 cursor-not-allowed">
 							Coming Soon
 						</button>
-						<a href="/pricing" class="text-xs font-mono text-sky-300 hover:underline">See Cloud Pricing →</a>
+						<a href="/pricing" class="text-xs font-mono text-sky-300 hover:underline">See Cloud Pricing</a>
 					</div>
 				</div>
 
 				<!-- Option B: Self-Hosted Server -->
-				<div class="vercel-card p-8 rounded-3xl border border-indigo-500/30 bg-[#0a0c10]/95 flex flex-col justify-between group">
+				<div class="bento-card p-7 sm:p-8 rounded-[30px] flex flex-col justify-between">
 					<div>
 						<div class="flex items-center justify-between mb-6">
-							<div class="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 text-2xl">
-								🐳
+							<div class="w-11 h-11 rounded-[14px] surface-recessed flex items-center justify-center text-neutral-200">
+								<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2" />
+								</svg>
 							</div>
-							<span class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
-								SELF-HOSTED (FREE)
+							<span class="px-3 py-1 rounded-[9px] text-[11px] font-mono bg-white/[0.06] text-neutral-300 border border-white/15">
+								Self-Hosted (Free)
 							</span>
 						</div>
 
 						<h2 class="text-2xl font-bold text-white font-display">Self-Hosted Server Node</h2>
-						<p class="text-xs font-mono text-indigo-400 mt-1">server/ • PostgreSQL & Docker</p>
-						
+						<p class="text-xs font-mono text-neutral-400 mt-1">server/ - PostgreSQL & Docker</p>
+
 						<p class="mt-4 text-neutral-400 text-sm leading-relaxed">
 							100% open-source backend stack for home lab enthusiasts who want complete control over their hardware, hosting on Docker Compose, Home Assistant, or Linux VPS.
 						</p>
 
 						<ul class="mt-6 space-y-2.5 text-xs text-neutral-300">
-							<li class="flex items-center space-x-2">
-								<span class="text-indigo-400 font-bold">✓</span>
+							<li class="flex items-center gap-2.5">
+								<svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
 								<span>Docker Compose & PostgreSQL Architecture</span>
 							</li>
-							<li class="flex items-center space-x-2">
-								<span class="text-indigo-400 font-bold">✓</span>
+							<li class="flex items-center gap-2.5">
+								<svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
 								<span>CRDT Conflict-Free Offline Mutation Queue</span>
 							</li>
-							<li class="flex items-center space-x-2">
-								<span class="text-indigo-400 font-bold">✓</span>
+							<li class="flex items-center gap-2.5">
+								<svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
 								<span>Unlimited Devices & 100% Free Forever</span>
 							</li>
 						</ul>
 					</div>
 
-					<div class="mt-8 pt-6 border-t border-white/10 flex items-center justify-between">
-						<button disabled class="px-5 py-2.5 rounded-xl bg-white/10 text-neutral-400 border border-white/10 text-xs font-bold cursor-not-allowed">
-							Coming Soon
-						</button>
-						<span class="text-xs font-mono text-indigo-300">MIT License</span>
+					<div class="mt-8 pt-6 divider-t-fade flex items-center justify-between">
+						<a href="/self-host" class="btn-optical-secondary h-9 px-4 text-xs">
+							Docker Quickstart
+						</a>
+						<span class="text-xs font-mono text-neutral-400">MIT License</span>
 					</div>
 				</div>
 

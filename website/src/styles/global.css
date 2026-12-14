@@ -3,87 +3,392 @@
 @layer base {
   :root {
     --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-display: 'Outfit', 'Inter', sans-serif;
+    --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Atmospheric Obsidian Depth Tokens (Oura / Linear Inspired) */
+    --surface-canvas: #07080d;
+    --surface-shell: #0c0f17;
+    --surface-card: #111521;
+    --surface-recessed: #090c13;
+
+    /* Concentric Squircle Curvature System */
+    --radius-shell: 28px;
+    --radius-card: 22px;
+    --radius-inner: 16px;
+    --radius-control: 12px;
+
+    /* Physics Easing Curves */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+
+    /* Subtle Anodized Matte Grain */
+    --noise-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+  }
+
+  html {
+    background-color: var(--surface-canvas);
+    color-scheme: dark;
   }
 
   body {
-    background-color: #030407;
-    color: #ededed;
+    background-color: var(--surface-canvas);
+    color: #f1f5f9;
     font-family: var(--font-sans);
     overflow-x: hidden;
-    selection-background-color: rgba(2, 132, 199, 0.35);
-    selection-color: #ffffff;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 }
 
-/* Background Grid Pattern with Smooth Diagonal Motion (Top-Left to Bottom-Right) */
-@keyframes diagonalGridMove {
-  0% {
-    background-position: 0 0;
-  }
-  100% {
-    background-position: 40px 40px;
-  }
-}
-
+/* Soft Atmospheric Dot Grid with Radial Vignette */
 .bg-grid-pattern {
-  background-size: 40px 40px;
-  background-image: 
-    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  animation: diagonalGridMove 3.5s linear infinite;
+  background-color: var(--surface-canvas);
+  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.045) 1px, transparent 0);
+  background-size: 30px 30px;
 }
 
 .bg-dot-pattern {
   background-size: 24px 24px;
-  background-image: radial-gradient(circle, rgba(2, 132, 199, 0.08) 1px, transparent 1px);
+  background-image: radial-gradient(circle, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
 }
 
-/* Radial Glow Effects - Primary Blue & Subtle Indigo Accent */
+/* Atmospheric Curved Horizon Glows */
 .radial-blur-blue {
-  background: radial-gradient(circle at 50% 0%, rgba(2, 132, 199, 0.25) 0%, rgba(14, 165, 233, 0.12) 45%, transparent 70%);
+  background: radial-gradient(ellipse 75% 50% at 50% 0%, rgba(56, 189, 248, 0.13) 0%, rgba(99, 102, 241, 0.05) 45%, transparent 75%);
 }
 
 .radial-blur-purple {
-  background: radial-gradient(circle at 80% 50%, rgba(99, 102, 241, 0.08) 0%, transparent 60%);
+  background: radial-gradient(circle at 80% 50%, rgba(139, 92, 246, 0.08) 0%, transparent 65%);
 }
 
-/* Glassmorphism Card */
+/* ================================================================
+   AWARD-WINNING CURVED HARDWARE BEZEL & SPOTLIGHT CARD SYSTEM
+   Inspired by Linear, Raycast & Oura multi-layer surface depth
+   ================================================================ */
+
+/* Double-Beveled Curved Outer Shell (pairs with .bezel-core inside) */
+.bezel-shell {
+  position: relative;
+  border-radius: var(--radius-shell);
+  padding: 6px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.015) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 24px 54px -18px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+}
+
+.bezel-core {
+  position: relative;
+  border-radius: calc(var(--radius-shell) - 6px);
+  background: linear-gradient(180deg, rgba(20, 25, 38, 0.94) 0%, rgba(12, 15, 24, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+/* Mouse-Tracking 1px Spotlight Border Cards */
+.bento-card,
+.surface-panel,
 .vercel-card {
-  background: rgba(10, 12, 16, 0.75);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(16px);
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  --mouse-x: -600px;
+  --mouse-y: -600px;
+  position: relative;
+  border-radius: var(--radius-card);
+  background: linear-gradient(180deg, rgba(20, 25, 38, 0.86) 0%, rgba(11, 14, 22, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 18px 40px -20px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.11);
+  overflow: hidden;
+  transition:
+    transform 240ms var(--ease-out),
+    border-color 220ms var(--ease-out),
+    box-shadow 240ms var(--ease-out);
 }
 
+/* 1px Perimeter Spotlight Reveal using mask-composite: exclude */
+.bento-card::before,
+.surface-panel::before,
+.vercel-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.25px;
+  background: radial-gradient(
+    420px circle at var(--mouse-x) var(--mouse-y),
+    rgba(125, 211, 252, 0.65),
+    rgba(255, 255, 255, 0.18) 38%,
+    transparent 70%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms var(--ease-out);
+  z-index: 3;
+}
+
+/* Soft Surface Proximity Glow */
+.bento-card::after,
+.surface-panel::after,
+.vercel-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    var(--noise-grain),
+    radial-gradient(
+      520px circle at var(--mouse-x) var(--mouse-y),
+      rgba(56, 189, 248, 0.065),
+      transparent 65%
+    );
+  pointer-events: none;
+  opacity: 0.45;
+  transition: opacity 280ms var(--ease-out);
+  z-index: 0;
+}
+
+.bento-card > *,
+.surface-panel > *,
+.vercel-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.bento-card:hover::before,
+.surface-panel:hover::before,
+.vercel-card:hover::before {
+  opacity: 1;
+}
+
+.bento-card:hover::after,
+.surface-panel:hover::after,
+.vercel-card:hover::after {
+  opacity: 1;
+}
+
+.bento-card:hover,
+.surface-panel:hover,
 .vercel-card:hover {
-  border-color: rgba(2, 132, 199, 0.35);
-  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.8), 0 0 30px -5px rgba(2, 132, 199, 0.2);
-  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
-/* Custom Gradient Text */
+/* Recessed Curved Specimen Bay (Concentric Inner Container) */
+.surface-recessed {
+  background: linear-gradient(180deg, rgba(8, 10, 17, 0.92) 0%, rgba(12, 16, 26, 0.85) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.55),
+    0 1px 0 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Squircle Optical Buttons (Never Pill) */
+.btn-optical-primary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  background-origin: border-box;
+  background-image: linear-gradient(180deg, #ffffff 0%, #e5e9f0 100%);
+  color: #080a10;
+  font-weight: 600;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.12),
+    0 6px 20px -4px rgba(255, 255, 255, 0.16),
+    0 4px 14px rgba(0, 0, 0, 0.45);
+  transition: transform 150ms var(--ease-out), box-shadow 180ms var(--ease-out), filter 160ms var(--ease-out);
+}
+
+.btn-optical-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: var(--noise-grain);
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+.btn-optical-primary:hover {
+  background-image: linear-gradient(180deg, #ffffff 0%, #f1f4f9 100%);
+  box-shadow:
+    inset 0 1px 0 0 #ffffff,
+    inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.1),
+    0 8px 26px -4px rgba(255, 255, 255, 0.25),
+    0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.btn-optical-primary:active {
+  transform: scale(0.975);
+}
+
+.btn-optical-secondary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+  color: #f1f5f9;
+  font-weight: 500;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
+    0 4px 12px rgba(0, 0, 0, 0.35);
+  transition: transform 150ms var(--ease-out), background 180ms var(--ease-out), border-color 180ms var(--ease-out);
+}
+
+.btn-optical-secondary:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.05) 100%);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
+.btn-optical-secondary:active {
+  transform: scale(0.975);
+}
+
+/* Editorial Squircle Eyebrow Badge */
+.section-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: #7dd3fc;
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.12) 0%, rgba(56, 189, 248, 0.04) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+}
+
+/* Fading Hairline Dividers (Always fade cleanly to transparent at ends) */
+.divider-fade {
+  height: 1px;
+  width: 100%;
+  border: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.14) 50%, transparent 100%);
+}
+
+.divider-t-fade {
+  position: relative;
+  border-top: none !important;
+}
+
+.divider-t-fade::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.13) 50%, transparent 100%);
+  pointer-events: none;
+}
+
+.divider-b-fade {
+  position: relative;
+  border-bottom: none !important;
+}
+
+.divider-b-fade::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.13) 50%, transparent 100%);
+  pointer-events: none;
+}
+
+/* Subtle Luminous Text Contrast */
 .text-gradient {
-  background: linear-gradient(180deg, #ffffff 0%, #a1a1aa 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 .text-gradient-blue {
-  background: linear-gradient(135deg, #38bdf8 0%, #0284c7 65%, #6366f1 100%);
+  background: linear-gradient(135deg, #bae6fd 0%, #38bdf8 55%, #818cf8 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
+/* Curved Organic Section Arc Divider */
+.curved-section-cap {
+  position: relative;
+}
+.curved-section-cap::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 1100px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.3) 50%, transparent 100%);
+  pointer-events: none;
+}
+
+/* Gold Contour Highlight for Featured Store Badges (GPU Composited, Zero Filter Lag) */
+.gold-badge-stroke {
+  border: 1.5px solid rgba(251, 191, 36, 0.92);
+  border-radius: clamp(3px, 0.48vw, 5px);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.28);
+}
+
+/* Prevent Store Badges from Being Dragged, Selected, or Inspected as Raw Images */
+.store-badge-btn {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+.store-badge-img {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+/* Reduced Motion Respect */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Global Print Media Rules for Pristine PDF Exports */
 @media print {
-  header, 
-  footer, 
-  nav, 
-  #main-navbar, 
-  #mobile-menu, 
-  #ai-chat-widget, 
-  #ai-chat-window, 
+  header,
+  footer,
+  nav,
+  #main-navbar,
+  #mobile-menu,
+  #ai-chat-widget,
+  #ai-chat-window,
   .print\:hidden {
     display: none !important;
     opacity: 0 !important;
@@ -106,14 +411,14 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #030407;
+  background: #07080d;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #0f2b48;
-  border-radius: 4px;
+  background: #1e293b;
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #0284c7;
+  background: #334155;
 }

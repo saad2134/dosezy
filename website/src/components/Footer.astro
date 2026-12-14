@@ -2,16 +2,16 @@
 import TextHoverEffect from './ui/TextHoverEffect.astro';
 ---
 
-<footer class="bg-[#030407] border-t border-white/10 text-neutral-400 pt-16 pb-2 text-sm relative overflow-hidden">
-  <!-- Flowing Blue Line Border Effect at the Top -->
-  <div class="absolute top-0 left-0 right-0 h-[1.5px] bg-white/10 overflow-hidden pointer-events-none z-10">
+<footer class="bg-[#030407] text-neutral-400 pt-16 pb-2 text-sm relative overflow-hidden">
+  <!-- Flowing Blue Line Border Effect at the Top (Fades at Ends) -->
+  <div class="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-white/15 to-transparent overflow-hidden pointer-events-none z-10 [mask-image:linear-gradient(90deg,transparent_0%,black_18%,black_82%,transparent_100%)]">
     <div class="w-1/2 h-full bg-gradient-to-r from-transparent via-sky-400 to-transparent shadow-[0_0_15px_#38bdf8] animate-flowing-line opacity-90"></div>
   </div>
   <div class="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-[1px] bg-gradient-to-r from-transparent via-sky-500/40 to-transparent blur-[2px] pointer-events-none z-10"></div>
 
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     
-    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-8 md:gap-10 pb-12 border-b border-white/10">
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-8 md:gap-10 pb-12 divider-b-fade">
       
       <!-- Column 1: Brand Info (Wider Column Span) -->
       <div class="sm:col-span-2 md:col-span-2 space-y-4 pr-0 md:pr-6">

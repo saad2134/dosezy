@@ -9,22 +9,16 @@ import Footer from '../components/Footer.astro';
 	description="Get in touch with the Dosezy team for community support, bug reports, feature requests, partnership inquiries, or security disclosures."
 >
 	<Header />
-	<main class="flex-grow pt-28 sm:pt-32 pb-16 bg-[#030407] bg-grid-pattern relative overflow-hidden">
-		<!-- Background Glow Spotlights -->
-		<div class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-sky-500/10 blur-[130px] rounded-full pointer-events-none"></div>
-		<div class="absolute top-2/3 right-10 w-[400px] h-[300px] bg-indigo-500/10 blur-[120px] rounded-full pointer-events-none"></div>
+	<main class="flex-grow pt-28 sm:pt-32 pb-20 bg-[#07080d] bg-grid-pattern relative">
+		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
-		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-			
-			<!-- Hero Header -->
-			<div class="text-center max-w-3xl mx-auto mb-16">
-				<span class="px-3 py-1 rounded-full text-xs font-mono font-semibold bg-sky-500/10 text-sky-300 border border-sky-500/20">
-					GET IN TOUCH
-				</span>
-				<h1 class="mt-4 text-4xl sm:text-6xl font-extrabold text-white font-display tracking-tight">
+			<!-- Editorial Header -->
+			<div class="mb-14 pb-10 divider-b-fade">
+				<span class="section-kicker">Get In Touch</span>
+				<h1 class="mt-3 text-4xl sm:text-5xl font-extrabold text-white font-display tracking-[-0.03em]">
 					Contact & Support
 				</h1>
-				<p class="mt-4 text-neutral-400 text-base sm:text-lg leading-relaxed">
+				<p class="mt-4 text-neutral-400 text-base sm:text-lg leading-relaxed max-w-2xl">
 					Have questions about local-first medication tracking, server deployment, caregiver sync, or open-source contribution? We're here to help.
 				</p>
 			</div>
@@ -116,7 +110,7 @@ import Footer from '../components/Footer.astro';
 				<!-- Column 1: Contact Form (7 Cols) -->
 				<div class="lg:col-span-7">
 					<div class="vercel-card p-6 sm:p-8 rounded-3xl border border-white/10 bg-[#0a0c10]/95 shadow-2xl relative overflow-hidden h-full flex flex-col justify-between">
-						<div class="mb-6 pb-4 border-b border-white/10 flex items-center space-x-3.5 shrink-0">
+						<div class="mb-6 pb-4 divider-b-fade flex items-center space-x-3.5 shrink-0">
 							<div class="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400 shrink-0">
 								<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 002-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -195,7 +189,7 @@ import Footer from '../components/Footer.astro';
 											class="w-full px-4 py-3 rounded-xl bg-[#030407] border border-white/15 text-white text-xs flex items-center justify-between text-left focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/30 transition-all hover:bg-white/[0.02]"
 										>
 											<span class="flex items-center space-x-2.5 overflow-hidden">
-												<span id="selected-category-dot" class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
+												<span id="selected-category-dot" class="w-2 h-2 rounded-[3px] bg-sky-400 shrink-0"></span>
 												<span id="selected-category-text" class="truncate font-medium">General Inquiry</span>
 											</span>
 											<svg id="category-dropdown-chevron" class="w-4 h-4 text-neutral-400 transition-transform duration-200 shrink-0 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -216,7 +210,7 @@ import Footer from '../components/Footer.astro';
 												class="category-option w-full px-3 py-2.5 rounded-lg text-xs flex items-center justify-between transition-colors bg-white/10 text-white font-medium group"
 											>
 												<span class="flex items-center space-x-2.5 truncate">
-													<span class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
+													<span class="w-2 h-2 rounded-[3px] bg-sky-400 shrink-0"></span>
 													<span class="truncate">General Inquiry</span>
 												</span>
 												<svg class="option-checkmark w-4 h-4 text-sky-400 shrink-0 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -231,7 +225,7 @@ import Footer from '../components/Footer.astro';
 												class="category-option w-full px-3 py-2.5 rounded-lg text-xs flex items-center justify-between transition-colors text-neutral-300 hover:bg-white/5 hover:text-white font-medium group"
 											>
 												<span class="flex items-center space-x-2.5 truncate">
-													<span class="w-2 h-2 rounded-full bg-indigo-400 shrink-0"></span>
+													<span class="w-2 h-2 rounded-[3px] bg-indigo-400 shrink-0"></span>
 													<span class="truncate">Technical Support / Bug Report</span>
 												</span>
 												<svg class="option-checkmark w-4 h-4 text-indigo-400 shrink-0 ml-2 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -246,7 +240,7 @@ import Footer from '../components/Footer.astro';
 												class="category-option w-full px-3 py-2.5 rounded-lg text-xs flex items-center justify-between transition-colors text-neutral-300 hover:bg-white/5 hover:text-white font-medium group"
 											>
 												<span class="flex items-center space-x-2.5 truncate">
-													<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+													<span class="w-2 h-2 rounded-[3px] bg-emerald-400 shrink-0"></span>
 													<span class="truncate">Caregiver Cloud / Server Node</span>
 												</span>
 												<svg class="option-checkmark w-4 h-4 text-emerald-400 shrink-0 ml-2 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -261,7 +255,7 @@ import Footer from '../components/Footer.astro';
 												class="category-option w-full px-3 py-2.5 rounded-lg text-xs flex items-center justify-between transition-colors text-neutral-300 hover:bg-white/5 hover:text-white font-medium group"
 											>
 												<span class="flex items-center space-x-2.5 truncate">
-													<span class="w-2 h-2 rounded-full bg-purple-400 shrink-0"></span>
+													<span class="w-2 h-2 rounded-[3px] bg-purple-400 shrink-0"></span>
 													<span class="truncate">Security & Vulnerability Disclosure</span>
 												</span>
 												<svg class="option-checkmark w-4 h-4 text-purple-400 shrink-0 ml-2 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -276,7 +270,7 @@ import Footer from '../components/Footer.astro';
 												class="category-option w-full px-3 py-2.5 rounded-lg text-xs flex items-center justify-between transition-colors text-neutral-300 hover:bg-white/5 hover:text-white font-medium group"
 											>
 												<span class="flex items-center space-x-2.5 truncate">
-													<span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+													<span class="w-2 h-2 rounded-[3px] bg-amber-400 shrink-0"></span>
 													<span class="truncate">Feature Proposal & Feedback</span>
 												</span>
 												<svg class="option-checkmark w-4 h-4 text-amber-400 shrink-0 ml-2 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -336,10 +330,10 @@ import Footer from '../components/Footer.astro';
 									<span>Anti-bot cooldown active: Please wait <strong id="cooldown-timer-text" class="text-amber-200">60s</strong> before sending another message.</span>
 								</div>
 
-								<button 
-									type="submit" 
+								<button
+									type="submit"
 									id="submit-btn"
-									class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-bold text-xs uppercase tracking-wider hover:from-sky-400 hover:to-blue-500 transition-all shadow-lg hover:shadow-sky-500/25 flex items-center justify-center space-x-2 group disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none"
+									class="btn-optical-primary w-full h-11 text-xs disabled:opacity-50 disabled:cursor-not-allowed"
 								>
 									<span id="submit-btn-text">Send Message</span>
 									<svg id="submit-btn-icon" class="w-4 h-4 text-white group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -363,12 +357,11 @@ import Footer from '../components/Footer.astro';
 				<div class="lg:col-span-5">
 					<div class="vercel-card p-6 sm:p-8 rounded-3xl border border-sky-500/30 bg-[#0c1017]/95 shadow-2xl relative overflow-hidden flex flex-col justify-between h-full">
 						<!-- Glow background accent -->
-						<div class="absolute -top-10 -right-10 w-40 h-40 bg-sky-500/10 blur-[50px] rounded-full pointer-events-none"></div>
 
 						<div class="space-y-6">
 							<!-- Recommended Tag -->
 							<div class="flex items-center justify-between">
-								<span class="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 inline-flex items-center space-x-1.5 shadow-sm">
+								<span class="px-3 py-1 rounded-[9px] text-[10px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 inline-flex items-center space-x-1.5 shadow-sm">
 									<svg class="w-3.5 h-3.5 text-amber-400 fill-current" viewBox="0 0 24 24" aria-hidden="true">
 										<path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
 									</svg>
@@ -561,7 +554,7 @@ import Footer from '../components/Footer.astro';
 				if (hiddenInput) hiddenInput.value = val;
 				if (selectedText) selectedText.textContent = labelText;
 				if (selectedDot) {
-					selectedDot.className = `w-2 h-2 rounded-full ${colorClass} shrink-0`;
+					selectedDot.className = `w-2 h-2 rounded-[3px] ${colorClass} shrink-0`;
 				}
 
 				// Update active option styling & checkmarks
@@ -684,7 +677,7 @@ import Footer from '../components/Footer.astro';
 				// Reset custom dropdown display
 				if (hiddenInput) hiddenInput.value = 'general';
 				if (selectedText) selectedText.textContent = 'General Inquiry';
-				if (selectedDot) selectedDot.className = 'w-2 h-2 rounded-full bg-sky-400 shrink-0';
+				if (selectedDot) selectedDot.className = 'w-2 h-2 rounded-[3px] bg-sky-400 shrink-0';
 
 				// Start 60-second cooldown timer
 				startCooldownTimer(COOLDOWN_TIME_SECONDS);

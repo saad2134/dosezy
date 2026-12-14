@@ -2,207 +2,563 @@
 import AccordionGallery from './ui/AccordionGallery';
 
 const screenshotItems = [
-  { 
-    image: '/screenshots/home.png', 
-    label: 'Home Screen', 
-    alt: 'Dosezy Home Screen with Today Schedule and Adherence Metrics' 
+  {
+    image: '/screenshots/home.png',
+    label: 'Home Screen',
+    alt: 'Dosezy Home Screen with Today Schedule and Adherence Metrics'
   },
-  { 
-    image: '/screenshots/schedule.png', 
-    label: 'Daily Schedule', 
-    alt: 'Dosezy Schedule Screen with 12-Hour Timeline Calendar' 
+  {
+    image: '/screenshots/schedule.png',
+    label: 'Daily Schedule',
+    alt: 'Dosezy Schedule Screen with 12-Hour Timeline Calendar'
   },
-  { 
-    image: '/screenshots/medicines.png', 
-    label: 'Medicines Cabinet', 
-    alt: 'Dosezy Medicines Screen with Stock & Frequency' 
+  {
+    image: '/screenshots/medicines.png',
+    label: 'Medicines Cabinet',
+    alt: 'Dosezy Medicines Screen with Stock & Frequency'
   },
-  { 
-    image: '/screenshots/add-med.png', 
-    label: 'Add Medicine', 
-    alt: 'Dosezy Add Medicine Screen with 12-Hour Grid Time Picker' 
+  {
+    image: '/screenshots/add-med.png',
+    label: 'Add Medicine',
+    alt: 'Dosezy Add Medicine Screen with 12-Hour Grid Time Picker'
   },
-  { 
-    image: '/screenshots/refill.png', 
-    label: 'Notification Reliability', 
-    alt: 'Dosezy Notification & Exact Alarm Diagnostic Tool' 
+  {
+    image: '/screenshots/refill.png',
+    label: 'Notification Reliability',
+    alt: 'Dosezy Notification & Exact Alarm Diagnostic Tool'
   },
-  { 
-    image: '/screenshots/reliability.png', 
-    label: 'Customizable Preferences', 
-    alt: 'Dosezy Customizable Appearance & Tracking Preferences' 
+  {
+    image: '/screenshots/reliability.png',
+    label: 'Customizable Preferences',
+    alt: 'Dosezy Customizable Appearance & Tracking Preferences'
   }
 ];
 ---
 
-<section class="relative pt-24 pb-20 sm:pt-28 md:pt-32 md:pb-28 overflow-hidden bg-grid-pattern">
-  
-  <!-- Ambient Radial Glow Spotlights (80% Sky/Blue & 20% Indigo Accent) -->
-  <div class="absolute top-0 left-1/4 -translate-x-1/2 w-[700px] h-[500px] bg-gradient-to-b from-blue-600/20 via-sky-500/10 to-transparent blur-[120px] pointer-events-none -z-10"></div>
-  <div class="absolute top-1/3 right-10 w-[500px] h-[500px] bg-sky-500/15 blur-[120px] pointer-events-none -z-10"></div>
+<section class="relative pt-20 sm:pt-28 pb-14 sm:pb-24 overflow-hidden bg-grid-pattern">
+  <!-- Deep Orbital Sky Atmospheric Scatter Above Planetary Limb (Smooth Full-Hero Fade, Zero Cutoff) -->
+  <div class="absolute inset-x-0 top-0 h-[760px] bg-[radial-gradient(ellipse_78%_52%_at_50%_32%,rgba(56,189,248,0.2)_0%,rgba(99,102,241,0.08)_40%,transparent_72%)] pointer-events-none"></div>
 
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 xl:gap-12 items-center">
-      
-      <!-- Left Column: Content & Downloads (6 Cols) -->
-      <div class="lg:col-span-6 xl:col-span-6 text-left flex flex-col items-start">
-        
-        <!-- Hero Main Heading -->
-        <h1 class="text-3xl sm:text-5xl lg:text-4xl xl:text-5xl font-extrabold tracking-tight text-white leading-[1.25] font-display">
-          Medication Management. <br />
-          <span class="bg-gradient-to-r from-sky-300 via-blue-400 to-indigo-400 bg-clip-text text-transparent pb-2 inline-block">
-            Simplified, Accessible & Private.
-          </span>
-        </h1>
+  <!-- Upper Orbital Stage: Full-Color Curved Screenshots Sitting Behind the Planetary Horizon -->
+  <div class="relative w-full pt-2 sm:pt-4">
+    <!-- Atmospheric Sunrise Glow Behind Curved Phones -->
+    <div class="absolute left-1/2 bottom-6 -translate-x-1/2 w-[min(94vw,1160px)] h-64 bg-[radial-gradient(ellipse_at_50%_62%,rgba(56,189,248,0.26)_0%,rgba(59,130,246,0.09)_46%,transparent_74%)] blur-2xl pointer-events-none z-0"></div>
 
-        <!-- Subtitle (Concise ecosystem summary) -->
-        <p class="mt-4 sm:mt-5 text-sm sm:text-base text-neutral-400 font-normal leading-relaxed max-w-xl">
-          An accessible, open-source medication management ecosystem for patients and caregivers. Dosezy pairs a 100% offline-first, private mobile app with an optional self-hostable Caregiver Cloud for family sync and remote care: featuring tremor-friendly touch targets, high-contrast visuals, and battery-resilient alarms for complex prescriptions.
-        </p>
+    <!-- Full-Width Curved Showcase Arc -->
+    <div class="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 relative z-10 pb-2 sm:pb-4">
+      <AccordionGallery
+        client:load
+        items={screenshotItems}
+        defaultIndex={0}
+        expandRatio={0.21}
+        trigger="hover"
+        accentColor="#38bdf8"
+        archCurve={30}
+        gap={10}
+        tilt={3}
+        parallax={0}
+      />
+    </div>
 
-        <!-- Feature Badges Strip (Placed Above Download Section) -->
-        <div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs font-medium text-neutral-300">
-          <div class="flex items-center space-x-1.5">
-            <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-            <span>Offline First & Private</span>
-          </div>
-          <div class="flex items-center space-x-1.5">
-            <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-            </svg>
-            <span>Accessible UI</span>
-          </div>
-          <div class="flex items-center space-x-1.5">
-            <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span>Advanced Schedules</span>
-          </div>
-          <div class="flex items-center space-x-1.5">
-            <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" />
-            </svg>
-            <span>12 Languages</span>
-          </div>
-        </div>
+    <!-- Dominant Planetary Horizon Line & Dark Planet Foreground Mask -->
+    <div class="relative z-20 -mt-7 sm:-mt-16 md:-mt-20 lg:-mt-24 w-full h-24 sm:h-40 md:h-48 pointer-events-none select-none overflow-hidden">
+      <svg id="planet-horizon-svg" class="w-full h-full block" viewBox="0 0 1440 220" preserveAspectRatio="none" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="planetRimBloom" x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="rgba(56,189,248,0)" />
+            <stop offset="16%" stop-color="rgba(56,189,248,0.4)" />
+            <stop offset="50%" stop-color="rgba(224,242,254,0.95)" />
+            <stop offset="84%" stop-color="rgba(99,102,241,0.4)" />
+            <stop offset="100%" stop-color="rgba(99,102,241,0)" />
+          </linearGradient>
 
-        <!-- Patient Application Section: Both Android & iOS Visible Simultaneously -->
-        <div class="mt-7 w-full max-w-2xl space-y-4">
-          
-          <!-- Android Section -->
-          <div class="space-y-2.5">
-            <div class="flex items-center space-x-2">
-              <h3 class="text-xs sm:text-sm font-bold text-white font-display flex items-center space-x-1.5">
-                <svg class="w-3.5 h-3.5 fill-sky-400" viewBox="0 0 24 24"><path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993s-.4482.9997-.9993.9997zm-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993s-.4482.9997-.9993.9997zm11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1523-.5676.416.416 0 00-.5676.1523l-2.0223 3.5029C15.5902 8.3582 13.8535 8.01 12 8.01s-3.5902.3482-5.1366.9404L4.8411 5.4475a.416.416 0 00-.5676-.1523.416.416 0 00-.1523.5676l1.9973 3.4592C2.6889 11.0858.4237 14.3385.01 18.257h23.98c-.4137-3.9185-2.6789-7.1712-6.1085-8.9356z"/></svg>
-                <span>Patient Application (Android)</span>
-              </h3>
+          <linearGradient id="planetRimCore" x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="rgba(56,189,248,0)" />
+            <stop offset="12%" stop-color="rgba(56,189,248,0.72)" />
+            <stop offset="50%" stop-color="#f8fafc" />
+            <stop offset="88%" stop-color="rgba(129,140,248,0.72)" />
+            <stop offset="100%" stop-color="rgba(129,140,248,0)" />
+          </linearGradient>
+
+          <linearGradient id="planetSurfaceFill" x1="720" y1="88" x2="720" y2="218" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#0b1322" />
+            <stop offset="30%" stop-color="#07080d" />
+            <stop offset="62%" stop-color="#07080d" stop-opacity="0.9" />
+            <stop offset="100%" stop-color="#07080d" stop-opacity="0" />
+          </linearGradient>
+
+          <filter id="planetGlowFilter" x="-10%" y="-80%" width="120%" height="260%">
+            <feGaussianBlur stdDeviation="10" />
+          </filter>
+          <filter id="planetHaloFilter" x="-10%" y="-60%" width="120%" height="220%">
+            <feGaussianBlur stdDeviation="3" />
+          </filter>
+        </defs>
+
+        <!-- Wide Atmospheric Corona Rising Above Horizon -->
+        <path
+          d="M -60 206 Q 720 -24 1500 206"
+          stroke="url(#planetRimBloom)"
+          stroke-width="28"
+          filter="url(#planetGlowFilter)"
+          opacity="0.85"
+        />
+
+        <!-- Dark Planet Foreground Dome -->
+        <path
+          d="M -60 206 Q 720 -24 1500 206 L 1500 225 L -60 225 Z"
+          fill="url(#planetSurfaceFill)"
+        />
+
+        <!-- Mid Luminous Limb Halo -->
+        <path
+          d="M -60 206 Q 720 -24 1500 206"
+          stroke="url(#planetRimBloom)"
+          stroke-width="6.5"
+          filter="url(#planetHaloFilter)"
+        />
+
+        <!-- Crisp Dominant Planetary Rim Edge -->
+        <path
+          d="M -60 206 Q 720 -24 1500 206"
+          stroke="url(#planetRimCore)"
+          stroke-width="2.75"
+        />
+      </svg>
+    </div>
+  </div>
+
+  <!-- Infinite Right-to-Left Orbital Store Marquee Following the Planetary Arc 1:1 -->
+  <div
+    id="planet-marquee-stage"
+    class="relative z-30 w-full -mt-[60px] sm:-mt-[94px] md:-mt-[114px] h-[118px] sm:h-[164px] md:h-[200px] overflow-hidden [mask-image:linear-gradient(90deg,transparent_0%,rgba(0,0,0,0.68)_14%,black_28%,black_72%,rgba(0,0,0,0.68)_86%,transparent_100%)]"
+  >
+    <div id="planet-download-row" class="relative w-full h-full">
+      {Array.from({ length: 4 }).map((_, copyIdx) => (
+        <>
+          <!-- Google Play (Gold Stroke Highlight) -->
+          <div class="arc-slot absolute top-0 left-0 shrink-0" data-copy={copyIdx} aria-hidden={copyIdx > 0 ? 'true' : undefined}>
+            <a
+              href="https://play.google.com/store/apps/details?id=com.saad2134.dosezy"
+              target="_blank"
+              rel="noopener noreferrer"
+              draggable="false"
+              data-store-name="Google Play"
+              tabindex={copyIdx > 0 ? -1 : undefined}
+              class="store-badge-btn inline-flex items-center transition-transform duration-150 hover:scale-[1.04] active:scale-[0.98] gold-badge-stroke"
+            >
+              <img src="/get-it-on-google-play.png" alt="Get it on Google Play" width="978" height="286" draggable="false" class="store-badge-img h-[clamp(22px,4.4vw,40px)] w-auto object-contain" />
+            </a>
+          </div>
+
+          <!-- F-Droid (Gold Stroke Highlight) -->
+          <div class="arc-slot absolute top-0 left-0 shrink-0" data-copy={copyIdx} aria-hidden={copyIdx > 0 ? 'true' : undefined}>
+            <a
+              href="https://f-droid.org/en/packages/com.saad2134.dosezy"
+              target="_blank"
+              rel="noopener noreferrer"
+              draggable="false"
+              data-store-name="F-Droid"
+              tabindex={copyIdx > 0 ? -1 : undefined}
+              class="store-badge-btn inline-flex items-center transition-transform duration-150 hover:scale-[1.04] active:scale-[0.98] gold-badge-stroke"
+            >
+              <img src="/get-it-on-fdroid.png" alt="Get it on F-Droid" width="564" height="168" draggable="false" class="store-badge-img h-[clamp(22px,4.4vw,40px)] w-auto object-contain" />
+            </a>
+          </div>
+
+          <!-- GitHub Releases -->
+          <div class="arc-slot absolute top-0 left-0 shrink-0" data-copy={copyIdx} aria-hidden={copyIdx > 0 ? 'true' : undefined}>
+            <a
+              href="https://github.com/saad2134/dosezy/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+              draggable="false"
+              data-store-name="GitHub Releases"
+              tabindex={copyIdx > 0 ? -1 : undefined}
+              class="store-badge-btn inline-flex items-center transition-transform duration-150 hover:scale-[1.04] active:scale-[0.98]"
+            >
+              <img src="/get-it-on-github.png" alt="Get it on GitHub" width="563" height="168" draggable="false" class="store-badge-img h-[clamp(22px,4.4vw,40px)] w-auto object-contain" />
+            </a>
+          </div>
+
+          <!-- OpenAPK -->
+          <div class="arc-slot absolute top-0 left-0 shrink-0" data-copy={copyIdx} aria-hidden={copyIdx > 0 ? 'true' : undefined}>
+            <a
+              href="https://www.openapk.net/dosezy/com.saad2134.dosezy/"
+              target="_blank"
+              rel="noopener noreferrer"
+              draggable="false"
+              data-store-name="OpenAPK"
+              tabindex={copyIdx > 0 ? -1 : undefined}
+              class="store-badge-btn inline-flex items-center transition-transform duration-150 hover:scale-[1.04] active:scale-[0.98]"
+            >
+              <img src="/get-it-on-openapk.png" alt="Get it on OpenAPK" width="564" height="168" draggable="false" class="store-badge-img h-[clamp(22px,4.4vw,40px)] w-auto object-contain" />
+            </a>
+          </div>
+
+          <!-- AppTeka -->
+          <div class="arc-slot absolute top-0 left-0 shrink-0" data-copy={copyIdx} aria-hidden={copyIdx > 0 ? 'true' : undefined}>
+            <a
+              href="https://appteka.store/app/com.saad2134.dosezy"
+              target="_blank"
+              rel="noopener noreferrer"
+              draggable="false"
+              data-store-name="AppTeka"
+              tabindex={copyIdx > 0 ? -1 : undefined}
+              class="store-badge-btn inline-flex items-center transition-transform duration-150 hover:scale-[1.04] active:scale-[0.98]"
+            >
+              <img src="/get-it-on-appteka.png" alt="Get it on AppTeka" width="564" height="168" draggable="false" class="store-badge-img h-[clamp(22px,4.4vw,40px)] w-auto object-contain" />
+            </a>
+          </div>
+
+          <!-- iOS App Store + Squircle Soon Badge -->
+          <div class="arc-slot absolute top-0 left-0 shrink-0" data-copy={copyIdx} aria-hidden={copyIdx > 0 ? 'true' : undefined}>
+            <div
+              class="store-badge-btn inline-flex flex-col items-center cursor-not-allowed select-none"
+              title="App Store release coming soon"
+            >
+              <img
+                src="/download-on-app-store.png"
+                alt="Download on the App Store (Coming Soon)"
+                width="1656"
+                height="487"
+                draggable="false"
+                class="store-badge-img h-[clamp(22px,4.4vw,40px)] w-auto object-contain opacity-25"
+              />
+              <span class="mt-1.5 inline-flex items-center justify-center px-2 py-[3px] sm:px-2.5 sm:py-1 rounded-[5px] sm:rounded-[7px] text-[9px] sm:text-[10px] font-mono bg-white/[0.08] text-neutral-200 border border-white/15 opacity-25 leading-none tracking-wide">
+                Soon
+              </span>
             </div>
-
-            <!-- Android Download Buttons (Wrap naturally, all on 1 row when space permits) -->
-            <div class="flex flex-wrap items-center justify-start gap-2 sm:gap-2.5">
-              <!-- Google Play -->
-              <a 
-                href="https://play.google.com/store/apps/details?id=com.saad2134.dosezy" 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                class="inline-block hover:scale-105 transition-transform duration-200"
-              >
-                <img src="/get-it-on-google-play.png" alt="Get it on Google Play" class="h-9 sm:h-10 w-auto object-contain" />
-              </a>
-
-              <!-- F-Droid -->
-              <a 
-                href="https://f-droid.org/en/packages/com.saad2134.dosezy" 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                class="inline-block hover:scale-105 transition-transform duration-200"
-              >
-                <img src="/get-it-on-fdroid.png" alt="Get it on F-Droid" class="h-9 sm:h-10 w-auto object-contain" />
-              </a>
-
-              <!-- GitHub -->
-              <a 
-                href="https://github.com/saad2134/dosezy/releases" 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                class="inline-block hover:scale-105 transition-transform duration-200"
-              >
-                <img src="/get-it-on-github.png" alt="Get it on GitHub" class="h-9 sm:h-10 w-auto object-contain" />
-              </a>
-
-              <!-- More Android Stores Button (Matches Store Badges Stroke & Height) -->
-              <a 
-                href="/patient?platform=android" 
-                class="inline-flex items-center justify-center px-3 sm:px-3.5 h-9 sm:h-10 rounded-[4px] sm:rounded-[5px] bg-black border border-[#a6a6a6] hover:border-white text-white hover:scale-105 transition-all duration-200 group shrink-0 shadow-sm"
-                title="View more Android stores and downloads"
-              >
-                <div class="flex items-center space-x-2 sm:space-x-2.5">
-                  <svg class="w-5.5 h-5.5 sm:w-6 sm:h-6 text-white shrink-0 group-hover:scale-105 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-                  </svg>
-                  <div class="text-left flex flex-col justify-center leading-none">
-                    <span class="text-[9px] sm:text-[9.5px] uppercase tracking-wider text-[#a6a6a6] font-semibold mb-0.5">Explore</span>
-                    <span class="text-[13.5px] sm:text-[14.5px] font-bold text-white tracking-tight whitespace-nowrap">More</span>
-                  </div>
-                  <svg class="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#a6a6a6] group-hover:text-white group-hover:translate-x-0.5 transition-all duration-200 shrink-0 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
-                  </svg>
-                </div>
-              </a>
-            </div>
           </div>
 
-          <!-- iOS Section (Simultaneously Visible) -->
-          <div class="pt-3 border-t border-white/5 space-y-2.5">
-            <div class="flex items-center space-x-2">
-              <h3 class="text-xs sm:text-sm font-bold text-white font-display flex items-center space-x-1.5">
-                <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.32c.64-.78 1.08-1.85.96-2.92-.93.04-2.06.62-2.73 1.4-.6.69-1.12 1.79-.98 2.85 1.04.08 2.11-.55 2.75-1.33z"/></svg>
-                <span>Patient Application (iOS)</span>
-              </h3>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-white/10 text-neutral-400 border border-white/10">Coming Soon</span>
-            </div>
-
-            <!-- iOS Buttons Row (Grayscaled App Store Badge) -->
-            <div class="flex flex-wrap items-center justify-start gap-2 sm:gap-2.5">
-              <!-- Grayscaled App Store Badge (Coming Soon) -->
-              <div 
-                class="inline-block grayscale opacity-60 cursor-not-allowed select-none" 
-                title="App Store release coming soon"
-              >
-                <img 
-                  src="/download-on-app-store.png" 
-                  alt="Download on the App Store (Coming Soon)" 
-                  class="h-9 sm:h-10 w-auto object-contain" 
-                />
-              </div>
+          <!-- Star Separator Between Ends of Loop -->
+          <div class="arc-slot absolute top-0 left-0 shrink-0 pointer-events-none select-none" data-copy={copyIdx} aria-hidden="true">
+            <div class="h-[clamp(22px,4.4vw,40px)] flex items-center justify-center px-2 sm:px-3">
+              <span class="text-sky-300/85 text-xs sm:text-base leading-none">✦</span>
             </div>
           </div>
+        </>
+      ))}
+    </div>
+  </div>
 
-        </div>
+  <!-- Centered Hero Headline & Feature Badges -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-30">
+    <div id="hero-text-block" class="-mt-2 sm:-mt-4 max-w-3xl mx-auto text-center flex flex-col items-center">
+      <h1 class="text-[1.85rem] min-[375px]:text-[2.2rem] sm:text-5xl xl:text-[3.4rem] font-extrabold tracking-[-0.03em] text-white leading-[1.12] font-display">
+        Medication Management.
+        <span class="block mt-1.5 text-gradient-blue pb-1">
+          Simplified, Accessible & Private.
+        </span>
+      </h1>
 
+      <p class="mt-4 sm:mt-5 text-[13px] min-[375px]:text-sm sm:text-base text-neutral-300/90 font-normal leading-[1.65] max-w-2xl">
+        An accessible, open-source medication management ecosystem for patients and caregivers. Dosezy pairs a 100% offline-first, private mobile app with an optional self-hostable Caregiver Cloud for family sync and remote care: featuring tremor-friendly touch targets, high-contrast visuals, and battery-resilient alarms for complex prescriptions.
+      </p>
+
+      <!-- Centered Squircle Feature & Platform Badges (No Green Dot) -->
+      <div class="mt-6 sm:mt-7 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-medium text-neutral-200">
+        <span class="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-[9px] sm:rounded-[10px] bg-white/[0.04] border border-white/[0.09] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
+          <svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+          <span>Offline-First Healthcare Platform</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-[9px] sm:rounded-[10px] bg-white/[0.04] border border-white/[0.09] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
+          <svg class="w-3.5 h-3.5 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          <span>Offline First & Private</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-[9px] sm:rounded-[10px] bg-white/[0.04] border border-white/[0.09] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
+          <svg class="w-3.5 h-3.5 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+          <span>Accessible UI</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-[9px] sm:rounded-[10px] bg-white/[0.04] border border-white/[0.09] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
+          <svg class="w-3.5 h-3.5 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span>Advanced Schedules</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-[9px] sm:rounded-[10px] bg-white/[0.04] border border-white/[0.09] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
+          <svg class="w-3.5 h-3.5 text-indigo-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"/></svg>
+          <span>12 Languages</span>
+        </span>
       </div>
-
-      <!-- Right Column: Multiple Smartphones Accordion Device Showcase (Frameless) -->
-      <div class="lg:col-span-6 xl:col-span-6 relative w-full mt-6 lg:mt-0 flex items-center justify-center">
-        <div class="relative w-full">
-          <AccordionGallery 
-            client:load
-            items={screenshotItems}
-            defaultIndex={0}
-            expandRatio={0.48}
-            trigger="hover"
-            accentColor="#38bdf8"
-            height={550}
-            gap={8}
-            tilt={6}
-            parallax={0.35}
-          />
-        </div>
-      </div>
-
     </div>
   </div>
 </section>
+
+<style>
+  #planet-marquee-stage {
+    contain: layout style;
+  }
+
+  #planet-download-row .arc-slot {
+    transform-origin: center top;
+    will-change: transform;
+    backface-visibility: hidden;
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    var CYCLE_LEN = 7;
+    var scrollOffset = 0;
+    var currentSpeed = 42;
+    var targetSpeed = 42;
+    var rafId = 0;
+    var lastTime = 0;
+    var isVisible = true;
+    var isHovered = false;
+    var isModalOpen = false;
+
+    var metrics = {
+      svgRect: null,
+      rowRect: null,
+      gapPx: 14,
+      slots: [],
+      widths: [],
+      baseX: [],
+      totalW: 0
+    };
+
+    function getBaseSpeed() {
+      return window.innerWidth < 640 ? 32 : 44;
+    }
+
+    function syncTargetSpeed() {
+      targetSpeed = isHovered || isModalOpen ? 0 : getBaseSpeed();
+    }
+
+    function measureAndClone() {
+      var svg = document.getElementById('planet-horizon-svg');
+      var row = document.getElementById('planet-download-row');
+      var textBlock = document.getElementById('hero-text-block');
+      if (!svg || !row) return false;
+
+      var svgRect = svg.getBoundingClientRect();
+      var rowRect = row.getBoundingClientRect();
+      if (svgRect.width <= 0 || svgRect.height <= 0 || rowRect.width <= 0) return false;
+
+      var slots = Array.prototype.slice.call(row.querySelectorAll('.arc-slot'));
+      if (slots.length < CYCLE_LEN) return false;
+
+      var itemGap = Math.max(12, Math.min(26, rowRect.width * 0.018));
+      var cycleW = 0;
+      var maxSlotH = 0;
+      for (var i = 0; i < CYCLE_LEN; i++) {
+        var sw = slots[i].offsetWidth;
+        var sh = slots[i].offsetHeight;
+        if (sh > maxSlotH) maxSlotH = sh;
+        cycleW += sw + itemGap;
+      }
+      if (cycleW <= 0) return false;
+
+      // Guarantee seamless coverage on any viewport up to ultrawide / 4K
+      var copyCount = Math.floor(slots.length / CYCLE_LEN);
+      while (copyCount * cycleW < rowRect.width + cycleW * 1.5) {
+        for (var c = 0; c < CYCLE_LEN; c++) {
+          var clone = slots[c].cloneNode(true);
+          clone.setAttribute('data-copy', String(copyCount));
+          clone.setAttribute('aria-hidden', 'true');
+          var link = clone.querySelector('a');
+          if (link) link.setAttribute('tabindex', '-1');
+          row.appendChild(clone);
+        }
+        copyCount++;
+        slots = Array.prototype.slice.call(row.querySelectorAll('.arc-slot'));
+      }
+
+      var widths = [];
+      var baseX = [];
+      var cursor = 0;
+      for (var k = 0; k < slots.length; k++) {
+        var w = slots[k].offsetWidth;
+        widths.push(w);
+        baseX.push(cursor + w * 0.5);
+        cursor += w + itemGap;
+      }
+
+      var gapPx = Math.max(10, Math.min(20, svgRect.height * 0.11));
+      metrics.svgRect = svgRect;
+      metrics.rowRect = rowRect;
+      metrics.gapPx = gapPx;
+      metrics.slots = slots;
+      metrics.widths = widths;
+      metrics.baseX = baseX;
+      metrics.totalW = cursor;
+
+      syncTargetSpeed();
+
+      // Keep hero copy closely aligned right below the center curve band
+      if (textBlock) {
+        var sampleX = Math.min(rowRect.width, 768) * 0.44;
+        var sampleSvgX = ((rowRect.left + rowRect.width * 0.5 + sampleX - svgRect.left) / svgRect.width) * 1440;
+        var uSample = (sampleSvgX + 60) / 1560;
+        var arcYSample = svgRect.top + ((91 + 460 * Math.pow(uSample - 0.5, 2)) / 220) * svgRect.height;
+        var maxCenterBottom = arcYSample + gapPx + maxSlotH;
+        var desiredGap = window.innerWidth < 640 ? 16 : 28;
+        textBlock.style.marginTop = (maxCenterBottom + desiredGap - rowRect.bottom).toFixed(1) + 'px';
+      }
+
+      return true;
+    }
+
+    function renderFrame() {
+      var svgRect = metrics.svgRect;
+      var rowRect = metrics.rowRect;
+      var slots = metrics.slots;
+      var totalW = metrics.totalW;
+      if (!svgRect || !rowRect || totalW <= 0) return;
+
+      var stageW = rowRect.width;
+      var buffer = (totalW - stageW) * 0.5;
+      var dxdtPx = (1560 / 1440) * svgRect.width;
+      var svgW = svgRect.width;
+      var svgH = svgRect.height;
+      var svgLeft = svgRect.left;
+      var svgTop = svgRect.top;
+      var rowLeft = rowRect.left;
+      var rowTop = rowRect.top;
+      var gapPx = metrics.gapPx;
+
+      for (var i = 0; i < slots.length; i++) {
+        var raw = ((metrics.baseX[i] - scrollOffset) % totalW + totalW) % totalW;
+        var x = raw > totalW - buffer ? raw - totalW : raw;
+        var centerX = rowLeft + x;
+
+        var xSvg = ((centerX - svgLeft) / svgW) * 1440;
+        var u = (xSvg + 60) / 1560;
+        var ySvg = 91 + 460 * (u - 0.5) * (u - 0.5);
+        var arcY = svgTop + (ySvg / 220) * svgH;
+
+        var dydtPx = ((920 * (u - 0.5)) / 220) * svgH;
+        var deg = Math.atan2(dydtPx, dxdtPx) * 57.2957795;
+
+        var localX = x - metrics.widths[i] * 0.5;
+        var localY = arcY + gapPx - rowTop;
+
+        slots[i].style.transform =
+          'translate3d(' + localX.toFixed(2) + 'px, ' + localY.toFixed(2) + 'px, 0) rotate(' + deg.toFixed(2) + 'deg)';
+      }
+    }
+
+    function startLoop() {
+      if (rafId || !isVisible || document.hidden) return;
+      lastTime = 0;
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function stopLoop() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastTime = 0;
+    }
+
+    function tick(now) {
+      rafId = 0;
+      if (!isVisible || document.hidden) {
+        lastTime = 0;
+        return;
+      }
+
+      if (!lastTime) lastTime = now;
+      var dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+
+      currentSpeed += (targetSpeed - currentSpeed) * Math.min(1, dt * 8);
+      if (metrics.totalW > 0 && currentSpeed > 0.05) {
+        scrollOffset = (scrollOffset + currentSpeed * dt) % metrics.totalW;
+        renderFrame();
+      }
+
+      if (currentSpeed > 0.05 || targetSpeed > 0.05) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        lastTime = 0;
+      }
+    }
+
+    function init() {
+      if (measureAndClone()) {
+        renderFrame();
+      }
+      startLoop();
+    }
+
+    init();
+
+    var stage = document.getElementById('planet-marquee-stage');
+    var rowEl = document.getElementById('planet-download-row');
+    var svgEl = document.getElementById('planet-horizon-svg');
+
+    if (stage) {
+      stage.addEventListener('mouseenter', function () {
+        isHovered = true;
+        syncTargetSpeed();
+      });
+      stage.addEventListener('mouseleave', function () {
+        isHovered = false;
+        syncTargetSpeed();
+        startLoop();
+      });
+      stage.addEventListener('focusin', function () {
+        isHovered = true;
+        syncTargetSpeed();
+      });
+      stage.addEventListener('focusout', function () {
+        isHovered = false;
+        syncTargetSpeed();
+        startLoop();
+      });
+
+      if (typeof IntersectionObserver !== 'undefined') {
+        var io = new IntersectionObserver(function (entries) {
+          isVisible = entries[0] ? entries[0].isIntersecting : true;
+          if (isVisible) {
+            startLoop();
+          } else {
+            stopLoop();
+          }
+        }, { threshold: 0 });
+        io.observe(stage);
+      }
+    }
+
+    window.addEventListener('dosezy:store-modal', function (e) {
+      isModalOpen = !!(e.detail && e.detail.open);
+      syncTargetSpeed();
+      if (!isModalOpen) startLoop();
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    });
+
+    if (typeof ResizeObserver !== 'undefined') {
+      var ro = new ResizeObserver(function () {
+        if (measureAndClone()) renderFrame();
+      });
+      if (rowEl) ro.observe(rowEl);
+      if (svgEl) ro.observe(svgEl);
+    }
+
+    if (rowEl) {
+      var imgs = rowEl.querySelectorAll('img');
+      for (var j = 0; j < imgs.length; j++) {
+        if (!imgs[j].complete) {
+          imgs[j].addEventListener('load', function () {
+            if (measureAndClone()) renderFrame();
+          }, { once: true });
+        }
+      }
+    }
+
+    window.addEventListener('resize', function () {
+      if (measureAndClone()) renderFrame();
+    }, { passive: true });
+    document.addEventListener('DOMContentLoaded', init);
+    document.addEventListener('astro:page-load', init);
+  })();
+</script>

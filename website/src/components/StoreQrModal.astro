@@ -1,0 +1,208 @@
+<!-- Desktop / Laptop Only Store QR Dialog with Backdrop Blur -->
+<div
+  id="store-qr-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="store-qr-title"
+  aria-hidden="true"
+  class="fixed inset-0 z-[90] hidden items-center justify-center p-4 sm:p-6 bg-[#03050a]/75 backdrop-blur-xl transition-opacity duration-200 opacity-0"
+>
+  <div
+    id="store-qr-card"
+    class="bezel-shell w-full max-w-[390px] transition-transform duration-200 scale-95"
+  >
+    <div class="bezel-core p-6 sm:p-7 flex flex-col items-center text-center relative">
+      <!-- Top Specular Close Button -->
+      <button
+        id="store-qr-close"
+        type="button"
+        aria-label="Close download QR dialog"
+        class="absolute top-4 right-4 w-9 h-9 rounded-[10px] bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.1] hover:border-white/[0.22] flex items-center justify-center text-neutral-400 hover:text-white transition-colors cursor-pointer"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+
+      <!-- Kicker & Title -->
+      <span class="section-kicker mb-2.5">Scan on Phone</span>
+      <h2 id="store-qr-title" class="text-xl font-bold text-white font-display tracking-tight">
+        Download on <span id="store-qr-name" class="text-gradient-blue">Store</span>
+      </h2>
+      <p class="mt-1.5 text-xs text-neutral-400 leading-relaxed max-w-[290px]">
+        Point your phone camera at the QR code below to install Dosezy directly.
+      </p>
+
+      <!-- Dynamically Generated High-Contrast Squircle QR Container -->
+      <div class="mt-5 p-3.5 rounded-[18px] bg-white shadow-[0_14px_34px_rgba(0,0,0,0.55)] border border-white/80">
+        <div id="store-qr-svg" class="w-44 h-44 flex items-center justify-center text-[#07080d]"></div>
+      </div>
+
+      <!-- Destination URL Readout -->
+      <div
+        id="store-qr-url-preview"
+        class="mt-4 w-full px-3 py-2 rounded-[10px] surface-recessed text-[11px] font-mono text-neutral-400 truncate select-all"
+      ></div>
+
+      <!-- Primary Open Store Button -->
+      <div class="mt-4 w-full flex flex-col gap-2">
+        <a
+          id="store-qr-open-link"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn-optical-primary w-full px-4 py-2.5 text-sm rounded-[12px]"
+        >
+          <span id="store-qr-cta-label">Go to Store Link</span>
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+          </svg>
+        </a>
+        <button
+          id="store-qr-dismiss"
+          type="button"
+          class="btn-optical-secondary w-full px-4 py-2 text-xs rounded-[11px]"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import QRCode from 'qrcode';
+
+  function isDesktopOrLaptop(): boolean {
+    const wideScreen = window.innerWidth >= 1024;
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const anyFinePointer = window.matchMedia('(any-pointer: fine)').matches;
+    return wideScreen && (finePointer || anyFinePointer);
+  }
+
+  function extractStoreName(anchor: HTMLAnchorElement): string {
+    const explicit = anchor.getAttribute('data-store-name');
+    if (explicit) return explicit;
+    const imgAlt = anchor.querySelector('img')?.getAttribute('alt') || '';
+    const cleaned = imgAlt.replace(/^Get it on\s+/i, '').trim();
+    if (cleaned) return cleaned;
+    return anchor.hostname || 'Store';
+  }
+
+  function initStoreQrModal() {
+    const modal = document.getElementById('store-qr-modal');
+    const card = document.getElementById('store-qr-card');
+    const closeBtn = document.getElementById('store-qr-close');
+    const dismissBtn = document.getElementById('store-qr-dismiss');
+    const nameEl = document.getElementById('store-qr-name');
+    const svgWrap = document.getElementById('store-qr-svg');
+    const urlPreview = document.getElementById('store-qr-url-preview');
+    const openLink = document.getElementById('store-qr-open-link') as HTMLAnchorElement | null;
+    const ctaLabel = document.getElementById('store-qr-cta-label');
+
+    if (!modal || !card || !svgWrap || !openLink) return;
+
+    let isOpen = false;
+    let lastFocusedEl: HTMLElement | null = null;
+    let hideTimer: number | null = null;
+
+    const closeModal = () => {
+      if (!isOpen) return;
+      isOpen = false;
+      modal.setAttribute('aria-hidden', 'true');
+      modal.classList.remove('opacity-100');
+      modal.classList.add('opacity-0');
+      card.classList.remove('scale-100');
+      card.classList.add('scale-95');
+      document.body.style.overflow = '';
+      window.dispatchEvent(new CustomEvent('dosezy:store-modal', { detail: { open: false } }));
+
+      if (hideTimer) window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(() => {
+        if (!isOpen) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      }, 180);
+
+      lastFocusedEl?.focus();
+    };
+
+    const openModal = async (anchor: HTMLAnchorElement) => {
+      const url = anchor.href;
+      const storeName = extractStoreName(anchor);
+      lastFocusedEl = anchor;
+
+      if (nameEl) nameEl.textContent = storeName;
+      if (urlPreview) urlPreview.textContent = url;
+      openLink.href = url;
+      if (ctaLabel) ctaLabel.textContent = `Go to ${storeName}`;
+
+      try {
+        const svgMarkup = await QRCode.toString(url, {
+          type: 'svg',
+          margin: 1,
+          errorCorrectionLevel: 'M',
+          color: {
+            dark: '#07080d',
+            light: '#ffffff'
+          }
+        });
+        svgWrap.innerHTML = svgMarkup;
+        const renderedSvg = svgWrap.querySelector('svg');
+        if (renderedSvg) {
+          renderedSvg.classList.add('w-full', 'h-full', 'block');
+        }
+      } catch {
+        svgWrap.textContent = url;
+      }
+
+      if (hideTimer) window.clearTimeout(hideTimer);
+      isOpen = true;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+      window.dispatchEvent(new CustomEvent('dosezy:store-modal', { detail: { open: true } }));
+
+      requestAnimationFrame(() => {
+        modal.classList.remove('opacity-0');
+        modal.classList.add('opacity-100');
+        card.classList.remove('scale-95');
+        card.classList.add('scale-100');
+      });
+
+      closeBtn?.focus();
+    };
+
+    if (!(window as unknown as { __dosezyStoreQrBound?: boolean }).__dosezyStoreQrBound) {
+      (window as unknown as { __dosezyStoreQrBound?: boolean }).__dosezyStoreQrBound = true;
+
+      document.addEventListener('click', (e: MouseEvent) => {
+        const target = e.target as HTMLElement | null;
+        const anchor = target?.closest('a.store-badge-btn') as HTMLAnchorElement | null;
+        if (!anchor) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        if (!isDesktopOrLaptop()) return;
+
+        e.preventDefault();
+        openModal(anchor);
+      });
+
+      document.addEventListener('keydown', (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && isOpen) {
+          closeModal();
+        }
+      });
+    }
+
+    closeBtn?.addEventListener('click', closeModal);
+    dismissBtn?.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e: MouseEvent) => {
+      if (e.target === modal) closeModal();
+    });
+  }
+
+  initStoreQrModal();
+  document.addEventListener('astro:page-load', initStoreQrModal);
+</script>

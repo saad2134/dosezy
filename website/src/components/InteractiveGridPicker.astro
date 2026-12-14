@@ -1,183 +1,198 @@
 ---
 ---
 
-<section id="demo" class="py-20 relative bg-grid-pattern overflow-hidden border-t border-white/10">
-  
+<section id="demo" class="py-20 sm:py-24 bg-[#07080d] relative curved-section-cap">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    
-    <!-- Section Header -->
-    <div class="text-center max-w-3xl mx-auto mb-14">
-      <span class="px-3 py-1 rounded-full text-xs font-mono font-semibold bg-sky-500/10 text-sky-300 border border-sky-500/20">
-        INTERACTIVE DEMONSTRATION
-      </span>
-      <h2 class="mt-4 text-3xl sm:text-5xl font-extrabold text-white font-display">
-        Experience the 12-Hour Grid Picker
-      </h2>
-      <p class="mt-4 text-base sm:text-lg text-neutral-400 leading-relaxed">
-        Try Dosezy's stationary button layout directly in your browser. Engineered to eliminate fine motor tracking demands and eliminate accidental taps.
-      </p>
+
+    <!-- Editorial Header -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end mb-12">
+      <div class="lg:col-span-7">
+        <span class="section-kicker">Interactive Demonstration</span>
+        <h2 class="mt-3 text-3xl sm:text-4xl font-extrabold text-white font-display tracking-[-0.025em]">
+          Experience the 12-Hour Grid Picker
+        </h2>
+      </div>
+      <div class="lg:col-span-5">
+        <p class="text-sm sm:text-base text-neutral-400 leading-relaxed">
+          Try Dosezy's stationary button layout directly in your browser. Engineered to eliminate fine motor tracking demands and eliminate accidental taps.
+        </p>
+      </div>
     </div>
 
-    <!-- Interactive Workspace Grid -->
+    <!-- Hardware Instrument Workspace -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-      
-      <!-- Left Side: Interactive 12-Hour Grid Picker Card -->
-      <div class="lg:col-span-7 vercel-card p-6 sm:p-8 rounded-3xl relative border border-white/10 shadow-2xl bg-[#0a0c10]/90">
-        
-        <!-- Header -->
-        <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
-          <div class="flex items-center space-x-3">
-            <div class="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 font-bold text-sm">
-              ⏰
+
+      <!-- Left: Double-Beveled Squircle Instrument Console -->
+      <div class="lg:col-span-7 bezel-shell">
+        <div class="bezel-core p-6 sm:p-8">
+
+          <!-- Header -->
+          <div class="flex flex-wrap items-center justify-between divider-b-fade pb-4 mb-6 gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-[12px] surface-recessed flex items-center justify-center text-sky-400">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <div>
+                <h3 class="font-semibold text-white text-sm sm:text-base font-display">Select Medication Schedule</h3>
+                <p class="text-xs text-neutral-400">12-First Discrete Touch Layout</p>
+              </div>
             </div>
-            <div>
-              <h3 class="font-bold text-white text-base">Select Medication Schedule</h3>
-              <p class="text-xs text-neutral-400">12-First Discrete Touch Layout</p>
-            </div>
-          </div>
-          <span class="text-xs font-mono px-2.5 py-1 rounded-md bg-sky-500/10 text-sky-300 border border-sky-500/20">
-            Stationary Targets
-          </span>
-        </div>
-
-        <!-- Live Clock Display Box -->
-        <div class="bg-[#12151c] rounded-2xl p-5 border border-white/10 mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div>
-            <span class="text-xs uppercase font-mono text-neutral-400 block mb-1">Selected Alarm Time</span>
-            <div class="flex items-baseline space-x-2">
-              <span id="display-time" class="text-4xl sm:text-5xl font-extrabold text-white font-mono tracking-tight">08:30</span>
-              <span id="display-period" class="text-xl font-bold text-sky-400 font-mono">AM</span>
-            </div>
-          </div>
-          
-          <div class="flex items-center space-x-2 bg-black/40 p-1.5 rounded-xl border border-white/10">
-            <button id="btn-am" class="px-4 py-2 rounded-lg text-xs font-bold transition-all bg-blue-600 text-white shadow-md">
-              AM
-            </button>
-            <button id="btn-pm" class="px-4 py-2 rounded-lg text-xs font-bold transition-all text-neutral-400 hover:text-white">
-              PM
-            </button>
-          </div>
-        </div>
-
-        <!-- 12-Hour Stationary Button Grid -->
-        <div class="mb-6">
-          <label class="block text-xs font-mono font-semibold text-neutral-400 uppercase mb-3">Hour (1 - 12)</label>
-          <div class="grid grid-cols-4 sm:grid-cols-6 gap-2.5" id="hour-grid">
-            <button data-hour="01" class="hour-btn py-3 rounded-xl border border-white/10 text-sm font-bold bg-white/5 hover:bg-white/10 text-neutral-300 transition-all">01</button>
-            <button data-hour="02" class="hour-btn py-3 rounded-xl border border-white/10 text-sm font-bold bg-white/5 hover:bg-white/10 text-neutral-300 transition-all">02</button>
-            <button data-hour="03" class="hour-btn py-3 rounded-xl border border-white/10 text-sm font-bold bg-white/5 hover:bg-white/10 text-neutral-300 transition-all">03</button>
-            <button data-hour="04" class="hour-btn py-3 rounded-xl border border-white/10 text-sm font-bold bg-white/5 hover:bg-white/10 text-neutral-300 transition-all">04</button>
-            <button data-hour="05" class="hour-btn py-3 rounded-xl border border-white/10 text-sm font-bold bg-white/5 hover:bg-white/10 text-neutral-300 transition-all">05</button>
-            <button data-hour="06" class="hour-btn py-3 rounded-xl border border-white/10 text-sm font-bold bg-white/5 hover:bg-white/10 text-neutral-300 transition-all">06</button>
-            <button data-hour="07" class="hour-btn py-3 rounded-xl border border-white/10 text-sm font-bold bg-white/5 hover:bg-white/10 text-neutral-300 transition-all">07</button>
-            <button data-hour="08" class="hour-btn py-3 rounded-xl border-sky-500/60 text-sm font-bold bg-sky-500/20 text-white transition-all shadow-[0_0_15px_rgba(2,132,199,0.3)]">08</button>
-            <button data-hour="09" class="hour-btn py-3 rounded-xl border border-white/10 text-sm font-bold bg-white/5 hover:bg-white/10 text-neutral-300 transition-all">09</button>
-            <button data-hour="10" class="hour-btn py-3 rounded-xl border border-white/10 text-sm font-bold bg-white/5 hover:bg-white/10 text-neutral-300 transition-all">10</button>
-            <button data-hour="11" class="hour-btn py-3 rounded-xl border border-white/10 text-sm font-bold bg-white/5 hover:bg-white/10 text-neutral-300 transition-all">11</button>
-            <button data-hour="12" class="hour-btn py-3 rounded-xl border border-white/10 text-sm font-bold bg-white/5 hover:bg-white/10 text-neutral-300 transition-all">12</button>
-          </div>
-        </div>
-
-        <!-- Quick Minute Chips -->
-        <div class="mb-6">
-          <label class="block text-xs font-mono font-semibold text-neutral-400 uppercase mb-3">Minute Chips</label>
-          <div class="grid grid-cols-4 gap-2.5" id="minute-grid">
-            <button data-minute="00" class="minute-btn py-2.5 rounded-xl border border-white/10 text-xs font-bold bg-white/5 text-neutral-300">00 min</button>
-            <button data-minute="15" class="minute-btn py-2.5 rounded-xl border border-white/10 text-xs font-bold bg-white/5 text-neutral-300">15 min</button>
-            <button data-minute="30" class="minute-btn py-2.5 rounded-xl border-sky-500/60 text-xs font-bold bg-sky-500/20 text-white shadow-[0_0_15px_rgba(2,132,199,0.3)]">30 min</button>
-            <button data-minute="45" class="minute-btn py-2.5 rounded-xl border border-white/10 text-xs font-bold bg-white/5 text-neutral-300">45 min</button>
-          </div>
-        </div>
-
-        <!-- Dose Quick Selector -->
-        <div>
-          <label class="block text-xs font-mono font-semibold text-neutral-400 uppercase mb-3">Prescription Preset</label>
-          <div class="flex flex-wrap gap-2" id="dose-grid">
-            <button data-dose="1 Pill (500mg)" class="dose-btn px-3.5 py-2 rounded-lg border border-sky-500/40 text-xs font-medium bg-sky-500/10 text-sky-300">💊 1 Pill (500mg)</button>
-            <button data-dose="2 Tablets" class="dose-btn px-3.5 py-2 rounded-lg border border-white/10 text-xs font-medium bg-white/5 text-neutral-400 hover:text-white">💊 2 Tablets</button>
-            <button data-dose="5 ml Syrup" class="dose-btn px-3.5 py-2 rounded-lg border border-white/10 text-xs font-medium bg-white/5 text-neutral-400 hover:text-white">🧪 5 ml Syrup</button>
-            <button data-dose="1 Capsule" class="dose-btn px-3.5 py-2 rounded-lg border border-white/10 text-xs font-medium bg-white/5 text-neutral-400 hover:text-white">💊 1 Capsule</button>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- Right Side: Simulated Alarm Card Feedback & Usability Benefits -->
-      <div class="lg:col-span-5 space-y-6">
-        
-        <!-- Live Alarm Card Simulation -->
-        <div class="vercel-card p-6 rounded-3xl border border-white/10 bg-[#0a0c10]/90">
-          <div class="flex items-center justify-between mb-4">
-            <span class="text-xs font-mono font-semibold text-neutral-400 uppercase">Live Notification Preview</span>
-            <span id="preview-status" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/10 text-sky-300 border border-sky-500/20">
-              ACTIVE REMINDER
+            <span class="text-[11px] font-mono px-3 py-1 rounded-[9px] bg-sky-500/10 text-sky-300 border border-sky-500/20">
+              Stationary Targets
             </span>
           </div>
 
-          <!-- Notification Card Box -->
-          <div class="bg-[#12151c] p-4 rounded-2xl border border-white/10 space-y-3">
-            <div class="flex items-start justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-lg">
-                  💊
+          <!-- Squircle OLED Clock Bay -->
+          <div class="surface-recessed rounded-[18px] p-5 mb-6 flex flex-col sm:flex-row items-center justify-between gap-4 relative overflow-hidden">
+            <div class="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-sky-400/35 to-transparent"></div>
+            <div>
+              <span class="text-[11px] font-mono text-neutral-400 block mb-1">Selected Alarm Time</span>
+              <div class="flex items-baseline gap-2.5">
+                <span id="display-time" class="text-4xl sm:text-5xl font-bold text-white font-mono tabular-nums tracking-tight drop-shadow-[0_0_20px_rgba(56,189,248,0.2)]">08:30</span>
+                <span id="display-period" class="text-lg font-bold text-sky-400 font-mono">AM</span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 bg-[#07080d] p-1 rounded-[12px] border border-white/[0.09] shadow-inner">
+              <button id="btn-am" type="button" class="px-4 py-1.5 rounded-[9px] text-xs font-semibold transition-all duration-150 bg-white text-[#07080d] shadow-sm cursor-pointer">
+                AM
+              </button>
+              <button id="btn-pm" type="button" class="px-4 py-1.5 rounded-[9px] text-xs font-semibold transition-all duration-150 text-neutral-400 hover:text-white cursor-pointer">
+                PM
+              </button>
+            </div>
+          </div>
+
+          <!-- 12-Hour Squircle Keycaps -->
+          <div class="mb-6">
+            <label class="block text-xs font-mono text-neutral-400 mb-2.5">Hour (1 - 12)</label>
+            <div class="grid grid-cols-4 sm:grid-cols-6 gap-2.5" id="hour-grid">
+              <button type="button" data-hour="01" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">01</button>
+              <button type="button" data-hour="02" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">02</button>
+              <button type="button" data-hour="03" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">03</button>
+              <button type="button" data-hour="04" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">04</button>
+              <button type="button" data-hour="05" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">05</button>
+              <button type="button" data-hour="06" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">06</button>
+              <button type="button" data-hour="07" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">07</button>
+              <button type="button" data-hour="08" class="hour-btn py-3 rounded-[12px] border border-sky-400/75 text-sm font-semibold font-mono tabular-nums bg-sky-500/20 text-white shadow-[0_0_20px_-4px_rgba(56,189,248,0.45),inset_0_1px_0_0_rgba(255,255,255,0.28)] active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer">08</button>
+              <button type="button" data-hour="09" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">09</button>
+              <button type="button" data-hour="10" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">10</button>
+              <button type="button" data-hour="11" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">11</button>
+              <button type="button" data-hour="12" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">12</button>
+            </div>
+          </div>
+
+          <!-- Squircle Minute Chips -->
+          <div class="mb-6">
+            <label class="block text-xs font-mono text-neutral-400 mb-2.5">Minute Chips</label>
+            <div class="grid grid-cols-4 gap-2.5" id="minute-grid">
+              <button type="button" data-minute="00" class="minute-btn py-2.5 rounded-[12px] border border-white/[0.08] text-xs font-semibold font-mono bg-white/[0.03] hover:bg-white/[0.08] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer">00 min</button>
+              <button type="button" data-minute="15" class="minute-btn py-2.5 rounded-[12px] border border-white/[0.08] text-xs font-semibold font-mono bg-white/[0.03] hover:bg-white/[0.08] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer">15 min</button>
+              <button type="button" data-minute="30" class="minute-btn py-2.5 rounded-[12px] border border-sky-400/75 text-xs font-semibold font-mono bg-sky-500/20 text-white shadow-[0_0_18px_-4px_rgba(56,189,248,0.4),inset_0_1px_0_0_rgba(255,255,255,0.28)] active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer">30 min</button>
+              <button type="button" data-minute="45" class="minute-btn py-2.5 rounded-[12px] border border-white/[0.08] text-xs font-semibold font-mono bg-white/[0.03] hover:bg-white/[0.08] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer">45 min</button>
+            </div>
+          </div>
+
+          <!-- Squircle Dose Presets -->
+          <div>
+            <label class="block text-xs font-mono text-neutral-400 mb-2.5">Prescription Preset</label>
+            <div class="flex flex-wrap gap-2" id="dose-grid">
+              <button type="button" data-dose="1 Pill (500mg)" class="dose-btn px-3.5 py-2 rounded-[10px] border border-sky-400/60 text-xs font-medium bg-sky-500/15 text-white transition-colors duration-150 cursor-pointer">1 Pill (500mg)</button>
+              <button type="button" data-dose="2 Tablets" class="dose-btn px-3.5 py-2 rounded-[10px] border border-white/[0.08] text-xs font-medium bg-white/[0.03] text-neutral-400 hover:text-white transition-colors duration-150 cursor-pointer">2 Tablets</button>
+              <button type="button" data-dose="5 ml Syrup" class="dose-btn px-3.5 py-2 rounded-[10px] border border-white/[0.08] text-xs font-medium bg-white/[0.03] text-neutral-400 hover:text-white transition-colors duration-150 cursor-pointer">5 ml Syrup</button>
+              <button type="button" data-dose="1 Capsule" class="dose-btn px-3.5 py-2 rounded-[10px] border border-white/[0.08] text-xs font-medium bg-white/[0.03] text-neutral-400 hover:text-white transition-colors duration-150 cursor-pointer">1 Capsule</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Right: Live Notification Card & Squircle Rationale Card -->
+      <div class="lg:col-span-5 space-y-6">
+
+        <!-- Live Notification Card -->
+        <div class="bento-card p-6 rounded-[24px]">
+          <div class="flex items-center justify-between mb-4">
+            <span class="text-xs font-mono text-neutral-400">Live Notification Preview</span>
+            <span id="preview-status" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[8px] text-[11px] font-mono bg-sky-500/10 text-sky-300 border border-sky-500/20">
+              <span class="w-1.5 h-1.5 rounded-[2px] bg-sky-400 animate-pulse"></span>
+              <span>Active Reminder</span>
+            </span>
+          </div>
+
+          <div class="surface-recessed p-4 rounded-[18px] space-y-4">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-[12px] bg-sky-500/15 border border-sky-400/35 flex items-center justify-center text-sky-300 shrink-0 shadow-[0_0_20px_-6px_rgba(56,189,248,0.5)]">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                  </svg>
                 </div>
                 <div>
-                  <h4 id="preview-med-name" class="font-bold text-white text-base">Aspirin / Daily Supplement</h4>
-                  <p id="preview-dose-text" class="text-xs text-sky-300 font-mono">1 Pill (500mg) • Scheduled</p>
+                  <h4 id="preview-med-name" class="font-semibold text-white text-sm sm:text-base">Aspirin / Daily Supplement</h4>
+                  <p id="preview-dose-text" class="text-xs text-sky-300 font-mono">1 Pill (500mg) - Scheduled</p>
                 </div>
               </div>
-              <span id="preview-time-tag" class="text-sm font-bold font-mono text-white bg-white/10 px-2.5 py-1 rounded-lg">
+              <span id="preview-time-tag" class="text-xs font-semibold font-mono tabular-nums text-white bg-white/[0.08] border border-white/15 px-3 py-1 rounded-[9px] shrink-0">
                 08:30 AM
               </span>
             </div>
 
-            <!-- Threshold Badges -->
-            <div class="pt-2 border-t border-white/5 flex flex-wrap gap-2 text-[11px] font-mono">
-              <span class="px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/20">
+            <div class="pt-3 divider-t-fade flex flex-wrap gap-2 text-[11px] font-mono text-neutral-300">
+              <span class="px-2.5 py-0.5 rounded-[8px] bg-white/[0.04] border border-white/[0.08]">
                 Consider Late: +2h
               </span>
-              <span class="px-2 py-0.5 rounded bg-white/10 text-neutral-300 border border-white/10">
+              <span class="px-2.5 py-0.5 rounded-[8px] bg-white/[0.04] border border-white/[0.08]">
                 Consider Missed: +4h
               </span>
             </div>
 
-            <!-- Simulated Action Buttons -->
-            <div class="pt-2 grid grid-cols-2 gap-2">
-              <button class="py-2 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-500 transition-colors shadow-lg">
-                ✓ Mark Taken
+            <div class="pt-1 grid grid-cols-2 gap-2.5">
+              <button type="button" class="btn-optical-primary h-9.5 text-xs">
+                Mark Taken
               </button>
-              <button class="py-2 rounded-lg bg-white/10 text-white text-xs font-semibold hover:bg-white/20 transition-colors">
-                ⏰ Snooze 15m
+              <button type="button" class="btn-optical-secondary h-9.5 text-xs">
+                Snooze 15m
               </button>
             </div>
           </div>
         </div>
 
-        <!-- Usability Advantage Box -->
-        <div class="vercel-card p-6 rounded-3xl border border-white/10 bg-[#0a0c10]/90">
-          <h4 class="font-bold text-white text-sm flex items-center space-x-2">
-            <span class="text-sky-400">⚡</span>
-            <span>Why the Grid Picker Outperforms Radial Clocks</span>
-          </h4>
-          <ul class="mt-4 space-y-3 text-xs text-neutral-300">
-            <li class="flex items-start space-x-2">
-              <span class="text-sky-400 font-bold">✓</span>
-              <span><strong>Stationary Touch Targets:</strong> Touch zones never move around a circle, resolving motor tremor difficulties.</span>
+        <!-- Usability Advantage Bento Card -->
+        <div class="bento-card p-6 rounded-[24px]">
+          <div class="flex items-center justify-between mb-4">
+            <h4 class="font-semibold text-white text-sm font-display">
+              Why the Grid Picker Outperforms Radial Clocks
+            </h4>
+            <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-[8px] bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+              -89.5% Errors
+            </span>
+          </div>
+          <ul class="space-y-3 text-xs text-neutral-300 leading-relaxed">
+            <li class="flex items-start gap-2.5">
+              <span class="w-5 h-5 rounded-[7px] bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-300 shrink-0 mt-0.5">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"/></svg>
+              </span>
+              <span><strong class="text-white font-medium">Stationary Touch Targets:</strong> Touch zones never move around a circle, resolving motor tremor difficulties.</span>
             </li>
-            <li class="flex items-start space-x-2">
-              <span class="text-sky-400 font-bold">✓</span>
-              <span><strong>Large Min Touch Surface:</strong> Minimum target dimensions of 48 × 48 dp guarantee high accessibility.</span>
+            <li class="flex items-start gap-2.5">
+              <span class="w-5 h-5 rounded-[7px] bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-300 shrink-0 mt-0.5">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"/></svg>
+              </span>
+              <span><strong class="text-white font-medium">Large Min Touch Surface:</strong> Minimum target dimensions of 48 x 48 dp guarantee high accessibility.</span>
             </li>
-            <li class="flex items-start space-x-2">
-              <span class="text-sky-400 font-bold">✓</span>
-              <span><strong>High Contrast AAA:</strong> High contrast ratio prevents vision strain and improves legibility.</span>
+            <li class="flex items-start gap-2.5">
+              <span class="w-5 h-5 rounded-[7px] bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-300 shrink-0 mt-0.5">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"/></svg>
+              </span>
+              <span><strong class="text-white font-medium">High Contrast AAA:</strong> High contrast ratio prevents vision strain and improves legibility.</span>
             </li>
           </ul>
         </div>
 
       </div>
-
     </div>
 
   </div>
@@ -200,60 +215,62 @@
     if (displayTime) displayTime.textContent = `${selectedHour}:${selectedMinute}`;
     if (displayPeriod) displayPeriod.textContent = selectedPeriod;
     if (previewTimeTag) previewTimeTag.textContent = `${selectedHour}:${selectedMinute} ${selectedPeriod}`;
-    if (previewDoseText) previewDoseText.textContent = `${selectedDose} • Scheduled`;
+    if (previewDoseText) previewDoseText.textContent = `${selectedDose} - Scheduled`;
   }
 
-  // AM/PM Listeners
+  const amActiveClass = "px-4 py-1.5 rounded-[9px] text-xs font-semibold transition-all duration-150 bg-white text-[#07080d] shadow-sm cursor-pointer";
+  const amIdleClass = "px-4 py-1.5 rounded-[9px] text-xs font-semibold transition-all duration-150 text-neutral-400 hover:text-white cursor-pointer";
+
   if (btnAM && btnPM) {
     btnAM.addEventListener('click', () => {
       selectedPeriod = 'AM';
-      btnAM.className = "px-4 py-2 rounded-lg text-xs font-bold transition-all bg-blue-600 text-white shadow-md";
-      btnPM.className = "px-4 py-2 rounded-lg text-xs font-bold transition-all text-neutral-400 hover:text-white";
+      btnAM.className = amActiveClass;
+      btnPM.className = amIdleClass;
       updateDisplay();
     });
 
     btnPM.addEventListener('click', () => {
       selectedPeriod = 'PM';
-      btnPM.className = "px-4 py-2 rounded-lg text-xs font-bold transition-all bg-blue-600 text-white shadow-md";
-      btnAM.className = "px-4 py-2 rounded-lg text-xs font-bold transition-all text-neutral-400 hover:text-white";
+      btnPM.className = amActiveClass;
+      btnAM.className = amIdleClass;
       updateDisplay();
     });
   }
 
-  // Hour Grid Buttons
+  const hourActiveClass = "hour-btn py-3 rounded-[12px] border border-sky-400/75 text-sm font-semibold font-mono tabular-nums bg-sky-500/20 text-white shadow-[0_0_20px_-4px_rgba(56,189,248,0.45),inset_0_1px_0_0_rgba(255,255,255,0.28)] active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer";
+  const hourIdleClass = "hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]";
+
   const hourBtns = document.querySelectorAll('.hour-btn');
   hourBtns.forEach(btn => {
     btn.addEventListener('click', () => {
-      hourBtns.forEach(b => {
-        b.className = "hour-btn py-3 rounded-xl border border-white/10 text-sm font-bold bg-white/5 hover:bg-white/10 text-neutral-300 transition-all";
-      });
-      btn.className = "hour-btn py-3 rounded-xl border-sky-500/60 text-sm font-bold bg-sky-500/20 text-white transition-all shadow-[0_0_15px_rgba(2,132,199,0.3)]";
+      hourBtns.forEach(b => { b.className = hourIdleClass; });
+      btn.className = hourActiveClass;
       selectedHour = btn.getAttribute('data-hour') || '08';
       updateDisplay();
     });
   });
 
-  // Minute Grid Buttons
+  const minuteActiveClass = "minute-btn py-2.5 rounded-[12px] border border-sky-400/75 text-xs font-semibold font-mono bg-sky-500/20 text-white shadow-[0_0_18px_-4px_rgba(56,189,248,0.4),inset_0_1px_0_0_rgba(255,255,255,0.28)] active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer";
+  const minuteIdleClass = "minute-btn py-2.5 rounded-[12px] border border-white/[0.08] text-xs font-semibold font-mono bg-white/[0.03] hover:bg-white/[0.08] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer";
+
   const minuteBtns = document.querySelectorAll('.minute-btn');
   minuteBtns.forEach(btn => {
     btn.addEventListener('click', () => {
-      minuteBtns.forEach(b => {
-        b.className = "minute-btn py-2.5 rounded-xl border border-white/10 text-xs font-bold bg-white/5 text-neutral-300";
-      });
-      btn.className = "minute-btn py-2.5 rounded-xl border-sky-500/60 text-xs font-bold bg-sky-500/20 text-white shadow-[0_0_15px_rgba(2,132,199,0.3)]";
+      minuteBtns.forEach(b => { b.className = minuteIdleClass; });
+      btn.className = minuteActiveClass;
       selectedMinute = btn.getAttribute('data-minute') || '00';
       updateDisplay();
     });
   });
 
-  // Dose Grid Buttons
+  const doseActiveClass = "dose-btn px-3.5 py-2 rounded-[10px] border border-sky-400/60 text-xs font-medium bg-sky-500/15 text-white transition-colors duration-150 cursor-pointer";
+  const doseIdleClass = "dose-btn px-3.5 py-2 rounded-[10px] border border-white/[0.08] text-xs font-medium bg-white/[0.03] text-neutral-400 hover:text-white transition-colors duration-150 cursor-pointer";
+
   const doseBtns = document.querySelectorAll('.dose-btn');
   doseBtns.forEach(btn => {
     btn.addEventListener('click', () => {
-      doseBtns.forEach(b => {
-        b.className = "dose-btn px-3.5 py-2 rounded-lg border border-white/10 text-xs font-medium bg-white/5 text-neutral-400 hover:text-white";
-      });
-      btn.className = "dose-btn px-3.5 py-2 rounded-lg border border-sky-500/40 text-xs font-medium bg-sky-500/10 text-sky-300";
+      doseBtns.forEach(b => { b.className = doseIdleClass; });
+      btn.className = doseActiveClass;
       selectedDose = btn.getAttribute('data-dose') || '1 Pill (500mg)';
       updateDisplay();
     });
