@@ -1,147 +1,229 @@
 ---
 ---
 
-<section id="features" class="py-20 bg-[#030407] relative overflow-hidden border-t border-white/10">
-  
+<section id="features" class="py-20 sm:py-24 bg-[#07080d] relative curved-section-cap">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    
-    <!-- Section Header -->
-    <div class="text-center max-w-3xl mx-auto mb-16">
-      <span class="px-3 py-1 rounded-full text-xs font-mono font-semibold bg-sky-500/10 text-sky-300 border border-sky-500/20">
-        ENGINEERING & ARCHITECTURE
-      </span>
-      <h2 class="mt-4 text-3xl sm:text-5xl font-extrabold text-white font-display">
-        Built for Reliability & Total Privacy
-      </h2>
-      <p class="mt-4 text-neutral-400 text-base sm:text-lg">
-        Explore how Dosezy solves medication adherence challenges through accessible design and local-first systems engineering.
-      </p>
+
+    <!-- Editorial Header -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end mb-12">
+      <div class="lg:col-span-7">
+        <span class="section-kicker">Engineering & Architecture</span>
+        <h2 class="mt-3 text-3xl sm:text-4xl font-extrabold text-white font-display tracking-[-0.025em]">
+          Built for Reliability & Total Privacy
+        </h2>
+      </div>
+      <div class="lg:col-span-5">
+        <p class="text-sm sm:text-base text-neutral-400 leading-relaxed">
+          Explore how Dosezy solves medication adherence challenges through accessible design and local-first systems engineering.
+        </p>
+      </div>
     </div>
 
-    <!-- Bento Grid Container -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-      
-      <!-- Bento Item 1: Large Featured Card - Zero Network Privacy -->
-      <div class="md:col-span-2 vercel-card p-8 rounded-3xl relative overflow-hidden flex flex-col justify-between group">
-        
-        <div class="absolute -top-10 -right-10 w-64 h-64 bg-blue-600/10 rounded-full blur-3xl group-hover:bg-blue-600/20 transition-all duration-500"></div>
+    <!-- Showcase Bento Grid with Squircle Inner Artifact Windows -->
+    <div class="grid grid-cols-1 md:grid-cols-6 gap-6">
 
-        <div>
-          <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full text-xs font-mono bg-sky-500/10 text-sky-300 border border-sky-500/20 mb-6">
-            <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-            <span>KERNEL-ENFORCED PRIVACY</span>
+      <!-- Bento 1 (Span 4): Kernel-Enforced Privacy -->
+      <div class="md:col-span-4 bento-card rounded-[26px] p-7 sm:p-8 flex flex-col justify-between gap-7">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+
+          <div class="lg:col-span-7 space-y-4">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-[9px] text-[11px] font-mono bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+              <span class="w-1.5 h-1.5 rounded-[2px] bg-emerald-400"></span>
+              <span>Kernel-Enforced Privacy</span>
+            </span>
+
+            <h3 class="text-2xl sm:text-3xl font-bold text-white font-display tracking-[-0.02em] leading-snug">
+              Zero Network Permissions.
+              <span class="block text-neutral-300">100% Local Data Ownership.</span>
+            </h3>
+
+            <p class="text-neutral-400 text-sm leading-relaxed">
+              Commercial reminder apps often sell or aggregate your prescription routines. Dosezy intentionally omits <code class="text-sky-300 font-mono text-xs bg-white/[0.05] px-1.5 py-0.5 rounded-md border border-white/[0.08]">android.permission.INTERNET</code> from its manifest, ensuring your medical history never leaves your device.
+            </p>
           </div>
 
-          <h3 class="text-2xl sm:text-3xl font-bold text-white font-display">
-            Zero Network Permissions. <br />
-            100% Local Data Ownership.
-          </h3>
-          
-          <p class="mt-4 text-neutral-400 text-sm leading-relaxed max-w-xl">
-            Commercial reminder apps often sell or aggregate your prescription routines. Dosezy intentionally omits <code class="text-sky-300 font-mono">android.permission.INTERNET</code> from its manifest, ensuring your medical history never leaves your device.
-          </p>
+          <!-- Squircle Inner Manifest Telemetry Specimen -->
+          <div class="lg:col-span-5 surface-recessed rounded-[18px] p-4 font-mono text-[11px] space-y-2.5">
+            <div class="flex items-center justify-between pb-2 divider-b-fade text-neutral-400">
+              <span>AndroidManifest.xml</span>
+              <span class="text-emerald-400">Verified</span>
+            </div>
+            <div class="flex items-center justify-between px-3 py-2 rounded-[10px] bg-rose-500/[0.07] border border-rose-500/20">
+              <span class="text-neutral-300 truncate pr-2">permission.INTERNET</span>
+              <span class="text-rose-300 shrink-0 font-semibold">OMITTED</span>
+            </div>
+            <div class="flex items-center justify-between px-3 py-2 rounded-[10px] bg-white/[0.03] border border-white/[0.06]">
+              <span class="text-neutral-300 truncate pr-2">SCHEDULE_EXACT_ALARM</span>
+              <span class="text-sky-300 shrink-0">LOCAL</span>
+            </div>
+            <div class="flex items-center justify-between px-3 py-2 rounded-[10px] bg-emerald-500/[0.06] border border-emerald-500/20">
+              <span class="text-neutral-300 truncate pr-2">Room SQLite Vault</span>
+              <span class="text-emerald-300 shrink-0">ON-DEVICE</span>
+            </div>
+          </div>
+
         </div>
 
-        <div class="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6 border-t border-white/10 text-xs font-mono">
-          <div class="bg-black/40 p-3 rounded-xl border border-white/5">
-            <span class="text-neutral-400 block text-[10px] uppercase">Storage Engine</span>
-            <span class="text-sky-300 font-bold text-sm">SQLite Room DB</span>
+        <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-5 divider-t-fade">
+          <div class="surface-recessed px-4 py-3 rounded-[14px]">
+            <dt class="text-[11px] font-mono text-neutral-500">Storage Engine</dt>
+            <dd class="text-sm font-semibold text-white mt-0.5">SQLite Room DB</dd>
           </div>
-          <div class="bg-black/40 p-3 rounded-xl border border-white/5">
-            <span class="text-neutral-400 block text-[10px] uppercase">Telemetry / Ads</span>
-            <span class="text-sky-300 font-bold text-sm">0 Byte Transmitted</span>
+          <div class="surface-recessed px-4 py-3 rounded-[14px]">
+            <dt class="text-[11px] font-mono text-neutral-500">Telemetry / Ads</dt>
+            <dd class="text-sm font-semibold text-emerald-300 mt-0.5 font-mono">0 Bytes Transmitted</dd>
           </div>
-          <div class="bg-black/40 p-3 rounded-xl border border-white/5">
-            <span class="text-neutral-400 block text-[10px] uppercase">Account Barrier</span>
-            <span class="text-sky-300 font-bold text-sm">No Signup Needed</span>
+          <div class="surface-recessed px-4 py-3 rounded-[14px]">
+            <dt class="text-[11px] font-mono text-neutral-500">Account Barrier</dt>
+            <dd class="text-sm font-semibold text-white mt-0.5">No Signup Needed</dd>
           </div>
-        </div>
-
+        </dl>
       </div>
 
-      <!-- Bento Item 2: Geriatric Accessibility -->
-      <div id="accessibility" class="vercel-card p-8 rounded-3xl relative flex flex-col justify-between group">
-        <div>
-          <div class="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-300 text-xl mb-6">
-            ♿
+      <!-- Bento 2 (Span 2): Accessibility-First Design -->
+      <div id="accessibility" class="md:col-span-2 bento-card rounded-[26px] p-7 flex flex-col justify-between gap-6">
+        <div class="surface-recessed rounded-[18px] p-4 space-y-3">
+          <div class="flex items-center justify-between text-[11px] font-mono">
+            <span class="text-neutral-400">Contrast Ratio</span>
+            <span class="px-2 py-0.5 rounded-[7px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">7.8:1 AAA</span>
           </div>
+          <div class="flex items-end justify-between gap-3 pt-1">
+            <div class="px-3.5 py-2 rounded-[12px] bg-[#f8fafc] text-[#0b1324] font-display font-extrabold text-xl leading-none shadow-sm">
+              Aa <span class="text-[11px] font-mono font-semibold text-slate-600 ml-1">200%</span>
+            </div>
+            <div class="flex items-center gap-1.5 px-3 py-2 rounded-[12px] border border-dashed border-sky-400/50 bg-sky-500/10 text-[11px] font-mono text-sky-300">
+              <span>48dp Zone</span>
+            </div>
+          </div>
+        </div>
 
+        <div>
           <h3 class="text-xl font-bold text-white font-display">Accessibility-First Design</h3>
-          
-          <p class="mt-3 text-neutral-400 text-xs leading-relaxed">
+          <p class="mt-2.5 text-neutral-400 text-xs sm:text-[13px] leading-relaxed">
             High-contrast text palette pairing deep navy against off-white (measured 7.8:1 AAA ratio) with full support for system-wide Large Text scaling up to 200%.
           </p>
         </div>
 
-        <div class="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-xs font-mono text-sky-300">
+        <div class="pt-4 divider-t-fade flex items-center justify-between text-xs font-mono text-neutral-400">
           <span>Large Touch Targets</span>
-          <span>Presbyopia Safe</span>
+          <span class="text-sky-300">Presbyopia Safe</span>
         </div>
       </div>
 
-      <!-- Bento Item 3: Alarm Scheduling Pipeline -->
-      <div class="vercel-card p-8 rounded-3xl relative flex flex-col justify-between group">
-        <div>
-          <div class="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400 text-xl mb-6">
-            ⏰
+      <!-- Bento 3 (Span 2): Doze-Resilient Alarm Pipeline -->
+      <div class="md:col-span-2 bento-card rounded-[26px] p-7 flex flex-col justify-between gap-6">
+        <div class="surface-recessed rounded-[18px] p-4 space-y-2.5">
+          <div class="flex items-center justify-between text-[11px] font-mono">
+            <span class="text-neutral-400">ExactAlarm Bypass</span>
+            <span class="text-sky-300">OEM Verified</span>
           </div>
+          <svg class="w-full h-14 overflow-visible" viewBox="0 0 240 56" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="alarmWaveFill" x1="0" y1="0" x2="0" y2="56" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="rgba(56,189,248,0.35)" />
+                <stop offset="100%" stop-color="rgba(56,189,248,0)" />
+              </linearGradient>
+            </defs>
+            <path d="M4 44 C 36 44, 48 44, 72 42 C 96 40, 108 14, 124 14 C 140 14, 150 42, 174 42 C 198 42, 212 18, 236 18 L236 54 L4 54 Z" fill="url(#alarmWaveFill)" />
+            <path d="M4 44 C 36 44, 48 44, 72 42 C 96 40, 108 14, 124 14 C 140 14, 150 42, 174 42 C 198 42, 212 18, 236 18" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" />
+            <rect x="120" y="10" width="8" height="8" rx="2.5" fill="#07080d" stroke="#38bdf8" stroke-width="2" />
+            <rect x="232.5" y="14.5" width="7" height="7" rx="2" fill="#10b981" />
+          </svg>
+          <div class="flex items-center justify-between text-[10px] font-mono text-neutral-500">
+            <span>Deep Doze</span>
+            <span class="text-sky-300">WakeLock Trigger</span>
+            <span>Ring</span>
+          </div>
+        </div>
 
+        <div>
           <h3 class="text-xl font-bold text-white font-display">Doze-Resilient Alarm Pipeline</h3>
-          
-          <p class="mt-3 text-neutral-400 text-xs leading-relaxed">
+          <p class="mt-2.5 text-neutral-400 text-xs sm:text-[13px] leading-relaxed">
             Defeats aggressive OEM battery killers (Samsung, Xiaomi, Motorola, OnePlus, Pixel) using exact alarm managers, persistent wake-locks, and foreground indicators.
           </p>
         </div>
 
-        <div class="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-xs font-mono text-sky-300">
+        <div class="pt-4 divider-t-fade flex items-center justify-between text-xs font-mono text-neutral-400">
           <span>Android 7.0 - 15+</span>
-          <span>Zero Dropped Alerts</span>
+          <span class="text-sky-300">Zero Dropped Alerts</span>
         </div>
       </div>
 
-      <!-- Bento Item 4: PDF Reports & Export Hub -->
-      <div class="vercel-card p-8 rounded-3xl relative flex flex-col justify-between group">
-        <div>
-          <div class="w-12 h-12 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 text-xl mb-6">
-            📄
+      <!-- Bento 4 (Span 2): Exports & Pharmacist Orders -->
+      <div class="md:col-span-2 bento-card rounded-[26px] p-7 flex flex-col justify-between gap-6">
+        <div class="surface-recessed rounded-[18px] p-4 space-y-2">
+          <div class="px-3 py-2 rounded-[10px] bg-white/[0.05] border border-white/[0.1] flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-[2px] bg-sky-400"></span>
+              <span class="text-xs font-mono text-white">adherence_report.pdf</span>
+            </div>
+            <span class="text-[10px] font-mono text-neutral-400">A4</span>
           </div>
+          <div class="px-3 py-2 rounded-[10px] bg-white/[0.03] border border-white/[0.07] flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-[2px] bg-emerald-400"></span>
+              <span class="text-xs font-mono text-neutral-300">backup_vault.dosezy</span>
+            </div>
+            <span class="text-[10px] font-mono text-emerald-300">AES</span>
+          </div>
+        </div>
 
-          <h3 class="text-xl font-bold text-white font-display">Exports &amp; Pharmacist Orders</h3>
-          
-          <p class="mt-3 text-neutral-400 text-xs leading-relaxed">
+        <div>
+          <h3 class="text-xl font-bold text-white font-display">Exports & Pharmacist Orders</h3>
+          <p class="mt-2.5 text-neutral-400 text-xs sm:text-[13px] leading-relaxed">
             Generate printable PDF reports for doctor visits, create a Medicine Order List to send to your Pharmacist or Chemist over email or chat, or export encrypted backups anytime.
           </p>
         </div>
 
-        <div class="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-xs font-mono text-blue-300">
+        <div class="pt-4 divider-t-fade flex items-center justify-between text-xs font-mono text-neutral-400">
           <span>On-Device Rendering</span>
-          <span>PDF &amp; Email/Chat Refills</span>
+          <span class="text-sky-300">PDF & Email/Chat</span>
         </div>
       </div>
 
-      <!-- Bento Item 5: Emergency Services ISO Dialer -->
-      <div class="vercel-card p-8 rounded-3xl relative flex flex-col justify-between group">
-        <div>
-          <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 text-xl mb-6">
-            🚨
+      <!-- Bento 5 (Span 2): Emergency Services ISO Dialer -->
+      <div class="md:col-span-2 bento-card rounded-[26px] p-7 flex flex-col justify-between gap-6">
+        <div class="surface-recessed rounded-[18px] p-4">
+          <div class="flex items-center justify-between text-[11px] font-mono text-neutral-400 mb-3">
+            <span>SIM ISO Auto-Detect</span>
+            <span class="inline-flex items-center gap-1.5 text-rose-300">
+              <span class="w-1.5 h-1.5 rounded-[2px] bg-rose-400"></span>
+              <span>SOS</span>
+            </span>
           </div>
+          <div class="grid grid-cols-2 gap-2 font-mono text-xs">
+            <div class="px-2.5 py-1.5 rounded-[9px] bg-white/[0.04] border border-white/[0.08] flex items-center justify-between">
+              <span class="text-neutral-400">US</span>
+              <span class="text-white font-semibold">911</span>
+            </div>
+            <div class="px-2.5 py-1.5 rounded-[9px] bg-white/[0.04] border border-white/[0.08] flex items-center justify-between">
+              <span class="text-neutral-400">EU</span>
+              <span class="text-white font-semibold">112</span>
+            </div>
+            <div class="px-2.5 py-1.5 rounded-[9px] bg-white/[0.04] border border-white/[0.08] flex items-center justify-between">
+              <span class="text-neutral-400">UK</span>
+              <span class="text-white font-semibold">999</span>
+            </div>
+            <div class="px-2.5 py-1.5 rounded-[9px] bg-rose-500/15 border border-rose-500/30 flex items-center justify-between">
+              <span class="text-rose-200">IN</span>
+              <span class="text-white font-semibold">112</span>
+            </div>
+          </div>
+        </div>
 
+        <div>
           <h3 class="text-xl font-bold text-white font-display">Emergency ISO Dialer</h3>
-          
-          <p class="mt-3 text-neutral-400 text-xs leading-relaxed">
+          <p class="mt-2.5 text-neutral-400 text-xs sm:text-[13px] leading-relaxed">
             Automatic country ISO detection from SIM/network settings. Instantly routes to official emergency dialers (US 911, EU 112, UK 999, India 112, etc.).
           </p>
         </div>
 
-        <div class="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-xs font-mono text-indigo-300">
+        <div class="pt-4 divider-t-fade flex items-center justify-between text-xs font-mono text-neutral-400">
           <span>Offline ISO Mapping</span>
-          <span>Instant One-Tap Dial</span>
+          <span class="text-rose-300">Instant One-Tap Dial</span>
         </div>
       </div>
 
     </div>
-
   </div>
 </section>
