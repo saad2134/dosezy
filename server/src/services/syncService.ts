@@ -3,6 +3,7 @@ import { users, medicines, schedules } from '../db/schema.js';
 import { eq, gte, sql } from 'drizzle-orm';
 import { SyncPushRequest, SyncPullResponse, User, Medicine, ScheduleEntry } from '../types/api.js';
 import { realtimeService } from './realtimeService.js';
+import { adherenceService } from './adherenceService.js';
 
 export class SyncService {
   async processSync(pushData: SyncPushRequest, lastSyncedAt?: string): Promise<SyncPullResponse> {
@@ -166,6 +167,8 @@ export class SyncService {
         timestamp: now,
         count: pushData.schedules?.length || 0,
       });
+      // Optional, async and non-blocking: never delays or fails a sync.
+      adherenceService.requestScoring((pushData.schedules ?? []).map((s) => s.userId));
     }
 
     // 4. Build Pull Response

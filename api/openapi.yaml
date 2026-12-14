@@ -41,6 +41,8 @@ tags:
     description: Local-first delta synchronization protocol
   - name: Caregiver Platform
     description: Caregiver pairing, patient monitoring, and adherence metrics
+  - name: Adherence Risk (Internal)
+    description: Internal service-to-service adherence risk scoring (dosezy-adherence-ml). Never exposed publicly or called by the offline-first patient app.
 
 paths:
   /health:
@@ -405,6 +407,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/adherence/score:
+    servers:
+      - url: http://dosezy-adherence-ml:8000
+        description: Internal Docker Compose network only (not published to the host or the internet)
+    post:
+      tags:
+        - Adherence Risk (Internal)
+      summary: Score a user's missed-dose risk
+      description: |
+        Returns a calibrated probability that the user will miss doses soon, a risk tier,
+        an adaptive snooze recommendation and, for High risk, a caregiver alert payload.
+
+        **Internal service-to-service endpoint.** Callers must send the shared service token
+        (`Authorization: Bearer <ADHERENCE_SERVICE_TOKEN>`). The patient app does not call it.
+
+        **Privacy.** The request is a minimised subset of `ScheduleEntry` and `Medicine`.
+        `medicationName`, `doseNotes`, `skipReason` and all user profile fields are rejected
+        (HTTP 422), never ignored. Alert payloads contain no medicine names or identifiers.
+
+        **Risk tiers.** `Low` below 0.3, `Moderate` from 0.3 to 0.7 inclusive, `High` above 0.7.
+      operationId: scoreAdherenceRisk
+      security:
+        - AdherenceServiceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdherenceScoreRequest'
+      responses:
+        '200':
+          description: Risk score computed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdherenceScoreResponse'
+        '401':
+          description: Missing or invalid service token
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+                example: Bearer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Invalid body, unknown field, or a rejected sensitive field. Submitted values are never echoed back.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdherenceValidationError'
 
 components:
   schemas:
@@ -1211,7 +1267,215 @@ components:
         - $ref: '#/components/schemas/PairingRequest'
       description: Canonical alias for PairingRequest consent exchange schema
 
+    AdherenceScheduleInput:
+      type: object
+      description: |
+        Subset of `ScheduleEntry` used for scoring. Field names and the `status` enum are identical
+        to `ScheduleEntry`. `dosage`, `skipReason` and `doseNotes` are intentionally not accepted.
+      additionalProperties: false
+      required:
+        - medicineId
+        - scheduledDateTime
+        - status
+      properties:
+        entryId:
+          type: string
+          maxLength: 128
+          example: sch_998877
+        medicineId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: med_1a2b3c
+        scheduledDateTime:
+          type: string
+          format: date-time
+          description: Local wall-clock time as written; any UTC offset is dropped, never converted.
+          example: '2026-10-10T08:00:00'
+        status:
+          $ref: '#/components/schemas/MedicationStatus'
+        takenAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    AdherenceMedicineInput:
+      type: object
+      description: |
+        Subset of `Medicine` used for stock estimation. Field names match `Medicine`.
+        `medicationName` is intentionally not accepted.
+      additionalProperties: false
+      required:
+        - medicineId
+        - timesPerDay
+      properties:
+        medicineId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: med_1a2b3c
+        timesPerDay:
+          type: integer
+          minimum: 1
+          maximum: 24
+          example: 2
+        currentStock:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100000
+          nullable: true
+          description: Units left. Unknown stock (null) is ignored. One unit per taken dose is assumed.
+          example: 42
+        refillThreshold:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100000
+          nullable: true
+          example: 10
+
+    AdherenceScoreRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - userId
+        - asOf
+      properties:
+        userId:
+          type: string
+          pattern: '^[A-Za-z0-9_.-]{1,64}$'
+          example: usr_8f9a2b1c
+        asOf:
+          type: string
+          format: date-time
+          description: Scoring cut-off in the user's local time. Required because the server cannot know the client's timezone. Schedule entries at or after this time are ignored.
+          example: '2026-10-11T00:00:00'
+        currentSnoozeMin:
+          type: integer
+          enum: [5, 10, 15, 20, 30]
+          default: 15
+        schedules:
+          type: array
+          maxItems: 5000
+          items:
+            $ref: '#/components/schemas/AdherenceScheduleInput'
+        medicines:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/AdherenceMedicineInput'
+
+    AdherenceCaregiverAlert:
+      type: object
+      description: Contains the user id and reasons only. Never medicine names or identifiers.
+      required: [userId, riskProbability, riskTier, priority, message, reasons]
+      properties:
+        userId:
+          type: string
+        riskProbability:
+          type: number
+          format: double
+        riskTier:
+          type: string
+          enum: [High]
+        priority:
+          type: string
+          enum: [high]
+        message:
+          type: string
+        reasons:
+          type: array
+          minItems: 1
+          items:
+            type: string
+
+    AdherenceScoreResponse:
+      type: object
+      required:
+        - userId
+        - riskProbability
+        - riskTier
+        - recommendedSnoozeMin
+        - caregiverAlert
+        - pushScheduleOffsetsMin
+        - hasHistory
+        - warnings
+        - features
+        - modelVersion
+        - latencyMs
+      properties:
+        userId:
+          type: string
+        riskProbability:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+        riskTier:
+          type: string
+          enum: [Low, Moderate, High]
+        recommendedSnoozeMin:
+          type: integer
+          enum: [5, 10, 15, 20, 30]
+          description: Shortened for riskier users (High 5, Moderate at most 10), never lengthened.
+        caregiverAlert:
+          allOf:
+            - $ref: '#/components/schemas/AdherenceCaregiverAlert'
+          nullable: true
+          description: Only set for High risk with usable history.
+        pushScheduleOffsetsMin:
+          type: array
+          items:
+            type: integer
+          description: Minutes after now to send push reminders. Empty unless High risk.
+          example: [5, 15, 30]
+        hasHistory:
+          type: boolean
+        warnings:
+          type: array
+          items:
+            type: string
+        features:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+          description: Model inputs, for transparency and debugging.
+        modelVersion:
+          type: string
+        latencyMs:
+          type: number
+          format: double
+
+    AdherenceValidationError:
+      type: object
+      required: [error, message, details]
+      properties:
+        error:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: Invalid request body
+        details:
+          type: array
+          items:
+            type: object
+            required: [loc, message]
+            properties:
+              loc:
+                type: array
+                items:
+                  type: string
+              message:
+                type: string
+
   securitySchemes:
+    AdherenceServiceToken:
+      type: http
+      scheme: bearer
+      description: Shared secret for internal service-to-service calls (ADHERENCE_SERVICE_TOKEN). Not a user JWT.
     BearerAuth:
       type: http
       scheme: bearer

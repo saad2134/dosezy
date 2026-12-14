@@ -1,0 +1,9 @@
+-r requirements.txt
+pytest
+pytest-cov
+flake8
+mypy
+pandas-stubs
+PyYAML
+types-PyYAML
+openapi-spec-validator
