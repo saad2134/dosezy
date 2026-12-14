@@ -1,4 +1,5 @@
 
+import argparse
 import json
 from pathlib import Path
 
@@ -128,3 +129,36 @@ def build_index(
     )
 
     return store, missing_sources
+
+
+def main() -> None:
+    """CLI entrypoint to rebuild the canonical RAG vector index from repo docs."""
+    service_root = Path(__file__).resolve().parents[2]
+    default_repo_root = service_root.parent.parent
+    default_index_dir = service_root / "data" / "rag_index"
+
+    parser = argparse.ArgumentParser(
+        description="Rebuild the Dosezy RAG vector index from repository documentation."
+    )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=default_repo_root,
+        help="Repository root containing docs/, resources/, api/, website/, and patient/.",
+    )
+    parser.add_argument(
+        "--index-dir",
+        type=Path,
+        default=default_index_dir,
+        help="Output directory for chunks.json, vectors.npy, and manifest.json.",
+    )
+    args = parser.parse_args()
+
+    store, missing = build_index(root=args.root.resolve(), index_dir=args.index_dir.resolve())
+    print(f"Built RAG index with {len(store.chunks)} chunks at {args.index_dir}")
+    if missing:
+        print(f"Missing optional sources: {', '.join(missing)}")
+
+
+if __name__ == "__main__":
+    main()

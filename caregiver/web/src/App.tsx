@@ -39,7 +39,7 @@ export function App() {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
 
   // Real-time SSE Connection
-  const { isConnected } = useRealtimeEvents();
+  const { isConnected, adherenceAlerts, dismissAdherenceAlert } = useRealtimeEvents();
 
   // Queries
   const { data: patients = [] } = useQuery({
@@ -294,6 +294,10 @@ export function App() {
                 medicines={medicines}
                 schedules={schedules}
                 onOpenPairModal={() => setIsPairModalOpen(true)}
+                adherenceAlert={activePatient ? adherenceAlerts[activePatient.userId] ?? null : null}
+                onDismissAdherenceAlert={
+                  activePatient ? () => dismissAdherenceAlert(activePatient.userId) : undefined
+                }
               />
             )}
 

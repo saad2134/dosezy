@@ -1,18 +1,69 @@
-import { CaregiverPatientSummary, Medicine } from '../api/types';
+import { AdherenceAlertEvent, CaregiverPatientSummary, Medicine } from '../api/types';
 import { MaterialIcon } from './MaterialIcon';
 
 interface MedicalAlertsProps {
   patient: CaregiverPatientSummary;
   medicines: Medicine[];
+  adherenceAlert?: AdherenceAlertEvent | null;
+  onDismissAdherenceAlert?: () => void;
 }
 
-export const MedicalAlerts: React.FC<MedicalAlertsProps> = ({ patient, medicines }) => {
+export const MedicalAlerts: React.FC<MedicalAlertsProps> = ({
+  patient,
+  medicines,
+  adherenceAlert = null,
+  onDismissAdherenceAlert,
+}) => {
   const lowStockMeds = medicines.filter(
     m => m.stockCount !== null && m.stockCount !== undefined && m.stockCount <= (m.refillReminderThreshold || 5)
   );
 
   return (
     <div className="space-y-6">
+
+      {/* Live Adherence Risk Alert Card (from optional dosezy-adherence-ml SSE stream) */}
+      {adherenceAlert && (
+        <div className="glass-card p-6 rounded-3xl border border-amber-500/35 bg-amber-500/[0.06]">
+          <div className="flex items-start justify-between gap-3 mb-3">
+            <div className="flex items-center space-x-2 text-amber-300">
+              <MaterialIcon name="warning" filled className="text-xl" />
+              <div>
+                <h3 className="text-base font-bold text-white font-display">
+                  Adherence Risk Alert
+                </h3>
+                <span className="text-[10px] font-mono uppercase text-amber-300">
+                  {adherenceAlert.riskTier} Risk ({Math.round(adherenceAlert.riskProbability * 100)}%)
+                </span>
+              </div>
+            </div>
+            {onDismissAdherenceAlert && (
+              <button
+                type="button"
+                onClick={onDismissAdherenceAlert}
+                className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white/5 hover:bg-white/10 text-neutral-300 border border-white/10 transition-colors cursor-pointer"
+              >
+                Dismiss
+              </button>
+            )}
+          </div>
+
+          <p className="text-xs text-neutral-200 leading-relaxed">
+            {adherenceAlert.message}
+          </p>
+
+          {adherenceAlert.reasons.length > 0 && (
+            <ul className="mt-3 space-y-1 text-[11px] text-amber-200/90 font-mono">
+              {adherenceAlert.reasons.map((reason, idx) => (
+                <li key={idx}>• {reason}</li>
+              ))}
+            </ul>
+          )}
+
+          <p className="mt-3 pt-2.5 border-t border-white/10 text-[10px] text-neutral-400">
+            Non-diagnostic pattern indicator. Medication names are omitted for privacy.
+          </p>
+        </div>
+      )}
       
       {/* Emergency & Clinical Safety Card */}
       <div className="glass-card p-6 rounded-3xl border border-red-500/20">

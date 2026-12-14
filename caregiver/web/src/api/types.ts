@@ -66,3 +66,13 @@ export interface CaregiverAuth {
   specialty?: string | null;
   clinicName?: string | null;
 }
+
+export interface AdherenceAlertEvent {
+  userId: string;
+  riskTier: string;
+  riskProbability: number;
+  priority: string;
+  message: string;
+  reasons: string[];
+  receivedAt: string;
+}

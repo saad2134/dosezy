@@ -58,3 +58,26 @@ def test_load_rejects_incorrect_chunk_count(tmp_path):
 
     with pytest.raises(ValueError, match="chunk count"):
         load_index(tmp_path)
+
+
+def test_build_index_cli_passes_parsed_root_and_index_dir(tmp_path, monkeypatch):
+    import sys
+    from rag_engine.ingestion import indexer
+
+    captured = {}
+
+    def fake_build_index(root, index_dir, tokenizer=None, embedding_engine=None):
+        captured["root"] = root
+        captured["index_dir"] = index_dir
+        return make_store(), []
+
+    monkeypatch.setattr(indexer, "build_index", fake_build_index)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["rag_engine.ingestion.indexer", "--root", str(tmp_path), "--index-dir", str(tmp_path / "out")],
+    )
+
+    indexer.main()
+    assert captured["root"] == tmp_path.resolve()
+    assert captured["index_dir"] == (tmp_path / "out").resolve()

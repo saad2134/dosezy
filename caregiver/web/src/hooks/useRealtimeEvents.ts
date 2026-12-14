@@ -1,10 +1,57 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { AdherenceAlertEvent } from '../api/types';
+
+/**
+ * Validates and normalizes an incoming `adherence_alert` SSE JSON payload
+ * emitted by the backend adherence scoring hook.
+ */
+export function parseAdherenceAlertEvent(
+  rawData: string,
+  receivedAt: string = new Date().toISOString()
+): AdherenceAlertEvent | null {
+  try {
+    const parsed = JSON.parse(rawData) as Record<string, unknown>;
+    if (
+      typeof parsed?.userId !== 'string' ||
+      typeof parsed?.riskTier !== 'string' ||
+      typeof parsed?.riskProbability !== 'number' ||
+      !Number.isFinite(parsed.riskProbability) ||
+      typeof parsed?.message !== 'string'
+    ) {
+      return null;
+    }
+    const reasons = Array.isArray(parsed.reasons)
+      ? parsed.reasons.filter((r): r is string => typeof r === 'string').slice(0, 10)
+      : [];
+    return {
+      userId: parsed.userId,
+      riskTier: parsed.riskTier,
+      riskProbability: parsed.riskProbability,
+      priority: typeof parsed.priority === 'string' ? parsed.priority : 'high',
+      message: parsed.message,
+      reasons,
+      receivedAt,
+    };
+  } catch {
+    return null;
+  }
+}
 
 export function useRealtimeEvents() {
   const queryClient = useQueryClient();
   const [isConnected, setIsConnected] = useState(false);
   const [lastEvent, setLastEvent] = useState<{ event: string; data: any; time: string } | null>(null);
+  const [adherenceAlerts, setAdherenceAlerts] = useState<Record<string, AdherenceAlertEvent>>({});
+
+  const dismissAdherenceAlert = useCallback((userId: string) => {
+    setAdherenceAlerts((prev) => {
+      if (!(userId in prev)) return prev;
+      const next = { ...prev };
+      delete next[userId];
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     let eventSource: EventSource | null = null;
@@ -49,6 +96,17 @@ export function useRealtimeEvents() {
           queryClient.invalidateQueries({ queryKey: ['patients'] });
         });
 
+        eventSource.addEventListener('adherence_alert', (e) => {
+          const alert = parseAdherenceAlertEvent(e.data);
+          if (!alert) return;
+          setAdherenceAlerts((prev) => ({
+            ...prev,
+            [alert.userId]: alert,
+          }));
+          setLastEvent({ event: 'Adherence Risk Alert', data: alert, time: new Date().toLocaleTimeString() });
+          queryClient.invalidateQueries({ queryKey: ['patients'] });
+        });
+
         eventSource.onerror = () => {
           setIsConnected(false);
           eventSource?.close();
@@ -68,5 +126,5 @@ export function useRealtimeEvents() {
     };
   }, [queryClient]);
 
-  return { isConnected, lastEvent };
+  return { isConnected, lastEvent, adherenceAlerts, dismissAdherenceAlert };
 }

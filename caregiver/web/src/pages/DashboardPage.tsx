@@ -1,4 +1,4 @@
-import { CaregiverPatientSummary, Medicine, ScheduleEntry } from '../api/types';
+import { AdherenceAlertEvent, CaregiverPatientSummary, Medicine, ScheduleEntry } from '../api/types';
 import { AdherenceCard } from '../components/AdherenceCard';
 import { DoseTimeline } from '../components/DoseTimeline';
 import { MedicalAlerts } from '../components/MedicalAlerts';
@@ -9,6 +9,8 @@ interface DashboardPageProps {
   medicines: Medicine[];
   schedules: ScheduleEntry[];
   onOpenPairModal: () => void;
+  adherenceAlert?: AdherenceAlertEvent | null;
+  onDismissAdherenceAlert?: () => void;
 }
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({
@@ -16,6 +18,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   medicines,
   schedules,
   onOpenPairModal,
+  adherenceAlert = null,
+  onDismissAdherenceAlert,
 }) => {
   if (!patient) {
     return (
@@ -56,7 +60,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
         {/* Right Column: Emergency & Prescriptions Roster */}
         <div className="lg:col-span-4 space-y-6">
-          <MedicalAlerts patient={patient} medicines={patientMeds} />
+          <MedicalAlerts
+            patient={patient}
+            medicines={patientMeds}
+            adherenceAlert={adherenceAlert}
+            onDismissAdherenceAlert={onDismissAdherenceAlert}
+          />
 
           {/* Active Prescriptions Roster Card */}
           <div className="glass-card p-6 rounded-3xl">

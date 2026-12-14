@@ -398,7 +398,7 @@
                 .replace(/[\r\n]/g, ' ');
 
               const chunk = Number.isInteger(citation.chunk_index)
-                ? ` — chunk ${citation.chunk_index}`
+                ? ` - chunk ${citation.chunk_index}`
                 : '';
 
               return `- [${citation.id}] \`${source}\`${chunk}`;
@@ -417,7 +417,7 @@
 
         response =
           getOfflineResponse(query) +
-          '\n\n*Offline support response — live documentation service is currently unavailable.*';
+          '\n\n*Offline support response: live documentation service is currently unavailable.*';
       } finally {
         loadingMessage.remove();
       }
