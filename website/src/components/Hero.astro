@@ -61,7 +61,7 @@ const screenshotItems = [
     </div>
 
     <!-- Dominant Planetary Horizon Line & Dark Planet Foreground Mask -->
-    <div class="relative z-20 -mt-7 sm:-mt-16 md:-mt-20 lg:-mt-24 w-full h-24 sm:h-40 md:h-48 pointer-events-none select-none overflow-hidden">
+    <div class="relative z-20 -mt-10 sm:-mt-16 md:-mt-20 lg:-mt-24 w-full h-32 sm:h-40 md:h-48 pointer-events-none select-none overflow-hidden">
       <svg id="planet-horizon-svg" class="w-full h-full block" viewBox="0 0 1440 220" preserveAspectRatio="none" fill="none" aria-hidden="true">
         <defs>
           <linearGradient id="planetRimBloom" x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
@@ -131,7 +131,7 @@ const screenshotItems = [
   <!-- Infinite Right-to-Left Orbital Store Marquee Following the Planetary Arc 1:1 -->
   <div
     id="planet-marquee-stage"
-    class="relative z-30 w-full -mt-[60px] sm:-mt-[94px] md:-mt-[114px] h-[118px] sm:h-[164px] md:h-[200px] overflow-hidden [mask-image:linear-gradient(90deg,transparent_0%,rgba(0,0,0,0.68)_14%,black_28%,black_72%,rgba(0,0,0,0.68)_86%,transparent_100%)]"
+    class="relative z-30 w-full -mt-[74px] sm:-mt-[94px] md:-mt-[114px] h-[144px] sm:h-[164px] md:h-[200px] overflow-hidden [mask-image:linear-gradient(90deg,transparent_0%,rgba(0,0,0,0.68)_14%,black_28%,black_72%,rgba(0,0,0,0.68)_86%,transparent_100%)]"
   >
     <div id="planet-download-row" class="relative w-full h-full">
       {Array.from({ length: 4 }).map((_, copyIdx) => (
@@ -147,7 +147,7 @@ const screenshotItems = [
               tabindex={copyIdx > 0 ? -1 : undefined}
               class="store-badge-btn inline-flex items-center transition-transform duration-150 hover:scale-[1.04] active:scale-[0.98] gold-badge-stroke"
             >
-              <img src="/get-it-on-google-play.png" alt="Get it on Google Play" width="978" height="286" draggable="false" class="store-badge-img h-[clamp(22px,4.4vw,40px)] w-auto object-contain" />
+              <img src="/get-it-on-google-play.png" alt="Get it on Google Play" width="978" height="286" draggable="false" class="store-badge-img h-[31px] min-[400px]:h-[34px] sm:h-[clamp(28px,3.6vw,40px)] w-auto object-contain" />
             </a>
           </div>
 
@@ -162,7 +162,7 @@ const screenshotItems = [
               tabindex={copyIdx > 0 ? -1 : undefined}
               class="store-badge-btn inline-flex items-center transition-transform duration-150 hover:scale-[1.04] active:scale-[0.98] gold-badge-stroke"
             >
-              <img src="/get-it-on-fdroid.png" alt="Get it on F-Droid" width="564" height="168" draggable="false" class="store-badge-img h-[clamp(22px,4.4vw,40px)] w-auto object-contain" />
+              <img src="/get-it-on-fdroid.png" alt="Get it on F-Droid" width="564" height="168" draggable="false" class="store-badge-img h-[31px] min-[400px]:h-[34px] sm:h-[clamp(28px,3.6vw,40px)] w-auto object-contain" />
             </a>
           </div>
 
@@ -177,7 +177,7 @@ const screenshotItems = [
               tabindex={copyIdx > 0 ? -1 : undefined}
               class="store-badge-btn inline-flex items-center transition-transform duration-150 hover:scale-[1.04] active:scale-[0.98]"
             >
-              <img src="/get-it-on-github.png" alt="Get it on GitHub" width="563" height="168" draggable="false" class="store-badge-img h-[clamp(22px,4.4vw,40px)] w-auto object-contain" />
+              <img src="/get-it-on-github.png" alt="Get it on GitHub" width="563" height="168" draggable="false" class="store-badge-img h-[31px] min-[400px]:h-[34px] sm:h-[clamp(28px,3.6vw,40px)] w-auto object-contain" />
             </a>
           </div>
 
@@ -192,7 +192,7 @@ const screenshotItems = [
               tabindex={copyIdx > 0 ? -1 : undefined}
               class="store-badge-btn inline-flex items-center transition-transform duration-150 hover:scale-[1.04] active:scale-[0.98]"
             >
-              <img src="/get-it-on-openapk.png" alt="Get it on OpenAPK" width="564" height="168" draggable="false" class="store-badge-img h-[clamp(22px,4.4vw,40px)] w-auto object-contain" />
+              <img src="/get-it-on-openapk.png" alt="Get it on OpenAPK" width="564" height="168" draggable="false" class="store-badge-img h-[31px] min-[400px]:h-[34px] sm:h-[clamp(28px,3.6vw,40px)] w-auto object-contain" />
             </a>
           </div>
 
@@ -207,7 +207,7 @@ const screenshotItems = [
               tabindex={copyIdx > 0 ? -1 : undefined}
               class="store-badge-btn inline-flex items-center transition-transform duration-150 hover:scale-[1.04] active:scale-[0.98]"
             >
-              <img src="/get-it-on-appteka.png" alt="Get it on AppTeka" width="564" height="168" draggable="false" class="store-badge-img h-[clamp(22px,4.4vw,40px)] w-auto object-contain" />
+              <img src="/get-it-on-appteka.png" alt="Get it on AppTeka" width="564" height="168" draggable="false" class="store-badge-img h-[31px] min-[400px]:h-[34px] sm:h-[clamp(28px,3.6vw,40px)] w-auto object-contain" />
             </a>
           </div>
 
@@ -223,7 +223,7 @@ const screenshotItems = [
                 width="1656"
                 height="487"
                 draggable="false"
-                class="store-badge-img h-[clamp(22px,4.4vw,40px)] w-auto object-contain opacity-25"
+                class="store-badge-img h-[31px] min-[400px]:h-[34px] sm:h-[clamp(28px,3.6vw,40px)] w-auto object-contain opacity-25"
               />
               <span class="mt-1.5 inline-flex items-center justify-center px-2 py-[3px] sm:px-2.5 sm:py-1 rounded-[5px] sm:rounded-[7px] text-[9px] sm:text-[10px] font-mono bg-white/[0.08] text-neutral-200 border border-white/15 opacity-25 leading-none tracking-wide">
                 Soon
@@ -233,7 +233,7 @@ const screenshotItems = [
 
           <!-- Star Separator Between Ends of Loop -->
           <div class="arc-slot absolute top-0 left-0 shrink-0 pointer-events-none select-none" data-copy={copyIdx} aria-hidden="true">
-            <div class="h-[clamp(22px,4.4vw,40px)] flex items-center justify-center px-2 sm:px-3">
+            <div class="h-[31px] min-[400px]:h-[34px] sm:h-[clamp(28px,3.6vw,40px)] flex items-center justify-center px-2 sm:px-3">
               <span class="text-sky-300/85 text-xs sm:text-base leading-none">✦</span>
             </div>
           </div>
@@ -338,7 +338,9 @@ const screenshotItems = [
       var slots = Array.prototype.slice.call(row.querySelectorAll('.arc-slot'));
       if (slots.length < CYCLE_LEN) return false;
 
-      var itemGap = Math.max(12, Math.min(26, rowRect.width * 0.018));
+      var itemGap = window.innerWidth < 640
+        ? Math.max(20, Math.min(28, rowRect.width * 0.06))
+        : Math.max(14, Math.min(26, rowRect.width * 0.018));
       var cycleW = 0;
       var maxSlotH = 0;
       for (var i = 0; i < CYCLE_LEN; i++) {

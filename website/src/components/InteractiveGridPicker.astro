@@ -55,11 +55,11 @@
               </div>
             </div>
 
-            <div class="flex items-center gap-1 bg-[#07080d] p-1 rounded-[12px] border border-white/[0.09] shadow-inner">
-              <button id="btn-am" type="button" class="px-4 py-1.5 rounded-[9px] text-xs font-semibold transition-all duration-150 bg-white text-[#07080d] shadow-sm cursor-pointer">
+            <div class="flex items-center gap-1.5 bg-[#07080d] p-1.5 rounded-[12px] shadow-inner">
+              <button id="btn-am" type="button" class="btn-3d-chip-active px-4 py-1.5 rounded-[9px] text-xs font-semibold cursor-pointer">
                 AM
               </button>
-              <button id="btn-pm" type="button" class="px-4 py-1.5 rounded-[9px] text-xs font-semibold transition-all duration-150 text-neutral-400 hover:text-white cursor-pointer">
+              <button id="btn-pm" type="button" class="btn-3d-chip px-4 py-1.5 rounded-[9px] bg-[#141a29] text-xs font-semibold text-neutral-300 hover:text-white cursor-pointer">
                 PM
               </button>
             </div>
@@ -69,18 +69,18 @@
           <div class="mb-6">
             <label class="block text-xs font-mono text-neutral-400 mb-2.5">Hour (1 - 12)</label>
             <div class="grid grid-cols-4 sm:grid-cols-6 gap-2.5" id="hour-grid">
-              <button type="button" data-hour="01" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">01</button>
-              <button type="button" data-hour="02" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">02</button>
-              <button type="button" data-hour="03" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">03</button>
-              <button type="button" data-hour="04" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">04</button>
-              <button type="button" data-hour="05" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">05</button>
-              <button type="button" data-hour="06" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">06</button>
-              <button type="button" data-hour="07" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">07</button>
-              <button type="button" data-hour="08" class="hour-btn py-3 rounded-[12px] border border-sky-400/75 text-sm font-semibold font-mono tabular-nums bg-sky-500/20 text-white shadow-[0_0_20px_-4px_rgba(56,189,248,0.45),inset_0_1px_0_0_rgba(255,255,255,0.28)] active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer">08</button>
-              <button type="button" data-hour="09" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">09</button>
-              <button type="button" data-hour="10" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">10</button>
-              <button type="button" data-hour="11" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">11</button>
-              <button type="button" data-hour="12" class="hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">12</button>
+              <button type="button" data-hour="01" class="hour-btn btn-3d-chip py-3 rounded-[12px] text-sm font-semibold font-mono tabular-nums bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer">01</button>
+              <button type="button" data-hour="02" class="hour-btn btn-3d-chip py-3 rounded-[12px] text-sm font-semibold font-mono tabular-nums bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer">02</button>
+              <button type="button" data-hour="03" class="hour-btn btn-3d-chip py-3 rounded-[12px] text-sm font-semibold font-mono tabular-nums bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer">03</button>
+              <button type="button" data-hour="04" class="hour-btn btn-3d-chip py-3 rounded-[12px] text-sm font-semibold font-mono tabular-nums bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer">04</button>
+              <button type="button" data-hour="05" class="hour-btn btn-3d-chip py-3 rounded-[12px] text-sm font-semibold font-mono tabular-nums bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer">05</button>
+              <button type="button" data-hour="06" class="hour-btn btn-3d-chip py-3 rounded-[12px] text-sm font-semibold font-mono tabular-nums bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer">06</button>
+              <button type="button" data-hour="07" class="hour-btn btn-3d-chip py-3 rounded-[12px] text-sm font-semibold font-mono tabular-nums bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer">07</button>
+              <button type="button" data-hour="08" class="hour-btn btn-3d-chip-active py-3 rounded-[12px] text-sm font-semibold font-mono tabular-nums cursor-pointer">08</button>
+              <button type="button" data-hour="09" class="hour-btn btn-3d-chip py-3 rounded-[12px] text-sm font-semibold font-mono tabular-nums bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer">09</button>
+              <button type="button" data-hour="10" class="hour-btn btn-3d-chip py-3 rounded-[12px] text-sm font-semibold font-mono tabular-nums bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer">10</button>
+              <button type="button" data-hour="11" class="hour-btn btn-3d-chip py-3 rounded-[12px] text-sm font-semibold font-mono tabular-nums bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer">11</button>
+              <button type="button" data-hour="12" class="hour-btn btn-3d-chip py-3 rounded-[12px] text-sm font-semibold font-mono tabular-nums bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer">12</button>
             </div>
           </div>
 
@@ -88,10 +88,10 @@
           <div class="mb-6">
             <label class="block text-xs font-mono text-neutral-400 mb-2.5">Minute Chips</label>
             <div class="grid grid-cols-4 gap-2.5" id="minute-grid">
-              <button type="button" data-minute="00" class="minute-btn py-2.5 rounded-[12px] border border-white/[0.08] text-xs font-semibold font-mono bg-white/[0.03] hover:bg-white/[0.08] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer">00 min</button>
-              <button type="button" data-minute="15" class="minute-btn py-2.5 rounded-[12px] border border-white/[0.08] text-xs font-semibold font-mono bg-white/[0.03] hover:bg-white/[0.08] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer">15 min</button>
-              <button type="button" data-minute="30" class="minute-btn py-2.5 rounded-[12px] border border-sky-400/75 text-xs font-semibold font-mono bg-sky-500/20 text-white shadow-[0_0_18px_-4px_rgba(56,189,248,0.4),inset_0_1px_0_0_rgba(255,255,255,0.28)] active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer">30 min</button>
-              <button type="button" data-minute="45" class="minute-btn py-2.5 rounded-[12px] border border-white/[0.08] text-xs font-semibold font-mono bg-white/[0.03] hover:bg-white/[0.08] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer">45 min</button>
+              <button type="button" data-minute="00" class="minute-btn btn-3d-chip py-2.5 rounded-[12px] text-xs font-semibold font-mono bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer">00 min</button>
+              <button type="button" data-minute="15" class="minute-btn btn-3d-chip py-2.5 rounded-[12px] text-xs font-semibold font-mono bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer">15 min</button>
+              <button type="button" data-minute="30" class="minute-btn btn-3d-chip-active py-2.5 rounded-[12px] text-xs font-semibold font-mono cursor-pointer">30 min</button>
+              <button type="button" data-minute="45" class="minute-btn btn-3d-chip py-2.5 rounded-[12px] text-xs font-semibold font-mono bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer">45 min</button>
             </div>
           </div>
 
@@ -99,10 +99,10 @@
           <div>
             <label class="block text-xs font-mono text-neutral-400 mb-2.5">Prescription Preset</label>
             <div class="flex flex-wrap gap-2" id="dose-grid">
-              <button type="button" data-dose="1 Pill (500mg)" class="dose-btn px-3.5 py-2 rounded-[10px] border border-sky-400/60 text-xs font-medium bg-sky-500/15 text-white transition-colors duration-150 cursor-pointer">1 Pill (500mg)</button>
-              <button type="button" data-dose="2 Tablets" class="dose-btn px-3.5 py-2 rounded-[10px] border border-white/[0.08] text-xs font-medium bg-white/[0.03] text-neutral-400 hover:text-white transition-colors duration-150 cursor-pointer">2 Tablets</button>
-              <button type="button" data-dose="5 ml Syrup" class="dose-btn px-3.5 py-2 rounded-[10px] border border-white/[0.08] text-xs font-medium bg-white/[0.03] text-neutral-400 hover:text-white transition-colors duration-150 cursor-pointer">5 ml Syrup</button>
-              <button type="button" data-dose="1 Capsule" class="dose-btn px-3.5 py-2 rounded-[10px] border border-white/[0.08] text-xs font-medium bg-white/[0.03] text-neutral-400 hover:text-white transition-colors duration-150 cursor-pointer">1 Capsule</button>
+              <button type="button" data-dose="1 Pill (500mg)" class="dose-btn btn-3d-chip-active px-3.5 py-2 rounded-[10px] text-xs font-medium cursor-pointer">1 Pill (500mg)</button>
+              <button type="button" data-dose="2 Tablets" class="dose-btn btn-3d-chip px-3.5 py-2 rounded-[10px] text-xs font-medium bg-[#141a29] hover:bg-[#1a2236] text-neutral-300 hover:text-white cursor-pointer">2 Tablets</button>
+              <button type="button" data-dose="5 ml Syrup" class="dose-btn btn-3d-chip px-3.5 py-2 rounded-[10px] text-xs font-medium bg-[#141a29] hover:bg-[#1a2236] text-neutral-300 hover:text-white cursor-pointer">5 ml Syrup</button>
+              <button type="button" data-dose="1 Capsule" class="dose-btn btn-3d-chip px-3.5 py-2 rounded-[10px] text-xs font-medium bg-[#141a29] hover:bg-[#1a2236] text-neutral-300 hover:text-white cursor-pointer">1 Capsule</button>
             </div>
           </div>
 
@@ -218,8 +218,8 @@
     if (previewDoseText) previewDoseText.textContent = `${selectedDose} - Scheduled`;
   }
 
-  const amActiveClass = "px-4 py-1.5 rounded-[9px] text-xs font-semibold transition-all duration-150 bg-white text-[#07080d] shadow-sm cursor-pointer";
-  const amIdleClass = "px-4 py-1.5 rounded-[9px] text-xs font-semibold transition-all duration-150 text-neutral-400 hover:text-white cursor-pointer";
+  const amActiveClass = "btn-3d-chip-active px-4 py-1.5 rounded-[9px] text-xs font-semibold cursor-pointer";
+  const amIdleClass = "btn-3d-chip px-4 py-1.5 rounded-[9px] bg-[#141a29] text-xs font-semibold text-neutral-300 hover:text-white cursor-pointer";
 
   if (btnAM && btnPM) {
     btnAM.addEventListener('click', () => {
@@ -237,8 +237,8 @@
     });
   }
 
-  const hourActiveClass = "hour-btn py-3 rounded-[12px] border border-sky-400/75 text-sm font-semibold font-mono tabular-nums bg-sky-500/20 text-white shadow-[0_0_20px_-4px_rgba(56,189,248,0.45),inset_0_1px_0_0_rgba(255,255,255,0.28)] active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer";
-  const hourIdleClass = "hour-btn py-3 rounded-[12px] border border-white/[0.08] text-sm font-semibold font-mono tabular-nums bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.2] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]";
+  const hourActiveClass = "hour-btn btn-3d-chip-active py-3 rounded-[12px] text-sm font-semibold font-mono tabular-nums cursor-pointer";
+  const hourIdleClass = "hour-btn btn-3d-chip py-3 rounded-[12px] text-sm font-semibold font-mono tabular-nums bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer";
 
   const hourBtns = document.querySelectorAll('.hour-btn');
   hourBtns.forEach(btn => {
@@ -250,8 +250,8 @@
     });
   });
 
-  const minuteActiveClass = "minute-btn py-2.5 rounded-[12px] border border-sky-400/75 text-xs font-semibold font-mono bg-sky-500/20 text-white shadow-[0_0_18px_-4px_rgba(56,189,248,0.4),inset_0_1px_0_0_rgba(255,255,255,0.28)] active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer";
-  const minuteIdleClass = "minute-btn py-2.5 rounded-[12px] border border-white/[0.08] text-xs font-semibold font-mono bg-white/[0.03] hover:bg-white/[0.08] text-neutral-300 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer";
+  const minuteActiveClass = "minute-btn btn-3d-chip-active py-2.5 rounded-[12px] text-xs font-semibold font-mono cursor-pointer";
+  const minuteIdleClass = "minute-btn btn-3d-chip py-2.5 rounded-[12px] text-xs font-semibold font-mono bg-[#141a29] hover:bg-[#1a2236] text-neutral-200 cursor-pointer";
 
   const minuteBtns = document.querySelectorAll('.minute-btn');
   minuteBtns.forEach(btn => {
@@ -263,8 +263,8 @@
     });
   });
 
-  const doseActiveClass = "dose-btn px-3.5 py-2 rounded-[10px] border border-sky-400/60 text-xs font-medium bg-sky-500/15 text-white transition-colors duration-150 cursor-pointer";
-  const doseIdleClass = "dose-btn px-3.5 py-2 rounded-[10px] border border-white/[0.08] text-xs font-medium bg-white/[0.03] text-neutral-400 hover:text-white transition-colors duration-150 cursor-pointer";
+  const doseActiveClass = "dose-btn btn-3d-chip-active px-3.5 py-2 rounded-[10px] text-xs font-medium cursor-pointer";
+  const doseIdleClass = "dose-btn btn-3d-chip px-3.5 py-2 rounded-[10px] text-xs font-medium bg-[#141a29] hover:bg-[#1a2236] text-neutral-300 hover:text-white cursor-pointer";
 
   const doseBtns = document.querySelectorAll('.dose-btn');
   doseBtns.forEach(btn => {
