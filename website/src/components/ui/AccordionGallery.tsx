@@ -94,8 +94,9 @@ export const AccordionGallery = ({
         const rot = isActive ? 0 : i < active ? tilt : -tilt;
         const rotProp = vertical ? { rotateX: -rot } : { rotateY: rot };
 
+        const isMobileGrid = archCurve > 0 && typeof window !== 'undefined' && window.innerWidth < 640;
         const widthScale = Math.min(1, Math.max(0.32, (rootRef.current?.clientWidth || 1100) / 1050));
-        const effCurve = archCurve * widthScale;
+        const effCurve = isMobileGrid ? 0 : archCurve * widthScale;
         const archOffset =
           !vertical && effCurve > 0 && mid > 0
             ? Math.pow((i - mid) / mid, 2) * effCurve
@@ -109,9 +110,9 @@ export const AccordionGallery = ({
           tl.to(
             panel,
             {
-              scale: isActive ? 1.065 : 1,
-              y: isActive ? archOffset - hoverLift : archOffset,
-              rotateZ: isActive ? archTilt * 0.45 : archTilt,
+              scale: isMobileGrid ? (isActive ? 1.02 : 1) : isActive ? 1.065 : 1,
+              y: isMobileGrid ? 0 : isActive ? archOffset - hoverLift : archOffset,
+              rotateZ: isMobileGrid ? 0 : isActive ? archTilt * 0.45 : archTilt,
               borderColor: isActive ? 'rgba(125, 211, 252, 0.6)' : 'rgba(255, 255, 255, 0.16)',
               zIndex: isActive ? 25 : 10,
               duration: dur,
@@ -241,7 +242,7 @@ export const AccordionGallery = ({
 
   const stackRule =
     archCurve > 0
-      ? 'flex flex-row items-end justify-center gap-1 min-[420px]:gap-1.5 sm:gap-2.5 h-[96px] min-[360px]:h-[112px] min-[412px]:h-[128px] sm:h-[205px] md:h-[245px] lg:h-[330px] xl:h-[405px]'
+      ? 'grid grid-cols-2 gap-3 max-w-[330px] mx-auto sm:max-w-none sm:flex sm:flex-row sm:items-end sm:justify-center sm:gap-2.5 sm:h-[205px] md:h-[245px] lg:h-[330px] xl:h-[405px]'
       : 'flex max-[540px]:!flex-col max-[540px]:[perspective:none]';
 
   return (
@@ -268,11 +269,11 @@ export const AccordionGallery = ({
             ref={(el: HTMLElement | null) => {
               panelRefs.current[i] = el;
             }}
-            className={`group relative block min-w-0 min-h-0 cursor-pointer overflow-hidden rounded-[11px] sm:rounded-[18px] bg-[#0b0f17] no-underline outline-none [transform-style:preserve-3d] [transform-origin:center] transition-colors duration-200 border ${
+            className={`group relative block min-w-0 min-h-0 cursor-pointer overflow-hidden rounded-[15px] sm:rounded-[18px] bg-[#0b0f17] no-underline outline-none [transform-style:preserve-3d] [transform-origin:center] transition-colors duration-200 border ${
               isActive
                 ? 'border-sky-400/60 shadow-[0_24px_50px_-12px_rgba(0,0,0,0.9),0_0_24px_-6px_rgba(56,189,248,0.28)]'
                 : 'border-white/15 hover:border-white/30 shadow-[0_18px_36px_-12px_rgba(0,0,0,0.85)]'
-            } ${archCurve > 0 ? 'aspect-[410/914] h-full w-auto flex-none p-[2px] sm:p-[3px]' : 'flex-[1_1_0] max-[540px]:min-h-[80px] max-[540px]:!transform-none'}`}
+            } ${archCurve > 0 ? 'aspect-[410/914] w-full sm:h-full sm:w-auto sm:flex-none p-[2px] sm:p-[3px]' : 'flex-[1_1_0] max-[540px]:min-h-[80px] max-[540px]:!transform-none'}`}
             style={
               {
                 willChange: archCurve > 0 ? 'transform' : 'flex-grow, transform'
@@ -289,7 +290,7 @@ export const AccordionGallery = ({
             aria-label={item.label}
           >
             {/* Full-Color Tight-Fitted Screenshot Image Surface */}
-            <div className={`relative w-full h-full overflow-hidden ${archCurve > 0 ? 'rounded-[9px] sm:rounded-[15px] bg-[#06080d]' : ''}`}>
+            <div className={`relative w-full h-full overflow-hidden ${archCurve > 0 ? 'rounded-[12px] sm:rounded-[15px] bg-[#06080d]' : ''}`}>
               <img
                 ref={(el: HTMLImageElement | null) => {
                   mediaRefs.current[i] = el;

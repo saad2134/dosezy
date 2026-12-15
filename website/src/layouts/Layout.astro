@@ -2,19 +2,22 @@
 import '../styles/global.css';
 import AiAssistantChat from '../components/AiAssistantChat.astro';
 import StoreQrModal from '../components/StoreQrModal.astro';
+import { socialSameAs } from '../lib/social-links';
 
 interface Props {
 	title?: string;
 	description?: string;
 	keywords?: string;
 	extraSchema?: Record<string, any> | Array<Record<string, any>>;
+	noindex?: boolean;
 }
 
 const {
 	title = "Dosezy: Free, Open Source & Private Medicine Tracker",
 	description = "Dosezy transforms medication management into a simple, accessible, 100% private, offline-first experience. Features an accessible 12-Hour Grid Picker, localized emergency dialer, and zero network telemetry.",
 	keywords = "medicine tracker, pill reminder, medication tracker, open source pill reminder, private medication app, dosezy, offline medicine tracker, elderly accessible medicine app",
-	extraSchema
+	extraSchema,
+	noindex = false
 } = Astro.props;
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site || "https://dosezy.app");
@@ -46,15 +49,7 @@ const graphItems: any[] = [
     "name": "Dosezy",
     "url": "https://dosezy.app",
     "logo": "https://dosezy.app/icon-squircle-1000px.png",
-    "sameAs": [
-      "https://github.com/saad2134/dosezy",
-      "https://x.com/dosezyapp",
-      "https://www.youtube.com/@dosezyapp",
-      "https://www.reddit.com/r/Dosezy/",
-      "https://www.instagram.com/dosezyapp",
-      "https://www.facebook.com/dosezyapp",
-      "https://www.tiktok.com/@dosezyapp"
-    ]
+    "sameAs": socialSameAs
   },
   {
     "@type": "MedicalWebPage",
@@ -107,6 +102,7 @@ const schemaOrgData = {
 		<meta name="title" content={title} />
 		<meta name="description" content={description} />
 		<meta name="keywords" content={keywords} />
+		{noindex && <meta name="robots" content="noindex, nofollow" />}
 
 		<!-- Open Graph / Facebook -->
 		<meta property="og:type" content="website" />
@@ -130,7 +126,7 @@ const schemaOrgData = {
 		<!-- Google Fonts -->
 		<link rel="preconnect" href="https://fonts.googleapis.com">
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-		<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+		<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 	</head>
 	<body class="bg-[#07080d] text-[#f1f5f9] min-h-screen flex flex-col font-sans antialiased selection:bg-sky-400/25 selection:text-white">
 		<slot />

@@ -1,0 +1,152 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from './Header.astro';
+import Footer from './Footer.astro';
+import FuzzyText from './ui/FuzzyText';
+import SparklesCanvas from './ui/SparklesCanvas';
+import { ERROR_PAGES, type ErrorCode } from '../lib/error-pages';
+
+interface Props {
+  code: ErrorCode;
+}
+
+const { code } = Astro.props;
+const config = ERROR_PAGES[code];
+---
+
+<Layout
+  title={config.metaTitle}
+  description={config.metaDescription}
+  noindex={true}
+>
+  <Header />
+
+  <!-- Single-Screen Max-Height Error Stage -->
+  <main
+    id="main-content"
+    tabindex="-1"
+    class="h-dvh max-h-dvh min-h-[540px] w-full flex flex-col items-center justify-center relative px-4 sm:px-6 pt-20 pb-10 overflow-hidden bg-[#07080d] bg-grid-pattern isolate"
+  >
+    <!-- Subtle Ambient Sky Sparkles -->
+    <SparklesCanvas client:load className="z-0 opacity-75" />
+
+    <!-- Dosezy Sky Horizon Atmospheric Glow -->
+    <div
+      class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(92vw,680px)] h-[360px] bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.16)_0%,rgba(99,102,241,0.08)_48%,transparent_76%)] blur-[80px] pointer-events-none -z-10"
+      aria-hidden="true"
+    ></div>
+
+    <div class="relative z-10 max-w-xl mx-auto text-center w-full flex flex-col items-center">
+      <!-- Interactive FuzzyText Error Code -->
+      <div class="flex items-center justify-center mb-1 overflow-visible select-none max-w-full">
+        <FuzzyText
+          client:load
+          text={config.code}
+          colorSplit={0}
+          trigger="always"
+          direction="horizontal"
+          baseIntensity={0.35}
+          hoverIntensity={0.65}
+          fuzzRange={30}
+          sliceSize={1}
+          fps={60}
+          transitionDuration={0}
+          intro={true}
+          introDuration={800}
+          letterSpacing={0}
+          enableHover={true}
+          clickEffect={false}
+          glitchMode={false}
+          fontSize="clamp(4rem, min(16vw, 18vh), 10rem)"
+          fontWeight={900}
+          fontFamily="'Inter', system-ui, sans-serif"
+          gradient={['#ffffff', '#e0f2fe', '#38bdf8']}
+          gradientDirection="vertical"
+        />
+      </div>
+
+      <!-- Dosezy Display Font & Gradient Heading -->
+      <h1 class="font-display text-3xl sm:text-5xl font-extrabold tracking-[-0.03em] mb-3 pb-2 leading-[1.2] text-white">
+        <span class="text-gradient-blue inline-block pb-1">{config.heading}</span>
+      </h1>
+
+      <!-- Website Body Font Subtext -->
+      <p class="font-sans text-sm sm:text-base text-neutral-300/90 mb-7 max-w-md mx-auto leading-[1.6] font-normal">
+        {config.description}
+      </p>
+
+      <!-- Dosezy 3D Squircle Action Buttons -->
+      <div class="flex flex-wrap items-center justify-center gap-3 w-full sm:w-auto">
+        <button
+          id="error-go-back-btn"
+          type="button"
+          class="btn-optical-primary px-5 sm:px-6 py-2.5 sm:py-3 text-sm group"
+        >
+          <svg
+            class="w-4 h-4 group-hover:-translate-x-0.5 transition-transform duration-200"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+          </svg>
+          <span>Go Back</span>
+        </button>
+
+        <a
+          href="/"
+          class="btn-optical-secondary px-5 sm:px-6 py-2.5 sm:py-3 text-sm"
+        >
+          <span>Return Home</span>
+        </a>
+
+        {config.showRetry && (
+          <button
+            id="error-retry-btn"
+            type="button"
+            class="btn-optical-secondary px-5 py-2.5 sm:py-3 text-sm"
+          >
+            <span>Try Again</span>
+          </button>
+        )}
+
+        {config.showStatusLink && (
+          <a
+            href="https://status.dosezy.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-optical-secondary px-5 py-2.5 sm:py-3 text-sm"
+          >
+            <span>System Status</span>
+          </a>
+        )}
+      </div>
+    </div>
+  </main>
+
+  <!-- Full Dosezy Footer Directly Below Max-H Error Viewport -->
+  <Footer />
+</Layout>
+
+<script is:inline>
+  (function () {
+    var backBtn = document.getElementById('error-go-back-btn');
+    if (backBtn) {
+      backBtn.addEventListener('click', function () {
+        if (window.history.length > 1 && document.referrer) {
+          window.history.back();
+        } else {
+          window.location.href = '/';
+        }
+      });
+    }
+
+    var retryBtn = document.getElementById('error-retry-btn');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', function () {
+        window.location.reload();
+      });
+    }
+  })();
+</script>

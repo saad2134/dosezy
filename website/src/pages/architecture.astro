@@ -31,19 +31,19 @@ import Footer from '../components/Footer.astro';
 			<div class="max-w-4xl mx-auto mb-10 space-y-3">
 				<!-- Top Button: All Platform Modules -->
 				<div class="flex justify-center">
-					<button id="btn-flow-all" class="flow-tab-btn active w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs font-mono font-bold transition-all bg-sky-500 text-white border border-sky-400 shadow-lg shadow-sky-500/20">
+					<button id="btn-flow-all" class="flow-tab-btn btn-3d-chip-active active w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs font-mono font-bold cursor-pointer">
 						🌐 All Platform Modules
 					</button>
 				</div>
 				<!-- Bottom Row: 3 Flow Scenario Buttons -->
 				<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-					<button id="btn-flow-local" class="flow-tab-btn px-4 py-2.5 rounded-xl text-xs font-mono font-bold transition-all bg-[#0a0c10] text-neutral-400 border border-white/10 hover:text-emerald-400 hover:border-emerald-500/40">
+					<button id="btn-flow-local" class="flow-tab-btn btn-3d-chip px-4 py-2.5 rounded-xl text-xs font-mono font-bold bg-[#141a29] text-neutral-300 hover:text-emerald-400 cursor-pointer">
 						🟢 Flow 1: Offline Local Adherence
 					</button>
-					<button id="btn-flow-sync" class="flow-tab-btn px-4 py-2.5 rounded-xl text-xs font-mono font-bold transition-all bg-[#0a0c10] text-neutral-400 border border-white/10 hover:text-sky-400 hover:border-sky-500/40">
+					<button id="btn-flow-sync" class="flow-tab-btn btn-3d-chip px-4 py-2.5 rounded-xl text-xs font-mono font-bold bg-[#141a29] text-neutral-300 hover:text-sky-400 cursor-pointer">
 						🔵 Flow 2: E2EE Cloud Sync
 					</button>
-					<button id="btn-flow-caregiver" class="flow-tab-btn px-4 py-2.5 rounded-xl text-xs font-mono font-bold transition-all bg-[#0a0c10] text-neutral-400 border border-white/10 hover:text-sky-400 hover:border-sky-500/40">
+					<button id="btn-flow-caregiver" class="flow-tab-btn btn-3d-chip px-4 py-2.5 rounded-xl text-xs font-mono font-bold bg-[#141a29] text-neutral-300 hover:text-sky-400 cursor-pointer">
 						🔵 Flow 3: Caregiver Alerts
 					</button>
 				</div>
@@ -65,7 +65,7 @@ import Footer from '../components/Footer.astro';
 
 					<div class="flex flex-wrap items-center gap-3 text-xs font-mono">
 						<!-- Play / Pause Optional Animation Button -->
-						<button id="btn-toggle-topo-sim" class="px-3 py-1.5 rounded-xl text-xs font-mono font-bold bg-sky-500/10 text-sky-300 border border-sky-500/30 hover:bg-sky-500/20 transition-all flex items-center space-x-1.5">
+						<button id="btn-toggle-topo-sim" class="btn-3d-chip px-3.5 py-2 rounded-xl text-xs font-mono font-bold bg-[#141a29] text-sky-300 hover:text-white flex items-center space-x-1.5 cursor-pointer">
 							<span id="topo-sim-icon" class="animate-spin text-sky-400">⚡</span>
 							<span id="topo-sim-status">Pause Flow Animation</span>
 						</button>
@@ -651,14 +651,14 @@ import Footer from '../components/Footer.astro';
 			// Update Tab Styles
 			[btnAll, btnLocal, btnSync, btnCaregiver].forEach(btn => {
 				if (!btn) return;
-				btn.classList.remove('bg-sky-500', 'text-white', 'border-sky-400', 'shadow-lg');
-				btn.classList.add('bg-[#0a0c10]', 'text-neutral-400', 'border-white/10');
+				btn.classList.remove('btn-3d-chip-active', 'text-white');
+				btn.classList.add('btn-3d-chip', 'bg-[#141a29]', 'text-neutral-300');
 			});
 
 			const activeBtn = flow === 'all' ? btnAll : flow === 'local' ? btnLocal : flow === 'sync' ? btnSync : btnCaregiver;
 			if (activeBtn) {
-				activeBtn.classList.remove('bg-[#0a0c10]', 'text-neutral-400', 'border-white/10');
-				activeBtn.classList.add('bg-sky-500', 'text-white', 'border-sky-400', 'shadow-lg');
+				activeBtn.classList.remove('btn-3d-chip', 'bg-[#141a29]', 'text-neutral-300');
+				activeBtn.classList.add('btn-3d-chip-active', 'text-white');
 			}
 
 			if (activeFlowBadge) {

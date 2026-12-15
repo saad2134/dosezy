@@ -88,35 +88,29 @@
     </form>
   </div>
 
-  <!-- Scroll To Top Button -->
+  <!-- Scroll To Top Button (3D Keycap Style) -->
   <button
     id="scroll-to-top-btn"
     type="button"
-    class="opacity-0 scale-75 translate-y-2 pointer-events-none absolute right-[3.5rem] sm:right-[3.75rem] bottom-0 w-12 h-12 rounded-2xl bg-gradient-to-b from-[#040711]/98 via-[#020409]/98 to-[#010205]/98 hover:from-[#080e1e] hover:via-[#040710] hover:to-[#020308] backdrop-blur-2xl shadow-[inset_0_1px_1px_0_rgba(56,189,248,0.2),0_8px_30px_rgba(0,0,0,0.6)] hover:shadow-[inset_0_1px_1px_0_rgba(56,189,248,0.45),0_0_25px_rgba(14,165,233,0.4)] active:scale-95 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center cursor-pointer overflow-hidden group text-neutral-300 hover:text-white"
+    class="btn-3d-chip opacity-0 scale-75 translate-y-2 pointer-events-none absolute right-[3.5rem] sm:right-[3.75rem] bottom-0 w-12 h-12 rounded-2xl bg-gradient-to-b from-[#232c42] to-[#161d2d] hover:from-[#2a354f] hover:to-[#1a2235] flex items-center justify-center cursor-pointer overflow-hidden group text-neutral-300 hover:text-white"
     aria-label="Back to top"
     title="Back to top"
   >
-    <div class="absolute inset-0 rounded-2xl pointer-events-none border border-sky-500/25 transition-opacity duration-300 group-hover:opacity-0 [mask-image:linear-gradient(180deg,black_0%,black_20%,transparent_85%)] [-webkit-mask-image:linear-gradient(180deg,black_0%,black_20%,transparent_85%)]"></div>
-    <div class="absolute inset-0 rounded-2xl pointer-events-none border border-sky-400/90 opacity-0 group-hover:opacity-100 transition-opacity duration-300 [mask-image:linear-gradient(180deg,black_0%,black_25%,transparent_95%)] [-webkit-mask-image:linear-gradient(180deg,black_0%,black_25%,transparent_95%)]"></div>
-    <div class="absolute inset-0 rounded-2xl pointer-events-none border border-transparent [border-top-color:rgba(255,255,255,0.7)] [border-left-color:rgba(56,189,248,0.35)] [border-right-color:rgba(56,189,248,0.35)] opacity-0 group-hover:opacity-100 transition-opacity duration-300 [mask-image:linear-gradient(180deg,black_0%,transparent_50%)] [-webkit-mask-image:linear-gradient(180deg,black_0%,transparent_50%)]"></div>
-    <div class="absolute inset-0 bg-gradient-to-tr from-sky-500/10 via-blue-600/5 to-transparent opacity-40 group-hover:opacity-80 transition-opacity duration-300 pointer-events-none"></div>
-    <svg class="w-4 h-4 sm:w-5 sm:h-5 text-neutral-300 group-hover:text-white transition-transform duration-200 group-hover:-translate-y-0.5 relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <div class="absolute inset-0 bg-gradient-to-tr from-sky-500/12 via-blue-600/5 to-transparent opacity-45 group-hover:opacity-90 transition-opacity duration-200 pointer-events-none"></div>
+    <svg class="w-4 h-4 sm:w-5 sm:h-5 text-neutral-200 group-hover:text-white transition-transform duration-200 group-hover:-translate-y-0.5 relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
     </svg>
   </button>
 
-  <!-- Chat Trigger -->
+  <!-- Chat Trigger (3D Keycap Style) -->
   <button
     id="ai-chat-trigger-btn"
     type="button"
-    class="pointer-events-auto relative w-12 h-12 rounded-2xl bg-gradient-to-b from-[#040711]/98 via-[#020409]/98 to-[#010205]/98 hover:from-[#080e1e] hover:via-[#040710] hover:to-[#020308] backdrop-blur-2xl shadow-[inset_0_1px_1px_0_rgba(56,189,248,0.2),0_8px_30px_rgba(0,0,0,0.6)] hover:shadow-[inset_0_1px_1px_0_rgba(56,189,248,0.45),0_0_25px_rgba(14,165,233,0.4)] active:scale-95 transition-all duration-200 flex items-center justify-center cursor-pointer overflow-hidden group"
+    class="btn-3d-chip pointer-events-auto relative w-12 h-12 rounded-2xl bg-gradient-to-b from-[#232c42] to-[#161d2d] hover:from-[#2a354f] hover:to-[#1a2235] flex items-center justify-center cursor-pointer overflow-hidden group"
     aria-label="Open Dosezy AI Assistant"
   >
-    <div class="absolute inset-0 rounded-2xl pointer-events-none border border-sky-500/25 transition-opacity duration-300 group-hover:opacity-0 [mask-image:linear-gradient(180deg,black_0%,black_20%,transparent_85%)] [-webkit-mask-image:linear-gradient(180deg,black_0%,black_20%,transparent_85%)]"></div>
-    <div class="absolute inset-0 rounded-2xl pointer-events-none border border-sky-400/90 opacity-0 group-hover:opacity-100 transition-opacity duration-300 [mask-image:linear-gradient(180deg,black_0%,black_25%,transparent_95%)] [-webkit-mask-image:linear-gradient(180deg,black_0%,black_25%,transparent_95%)]"></div>
-    <div class="absolute inset-0 rounded-2xl pointer-events-none border border-transparent [border-top-color:rgba(255,255,255,0.7)] [border-left-color:rgba(56,189,248,0.35)] [border-right-color:rgba(56,189,248,0.35)] opacity-0 group-hover:opacity-100 transition-opacity duration-300 [mask-image:linear-gradient(180deg,black_0%,transparent_50%)] [-webkit-mask-image:linear-gradient(180deg,black_0%,transparent_50%)]"></div>
-    <div class="absolute inset-0 bg-gradient-to-tr from-sky-500/10 via-blue-600/5 to-transparent opacity-40 group-hover:opacity-80 transition-opacity duration-300 pointer-events-none"></div>
-    <div class="relative w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center pointer-events-none z-10 transition-transform duration-200 group-hover:scale-110 drop-shadow-[0_0_8px_rgba(56,189,248,0.3)]">
+    <div class="absolute inset-0 bg-gradient-to-tr from-sky-500/12 via-blue-600/5 to-transparent opacity-45 group-hover:opacity-90 transition-opacity duration-200 pointer-events-none"></div>
+    <div class="relative w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center pointer-events-none z-10 transition-transform duration-200 group-hover:scale-110">
       <img src="/icons/star.png" alt="" width="24" height="24" class="w-full h-full object-contain select-none transition-opacity duration-200 group-hover:opacity-0" />
       <img src="/icons/star-a.apng" alt="Dosezy AI Assistant" width="24" height="24" class="w-full h-full object-contain select-none absolute inset-0 m-auto transition-opacity duration-200 opacity-0 group-hover:opacity-100" />
     </div>

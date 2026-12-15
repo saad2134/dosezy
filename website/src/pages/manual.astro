@@ -102,7 +102,7 @@ import Footer from '../components/Footer.astro';
 				<!-- Printer Icon Button -->
 				<button 
 					onclick="window.print()" 
-					class="w-14 sm:w-16 rounded-3xl bg-[#0a0c10]/95 hover:bg-white/[0.08] backdrop-blur-2xl border border-white/15 hover:border-white/30 transition-all flex items-center justify-center shrink-0 group shadow-[0_20px_50px_rgba(0,0,0,0.6)] cursor-pointer"
+					class="btn-3d-chip w-14 sm:w-16 rounded-3xl bg-[#141a29] hover:bg-[#1a2236] flex items-center justify-center shrink-0 group cursor-pointer"
 					title="Print or Save User Manual as PDF"
 					aria-label="Print or Save User Manual as PDF"
 				>
@@ -137,10 +137,10 @@ import Footer from '../components/Footer.astro';
 						</div>
 						
 						<div class="flex items-center space-x-1.5 flex-wrap gap-y-1.5" id="filter-pills-container">
-							<button type="button" data-filter="all" class="filter-pill px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold transition-all bg-sky-500 text-white border border-sky-400 shadow-sm shadow-sky-500/20">All Guides</button>
-							<button type="button" data-filter="basics" class="filter-pill px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold transition-all text-neutral-400 bg-[#030407]/60 border border-white/15 hover:text-white hover:border-white/30 hover:bg-white/10">Quick Start</button>
-							<button type="button" data-filter="config" class="filter-pill px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold transition-all text-neutral-400 bg-[#030407]/60 border border-white/15 hover:text-white hover:border-white/30 hover:bg-white/10">Settings & Stock</button>
-							<button type="button" data-filter="family" class="filter-pill px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold transition-all text-neutral-400 bg-[#030407]/60 border border-white/15 hover:text-white hover:border-white/30 hover:bg-white/10">Family & Analytics</button>
+							<button type="button" data-filter="all" class="filter-pill btn-3d-chip-active px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold cursor-pointer">All Guides</button>
+							<button type="button" data-filter="basics" class="filter-pill btn-3d-chip px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold text-neutral-300 bg-[#141a29] hover:text-white hover:bg-[#1a2236] cursor-pointer">Quick Start</button>
+							<button type="button" data-filter="config" class="filter-pill btn-3d-chip px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold text-neutral-300 bg-[#141a29] hover:text-white hover:bg-[#1a2236] cursor-pointer">Settings & Stock</button>
+							<button type="button" data-filter="family" class="filter-pill btn-3d-chip px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold text-neutral-300 bg-[#141a29] hover:text-white hover:bg-[#1a2236] cursor-pointer">Family & Analytics</button>
 						</div>
 					</div>
 
@@ -964,9 +964,9 @@ import Footer from '../components/Footer.astro';
 
 			filterPills.forEach(p => {
 				if (p === pill) {
-					p.className = 'filter-pill px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold transition-all bg-sky-500 text-white border border-sky-400 shadow-sm shadow-sky-500/20';
+					p.className = 'filter-pill btn-3d-chip-active px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold cursor-pointer';
 				} else {
-					p.className = 'filter-pill px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold transition-all text-neutral-400 bg-[#030407]/60 border border-white/15 hover:text-white hover:border-white/30 hover:bg-white/10';
+					p.className = 'filter-pill btn-3d-chip px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold text-neutral-300 bg-[#141a29] hover:text-white hover:bg-[#1a2236] cursor-pointer';
 				}
 			});
 
