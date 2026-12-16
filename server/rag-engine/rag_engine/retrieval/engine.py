@@ -12,7 +12,7 @@ class RetrievalResponse:
 
 
 class Retriever:
-    """Retrieve relevant documentation using semantic similarity."""
+    """Retrieve documentation using locale-aware semantic similarity."""
 
     def __init__(
         self,
@@ -26,12 +26,20 @@ class Retriever:
         self,
         query: str,
         top_k: int = 3,
+        locale: str | None = None,
     ) -> RetrievalResponse:
+
         if not isinstance(query, str) or not query.strip():
             raise ValueError("Query must not be empty.")
 
         if top_k <= 0:
             raise ValueError("top_k must be greater than zero.")
+
+        if locale is not None:
+            if not isinstance(locale, str) or not locale.strip():
+                raise ValueError("Locale must be a non-empty string.")
+
+            locale = locale.strip().lower()
 
         query = query.strip()
 
@@ -40,10 +48,10 @@ class Retriever:
         results = self.store.search(
             query_embedding=query_embedding,
             top_k=top_k,
+            locale=locale,
         )
 
         return RetrievalResponse(
             query=query,
             results=results,
         )
-

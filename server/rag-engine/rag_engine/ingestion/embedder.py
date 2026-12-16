@@ -2,17 +2,17 @@
 import numpy as np
 from sentence_transformers import SentenceTransformer
 
-MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 EMBEDDING_DIMENSION = 384
 
 
 class EmbeddingEngine:
-    """Generate normalized semantic embeddings."""
+    """Generate normalized multilingual semantic embeddings."""
 
     def __init__(self, model_name: str = MODEL_NAME):
         self.model = SentenceTransformer(model_name)
 
-        dimension = self.model.get_sentence_embedding_dimension()
+        dimension = self.model.get_embedding_dimension()
         if dimension != EMBEDDING_DIMENSION:
             raise ValueError(
                 f"Expected {EMBEDDING_DIMENSION} dimensions, got {dimension}"
@@ -30,4 +30,3 @@ class EmbeddingEngine:
         )
 
         return np.asarray(vectors, dtype=np.float32)
-

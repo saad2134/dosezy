@@ -6,7 +6,7 @@ from typing import Any
 from transformers import AutoTokenizer
 
 
-MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 CHUNK_SIZE = 256
 CHUNK_OVERLAP = 32
 
@@ -21,7 +21,7 @@ class DocumentChunk:
 
 
 def load_tokenizer():
-    """Load the tokenizer used by the embedding model."""
+    """Load the tokenizer used by the multilingual embedding model."""
     return AutoTokenizer.from_pretrained(MODEL_NAME)
 
 

@@ -14,13 +14,18 @@ class FakeEmbeddingEngine:
         return vectors
 
 
-def make_chunk(content, index):
+def make_chunk(content, index, locale=None):
+    metadata = {"source_type": "faq"}
+
+    if locale is not None:
+        metadata["locale"] = locale
+
     return DocumentChunk(
         content=content,
         source="resources/FAQs.md",
         chunk_index=index,
         token_count=20,
-        metadata={"source_type": "faq"},
+        metadata=metadata,
     )
 
 
@@ -39,6 +44,24 @@ def make_retriever():
     vectors[1, 1] = 1.0
     vectors[2, 2] = 1.0
     vectors[3, 3] = 1.0
+
+    store.add(chunks, vectors)
+
+    return Retriever(store, FakeEmbeddingEngine())
+
+
+def make_multilingual_retriever():
+    store = VectorStore()
+
+    chunks = [
+        make_chunk("English medication settings", 0, "en"),
+        make_chunk("Hindi medication settings", 1, "hi"),
+        make_chunk("Another Hindi help section", 2, "hi"),
+        make_chunk("French medication settings", 3, "fr"),
+    ]
+
+    vectors = np.zeros((4, 384), dtype=np.float32)
+    vectors[:, 0] = 1.0
 
     store.add(chunks, vectors)
 
@@ -69,6 +92,47 @@ def test_retrieval_preserves_source_metadata():
     assert first_result.chunk.metadata["source_type"] == "faq"
 
 
+def test_retrieves_only_requested_locale():
+    retriever = make_multilingual_retriever()
+
+    response = retriever.retrieve(
+        "Medication settings",
+        locale="hi",
+    )
+
+    assert len(response.results) == 2
+    assert all(
+        result.chunk.metadata["locale"] == "hi"
+        for result in response.results
+    )
+
+
+def test_locale_is_normalized():
+    retriever = make_multilingual_retriever()
+
+    response = retriever.retrieve(
+        "Medication settings",
+        locale=" HI ",
+    )
+
+    assert len(response.results) == 2
+    assert all(
+        result.chunk.metadata["locale"] == "hi"
+        for result in response.results
+    )
+
+
+def test_unknown_locale_falls_back_to_global_search():
+    retriever = make_multilingual_retriever()
+
+    response = retriever.retrieve(
+        "Medication settings",
+        locale="ja",
+    )
+
+    assert len(response.results) == 3
+
+
 def test_rejects_empty_query():
     retriever = make_retriever()
 
@@ -81,3 +145,10 @@ def test_rejects_invalid_top_k():
 
     with pytest.raises(ValueError, match="top_k"):
         retriever.retrieve("Medication reminders", top_k=0)
+
+
+def test_rejects_empty_locale():
+    retriever = make_retriever()
+
+    with pytest.raises(ValueError, match="Locale"):
+        retriever.retrieve("Medication reminders", locale=" ")

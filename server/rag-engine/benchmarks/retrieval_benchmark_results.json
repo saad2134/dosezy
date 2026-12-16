@@ -1,0 +1,321 @@
+{
+  "benchmark": "locale_aware_android_ui_retrieval",
+  "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "embedding_dimension": 384,
+  "index_chunks": 1127,
+  "retrieval_mode": "locale_filtered",
+  "top_k": 3,
+  "locale_count": 12,
+  "query_keys": [
+    "home_todays_meds",
+    "home_upcoming_doses",
+    "home_no_doses_today"
+  ],
+  "passed": 12,
+  "failed": 0,
+  "top_3_accuracy_percent": 100.0,
+  "average_latency_ms": 20.868,
+  "results": [
+    {
+      "locale": "en",
+      "query": "Today\\'s Meds Upcoming Doses No doses scheduled for today.",
+      "passed": true,
+      "source_match": true,
+      "locale_match": true,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values/strings.xml",
+          "locale": "en",
+          "score": 0.5915
+        },
+        {
+          "source": "resources/UserManual.md",
+          "locale": "en",
+          "score": 0.5782
+        },
+        {
+          "source": "resources/UserManual.md",
+          "locale": "en",
+          "score": 0.5769
+        }
+      ],
+      "latency_ms": 118.962
+    },
+    {
+      "locale": "ar",
+      "query": "أدوية اليوم الجرعات القادمة لا توجد جرعات مجدولة اليوم.",
+      "passed": true,
+      "source_match": true,
+      "locale_match": true,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-ar/strings.xml",
+          "locale": "ar",
+          "score": 0.5
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-ar/strings.xml",
+          "locale": "ar",
+          "score": 0.4898
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-ar/strings.xml",
+          "locale": "ar",
+          "score": 0.4092
+        }
+      ],
+      "latency_ms": 13.08
+    },
+    {
+      "locale": "bn",
+      "query": "আজকের ওষুধসমূহ পরবর্তী ডোজ আজকের জন্য কোনো ডোজ নির্ধারিত নেই।",
+      "passed": true,
+      "source_match": true,
+      "locale_match": true,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-bn/strings.xml",
+          "locale": "bn",
+          "score": 0.6597
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-bn/strings.xml",
+          "locale": "bn",
+          "score": 0.6342
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-bn/strings.xml",
+          "locale": "bn",
+          "score": 0.6056
+        }
+      ],
+      "latency_ms": 13.793
+    },
+    {
+      "locale": "de",
+      "query": "Heutige Medikamente Anstehende Dosen Keine Dosen für heute geplant.",
+      "passed": true,
+      "source_match": true,
+      "locale_match": true,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-de/strings.xml",
+          "locale": "de",
+          "score": 0.5955
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-de/strings.xml",
+          "locale": "de",
+          "score": 0.555
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-de/strings.xml",
+          "locale": "de",
+          "score": 0.5388
+        }
+      ],
+      "latency_ms": 13.427
+    },
+    {
+      "locale": "es",
+      "query": "Meds de hoy Próximas dosis No hay dosis programadas para hoy.",
+      "passed": true,
+      "source_match": true,
+      "locale_match": true,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-es/strings.xml",
+          "locale": "es",
+          "score": 0.5635
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-es/strings.xml",
+          "locale": "es",
+          "score": 0.5474
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-es/strings.xml",
+          "locale": "es",
+          "score": 0.496
+        }
+      ],
+      "latency_ms": 14.087
+    },
+    {
+      "locale": "fr",
+      "query": "Meds d\\'aujourd\\'hui Prochaines doses Aucune dose prévue aujourd\\'hui.",
+      "passed": true,
+      "source_match": true,
+      "locale_match": true,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-fr/strings.xml",
+          "locale": "fr",
+          "score": 0.7162
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-fr/strings.xml",
+          "locale": "fr",
+          "score": 0.6949
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-fr/strings.xml",
+          "locale": "fr",
+          "score": 0.6443
+        }
+      ],
+      "latency_ms": 11.876
+    },
+    {
+      "locale": "hi",
+      "query": "आज की दवाएं आगामी खुराक आज के लिए कोई खुराक निर्धारित नहीं है।",
+      "passed": true,
+      "source_match": true,
+      "locale_match": true,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-hi/strings.xml",
+          "locale": "hi",
+          "score": 0.4952
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-hi/strings.xml",
+          "locale": "hi",
+          "score": 0.4786
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-hi/strings.xml",
+          "locale": "hi",
+          "score": 0.4716
+        }
+      ],
+      "latency_ms": 10.744
+    },
+    {
+      "locale": "it",
+      "query": "Farmaci di Oggi Prossime Dosi Nessuna dose programmata per oggi.",
+      "passed": true,
+      "source_match": true,
+      "locale_match": true,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-it/strings.xml",
+          "locale": "it",
+          "score": 0.6378
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-it/strings.xml",
+          "locale": "it",
+          "score": 0.632
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-it/strings.xml",
+          "locale": "it",
+          "score": 0.5722
+        }
+      ],
+      "latency_ms": 10.558
+    },
+    {
+      "locale": "ja",
+      "query": "今日のお薬 次のお薬 本日の服薬予定はありません。",
+      "passed": true,
+      "source_match": true,
+      "locale_match": true,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-ja/strings.xml",
+          "locale": "ja",
+          "score": 0.5194
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-ja/strings.xml",
+          "locale": "ja",
+          "score": 0.4985
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-ja/strings.xml",
+          "locale": "ja",
+          "score": 0.4981
+        }
+      ],
+      "latency_ms": 10.954
+    },
+    {
+      "locale": "pt",
+      "query": "Medicamentos de Hoje Próximas Doses Nenhum medicamento agendado para hoje.",
+      "passed": true,
+      "source_match": true,
+      "locale_match": true,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-pt/strings.xml",
+          "locale": "pt",
+          "score": 0.5888
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-pt/strings.xml",
+          "locale": "pt",
+          "score": 0.5626
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-pt/strings.xml",
+          "locale": "pt",
+          "score": 0.5481
+        }
+      ],
+      "latency_ms": 11.469
+    },
+    {
+      "locale": "ru",
+      "query": "Лекарства на сегодня Предстоящие приемы На сегодня приемов не запланировано.",
+      "passed": true,
+      "source_match": true,
+      "locale_match": true,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-ru/strings.xml",
+          "locale": "ru",
+          "score": 0.5698
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-ru/strings.xml",
+          "locale": "ru",
+          "score": 0.5668
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-ru/strings.xml",
+          "locale": "ru",
+          "score": 0.5056
+        }
+      ],
+      "latency_ms": 11.697
+    },
+    {
+      "locale": "zh",
+      "query": "今日药物 即将服用的剂量 今天没有安排服药。",
+      "passed": true,
+      "source_match": true,
+      "locale_match": true,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-zh/strings.xml",
+          "locale": "zh",
+          "score": 0.5803
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-zh/strings.xml",
+          "locale": "zh",
+          "score": 0.5218
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-zh/strings.xml",
+          "locale": "zh",
+          "score": 0.5155
+        }
+      ],
+      "latency_ms": 9.767
+    }
+  ],
+  "scope_note": "Tests locale-filtered retrieval of localized Android UI resources only. Does not measure cross-language retrieval or multilingual FAQ relevance."
+}
