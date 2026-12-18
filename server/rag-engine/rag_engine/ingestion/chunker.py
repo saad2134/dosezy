@@ -7,8 +7,12 @@ from transformers import AutoTokenizer
 
 
 MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-CHUNK_SIZE = 256
-CHUNK_OVERLAP = 32
+
+# The embedding model has a maximum sequence length of 128 tokens.
+# Use a conservative chunk size to leave room for special tokens.
+CHUNK_SIZE = 96
+CHUNK_OVERLAP = 16
+MODEL_MAX_LENGTH = 128
 
 
 @dataclass
@@ -21,8 +25,13 @@ class DocumentChunk:
 
 
 def load_tokenizer():
-    """Load the tokenizer used by the multilingual embedding model."""
-    return AutoTokenizer.from_pretrained(MODEL_NAME)
+    """Load the multilingual tokenizer without automatic truncation."""
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+
+    # Prevent silent truncation of long source documents.
+    tokenizer._tokenizer.no_truncation()
+
+    return tokenizer
 
 
 def chunk_text(
@@ -32,7 +41,7 @@ def chunk_text(
     chunk_size: int = CHUNK_SIZE,
     overlap: int = CHUNK_OVERLAP,
 ) -> list[DocumentChunk]:
-    """Split text into overlapping, tokenizer-based chunks."""
+    """Split complete source text into overlapping token-based chunks."""
 
     if chunk_size <= 0:
         raise ValueError("chunk_size must be greater than zero.")
@@ -40,13 +49,21 @@ def chunk_text(
     if overlap < 0 or overlap >= chunk_size:
         raise ValueError("overlap must be between 0 and chunk_size - 1.")
 
+    if chunk_size >= MODEL_MAX_LENGTH:
+        raise ValueError(
+            f"Chunk size must be less than model maximum "
+            f"length ({MODEL_MAX_LENGTH})."
+        )
+
     if not text or not text.strip():
         return []
 
-    token_ids = tokenizer.encode(
+    # Encode using the backend after explicitly disabling truncation.
+    encoding = tokenizer._tokenizer.encode(
         text,
         add_special_tokens=False,
     )
+    token_ids = encoding.ids
 
     chunks = []
     step = chunk_size - overlap
@@ -57,10 +74,9 @@ def chunk_text(
         if not chunk_ids:
             continue
 
-        content = tokenizer.decode(
+        content = tokenizer._tokenizer.decode(
             chunk_ids,
             skip_special_tokens=True,
-            clean_up_tokenization_spaces=False,
         ).strip()
 
         if not content:
@@ -76,6 +92,7 @@ def chunk_text(
                     "chunk_size": chunk_size,
                     "overlap": overlap,
                     "model": MODEL_NAME,
+                    "model_max_length": MODEL_MAX_LENGTH,
                 },
             )
         )
