@@ -17,6 +17,7 @@ from rag_engine.cache.semantic_cache import (
 ENTRY_COUNT = 10_000
 LOOKUP_COUNT = 100
 DIMENSION = 384
+CACHE_VERSION = "multilingual-v2"
 
 
 def create_vectors(count):
@@ -42,7 +43,7 @@ def benchmark_old_lookup(client, query, threshold):
     best_similarity = -1.0
 
     for key in client.scan_iter(
-        match=f"{CACHE_PREFIX}v1:*"
+        match=f"{CACHE_PREFIX}{CACHE_VERSION}:*"
     ):
         record = client.hgetall(key)
 
@@ -84,6 +85,7 @@ def main():
     print("=" * 45)
     print(f"Cache entries: {ENTRY_COUNT:,}")
     print(f"Embedding dimension: {DIMENSION}")
+    print(f"Cache version: {CACHE_VERSION}")
     print(f"Lookups: {LOOKUP_COUNT}")
     print()
 
@@ -97,7 +99,7 @@ def main():
 
     for index, vector in enumerate(vectors):
         key = (
-            f"{CACHE_PREFIX}v1:"
+            f"{CACHE_PREFIX}{CACHE_VERSION}:"
             f"{uuid.uuid4().hex}"
         )
 
@@ -117,19 +119,24 @@ def main():
 
     print("Redis dataset ready.")
 
-    print("Building in-memory index...")
+    print("Building multilingual in-memory index...")
 
     cache = SemanticCache(
         client=client,
         threshold=DEFAULT_THRESHOLD,
         ttl=86400,
+        index_version=CACHE_VERSION,
     )
 
     print(
         f"Loaded entries: {len(cache._entries):,}"
     )
 
-    rng = np.random.default_rng(123)
+    if len(cache._entries) != ENTRY_COUNT:
+        raise RuntimeError(
+            "Cache loading failed: expected "
+            f"{ENTRY_COUNT} entries, got {len(cache._entries)}."
+        )
 
     queries = create_vectors(LOOKUP_COUNT)
 

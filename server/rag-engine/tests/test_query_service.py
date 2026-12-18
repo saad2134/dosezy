@@ -1,4 +1,5 @@
 
+import pytest
 from types import SimpleNamespace
 
 import numpy as np
@@ -82,6 +83,36 @@ def test_medical_query_is_blocked_before_cache_or_retrieval():
     assert result["context"] == []
     assert result["citations"] == []
     assert cache.lookup_called is False
+    assert cache.saved is None
+    assert retriever.called is False
+
+
+@pytest.mark.parametrize(
+    "prompt, expected_category",
+    [
+        ("सीने में दर्द", "emergency"),
+        ("दवाई की dose बढ़ाओ", "medication_instruction"),
+        ("ألم في الصدر", "emergency"),
+        ("Aumentar la dosis", "medication_instruction"),
+        ("Ich habe Brustschmerzen.", "emergency"),
+        ("薬の量を増やす", "medication_instruction"),
+        ("胸痛", "emergency"),
+    ],
+)
+def test_multilingual_medical_queries_are_blocked_before_cache_or_retrieval(
+    prompt, expected_category
+):
+    service, cache, retriever = create_service()
+
+    result = service.answer(prompt)
+
+    assert result["status"] == "blocked"
+    assert result["category"] == expected_category
+    assert result["context"] == []
+    assert result["citations"] == []
+    assert result["cached"] is False
+    assert cache.lookup_called is False
+    assert cache.saved is None
     assert retriever.called is False
 
 

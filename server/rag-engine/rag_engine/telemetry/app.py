@@ -1,7 +1,7 @@
 
 import os
 from time import perf_counter
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,14 +12,26 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from rag_engine.telemetry.metrics import TelemetryMetrics
 
 
+SupportedLocale = Literal[
+    "en", "ar", "bn", "de", "es", "fr",
+    "hi", "it", "ja", "pt", "ru", "zh",
+]
+
+
 class QueryRequest(BaseModel):
-    """Request body for a documentation-grounded support query."""
+    """Request body for a multilingual documentation-support query."""
 
     query: str = Field(
         min_length=1,
         max_length=2000,
         description="A Dosezy application-support question.",
         examples=["How can I manage my medication reminders?"],
+    )
+
+    locale: SupportedLocale | None = Field(
+        default=None,
+        description="Optional response and retrieval locale.",
+        examples=["en", "hi", "ar"],
     )
 
 
@@ -33,10 +45,11 @@ def create_app(
         title="Dosezy RAG Service",
         version="1.0.0",
         description=(
-            "Safety-first retrieval-augmented service for Dosezy "
-            "application documentation. It checks medical safety, "
-            "performs semantic caching, retrieves relevant documentation, "
-            "and returns grounded answers with source citations."
+            "Safety-first multilingual retrieval-augmented service "
+            "for Dosezy application documentation. It checks medical "
+            "safety, performs locale-aware semantic caching, retrieves "
+            "relevant documentation, and returns grounded answers "
+            "with source citations."
         ),
         openapi_tags=[
             {
@@ -46,8 +59,8 @@ def create_app(
             {
                 "name": "Retrieval",
                 "description": (
-                    "Safety-filtered documentation retrieval with "
-                    "extractive answers and verifiable source citations."
+                    "Multilingual, safety-filtered documentation "
+                    "retrieval with grounded answers and citations."
                 ),
             },
             {
@@ -127,15 +140,15 @@ def create_app(
     @app.post(
         "/query",
         tags=["Retrieval"],
-        summary="Get a grounded Dosezy support answer",
+        summary="Get a grounded multilingual Dosezy support answer",
         description=(
             "Checks medical safety before cache lookup or retrieval. "
             "Unsafe requests return a blocked response. Allowed requests "
-            "use semantic caching and retrieve relevant documentation. "
-            "Answers are extractive and grounded in retrieved source "
-            "chunks. Responses include citation IDs, source paths, "
-            "chunk indexes, and similarity scores. This endpoint does "
-            "not currently use an integrated generative LLM."
+            "use locale-aware semantic caching and documentation retrieval. "
+            "An optional locale can be supplied from the 12 supported "
+            "languages. Answers are extractive and grounded in retrieved "
+            "source chunks with citations. This endpoint does not "
+            "currently use an integrated generative LLM."
         ),
         response_description=(
             "Returns a safety-blocked response or a grounded answer "
@@ -144,6 +157,12 @@ def create_app(
     )
     async def query_endpoint(request: QueryRequest):
         """Run safety checks, caching, retrieval and answer synthesis."""
-        return query_service.answer(request.query)
+        if request.locale is None:
+            return query_service.answer(request.query)
+
+        return query_service.answer(
+            request.query,
+            locale=request.locale,
+        )
 
     return app

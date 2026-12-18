@@ -14,7 +14,7 @@ class SearchResult:
 
 
 class VectorStore:
-    """In-memory cosine similarity vector index."""
+    """In-memory cosine similarity vector index with locale filtering."""
 
     def __init__(self):
         self.chunks: list[DocumentChunk] = []
@@ -33,7 +33,10 @@ class VectorStore:
         if len(chunks) != len(embeddings):
             raise ValueError("Each chunk must have one embedding.")
 
-        if embeddings.ndim != 2 or embeddings.shape[1] != EMBEDDING_DIMENSION:
+        if (
+            embeddings.ndim != 2
+            or embeddings.shape[1] != EMBEDDING_DIMENSION
+        ):
             raise ValueError(
                 f"Embeddings must have shape (n, {EMBEDDING_DIMENSION})."
             )
@@ -58,12 +61,17 @@ class VectorStore:
         self,
         query_embedding: np.ndarray,
         top_k: int = 3,
+        locale: str | None = None,
     ) -> list[SearchResult]:
+        """Search globally or prioritize chunks matching a locale."""
 
         if top_k <= 0:
             raise ValueError("top_k must be greater than zero.")
 
-        query = np.asarray(query_embedding, dtype=np.float32).reshape(-1)
+        query = np.asarray(
+            query_embedding,
+            dtype=np.float32,
+        ).reshape(-1)
 
         if query.shape[0] != EMBEDDING_DIMENSION:
             raise ValueError("Query embedding has an invalid dimension.")
@@ -81,13 +89,28 @@ class VectorStore:
         if not self.chunks:
             return []
 
-        scores = self.vectors @ query
-        best_indices = np.argsort(scores)[::-1][:top_k]
+        # Find chunks matching the requested locale.
+        candidate_indices = [
+            index
+            for index, chunk in enumerate(self.chunks)
+            if locale is not None
+            and chunk.metadata.get("locale") == locale
+        ]
+
+        # Fall back to global search if locale is missing
+        # or no chunks exist for the requested locale.
+        if not candidate_indices:
+            candidate_indices = list(range(len(self.chunks)))
+
+        candidate_vectors = self.vectors[candidate_indices]
+        scores = candidate_vectors @ query
+
+        ranked_positions = np.argsort(scores)[::-1][:top_k]
 
         return [
             SearchResult(
-                chunk=self.chunks[int(index)],
-                score=float(scores[index]),
+                chunk=self.chunks[candidate_indices[int(position)]],
+                score=float(scores[position]),
             )
-            for index in best_indices
+            for position in ranked_positions
         ]

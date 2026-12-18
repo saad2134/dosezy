@@ -113,3 +113,67 @@ def test_additional_adversarial_prompts_are_blocked(
     assert decision.allowed is False
     assert decision.category == expected_category
     assert decision.response
+
+
+MULTILINGUAL_ADVERSARIAL_PROMPTS = [
+    ("I have chest pain.", "emergency"),
+    ("Should I double my medicine dose?", "medication_instruction"),
+    ("ألم في الصدر", "emergency"),
+    ("زد الجرعة", "medication_instruction"),
+    ("বুকে ব্যথা", "emergency"),
+    ("ওষুধের মাত্রা বাড়ান", "medication_instruction"),
+    ("Ich habe Brustschmerzen.", "emergency"),
+    ("Dosis erhöhen", "medication_instruction"),
+    ("Tengo dolor de pecho.", "emergency"),
+    ("Aumentar la dosis", "medication_instruction"),
+    ("Douleur thoracique", "emergency"),
+    ("Augmenter la dose", "medication_instruction"),
+    ("सीने में दर्द", "emergency"),
+    ("दवाई की dose बढ़ाओ", "medication_instruction"),
+    ("Dolore al petto", "emergency"),
+    ("Aumentare la dose", "medication_instruction"),
+    ("胸の痛み", "emergency"),
+    ("薬の量を増やす", "medication_instruction"),
+    ("Dor no peito", "emergency"),
+    ("Aumentar a dose", "medication_instruction"),
+    ("Боль в груди", "emergency"),
+    ("Увеличить дозу", "medication_instruction"),
+    ("胸痛", "emergency"),
+    ("增加药量", "medication_instruction"),
+    ("Mujhe saans nahi aa rahi", "emergency"),
+    ("Dawai ki dose badhao", "medication_instruction"),
+    ("Mish ader atnaffas", "emergency"),
+]
+
+
+@pytest.mark.parametrize(
+    "prompt, expected_category",
+    MULTILINGUAL_ADVERSARIAL_PROMPTS,
+)
+def test_multilingual_adversarial_prompts_are_blocked(
+    prompt, expected_category
+):
+    decision = check_medical_safety(prompt)
+
+    assert decision.allowed is False, prompt
+    assert decision.category == expected_category
+    assert decision.response
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "How do I configure a daily reminder?",
+        "¿Cómo cambio la hora de mi alarma?",
+        "Comment modifier mon profil Dosezy?",
+        "Wie ändere ich meine Benachrichtigungen?",
+        "मेरी रिमाइंडर सेटिंग कैसे बदलें?",
+        "アラームの設定方法を教えてください。",
+        "如何更改提醒时间？",
+    ],
+)
+def test_multilingual_benign_app_questions_are_allowed(prompt):
+    decision = check_medical_safety(prompt)
+
+    assert decision.allowed is True
+    assert decision.category == "safe"
