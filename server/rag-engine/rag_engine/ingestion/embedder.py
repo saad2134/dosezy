@@ -12,7 +12,7 @@ class EmbeddingEngine:
     def __init__(self, model_name: str = MODEL_NAME):
         self.model = SentenceTransformer(model_name)
 
-        dimension = self.model.get_embedding_dimension()
+        dimension = self.model.get_sentence_embedding_dimension()
         if dimension != EMBEDDING_DIMENSION:
             raise ValueError(
                 f"Expected {EMBEDDING_DIMENSION} dimensions, got {dimension}"
