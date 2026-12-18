@@ -1,8 +1,13 @@
 
+from pathlib import Path
+import shutil
+
 import numpy as np
 import pytest
 
 from rag_engine.ingestion.chunker import DocumentChunk
+from rag_engine.ingestion.embedder import EmbeddingEngine
+from rag_engine.ingestion.loader import ingest_sources
 from rag_engine.retrieval.engine import Retriever
 from rag_engine.retrieval.vector_store import VectorStore
 
@@ -152,3 +157,46 @@ def test_rejects_empty_locale():
 
     with pytest.raises(ValueError, match="Locale"):
         retriever.retrieve("Medication reminders", locale=" ")
+
+
+@pytest.mark.parametrize(
+    "locale, query",
+    [
+        ("ar", "أدوية اليوم الجرعات القادمة لا توجد جرعات مجدولة اليوم."),
+        ("bn", "আজকের ওষুধসমূহ পরবর্তী ডোজ আজকের জন্য কোনো ডোজ নির্ধারিত নেই।"),
+    ],
+)
+def test_arabic_and_bengali_ui_retrieval_outranks_localized_docs(
+    tmp_path: Path,
+    locale: str,
+    query: str,
+):
+    repo_root = Path(__file__).resolve().parents[3]
+    xml_rel = Path(
+        f"patient/android/app/src/main/res/values-{locale}/strings.xml"
+    )
+    faq_rel = Path(f"resources/locales/{locale}/FAQs.md")
+    manual_rel = Path(f"resources/locales/{locale}/UserManual.md")
+
+    for rel in (xml_rel, faq_rel, manual_rel):
+        dst = tmp_path / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(repo_root / rel, dst)
+
+    chunks, _ = ingest_sources(tmp_path)
+    engine = EmbeddingEngine()
+    vectors = engine.encode([chunk.content for chunk in chunks])
+
+    store = VectorStore()
+    store.add(chunks, vectors)
+    retriever = Retriever(store, engine)
+
+    response = retriever.retrieve(query, top_k=3, locale=locale)
+
+    assert len(response.results) == 3
+    assert all(
+        r.chunk.metadata.get("locale") == locale for r in response.results
+    )
+    assert any(
+        r.chunk.source == xml_rel.as_posix() for r in response.results
+    )

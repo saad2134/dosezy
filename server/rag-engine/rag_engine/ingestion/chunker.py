@@ -12,6 +12,7 @@ MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 # Use a conservative chunk size to leave room for special tokens.
 CHUNK_SIZE = 96
 CHUNK_OVERLAP = 16
+ANDROID_STRINGS_CHUNK_SIZE = 64
 MODEL_MAX_LENGTH = 128
 
 
@@ -32,6 +33,29 @@ def load_tokenizer():
     tokenizer._tokenizer.no_truncation()
 
     return tokenizer
+
+
+def _build_chunk(
+    content: str,
+    source_path: str,
+    chunk_index: int,
+    token_count: int,
+    chunk_size: int,
+    overlap: int,
+) -> DocumentChunk:
+    """Create a DocumentChunk with standardized chunking metadata."""
+    return DocumentChunk(
+        content=content,
+        source=Path(source_path).as_posix(),
+        chunk_index=chunk_index,
+        token_count=token_count,
+        metadata={
+            "chunk_size": chunk_size,
+            "overlap": overlap,
+            "model": MODEL_NAME,
+            "model_max_length": MODEL_MAX_LENGTH,
+        },
+    )
 
 
 def chunk_text(
@@ -83,21 +107,96 @@ def chunk_text(
             continue
 
         chunks.append(
-            DocumentChunk(
+            _build_chunk(
                 content=content,
-                source=Path(source_path).as_posix(),
+                source_path=source_path,
                 chunk_index=index,
                 token_count=len(chunk_ids),
-                metadata={
-                    "chunk_size": chunk_size,
-                    "overlap": overlap,
-                    "model": MODEL_NAME,
-                    "model_max_length": MODEL_MAX_LENGTH,
-                },
+                chunk_size=chunk_size,
+                overlap=overlap,
             )
         )
 
         if start + chunk_size >= len(token_ids):
             break
 
+    return chunks
+
+
+def chunk_lines(
+    text: str,
+    source_path: str,
+    tokenizer,
+    max_tokens: int = ANDROID_STRINGS_CHUNK_SIZE,
+) -> list[DocumentChunk]:
+    """Group non-empty lines into chunks without splitting entries mid-line."""
+
+    if max_tokens <= 0:
+        raise ValueError("max_tokens must be greater than zero.")
+
+    if max_tokens >= MODEL_MAX_LENGTH:
+        raise ValueError(
+            f"max_tokens must be less than model maximum "
+            f"length ({MODEL_MAX_LENGTH})."
+        )
+
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    if not lines:
+        return []
+
+    chunks: list[DocumentChunk] = []
+    buffer: list[str] = []
+
+    def flush_buffer() -> None:
+        if not buffer:
+            return
+        content = "\n".join(buffer)
+        token_ids = tokenizer._tokenizer.encode(
+            content,
+            add_special_tokens=False,
+        ).ids
+        chunks.append(
+            _build_chunk(
+                content=content,
+                source_path=source_path,
+                chunk_index=len(chunks),
+                token_count=len(token_ids),
+                chunk_size=max_tokens,
+                overlap=0,
+            )
+        )
+        buffer.clear()
+
+    for line in lines:
+        line_ids = tokenizer._tokenizer.encode(
+            line,
+            add_special_tokens=False,
+        ).ids
+
+        if len(line_ids) > max_tokens:
+            flush_buffer()
+            sub_overlap = min(CHUNK_OVERLAP, max_tokens // 4)
+            for sub_chunk in chunk_text(
+                text=line,
+                source_path=source_path,
+                tokenizer=tokenizer,
+                chunk_size=max_tokens,
+                overlap=sub_overlap,
+            ):
+                sub_chunk.chunk_index = len(chunks)
+                chunks.append(sub_chunk)
+            continue
+
+        candidate = "\n".join([*buffer, line])
+        candidate_ids = tokenizer._tokenizer.encode(
+            candidate,
+            add_special_tokens=False,
+        ).ids
+
+        if buffer and len(candidate_ids) > max_tokens:
+            flush_buffer()
+
+        buffer.append(line)
+
+    flush_buffer()
     return chunks

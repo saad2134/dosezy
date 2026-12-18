@@ -8,6 +8,7 @@ from typing import Any
 
 from rag_engine.ingestion.chunker import (
     DocumentChunk,
+    chunk_lines,
     chunk_text,
     load_tokenizer,
 )
@@ -110,7 +111,7 @@ def extract_astro_text(content: str) -> str:
 
 
 def extract_android_strings(file_path: Path) -> str:
-    """Extract readable Android string resources from XML."""
+    """Extract readable localized Android UI strings from XML."""
 
     root = ET.parse(file_path).getroot()
     parts = []
@@ -122,8 +123,10 @@ def extract_android_strings(file_path: Path) -> str:
         value = " ".join(element.itertext()).strip()
 
         if value:
-            name = element.attrib.get("name", "")
-            parts.append(f"{name}: {value}" if name else value)
+            # Strip Android XML backslash escapes so embeddings see natural UI text
+            # without ASCII snake_case resource IDs diluting non-Latin scripts.
+            value = value.replace("\\'", "'").replace('\\"', '"')
+            parts.append(value)
 
     return "\n".join(parts)
 
@@ -302,11 +305,18 @@ def ingest_sources(
     all_chunks = []
 
     for document in documents:
-        chunks = chunk_text(
-            text=document.content,
-            source_path=document.path,
-            tokenizer=tokenizer,
-        )
+        if document.source_type == "android_strings":
+            chunks = chunk_lines(
+                text=document.content,
+                source_path=document.path,
+                tokenizer=tokenizer,
+            )
+        else:
+            chunks = chunk_text(
+                text=document.content,
+                source_path=document.path,
+                tokenizer=tokenizer,
+            )
 
         for chunk in chunks:
             chunk.metadata.update({
