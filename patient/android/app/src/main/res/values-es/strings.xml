@@ -1159,4 +1159,24 @@
     <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
     <string name="pref_allow_dose_adjustment_title">Permitir ajuste de dosis</string>
     <string name="pref_allow_dose_adjustment_desc">Permite cambiar la cantidad de dosis al registrar una toma.</string>
+
+    <!-- Monochrome Notification Icon (#184) & Profile Avatars (#185) -->
+    <string name="pref_notification_icon_style_title">Icono de notificación</string>
+    <string name="notif_icon_style_default">Predeterminado (Azul)</string>
+    <string name="notif_icon_style_white">Monocromo blanco</string>
+    <string name="notif_icon_style_black">Monocromo negro</string>
+    <string name="profile_upload_photo_short">Subir foto</string>
+    <string name="profile_change_photo_short">Cambiar foto</string>
+    <string name="profile_choose_avatar_short">Elegir avatar</string>
+    <string name="profile_change_avatar_caption">Toca el marco o Elegir avatar para personalizar</string>
+    <string name="profile_upload_pic_or_avatar">Sube una foto o elige un avatar</string>
+    <string name="profile_avatar_dialog_title">Elegir avatar de perfil</string>
+    <string name="profile_avatar_preview_label">Avatar de perfil</string>
+    <string name="profile_avatar_reset">Restablecer</string>
+    <string name="profile_avatar_use_initials">Usar iniciales del perfil</string>
+    <string name="avatar_category_people">Personas y familia</string>
+    <string name="avatar_category_pets">Mascotas y animales</string>
+    <string name="avatar_category_care">Cuidado y bienestar</string>
+    <string name="profile_avatar_custom_emoji_label">Emoji personalizado</string>
+    <string name="profile_avatar_bg_color_label">Color de fondo</string>
 </resources>

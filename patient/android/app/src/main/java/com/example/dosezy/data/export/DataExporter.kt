@@ -227,6 +227,8 @@ class DataExporter(
         userObj.put("gender", user.gender.name)
         userObj.put("contactNumber", user.contactNumber)
         userObj.put("profilePicPath", user.profilePicPath ?: "")
+        userObj.put("avatarIcon", user.avatarIcon ?: "")
+        userObj.put("avatarColor", user.avatarColor ?: "")
         userObj.put("isCurrentUser", user.isCurrentUser)
         userObj.put("theme", user.theme.name)
         userObj.put("timeFormat", user.timeFormat.name)
@@ -262,8 +264,9 @@ class DataExporter(
         userObj.put("customSnoozePopupEnabled", user.customSnoozePopupEnabled)
         // Guard: Explicitly serialize reminderType to retain user alert delivery preference on backup restore (#111)
         userObj.put("reminderType", user.reminderType.name)
-        // Guard: Explicitly serialize slotRollupEnabled to retain collapsible time slots preference on backup restore (#138)
+        // Guard: Explicitly serialize slotRollupEnabled and notificationIconStyle to retain preferences on backup restore (#138, #184)
         userObj.put("slotRollupEnabled", user.slotRollupEnabled)
+        userObj.put("notificationIconStyle", user.notificationIconStyle.name)
         root.put("user", userObj)
 
         val medArray = JSONArray()
@@ -401,8 +404,8 @@ class DataExporter(
 
             // User Information Section
             csvBuilder.append("USER INFORMATION\n")
-            // Guard: Include Reminder Type and Slot Rollup in user CSV section to preserve complete configuration in tabular exports (#111, #138)
-            csvBuilder.append("User ID,Full Name,Age,Gender,Contact Number,Allergies,Medical Conditions,Profile Picture Path,Is Current User,Reminder Type,Slot Rollup Enabled\n")
+            // Guard: Include Reminder Type, Slot Rollup, Avatar fields, and Notification Icon Style in user CSV section (#111, #138, #184, #185)
+            csvBuilder.append("User ID,Full Name,Age,Gender,Contact Number,Allergies,Medical Conditions,Profile Picture Path,Avatar Icon,Avatar Color,Is Current User,Reminder Type,Slot Rollup Enabled,Notification Icon Style\n")
             csvBuilder.append(
                 "${escapeCsv(user.userId)}," +
                 "${escapeCsv(user.fullName)}," +
@@ -412,9 +415,12 @@ class DataExporter(
                 "${escapeCsv(user.allergies ?: "")}," +
                 "${escapeCsv(user.medicalConditions ?: "")}," +
                 "${escapeCsv(user.profilePicPath ?: "")}," +
+                "${escapeCsv(user.avatarIcon ?: "")}," +
+                "${escapeCsv(user.avatarColor ?: "")}," +
                 "${user.isCurrentUser}," +
                 "${user.reminderType.name}," +
-                "${user.slotRollupEnabled}\n\n"
+                "${user.slotRollupEnabled}," +
+                "${user.notificationIconStyle.name}\n\n"
             )
 
             // Medicines Section

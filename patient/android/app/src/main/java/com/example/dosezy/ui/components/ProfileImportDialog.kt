@@ -145,25 +145,24 @@ fun ProfileImportDialog(
                                     Spacer(modifier = Modifier.width(4.dp))
 
                                     // Avatar Preview (Squircle frame)
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(Color(0xFF1193D4).copy(alpha = 0.15f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        val modelData = remember(profile.avatarTempPath) {
-                                            ImageUtils.resolveImageModel(profile.avatarTempPath)
-                                        }
-                                        if (modelData != null && (profile.avatarTempPath?.let { File(it).exists() } == true)) {
-                                            // Guard: Use Coil AsyncImage to decode with automatic downsampling to prevent avatar OOM
-                                            AsyncImage(
-                                                model = modelData,
-                                                contentDescription = null,
-                                                modifier = Modifier.fillMaxSize(),
-                                                contentScale = ContentScale.Crop
-                                            )
-                                        } else {
+                                    val hasPhotoFile = profile.avatarTempPath?.let { File(it).exists() } == true
+                                    if (hasPhotoFile || !profile.avatarIcon.isNullOrBlank()) {
+                                        ProfileAvatar(
+                                            profilePicPath = if (hasPhotoFile) profile.avatarTempPath else null,
+                                            avatarIcon = profile.avatarIcon,
+                                            avatarColor = profile.avatarColor,
+                                            fullName = profile.name,
+                                            size = 40.dp,
+                                            cornerRadius = 12.dp
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(Color(0xFF1193D4).copy(alpha = 0.15f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
                                             Icon(imageVector = Icons.Default.Person, contentDescription = null, tint = Color(0xFF1193D4))
                                         }
                                     }

@@ -22,6 +22,9 @@ import java.util.UUID
 data class User(
     @PrimaryKey val userId: String = UUID.randomUUID().toString(),
     val profilePicPath: String? = null,
+    // Guard: Optional preset/emoji avatar glyph and squircle hex color when no custom photo is set (#185)
+    val avatarIcon: String? = null,
+    val avatarColor: String? = null,
     val fullName: String,
     val age: Int,
     val gender: Gender,
@@ -64,7 +67,9 @@ data class User(
     // Guard: Option to treat reminders as alarms or notifications (#111)
     val reminderType: ReminderType = ReminderType.ALARM,
     // Guard: Option to allow collapsing and expanding medication time slots on the Home screen; disabled by default to prevent missed doses (#138)
-    val slotRollupEnabled: Boolean = false
+    val slotRollupEnabled: Boolean = false,
+    // Guard: Notification shade and header icon appearance preference (Default Blue vs Monochrome White or Black) (#184)
+    val notificationIconStyle: NotificationIconStyle = NotificationIconStyle.DEFAULT
 ) {
     // Guard: Defensive getters normalizing legacy whole-hour values (< 15) to minutes for seamless backward compatibility (#119)
     val lateAfterMinutes: Int get() = if (considerLateAfter in 1..14) considerLateAfter * 60 else considerLateAfter
@@ -116,4 +121,8 @@ enum class TimeFormat {
 
 enum class Language {
     SYSTEM, ENGLISH, SPANISH, HINDI, CHINESE, PORTUGUESE, ARABIC, FRENCH, GERMAN, JAPANESE, RUSSIAN, ITALIAN, BENGALI
+}
+
+enum class NotificationIconStyle {
+    DEFAULT, MONOCHROME_WHITE, MONOCHROME_BLACK
 }

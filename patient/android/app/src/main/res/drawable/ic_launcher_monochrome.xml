@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Guard: Single-color adaptive monochrome icon inside 66dp center safe zone (21..87) for Android 13+ themed icons (#184) -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="35">
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M40,42 A14,14 0 0,1 68,42 L68,52.5 L40,52.5 Z" />
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M40,55.5 L68,55.5 L68,66 A14,14 0 0,1 40,66 Z M44,58.5 L64,58.5 L64,66 A10,10 0 0,1 44,66 Z" />
+    </group>
+</vector>

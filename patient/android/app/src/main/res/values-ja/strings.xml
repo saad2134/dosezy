@@ -1142,4 +1142,24 @@
     <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
     <string name="pref_allow_dose_adjustment_title">用量の調整を許可</string>
     <string name="pref_allow_dose_adjustment_desc">服用を記録する際に用量を変更できるようにします。</string>
+
+    <!-- Monochrome Notification Icon (#184) & Profile Avatars (#185) -->
+    <string name="pref_notification_icon_style_title">通知アイコン</string>
+    <string name="notif_icon_style_default">デフォルト（青）</string>
+    <string name="notif_icon_style_white">モノクロ（白）</string>
+    <string name="notif_icon_style_black">モノクロ（黒）</string>
+    <string name="profile_upload_photo_short">写真を選択</string>
+    <string name="profile_change_photo_short">写真を変更</string>
+    <string name="profile_choose_avatar_short">アバター選択</string>
+    <string name="profile_change_avatar_caption">枠またはアバター選択をタップして変更</string>
+    <string name="profile_upload_pic_or_avatar">写真をアップロードまたはアバターを選択</string>
+    <string name="profile_avatar_dialog_title">プロフィールアバターを選択</string>
+    <string name="profile_avatar_preview_label">プロフィールアバター</string>
+    <string name="profile_avatar_reset">リセット</string>
+    <string name="profile_avatar_use_initials">イニシャルを使用</string>
+    <string name="avatar_category_people">人物と家族</string>
+    <string name="avatar_category_pets">ペット・動物</string>
+    <string name="avatar_category_care">ケア・健康</string>
+    <string name="profile_avatar_custom_emoji_label">カスタム絵文字</string>
+    <string name="profile_avatar_bg_color_label">背景色</string>
 </resources>

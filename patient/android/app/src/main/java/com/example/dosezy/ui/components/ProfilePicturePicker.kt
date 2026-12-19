@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.foundation.layout.Arrangement
@@ -78,11 +79,16 @@ fun ProfilePicturePicker(
     profilePicPath: String?,
     onProfilePictureSelected: (String?) -> Unit,
     modifier: Modifier = Modifier,
-    onDraftImageCreated: ((String) -> Unit)? = null
+    onDraftImageCreated: ((String) -> Unit)? = null,
+    avatarIcon: String? = null,
+    avatarColor: String? = null,
+    fullName: String = "",
+    onAvatarSelected: ((String?, String?) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var showImageSourceDialog by remember { mutableStateOf(false) }
+    var showAvatarDialog by remember { mutableStateOf(false) }
     // Guard: Persist camera capture URIs/paths across Activity recreation or low-memory process death (#BUG-CAMERA-STATE-LOSS)
     var tempUriStr by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var tempFilePath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
@@ -236,95 +242,162 @@ fun ProfilePicturePicker(
         }
     }
 
-    Box(
-        modifier = modifier
-            .size(128.dp)
-            .clickable { showImageSourceDialog = true },
-        contentAlignment = Alignment.Center
+    val hasPhoto = !profilePicPath.isNullOrEmpty()
+    val hasAvatar = !hasPhoto && !avatarIcon.isNullOrBlank()
+
+    fun clearActiveVisual() {
+        if (hasPhoto) {
+            // Guard: Only delete uncommitted draft; defer active saved image deletion until form save to prevent data loss on cancel (#BUG-02)
+            uncommittedDraftPath?.let { draft ->
+                deleteOldImage(context, draft)
+                uncommittedDraftPath = null
+            }
+            onProfilePictureSelected(null)
+        } else if (hasAvatar) {
+            onAvatarSelected?.invoke(null, null)
+        }
+    }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)
     ) {
-        // Profile Image or Placeholder
-        if (!profilePicPath.isNullOrEmpty()) {
-            val modelData = remember(profilePicPath) { com.example.dosezy.utils.ImageUtils.resolveImageModel(profilePicPath) }
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(modelData)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = stringResource(R.string.cd_profile_picture),
-                modifier = Modifier
-                    .size(128.dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)),
-                placeholder = painterResource(id = R.drawable.default_profile),
-                error = painterResource(id = R.drawable.default_profile),
-                contentScale = ContentScale.Crop
+        if (onAvatarSelected != null) {
+            MedicineVisualSideButton(
+                icon = Icons.Default.CameraAlt,
+                label = if (hasPhoto) stringResource(R.string.profile_change_photo_short) else stringResource(R.string.profile_upload_photo_short),
+                onClick = { showImageSourceDialog = true }
             )
-            
-            // Remove Picture Button (Squircle badge)
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .size(36.dp)
-                    .clickable { 
-                        // Guard: Only delete uncommitted draft; defer active saved image deletion until form save to prevent data loss on cancel (#BUG-02)
-                        uncommittedDraftPath?.let { draft ->
-                            deleteOldImage(context, draft)
-                            uncommittedDraftPath = null
-                        }
-                        onProfilePictureSelected(null) 
+        }
+
+        // Center Profile Photo / Avatar Squircle Container
+        Box(
+            modifier = Modifier
+                .size(128.dp)
+                .clickable {
+                    if (hasAvatar && !hasPhoto) {
+                        showAvatarDialog = true
+                    } else {
+                        showImageSourceDialog = true
                     }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.image_picker_remove),
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            if (hasPhoto) {
+                ProfileAvatar(
+                    profilePicPath = profilePicPath,
+                    avatarIcon = avatarIcon,
+                    avatarColor = avatarColor,
+                    fullName = fullName,
+                    size = 128.dp,
+                    cornerRadius = 24.dp,
+                    contentDescription = stringResource(R.string.cd_profile_picture)
+                )
+            } else if (hasAvatar) {
+                ProfileAvatar(
+                    profilePicPath = null,
+                    avatarIcon = avatarIcon,
+                    avatarColor = avatarColor,
+                    fullName = fullName,
+                    size = 128.dp,
+                    cornerRadius = 24.dp,
+                    contentDescription = stringResource(R.string.cd_profile_picture)
+                )
+            } else {
+                // Empty placeholder container (Squircle frame)
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = dosezyStrongBorder(
+                        width = 2.dp,
+                        alpha = 0.65f,
+                        defaultBorder = BorderStroke(2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                    ),
+                    modifier = Modifier.size(128.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = stringResource(R.string.cd_add_profile_picture),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
                 }
             }
-        } else {
-            // Empty placeholder container (Squircle frame)
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = dosezyStrongBorder(
-                    width = 2.dp,
-                    alpha = 0.65f,
-                    defaultBorder = BorderStroke(2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                ),
-                modifier = Modifier.size(128.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = stringResource(R.string.cd_add_profile_picture),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(32.dp)
-                    )
+
+            // Remove Picture / Avatar Button (Squircle badge)
+            if (hasPhoto || hasAvatar) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(32.dp)
+                        .clickable { clearActiveVisual() }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.image_picker_remove),
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            if (onAvatarSelected == null) {
+                // Camera Icon Overlay (Squircle badge for compact mode)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(40.dp)
+                        .clickable { showImageSourceDialog = true }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.CameraAlt,
+                            contentDescription = stringResource(R.string.cd_change_profile_picture),
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }
 
-        // Camera Icon Overlay (Squircle badge)
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .size(40.dp)
-                .clickable { showImageSourceDialog = true }
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.CameraAlt,
-                    contentDescription = stringResource(R.string.cd_change_profile_picture),
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+        if (onAvatarSelected != null) {
+            MedicineVisualSideButton(
+                icon = Icons.Default.Face,
+                label = stringResource(R.string.profile_choose_avatar_short),
+                onClick = { showAvatarDialog = true }
+            )
         }
+    }
+
+    if (showAvatarDialog && onAvatarSelected != null) {
+        ProfileAvatarDialog(
+            fullName = fullName,
+            initialIcon = avatarIcon,
+            initialColor = avatarColor,
+            onDismiss = { showAvatarDialog = false },
+            onAvatarConfirmed = { icon, colorHex ->
+                // Guard: Choosing an avatar clears custom photo selection so the selected avatar renders immediately; old disk cleanup still waits until profile Save (#BUG-02, #185)
+                if (icon != null && hasPhoto) {
+                    uncommittedDraftPath?.let { draft ->
+                        deleteOldImage(context, draft)
+                        uncommittedDraftPath = null
+                    }
+                    onProfilePictureSelected(null)
+                }
+                onAvatarSelected(icon, colorHex)
+                showAvatarDialog = false
+            }
+        )
     }
 
     // Image Source Selection Dialog

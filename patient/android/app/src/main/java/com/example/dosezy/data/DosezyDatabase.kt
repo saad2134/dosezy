@@ -22,7 +22,7 @@ import com.example.dosezy.data.model.User
 
 @Database(
     entities = [User::class, Medicine::class, ScheduleEntry::class],
-    version = 25,
+    version = 26,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -203,6 +203,15 @@ abstract class DosezyDatabase : RoomDatabase() {
             }
         }
 
+        // Guard: Migration 25->26 adds profile avatar columns (#185) and notification icon style (#184) to users
+        val MIGRATION_25_26 = object : Migration(25, 26) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE users ADD COLUMN avatarIcon TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE users ADD COLUMN avatarColor TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE users ADD COLUMN notificationIconStyle TEXT NOT NULL DEFAULT 'DEFAULT'")
+            }
+        }
+
         // Guard: Single authoritative migration list shared by DosezyDatabase.getInstance and cross-version migration tests
         internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_4_5,
@@ -225,7 +234,8 @@ abstract class DosezyDatabase : RoomDatabase() {
             MIGRATION_21_22,
             MIGRATION_22_23,
             MIGRATION_23_24,
-            MIGRATION_24_25
+            MIGRATION_24_25,
+            MIGRATION_25_26
         )
 
         // Guard: Visible for testing to inject in-memory database instance into broadcast receivers and static managers

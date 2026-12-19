@@ -105,6 +105,8 @@ fun ManageProfileScreen(navController: NavController) {
     var allergies by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var medicalConditions by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var profilePicPath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var avatarIcon by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var avatarColor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val createdDraftImages = androidx.compose.runtime.saveable.rememberSaveable(saver = com.example.dosezy.utils.FormStateSavers.StringSnapshotListSaver) { androidx.compose.runtime.mutableStateListOf<String>() }
     var isSaved by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
@@ -144,6 +146,8 @@ fun ManageProfileScreen(navController: NavController) {
                 allergies = user.allergies ?: ""
                 medicalConditions = user.medicalConditions ?: ""
                 profilePicPath = user.profilePicPath
+                avatarIcon = user.avatarIcon
+                avatarColor = user.avatarColor
                 hydratedUserId = user.userId
                 kotlinx.coroutines.delay(120L)
             }
@@ -204,27 +208,34 @@ fun ManageProfileScreen(navController: NavController) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Box(
-                            modifier = Modifier.size(128.dp)
-                        ) {
-                            ProfilePicturePicker(
-                                profilePicPath = profilePicPath,
-                                onProfilePictureSelected = { path ->
-                                    createdDraftImages.filter { it != path && it != currentUser?.profilePicPath }.forEach { draft ->
-                                        com.example.dosezy.ui.components.deleteOldImage(context, draft)
-                                    }
-                                    createdDraftImages.removeAll { it != path }
-                                    profilePicPath = path
-                                },
-                                modifier = Modifier.size(128.dp),
-                                onDraftImageCreated = { draftPath -> createdDraftImages.add(draftPath) }
-                            )
-                        }
+                        ProfilePicturePicker(
+                            profilePicPath = profilePicPath,
+                            onProfilePictureSelected = { path ->
+                                createdDraftImages.filter { it != path && it != currentUser?.profilePicPath }.forEach { draft ->
+                                    com.example.dosezy.ui.components.deleteOldImage(context, draft)
+                                }
+                                createdDraftImages.removeAll { it != path }
+                                profilePicPath = path
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            onDraftImageCreated = { draftPath -> createdDraftImages.add(draftPath) },
+                            avatarIcon = avatarIcon,
+                            avatarColor = avatarColor,
+                            fullName = fullName,
+                            onAvatarSelected = { icon, colorHex ->
+                                avatarIcon = icon
+                                avatarColor = colorHex
+                            }
+                        )
 
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = if (profilePicPath != null) stringResource(R.string.profile_change_pic) else stringResource(R.string.profile_upload_pic),
+                            text = when {
+                                profilePicPath != null -> stringResource(R.string.profile_change_pic)
+                                avatarIcon != null -> stringResource(R.string.profile_change_avatar_caption)
+                                else -> stringResource(R.string.profile_upload_pic_or_avatar)
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -433,6 +444,8 @@ fun ManageProfileScreen(navController: NavController) {
                                 } else null
                                 val updatedUser = user.copy(
                                     profilePicPath = profilePicPath,
+                                    avatarIcon = avatarIcon,
+                                    avatarColor = avatarColor,
                                     fullName = fullName.trim(),
                                     age = parsedAge,
                                     gender = gender!!,

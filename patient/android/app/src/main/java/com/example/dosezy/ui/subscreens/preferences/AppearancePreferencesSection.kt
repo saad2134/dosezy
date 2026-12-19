@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
+import com.example.dosezy.data.model.NotificationIconStyle
 import com.example.dosezy.data.model.Theme
 import com.example.dosezy.data.model.User
 import com.example.dosezy.ui.components.PreferenceItem
@@ -38,6 +39,7 @@ import com.example.dosezy.ui.theme.dosezyStrongBorder
 fun LazyListScope.appearancePreferencesSection(
     currentUser: User?,
     onThemeClick: () -> Unit,
+    onNotificationIconClick: () -> Unit = {},
     onTimelineModeChange: (Boolean) -> Unit,
     onThickerCalendarChange: (Boolean) -> Unit,
     onHideAddNavButtonChange: (Boolean) -> Unit,
@@ -54,6 +56,12 @@ fun LazyListScope.appearancePreferencesSection(
             Theme.LIGHT -> stringResource(R.string.theme_light)
             Theme.DARK -> stringResource(R.string.theme_dark)
         }
+        val notifIconTitle = stringResource(R.string.pref_notification_icon_style_title)
+        val notifIconVal = when (currentUser?.notificationIconStyle ?: NotificationIconStyle.DEFAULT) {
+            NotificationIconStyle.DEFAULT -> stringResource(R.string.notif_icon_style_default)
+            NotificationIconStyle.MONOCHROME_WHITE -> stringResource(R.string.notif_icon_style_white)
+            NotificationIconStyle.MONOCHROME_BLACK -> stringResource(R.string.notif_icon_style_black)
+        }
         val timelineTitle = stringResource(R.string.pref_timeline_mode_title)
         val timelineDesc = stringResource(R.string.pref_timeline_mode_desc)
         val calendarTitle = stringResource(R.string.pref_calendar_thicker_highlight_title)
@@ -64,12 +72,13 @@ fun LazyListScope.appearancePreferencesSection(
         val rollupDesc = stringResource(R.string.pref_slot_rollup_desc)
 
         val matchesTheme = query.isEmpty() || themeTitle.contains(query, ignoreCase = true) || themeVal.contains(query, ignoreCase = true)
+        val matchesNotifIcon = query.isEmpty() || notifIconTitle.contains(query, ignoreCase = true) || notifIconVal.contains(query, ignoreCase = true)
         val matchesTimeline = query.isEmpty() || timelineTitle.contains(query, ignoreCase = true) || timelineDesc.contains(query, ignoreCase = true)
         val matchesCalendar = query.isEmpty() || calendarTitle.contains(query, ignoreCase = true) || calendarDesc.contains(query, ignoreCase = true)
         val matchesHideAdd = query.isEmpty() || hideAddTitle.contains(query, ignoreCase = true) || hideAddDesc.contains(query, ignoreCase = true)
         val matchesRollup = query.isEmpty() || rollupTitle.contains(query, ignoreCase = true) || rollupDesc.contains(query, ignoreCase = true)
 
-        val hasAnyMatch = matchesTheme || matchesTimeline || matchesCalendar || matchesHideAdd || matchesRollup
+        val hasAnyMatch = matchesTheme || matchesNotifIcon || matchesTimeline || matchesCalendar || matchesHideAdd || matchesRollup
 
         if (hasAnyMatch) {
             Column {
@@ -89,6 +98,15 @@ fun LazyListScope.appearancePreferencesSection(
                         currentValue = themeVal,
                         iconName = "palette",
                         onClick = onThemeClick
+                    )
+                }
+
+                if (matchesNotifIcon) {
+                    PreferenceItem(
+                        title = notifIconTitle,
+                        currentValue = notifIconVal,
+                        iconName = "notification_icon",
+                        onClick = onNotificationIconClick
                     )
                 }
 

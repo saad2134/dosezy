@@ -2245,5 +2245,92 @@ class DatabaseRestoreTransactionAndMigrationTest {
         tempDir.deleteRecursively()
         Unit
     }
+
+    @Test
+    fun migration25_26_addsAvatarAndNotificationIconColumnsWithSafeDefaults() {
+        val sqliteDb = mockk<SupportSQLiteDatabase>(relaxed = true)
+        DosezyDatabase.MIGRATION_25_26.migrate(sqliteDb)
+
+        verify(exactly = 1) {
+            sqliteDb.execSQL("ALTER TABLE users ADD COLUMN avatarIcon TEXT DEFAULT NULL")
+            sqliteDb.execSQL("ALTER TABLE users ADD COLUMN avatarColor TEXT DEFAULT NULL")
+            sqliteDb.execSQL("ALTER TABLE users ADD COLUMN notificationIconStyle TEXT NOT NULL DEFAULT 'DEFAULT'")
+        }
+    }
+
+    @Test
+    fun parseUserFromJson_parsesAvatarAndNotificationIconStyle_withLegacyFallback() {
+        val legacyJson = """
+            {
+              "userId": "u_legacy",
+              "fullName": "Legacy User"
+            }
+        """.trimIndent()
+        val legacyUser = backupManager.parseUserFromJson(legacyJson)
+        assertNull(legacyUser.avatarIcon)
+        assertNull(legacyUser.avatarColor)
+        assertEquals(com.example.dosezy.data.model.NotificationIconStyle.DEFAULT, legacyUser.notificationIconStyle)
+
+        val modernJson = """
+            {
+              "userId": "u_modern",
+              "fullName": "Modern User",
+              "avatarIcon": "😺",
+              "avatarColor": "#0ea5e9",
+              "notificationIconStyle": "monochrome_white"
+            }
+        """.trimIndent()
+        val modernUser = backupManager.parseUserFromJson(modernJson)
+        assertEquals("😺", modernUser.avatarIcon)
+        assertEquals("#0EA5E9", modernUser.avatarColor)
+        assertEquals(com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_WHITE, modernUser.notificationIconStyle)
+    }
+
+    @Test
+    fun selectiveRestore_preservesProfileAvatarWithoutPhotoFile() = runBlocking {
+        val tempDir = File(context.cacheDir, "test_avatar_only_${System.currentTimeMillis()}")
+        val pFolder = File(tempDir, "profiles/p_avatar").apply { mkdirs() }
+        val user = User(
+            userId = "p_avatar",
+            fullName = "Max Pup",
+            age = 7,
+            gender = Gender.DO_NOT_SPECIFY,
+            contactNumber = "",
+            avatarIcon = "🐶",
+            avatarColor = "#F59E0B",
+            notificationIconStyle = com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_BLACK,
+            isCurrentUser = true
+        )
+        File(pFolder, "profile.json").writeText(testGson.toJson(user))
+
+        val decision = ProfileImportDecision(
+            summary = ImportableProfileSummary(
+                originalUserId = "p_avatar",
+                name = "Max Pup",
+                age = 7,
+                gender = "DO_NOT_SPECIFY",
+                medicineCount = 0,
+                scheduleCount = 0,
+                avatarTempPath = null,
+                isConflict = false,
+                existingLocalUserId = null,
+                profileFolder = pFolder,
+                avatarIcon = "🐶",
+                avatarColor = "#F59E0B"
+            ),
+            isSelected = true,
+            conflictStrategy = ConflictStrategy.CREATE_NEW
+        )
+
+        val result = backupManager.executeSelectiveRestore(tempDir, listOf(decision))
+        assertTrue(result.success)
+        val restored = db.userDao().getAllUsersDirect().single()
+        assertNull(restored.profilePicPath)
+        assertEquals("🐶", restored.avatarIcon)
+        assertEquals("#F59E0B", restored.avatarColor)
+        assertEquals(com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_BLACK, restored.notificationIconStyle)
+        tempDir.deleteRecursively()
+        Unit
+    }
 }
 

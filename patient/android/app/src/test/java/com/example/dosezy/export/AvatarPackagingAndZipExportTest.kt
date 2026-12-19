@@ -335,4 +335,43 @@ class AvatarPackagingAndZipExportTest {
         }
         assertTrue("updateAppWidgets must complete safely following successful restore", widgetUpdated)
     }
+
+    @Test
+    fun avatarPresets_andDataExporter_preserveAvatarAndNotificationIconStyle() {
+        assertEquals(
+            "SK",
+            com.example.dosezy.ui.components.ProfileAvatarPresets.extractInitials("  Saad   Khan ")
+        )
+        assertEquals(
+            "A",
+            com.example.dosezy.ui.components.ProfileAvatarPresets.extractInitials("alice")
+        )
+        assertEquals(
+            "U",
+            com.example.dosezy.ui.components.ProfileAvatarPresets.extractInitials("   ")
+        )
+        val grapheme = com.example.dosezy.ui.components.ProfileAvatarPresets.extractFirstGrapheme("🐶😸")
+        assertEquals("🐶", grapheme)
+
+        val user = User(
+            userId = "u_avatar",
+            fullName = "Luna Cat",
+            age = 4,
+            gender = Gender.FEMALE,
+            contactNumber = "",
+            avatarIcon = "😺",
+            avatarColor = "#EC4899",
+            notificationIconStyle = com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_WHITE
+        )
+        val exporter = DataExporter(
+            context = context,
+            userRepository = io.mockk.mockk(relaxed = true),
+            medicineRepository = io.mockk.mockk(relaxed = true),
+            scheduleRepository = io.mockk.mockk(relaxed = true)
+        )
+        val json = exporter.buildJsonContent(user, emptyList(), emptyList())
+        assertTrue(json.contains("\"avatarIcon\":\"😺\"") || json.contains("\"avatarIcon\": \"😺\""))
+        assertTrue(json.contains("\"avatarColor\":\"#EC4899\"") || json.contains("\"avatarColor\": \"#EC4899\""))
+        assertTrue(json.contains("MONOCHROME_WHITE"))
+    }
 }

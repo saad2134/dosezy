@@ -1239,6 +1239,33 @@ fun PillColorSelector(
     modifier: Modifier = Modifier,
     selectedShape: PillShape = PillShape.ROUND
 ) {
+    SwatchColorPaletteGrid(
+        title = stringResource(com.example.dosezy.R.string.med_color_label),
+        selectedColorHex = selectedColorHex,
+        onColorSelected = onColorSelected,
+        modifier = modifier,
+        previewSubtitle = selectedShape.getLocalizedName(),
+        previewGraphic = { currentHex ->
+            PillShapeVisual(
+                shape = selectedShape,
+                colorHex = currentHex,
+                size = 48.dp
+            )
+        },
+        selectedShape = selectedShape
+    )
+}
+
+@Composable
+internal fun SwatchColorPaletteGrid(
+    title: String,
+    selectedColorHex: String,
+    onColorSelected: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    previewSubtitle: String? = null,
+    previewGraphic: (@Composable (String) -> Unit)? = null,
+    selectedShape: PillShape = PillShape.ROUND
+) {
     val context = LocalContext.current
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     var showCustomColorPicker by remember { mutableStateOf(false) }
@@ -1252,7 +1279,7 @@ fun PillColorSelector(
 
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
-            text = stringResource(com.example.dosezy.R.string.med_color_label),
+            text = title,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
@@ -1388,13 +1415,15 @@ fun PillColorSelector(
                 lastCustomColorHex = pickedHex
                 onColorSelected(pickedHex)
                 showCustomColorPicker = false
-            }
+            },
+            previewSubtitle = previewSubtitle,
+            previewGraphic = previewGraphic
         )
     }
 }
 
 @Composable
-private fun PresetColorSwatchCell(
+internal fun PresetColorSwatchCell(
     hex: String,
     isSelected: Boolean,
     isDarkTheme: Boolean,
@@ -1446,7 +1475,9 @@ fun CustomPillColorDialog(
     selectedShape: PillShape,
     lastCustomColorHex: String?,
     onDismiss: () -> Unit,
-    onColorConfirmed: (String) -> Unit
+    onColorConfirmed: (String) -> Unit,
+    previewSubtitle: String? = null,
+    previewGraphic: (@Composable (String) -> Unit)? = null
 ) {
     val initialColor = remember(initialHex) { parseHexColor(initialHex) }
     val initialHsv = remember(initialColor) { rgbToHsv(initialColor) }
@@ -1513,11 +1544,15 @@ fun CustomPillColorDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        PillShapeVisual(
-                            shape = selectedShape,
-                            colorHex = currentHex,
-                            size = 48.dp
-                        )
+                        if (previewGraphic != null) {
+                            previewGraphic(currentHex)
+                        } else {
+                            PillShapeVisual(
+                                shape = selectedShape,
+                                colorHex = currentHex,
+                                size = 48.dp
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = currentHex,
@@ -1526,7 +1561,7 @@ fun CustomPillColorDialog(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = selectedShape.getLocalizedName(),
+                                text = previewSubtitle ?: selectedShape.getLocalizedName(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,

@@ -1141,4 +1141,24 @@
     <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
     <string name="pref_allow_dose_adjustment_title">ডোজ পরিবর্তনের অনুমতি দিন</string>
     <string name="pref_allow_dose_adjustment_desc">ওষুধ গ্রহণের সময় ডোজের পরিমাণ পরিবর্তন করার সুযোগ দিন।</string>
+
+    <!-- Monochrome Notification Icon (#184) & Profile Avatars (#185) -->
+    <string name="pref_notification_icon_style_title">বিজ্ঞপ্তি আইকন</string>
+    <string name="notif_icon_style_default">ডিফল্ট (নীল)</string>
+    <string name="notif_icon_style_white">মনোক্রোম সাদা</string>
+    <string name="notif_icon_style_black">মনোক্রোম কালো</string>
+    <string name="profile_upload_photo_short">ছবি আপলোড</string>
+    <string name="profile_change_photo_short">ছবি পরিবর্তন</string>
+    <string name="profile_choose_avatar_short">অ্যাভাটার বেছে নিন</string>
+    <string name="profile_change_avatar_caption">কাস্টমাইজ করতে ফ্রেমে ট্যাপ করুন বা অ্যাভাটার বাছুন</string>
+    <string name="profile_upload_pic_or_avatar">ছবি আপলোড করুন অথবা অ্যাভাটার বাছুন</string>
+    <string name="profile_avatar_dialog_title">প্রোফাইল অ্যাভাটার বাছুন</string>
+    <string name="profile_avatar_preview_label">প্রোফাইল অ্যাভাটার</string>
+    <string name="profile_avatar_reset">রিসেট</string>
+    <string name="profile_avatar_use_initials">নামের আদ্যক্ষর ব্যবহার করুন</string>
+    <string name="avatar_category_people">মানুষ ও পরিবার</string>
+    <string name="avatar_category_pets">পোষা প্রাণী</string>
+    <string name="avatar_category_care">যত্ন ও সুস্থতা</string>
+    <string name="profile_avatar_custom_emoji_label">কাস্টম ইমোজি</string>
+    <string name="profile_avatar_bg_color_label">পটভূমির রঙ</string>
 </resources>

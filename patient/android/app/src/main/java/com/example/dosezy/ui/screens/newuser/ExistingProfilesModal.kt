@@ -126,8 +126,6 @@ fun ExistingProfilesModal(
 
 @Composable
 fun ProfileItem(user: User, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
@@ -144,32 +142,16 @@ fun ProfileItem(user: User, onClick: () -> Unit, modifier: Modifier = Modifier) 
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Profile picture with fallback
-                if (!user.profilePicPath.isNullOrEmpty()) {
-                    val modelData = remember(user.profilePicPath) { ImageUtils.resolveImageModel(user.profilePicPath) }
-                    AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(modelData)
-                            .crossfade(true)
-                            .build(),
-                        contentDescription = stringResource(R.string.profile_picture_desc),
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(12.dp)),
-                        placeholder = painterResource(id = R.drawable.default_profile),
-                        error = painterResource(id = R.drawable.default_profile),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(id = R.drawable.default_profile),
-                        contentDescription = stringResource(R.string.profile_picture_desc),
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(12.dp)),
-                        contentScale = ContentScale.Crop
-                    )
-                }
+                // Profile picture or custom avatar
+                com.example.dosezy.ui.components.ProfileAvatar(
+                    profilePicPath = user.profilePicPath,
+                    avatarIcon = user.avatarIcon,
+                    avatarColor = user.avatarColor,
+                    fullName = user.fullName,
+                    size = 48.dp,
+                    cornerRadius = 12.dp,
+                    contentDescription = stringResource(R.string.profile_picture_desc)
+                )
 
                 Spacer(modifier = Modifier.width(12.dp))
 

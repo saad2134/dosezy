@@ -110,13 +110,9 @@ class UserViewModel @Inject constructor(
                         _currentUser.value = current
                         if (current != null) {
                             try {
-                                // Guard: Persist lock screen privacy toggle off the Main thread to prevent ANR/StrictMode fsync jank (#BUG-MAIN-COMMIT)
-                                val lockscreenEnabled = current.lockscreenDetailsEnabled
+                                // Guard: Persist lock screen privacy and icon style off the Main thread to prevent ANR/StrictMode fsync jank (#BUG-MAIN-COMMIT, #184)
                                 withContext(Dispatchers.IO) {
-                                    val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                                    if (!prefs.contains("lockscreen_details_enabled") || prefs.getBoolean("lockscreen_details_enabled", true) != lockscreenEnabled) {
-                                        prefs.edit().putBoolean("lockscreen_details_enabled", lockscreenEnabled).commit()
-                                    }
+                                    syncActiveProfileSystemPrefs(current)
                                 }
                             } catch (_: Exception) {}
                             try {
@@ -126,10 +122,7 @@ class UserViewModel @Inject constructor(
                         } else if (userList.isEmpty()) {
                             try {
                                 withContext(Dispatchers.IO) {
-                                    val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                                    if (!prefs.contains("lockscreen_details_enabled") || !prefs.getBoolean("lockscreen_details_enabled", true)) {
-                                        prefs.edit().putBoolean("lockscreen_details_enabled", true).commit()
-                                    }
+                                    syncActiveProfileSystemPrefs(null)
                                 }
                             } catch (_: Exception) {}
                         }
@@ -175,13 +168,8 @@ class UserViewModel @Inject constructor(
                         val updatedUser = withContext(Dispatchers.IO) {
                             userRepository.setCurrentUser(freshUser.userId)
                             freshUser.copy(isCurrentUser = true).also { next ->
-                                try {
-                                    // Guard: Persist lock screen privacy toggle synchronously to app_prefs on profile switch (#BUG-LOCKSCREEN-PROFILE-SWITCH)
-                                    context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                                        .edit()
-                                        .putBoolean("lockscreen_details_enabled", next.lockscreenDetailsEnabled)
-                                        .commit()
-                                } catch (_: Exception) {}
+                                // Guard: Persist lock screen privacy & notification icon style synchronously to app_prefs on profile switch (#BUG-LOCKSCREEN-PROFILE-SWITCH, #184)
+                                syncActiveProfileSystemPrefs(next)
                             }
                         }
                         _currentUser.value = updatedUser
@@ -231,13 +219,7 @@ class UserViewModel @Inject constructor(
                         if (shouldBeCurrent) {
                             // Guard: Atomically ensure only the newly added profile is current without intermediate 0-active states
                             userRepository.setCurrentUser(userToInsert.userId)
-                            try {
-                                // Guard: Persist lock screen privacy toggle synchronously to app_prefs for newly added active profile (#BUG-LOCKSCREEN-PROFILE-SWITCH)
-                                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                                    .edit()
-                                    .putBoolean("lockscreen_details_enabled", userToInsert.lockscreenDetailsEnabled)
-                                    .commit()
-                            } catch (_: Exception) {}
+                            syncActiveProfileSystemPrefs(userToInsert)
                         }
                         userToInsert to shouldBeCurrent
                     }
@@ -289,13 +271,7 @@ class UserViewModel @Inject constructor(
                         val mergedUser = if (latest != null) user.copy(isCurrentUser = latest.isCurrentUser) else user
                         userRepository.updateUser(mergedUser)
                         if (mergedUser.isCurrentUser) {
-                            try {
-                                // Guard: Persist lock screen privacy toggle synchronously to app_prefs for receivers
-                                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                                    .edit()
-                                    .putBoolean("lockscreen_details_enabled", mergedUser.lockscreenDetailsEnabled)
-                                    .commit()
-                            } catch (_: Exception) {}
+                            syncActiveProfileSystemPrefs(mergedUser)
                         }
                         mergedUser
                     }
@@ -339,12 +315,7 @@ class UserViewModel @Inject constructor(
                         val transformed = transform(latest)
                         userRepository.updateUser(transformed)
                         if (transformed.isCurrentUser) {
-                            try {
-                                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                                    .edit()
-                                    .putBoolean("lockscreen_details_enabled", transformed.lockscreenDetailsEnabled)
-                                    .commit()
-                            } catch (_: Exception) {}
+                            syncActiveProfileSystemPrefs(transformed)
                         }
                         transformed
                     }
@@ -457,15 +428,10 @@ class UserViewModel @Inject constructor(
                         userRepository.deleteUserAndPromoteNext(user, promoteCandidate?.userId)
 
                         if (promoteCandidate != null) {
-                            // Guard: Synchronize lockscreen privacy setting to app_prefs for promoted active profile (#BUG-USER-DELETE-LOCKSCREEN-SYNC)
-                            try {
-                                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                                    .edit()
-                                    .putBoolean("lockscreen_details_enabled", promoteCandidate.lockscreenDetailsEnabled)
-                                    .commit()
-                            } catch (_: Exception) {}
+                            // Guard: Synchronize lockscreen privacy and notification icon style to app_prefs for promoted active profile (#BUG-USER-DELETE-LOCKSCREEN-SYNC, #184)
+                            syncActiveProfileSystemPrefs(promoteCandidate)
                         } else if (remainingUsers.isEmpty()) {
-                            // Guard: Reset ACTIVE_PROFILE widget theme and lockscreen privacy synchronously inside IO before notification/unlock triggers
+                            // Guard: Reset ACTIVE_PROFILE widget theme, lockscreen privacy, and notification icon style synchronously inside IO
                             try {
                                 com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(
                                     context,
@@ -473,10 +439,7 @@ class UserViewModel @Inject constructor(
                                     "system",
                                     isCurrentProfile = true
                                 )
-                                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                                    .edit()
-                                    .putBoolean("lockscreen_details_enabled", true)
-                                    .commit()
+                                syncActiveProfileSystemPrefs(null)
                             } catch (_: Exception) {}
                         }
 
@@ -527,6 +490,24 @@ class UserViewModel @Inject constructor(
                 com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
             } catch (_: Exception) {}
         }
+    }
+
+    private fun syncActiveProfileSystemPrefs(user: User?) {
+        try {
+            val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+            val lockscreenDetails = user?.lockscreenDetailsEnabled ?: true
+            val iconStyleName = (user?.notificationIconStyle ?: com.example.dosezy.data.model.NotificationIconStyle.DEFAULT).name
+            val needsUpdate =
+                !prefs.contains("lockscreen_details_enabled") ||
+                prefs.getBoolean("lockscreen_details_enabled", true) != lockscreenDetails ||
+                prefs.getString(com.example.dosezy.notifications.MedicineAlarmReceiver.PREF_NOTIFICATION_ICON_STYLE, null) != iconStyleName
+            if (needsUpdate) {
+                prefs.edit()
+                    .putBoolean("lockscreen_details_enabled", lockscreenDetails)
+                    .putString(com.example.dosezy.notifications.MedicineAlarmReceiver.PREF_NOTIFICATION_ICON_STYLE, iconStyleName)
+                    .commit()
+            }
+        } catch (_: Exception) {}
     }
 
     fun createDataExporter(context: android.content.Context): com.example.dosezy.data.export.DataExporter {

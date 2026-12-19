@@ -55,7 +55,7 @@ class CrossVersionMigrationMatrixTest {
     companion object {
         // Every historical schema version exported from git release history
         val ALL_HISTORICAL_VERSIONS = listOf(
-            4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24
+            4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
         )
 
         // Release-to-release upgrade hops: (oldDbVersion, targetDbVersion, releaseLabel)
@@ -63,21 +63,23 @@ class CrossVersionMigrationMatrixTest {
             Triple(16, 20, "v2.5.7 -> v2.5.12"),
             Triple(16, 22, "v2.5.7 -> v2.5.13"),
             Triple(16, 23, "v2.5.7 -> v2.5.14"),
-            Triple(16, 25, "v2.5.7 -> v2.5.15"),
+            Triple(16, 25, "v2.5.7 -> v2.5.15-dev"),
+            Triple(16, 26, "v2.5.7 -> v2.5.15"),
             Triple(17, 23, "v2.5.10 -> v2.5.14"),
             Triple(19, 22, "v2.5.11 -> v2.5.13"),
             Triple(19, 23, "v2.5.11 -> v2.5.14"),
             Triple(20, 23, "v2.5.12 -> v2.5.14"),
             Triple(22, 23, "v2.5.13 -> v2.5.14"),
-            Triple(23, 25, "v2.5.14 -> v2.5.15"),
-            Triple(24, 25, "v2.5.14+ -> v2.5.15")
+            Triple(23, 26, "v2.5.14 -> v2.5.15"),
+            Triple(24, 26, "v2.5.14+ -> v2.5.15"),
+            Triple(25, 26, "v2.5.15-alpha -> v2.5.15")
         )
     }
 
     @Test
-    fun upgradeAllHistoricalVersionsToV25_preservesAllDataAndForeignKeys() = runBlocking {
+    fun upgradeAllHistoricalVersionsToV26_preservesAllDataAndForeignKeys() = runBlocking {
         for (startVersion in ALL_HISTORICAL_VERSIONS) {
-            verifyUpgradePath(startVersion = startVersion, targetVersion = 25)
+            verifyUpgradePath(startVersion = startVersion, targetVersion = 26)
         }
     }
 
@@ -210,6 +212,7 @@ class CrossVersionMigrationMatrixTest {
                 put("alarmDurationSeconds", 30)
                 put("allowDoseSkipping", 1)
                 put("allowCustomDoseTime", 1)
+                put("allowDoseAdjustment", 0)
                 put("hideAddMedicineNavButton", 0)
                 put("allowDoseUndo", 1)
                 put("allowDoseNotes", 1)
@@ -249,6 +252,7 @@ class CrossVersionMigrationMatrixTest {
                 put("alarmDurationSeconds", 0)
                 put("allowDoseSkipping", 0)
                 put("allowCustomDoseTime", 0)
+                put("allowDoseAdjustment", 0)
                 put("hideAddMedicineNavButton", 0)
                 put("allowDoseUndo", 0)
                 put("allowDoseNotes", 0)

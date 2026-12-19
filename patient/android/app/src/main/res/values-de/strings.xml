@@ -1142,4 +1142,24 @@ Möchten Sie fortfahren?</string>
     <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
     <string name="pref_allow_dose_adjustment_title">Dosisanpassung erlauben</string>
     <string name="pref_allow_dose_adjustment_desc">Änderung der Dosismenge beim Erfassen einer Einnahme zulassen.</string>
+
+    <!-- Monochrome Notification Icon (#184) & Profile Avatars (#185) -->
+    <string name="pref_notification_icon_style_title">Benachrichtigungssymbol</string>
+    <string name="notif_icon_style_default">Standard (Blau)</string>
+    <string name="notif_icon_style_white">Monochrom Weiß</string>
+    <string name="notif_icon_style_black">Monochrom Schwarz</string>
+    <string name="profile_upload_photo_short">Foto hochladen</string>
+    <string name="profile_change_photo_short">Foto ändern</string>
+    <string name="profile_choose_avatar_short">Avatar wählen</string>
+    <string name="profile_change_avatar_caption">Zum Anpassen auf Rahmen oder Avatar tippen</string>
+    <string name="profile_upload_pic_or_avatar">Foto hochladen oder Avatar wählen</string>
+    <string name="profile_avatar_dialog_title">Profil-Avatar wählen</string>
+    <string name="profile_avatar_preview_label">Profil-Avatar</string>
+    <string name="profile_avatar_reset">Zurücksetzen</string>
+    <string name="profile_avatar_use_initials">Profil-Initialen verwenden</string>
+    <string name="avatar_category_people">Personen &amp; Familie</string>
+    <string name="avatar_category_pets">Haustiere &amp; Tiere</string>
+    <string name="avatar_category_care">Pflege &amp; Wohlbefinden</string>
+    <string name="profile_avatar_custom_emoji_label">Eigenes Emoji</string>
+    <string name="profile_avatar_bg_color_label">Hintergrundfarbe</string>
 </resources>

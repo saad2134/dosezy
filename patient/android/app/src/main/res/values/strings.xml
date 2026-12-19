@@ -1177,4 +1177,26 @@ Do you want to continue?</string>
     <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
     <string name="pref_allow_dose_adjustment_title">Allow Dose Adjustment</string>
     <string name="pref_allow_dose_adjustment_desc">Let users change the dose quantity when recording an intake.</string>
+
+    <!-- Monochrome Notification Icon Option (#184) -->
+    <string name="pref_notification_icon_style_title">Notification Icon</string>
+    <string name="notif_icon_style_default">Default (Blue)</string>
+    <string name="notif_icon_style_white">Monochrome White</string>
+    <string name="notif_icon_style_black">Monochrome Black</string>
+
+    <!-- Profile Avatars (#185) -->
+    <string name="profile_upload_photo_short">Upload Photo</string>
+    <string name="profile_change_photo_short">Change Photo</string>
+    <string name="profile_choose_avatar_short">Choose Avatar</string>
+    <string name="profile_change_avatar_caption">Tap frame or Choose Avatar to customize</string>
+    <string name="profile_upload_pic_or_avatar">Upload a photo or choose an avatar</string>
+    <string name="profile_avatar_dialog_title">Choose Profile Avatar</string>
+    <string name="profile_avatar_preview_label">Profile Avatar</string>
+    <string name="profile_avatar_reset">Reset</string>
+    <string name="profile_avatar_use_initials">Use Profile Initials</string>
+    <string name="avatar_category_people">People &amp; Family</string>
+    <string name="avatar_category_pets">Pets &amp; Animals</string>
+    <string name="avatar_category_care">Care &amp; Wellness</string>
+    <string name="profile_avatar_custom_emoji_label">Custom Emoji</string>
+    <string name="profile_avatar_bg_color_label">Background Color</string>
 </resources>

@@ -76,8 +76,37 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             }
         }
 
-        // Guard: Render adaptive XML launcher mipmaps (API 26+) via AppCompatResources Canvas fallback because BitmapFactory.decodeResource returns null on XML
-        internal fun resolveLauncherLargeIconBitmap(context: Context): android.graphics.Bitmap? {
+        internal const val PREF_NOTIFICATION_ICON_STYLE = "notification_icon_style"
+
+        internal fun resolveNotificationIconStyle(
+            context: Context,
+            user: com.example.dosezy.data.model.User?
+        ): com.example.dosezy.data.model.NotificationIconStyle {
+            if (user != null) return user.notificationIconStyle
+            val saved = try {
+                context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                    .getString(PREF_NOTIFICATION_ICON_STYLE, null)
+            } catch (_: Exception) {
+                null
+            }
+            return saved?.let {
+                runCatching {
+                    com.example.dosezy.data.model.NotificationIconStyle.valueOf(it.trim().uppercase(java.util.Locale.ROOT))
+                }.getOrNull()
+            } ?: com.example.dosezy.data.model.NotificationIconStyle.DEFAULT
+        }
+
+        // Guard: Render adaptive XML launcher mipmaps (API 26+) via Canvas or monochrome squircle icon bitmaps (#184)
+        internal fun resolveLauncherLargeIconBitmap(
+            context: Context,
+            style: com.example.dosezy.data.model.NotificationIconStyle = com.example.dosezy.data.model.NotificationIconStyle.DEFAULT
+        ): android.graphics.Bitmap? {
+            if (style != com.example.dosezy.data.model.NotificationIconStyle.DEFAULT) {
+                return createMonochromeLargeIconBitmap(
+                    context = context,
+                    isBlackIcon = (style == com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_BLACK)
+                )
+            }
             return runCatching {
                 BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
                     ?: androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.mipmap.ic_launcher)?.let { drawable ->
@@ -89,6 +118,63 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                         }
                     }
             }.getOrNull()
+        }
+
+        private fun createMonochromeLargeIconBitmap(
+            context: Context,
+            isBlackIcon: Boolean
+        ): android.graphics.Bitmap? {
+            return runCatching {
+                val size = 128
+                val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(bmp)
+                val rect = android.graphics.RectF(4f, 4f, size - 4f, size - 4f)
+                val radius = 32f
+                val bgPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    style = android.graphics.Paint.Style.FILL
+                    color = if (isBlackIcon) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
+                }
+                canvas.drawRoundRect(rect, radius, radius, bgPaint)
+
+                val borderPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeWidth = 3f
+                    color = if (isBlackIcon) 0xFFCBD5E1.toInt() else 0xFF334155.toInt()
+                }
+                canvas.drawRoundRect(rect, radius, radius, borderPaint)
+
+                androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.ic_launcher_monochrome)?.let { raw ->
+                    val drawable = androidx.core.graphics.drawable.DrawableCompat.wrap(raw.mutate())
+                    androidx.core.graphics.drawable.DrawableCompat.setTint(
+                        drawable,
+                        if (isBlackIcon) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+                    )
+                    drawable.setBounds(0, 0, size, size)
+                    drawable.draw(canvas)
+                }
+                bmp
+            }.getOrNull()
+        }
+
+        internal fun applyNotificationIcons(
+            builder: NotificationCompat.Builder,
+            context: Context,
+            iconStyle: com.example.dosezy.data.model.NotificationIconStyle
+        ): NotificationCompat.Builder {
+            builder.setSmallIcon(R.drawable.ic_medicine_notification)
+            resolveLauncherLargeIconBitmap(context, iconStyle)?.let { bmp ->
+                builder.setLargeIcon(bmp)
+            }
+            when (iconStyle) {
+                com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_BLACK -> {
+                    builder.setColor(0xFF0F172A.toInt())
+                }
+                com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_WHITE -> {
+                    builder.setColor(0xFF334155.toInt())
+                }
+                com.example.dosezy.data.model.NotificationIconStyle.DEFAULT -> Unit
+            }
+            return builder
         }
 
         internal suspend fun restorePersistedSnoozeAndNaggingAlarms(context: Context, database: DosezyDatabase) {
@@ -1028,8 +1114,8 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             }.trimEnd()
         }
 
-        // Guard: Use monochrome vector small icon and adaptive-safe large bitmap across Android API 24-36
-        val appIconBitmap = resolveLauncherLargeIconBitmap(context)
+        // Guard: Use monochrome vector small icon and user-selected shade large icon across Android API 24-36 (#184)
+        val iconStyle = resolveNotificationIconStyle(context, targetUser)
 
         val targetChannelId = if (isAlarmMode) CHANNEL_ID else NOTIFICATION_CHANNEL_ID
         val targetPriority = if (isAlarmMode) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH
@@ -1037,11 +1123,8 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
 
         // Guard: Silence update-only notifications unconditionally so Notification-style reminders do not re-chime/vibrate on in-app updates
         val notificationBuilder = NotificationCompat.Builder(localizedContext, targetChannelId)
-            .setSmallIcon(R.drawable.ic_medicine_notification)
             .apply {
-                if (appIconBitmap != null) {
-                    setLargeIcon(appIconBitmap)
-                }
+                applyNotificationIcons(this, context, iconStyle)
             }
             .setContentTitle(notificationTitle)
             .setContentText(notificationText)
@@ -1068,11 +1151,8 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             notificationBuilder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         } else {
             val publicNotification = NotificationCompat.Builder(localizedContext, targetChannelId)
-                .setSmallIcon(R.drawable.ic_medicine_notification)
                 .apply {
-                    if (appIconBitmap != null) {
-                        setLargeIcon(appIconBitmap)
-                    }
+                    applyNotificationIcons(this, context, iconStyle)
                 }
                 .setContentTitle(localizedContext.getString(R.string.app_name))
                 .setContentText(localizedContext.getString(R.string.notif_generic_lockscreen_reminder))
@@ -1164,7 +1244,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val appIconBitmap = resolveLauncherLargeIconBitmap(context)
+        val iconStyle = resolveNotificationIconStyle(context, targetUser)
 
         val title = localizedContext.getString(R.string.prn_eligible_notification_title)
         val body = if (intervalHours > 0) {
@@ -1174,11 +1254,8 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
         }
 
         val notification = NotificationCompat.Builder(localizedContext, PRN_ELIGIBLE_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_medicine_notification)
             .apply {
-                if (appIconBitmap != null) {
-                    setLargeIcon(appIconBitmap)
-                }
+                applyNotificationIcons(this, context, iconStyle)
             }
             .setContentTitle(title)
             .setContentText(body)

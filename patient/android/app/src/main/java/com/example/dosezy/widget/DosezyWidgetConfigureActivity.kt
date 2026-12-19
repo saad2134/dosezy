@@ -481,31 +481,15 @@ private fun WidgetConfigureScreen(
                                     .padding(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (!user.profilePicPath.isNullOrEmpty()) {
-                                    val modelData = remember(user.profilePicPath) { com.example.dosezy.utils.ImageUtils.resolveImageModel(user.profilePicPath) }
-                                    AsyncImage(
-                                        model = ImageRequest.Builder(context)
-                                            .data(modelData)
-                                            .crossfade(true)
-                                            .build(),
-                                        contentDescription = user.fullName,
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(RoundedCornerShape(12.dp)),
-                                        placeholder = painterResource(id = R.drawable.default_profile),
-                                        error = painterResource(id = R.drawable.default_profile),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                } else {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.default_profile),
-                                        contentDescription = user.fullName,
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(RoundedCornerShape(12.dp)),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                }
+                                com.example.dosezy.ui.components.ProfileAvatar(
+                                    profilePicPath = user.profilePicPath,
+                                    avatarIcon = user.avatarIcon,
+                                    avatarColor = user.avatarColor,
+                                    fullName = user.fullName,
+                                    size = 44.dp,
+                                    cornerRadius = 12.dp,
+                                    contentDescription = user.fullName
+                                )
 
                                 Spacer(modifier = Modifier.width(14.dp))
 

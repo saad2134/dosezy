@@ -584,37 +584,19 @@ fun ProfileImage(
     currentUser: User?,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
     ) {
-        if (currentUser?.profilePicPath != null) {
-            val modelData = remember(currentUser.profilePicPath) { com.example.dosezy.utils.ImageUtils.resolveImageModel(currentUser.profilePicPath) }
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(modelData)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = "Profile Picture",
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(16.dp)),
-                placeholder = painterResource(id = R.drawable.default_profile),
-                error = painterResource(id = R.drawable.default_profile),
-                contentScale = ContentScale.Crop
-            )
-        } else {
-            Image(
-                painter = painterResource(id = R.drawable.default_profile),
-                contentDescription = "Profile Picture",
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(16.dp)),
-                contentScale = ContentScale.Crop
-            )
-        }
+        com.example.dosezy.ui.components.ProfileAvatar(
+            profilePicPath = currentUser?.profilePicPath,
+            avatarIcon = currentUser?.avatarIcon,
+            avatarColor = currentUser?.avatarColor,
+            fullName = currentUser?.fullName.orEmpty(),
+            size = 48.dp,
+            cornerRadius = 16.dp,
+            contentDescription = stringResource(R.string.cd_profile_picture)
+        )
     }
 }
 

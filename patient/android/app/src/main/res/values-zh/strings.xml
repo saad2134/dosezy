@@ -1158,4 +1158,24 @@
     <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
     <string name="pref_allow_dose_adjustment_title">允许调整剂量</string>
     <string name="pref_allow_dose_adjustment_desc">允许在记录服药时更改单次剂量数值。</string>
+
+    <!-- Monochrome Notification Icon (#184) & Profile Avatars (#185) -->
+    <string name="pref_notification_icon_style_title">通知图标</string>
+    <string name="notif_icon_style_default">默认（蓝色）</string>
+    <string name="notif_icon_style_white">单色白色</string>
+    <string name="notif_icon_style_black">单色黑色</string>
+    <string name="profile_upload_photo_short">上传照片</string>
+    <string name="profile_change_photo_short">更换照片</string>
+    <string name="profile_choose_avatar_short">选择头像</string>
+    <string name="profile_change_avatar_caption">点击边框或选择头像以自定义</string>
+    <string name="profile_upload_pic_or_avatar">上传照片或选择预设头像</string>
+    <string name="profile_avatar_dialog_title">选择个人头像</string>
+    <string name="profile_avatar_preview_label">个人头像</string>
+    <string name="profile_avatar_reset">重置</string>
+    <string name="profile_avatar_use_initials">使用姓名首字母</string>
+    <string name="avatar_category_people">人物与家庭</string>
+    <string name="avatar_category_pets">宠物与动物</string>
+    <string name="avatar_category_care">护理与健康</string>
+    <string name="profile_avatar_custom_emoji_label">自定义表情</string>
+    <string name="profile_avatar_bg_color_label">背景颜色</string>
 </resources>

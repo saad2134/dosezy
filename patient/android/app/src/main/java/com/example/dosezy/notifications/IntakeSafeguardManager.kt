@@ -734,15 +734,12 @@ object IntakeSafeguardManager {
         val allowLockscreenDetails = targetUser?.lockscreenDetailsEnabled
             ?: prefs.getBoolean("lockscreen_details_enabled", true)
 
-        val appIconBitmap = MedicineAlarmReceiver.resolveLauncherLargeIconBitmap(context)
+        val iconStyle = MedicineAlarmReceiver.resolveNotificationIconStyle(context, targetUser)
 
         // Guard: Use setUsesChronometer and setChronometerCountDown so Android natively counts down in shade without continuous waking
         val builder = NotificationCompat.Builder(localizedContext, MedicineAlarmReceiver.CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_medicine_notification)
             .apply {
-                if (appIconBitmap != null) {
-                    setLargeIcon(appIconBitmap)
-                }
+                MedicineAlarmReceiver.applyNotificationIcons(this, context, iconStyle)
             }
             .setContentTitle(localizedContext.getString(R.string.notif_intake_in_progress_title))
             .setContentText(localizedContext.getString(R.string.notif_intake_in_progress_desc, state.medicineName))
@@ -757,11 +754,8 @@ object IntakeSafeguardManager {
             builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         } else {
             val publicSafeguard = NotificationCompat.Builder(localizedContext, MedicineAlarmReceiver.CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_medicine_notification)
                 .apply {
-                    if (appIconBitmap != null) {
-                        setLargeIcon(appIconBitmap)
-                    }
+                    MedicineAlarmReceiver.applyNotificationIcons(this, context, iconStyle)
                 }
                 .setContentTitle(localizedContext.getString(R.string.app_name))
                 .setContentText(localizedContext.getString(R.string.notif_intake_in_progress_title))

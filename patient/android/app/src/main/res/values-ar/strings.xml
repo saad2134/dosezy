@@ -1142,4 +1142,24 @@
     <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
     <string name="pref_allow_dose_adjustment_title">السماح بتعديل الجرعة</string>
     <string name="pref_allow_dose_adjustment_desc">السماح بتغيير مقدار الجرعة عند تسجيل التناول.</string>
+
+    <!-- Monochrome Notification Icon (#184) & Profile Avatars (#185) -->
+    <string name="pref_notification_icon_style_title">أيقونة الإشعار</string>
+    <string name="notif_icon_style_default">الافتراضي (أزرق)</string>
+    <string name="notif_icon_style_white">أحادي اللون أبيض</string>
+    <string name="notif_icon_style_black">أحادي اللون أسود</string>
+    <string name="profile_upload_photo_short">رفع صورة</string>
+    <string name="profile_change_photo_short">تغيير الصورة</string>
+    <string name="profile_choose_avatar_short">اختيار أفاتار</string>
+    <string name="profile_change_avatar_caption">اضغط على الإطار أو اختر أفاتار للتخصيص</string>
+    <string name="profile_upload_pic_or_avatar">ارفع صورة أو اختر أفاتار</string>
+    <string name="profile_avatar_dialog_title">اختيار أفاتار الملف الشخصي</string>
+    <string name="profile_avatar_preview_label">أفاتار الملف الشخصي</string>
+    <string name="profile_avatar_reset">إعادة ضبط</string>
+    <string name="profile_avatar_use_initials">استخدام الأحرف الأولى</string>
+    <string name="avatar_category_people">الأشخاص والعائلة</string>
+    <string name="avatar_category_pets">الحيوانات الأليفة</string>
+    <string name="avatar_category_care">الرعاية والعافية</string>
+    <string name="profile_avatar_custom_emoji_label">رمز تعبيري مخصص</string>
+    <string name="profile_avatar_bg_color_label">لون الخلفية</string>
 </resources>

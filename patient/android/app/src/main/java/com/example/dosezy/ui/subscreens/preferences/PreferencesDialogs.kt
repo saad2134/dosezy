@@ -602,6 +602,27 @@ fun ReminderTypeSelectionDialog(
     )
 }
 
+// Guard: Notification Icon Style selection dialog (Default Blue vs Monochrome White / Black) (#184)
+@Composable
+fun NotificationIconStyleSelectionDialog(
+    currentStyle: com.example.dosezy.data.model.NotificationIconStyle,
+    onStyleSelected: (com.example.dosezy.data.model.NotificationIconStyle) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val options = listOf(
+        stringResource(R.string.notif_icon_style_default) to com.example.dosezy.data.model.NotificationIconStyle.DEFAULT,
+        stringResource(R.string.notif_icon_style_white) to com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_WHITE,
+        stringResource(R.string.notif_icon_style_black) to com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_BLACK
+    )
+    SelectionDialog(
+        title = stringResource(R.string.pref_notification_icon_style_title),
+        options = options,
+        currentSelection = currentStyle,
+        onOptionSelected = onStyleSelected,
+        onDismiss = onDismiss
+    )
+}
+
 /**
  * Confirmation dialog shown before resetting either all preferences ([section] == null)
  * or a single [PreferenceSection] to factory defaults (#170, Rule 12).

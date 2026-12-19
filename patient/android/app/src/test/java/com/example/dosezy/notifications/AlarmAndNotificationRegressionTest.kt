@@ -2282,6 +2282,65 @@ class AlarmAndNotificationRegressionTest {
             org.robolectric.Shadows.shadowOf(userManager).setUserUnlocked(true)
         }
     }
+
+    @Test
+    fun notificationIconStyle_usesMonochromeSmallIconAndRespectsShadeStyle() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        prefs.edit().remove(MedicineAlarmReceiver.PREF_NOTIFICATION_ICON_STYLE).commit()
+
+        assertEquals(
+            com.example.dosezy.data.model.NotificationIconStyle.DEFAULT,
+            MedicineAlarmReceiver.resolveNotificationIconStyle(context, null)
+        )
+
+        prefs.edit().putString(
+            MedicineAlarmReceiver.PREF_NOTIFICATION_ICON_STYLE,
+            "MONOCHROME_BLACK"
+        ).commit()
+        assertEquals(
+            com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_BLACK,
+            MedicineAlarmReceiver.resolveNotificationIconStyle(context, null)
+        )
+
+        val userWhite = com.example.dosezy.data.model.User(
+            userId = "u_white",
+            fullName = "Mono User",
+            age = 30,
+            gender = com.example.dosezy.data.model.Gender.DO_NOT_SPECIFY,
+            contactNumber = "",
+            notificationIconStyle = com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_WHITE
+        )
+        assertEquals(
+            com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_WHITE,
+            MedicineAlarmReceiver.resolveNotificationIconStyle(context, userWhite)
+        )
+
+        val whiteBmp = MedicineAlarmReceiver.resolveLauncherLargeIconBitmap(
+            context,
+            com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_WHITE
+        )
+        val blackBmp = MedicineAlarmReceiver.resolveLauncherLargeIconBitmap(
+            context,
+            com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_BLACK
+        )
+        assertNotNull(whiteBmp)
+        assertNotNull(blackBmp)
+        assertEquals(128, whiteBmp!!.width)
+        assertEquals(128, blackBmp!!.width)
+
+        val builder = androidx.core.app.NotificationCompat.Builder(context, MedicineAlarmReceiver.CHANNEL_ID)
+            .setContentTitle("Medication Reminder")
+            .setContentText("Aspirin")
+        MedicineAlarmReceiver.applyNotificationIcons(
+            builder = builder,
+            context = context,
+            iconStyle = com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_BLACK
+        )
+        val built = builder.build()
+        assertEquals(com.example.dosezy.R.drawable.ic_medicine_notification, built.smallIcon.resId)
+        assertEquals(0xFF0F172A.toInt(), built.color)
+    }
 }
 
 

@@ -165,37 +165,15 @@ fun AlarmScreenContent(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
-                        val profilePicPath = user?.profilePicPath?.removePrefix("file://")
-                        if (profilePicPath != null && File(profilePicPath).exists()) {
-                            AsyncImage(
-                                model = ImageRequest.Builder(LocalContext.current)
-                                    .data(File(profilePicPath))
-                                    .crossfade(true)
-                                    .build(),
-                                contentDescription = "Profile Picture",
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(14.dp)),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFF1193D4).copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.default_profile),
-                                    contentDescription = "Default Profile",
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(RoundedCornerShape(14.dp)),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
-                        }
+                        com.example.dosezy.ui.components.ProfileAvatar(
+                            profilePicPath = user?.profilePicPath,
+                            avatarIcon = user?.avatarIcon,
+                            avatarColor = user?.avatarColor,
+                            fullName = user?.fullName.orEmpty(),
+                            size = 48.dp,
+                            cornerRadius = 14.dp,
+                            contentDescription = "Profile Picture"
+                        )
                         Spacer(modifier = Modifier.width(14.dp))
                         Column {
                             Text(

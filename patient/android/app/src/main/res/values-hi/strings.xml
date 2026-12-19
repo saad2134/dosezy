@@ -1158,4 +1158,24 @@
     <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
     <string name="pref_allow_dose_adjustment_title">खुराक बदलने की अनुमति दें</string>
     <string name="pref_allow_dose_adjustment_desc">खुराक दर्ज करते समय उसकी मात्रा बदलने की सुविधा दें।</string>
+
+    <!-- Monochrome Notification Icon (#184) & Profile Avatars (#185) -->
+    <string name="pref_notification_icon_style_title">नोटिफिकेशन आइकन</string>
+    <string name="notif_icon_style_default">डिफ़ॉल्ट (नीला)</string>
+    <string name="notif_icon_style_white">मोनोक्रोम सफ़ेद</string>
+    <string name="notif_icon_style_black">मोनोक्रोम काला</string>
+    <string name="profile_upload_photo_short">फ़ोटो अपलोड</string>
+    <string name="profile_change_photo_short">फ़ोटो बदलें</string>
+    <string name="profile_choose_avatar_short">अवतार चुनें</string>
+    <string name="profile_change_avatar_caption">कस्टमाइज़ करने के लिए फ़्रेम या अवतार चुनें दबाएं</string>
+    <string name="profile_upload_pic_or_avatar">फ़ोटो अपलोड करें या अवतार चुनें</string>
+    <string name="profile_avatar_dialog_title">प्रोफ़ाइल अवतार चुनें</string>
+    <string name="profile_avatar_preview_label">प्रोफ़ाइल अवतार</string>
+    <string name="profile_avatar_reset">रीसेट करें</string>
+    <string name="profile_avatar_use_initials">प्रोफ़ाइल के शुरुआती अक्षर उपयोग करें</string>
+    <string name="avatar_category_people">लोग और परिवार</string>
+    <string name="avatar_category_pets">पालतू जानवर</string>
+    <string name="avatar_category_care">देखभाल और स्वास्थ्य</string>
+    <string name="profile_avatar_custom_emoji_label">कस्टम इमोजी</string>
+    <string name="profile_avatar_bg_color_label">पृष्ठभूमि का रंग</string>
 </resources>

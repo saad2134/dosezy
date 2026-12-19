@@ -1142,4 +1142,24 @@
     <!-- Ad-Hoc Dose Adjustment Preference (#132) -->
     <string name="pref_allow_dose_adjustment_title">Разрешить изменение дозы</string>
     <string name="pref_allow_dose_adjustment_desc">Позволяет изменять количество дозы при отметке приёма.</string>
+
+    <!-- Monochrome Notification Icon (#184) & Profile Avatars (#185) -->
+    <string name="pref_notification_icon_style_title">Значок уведомления</string>
+    <string name="notif_icon_style_default">По умолчанию (синий)</string>
+    <string name="notif_icon_style_white">Монохромный белый</string>
+    <string name="notif_icon_style_black">Монохромный чёрный</string>
+    <string name="profile_upload_photo_short">Загрузить фото</string>
+    <string name="profile_change_photo_short">Изменить фото</string>
+    <string name="profile_choose_avatar_short">Выбрать аватар</string>
+    <string name="profile_change_avatar_caption">Нажмите на рамку или «Выбрать аватар» для настройки</string>
+    <string name="profile_upload_pic_or_avatar">Загрузите фото или выберите аватар</string>
+    <string name="profile_avatar_dialog_title">Выбрать аватар профиля</string>
+    <string name="profile_avatar_preview_label">Аватар профиля</string>
+    <string name="profile_avatar_reset">Сбросить</string>
+    <string name="profile_avatar_use_initials">Использовать инициалы</string>
+    <string name="avatar_category_people">Люди и семья</string>
+    <string name="avatar_category_pets">Питомцы и животные</string>
+    <string name="avatar_category_care">Забота и здоровье</string>
+    <string name="profile_avatar_custom_emoji_label">Свой эмодзи</string>
+    <string name="profile_avatar_bg_color_label">Цвет фона</string>
 </resources>

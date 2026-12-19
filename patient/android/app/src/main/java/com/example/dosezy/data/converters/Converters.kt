@@ -313,6 +313,22 @@ class Converters {
         null
     }
 
+    // NotificationIconStyle converters (#184)
+    @TypeConverter
+    fun fromNotificationIconStyle(style: com.example.dosezy.data.model.NotificationIconStyle): String = style.name
+
+    // Guard: Normalize with Locale.ROOT and fallback to DEFAULT so corrupted or Turkish-locale strings never crash queries (#184)
+    @TypeConverter
+    fun toNotificationIconStyle(value: String?): com.example.dosezy.data.model.NotificationIconStyle = try {
+        if (!value.isNullOrBlank()) {
+            com.example.dosezy.data.model.NotificationIconStyle.valueOf(value.trim().uppercase(java.util.Locale.ROOT))
+        } else {
+            com.example.dosezy.data.model.NotificationIconStyle.DEFAULT
+        }
+    } catch (_: Exception) {
+        com.example.dosezy.data.model.NotificationIconStyle.DEFAULT
+    }
+
     // List<MedicationPhase> converters for multi-phase treatment regimens (#132)
     @RequiresApi(Build.VERSION_CODES.O)
     @TypeConverter

@@ -11,6 +11,7 @@ import com.example.dosezy.R
 import com.example.dosezy.data.model.AlarmSound
 import com.example.dosezy.data.model.Gender
 import com.example.dosezy.data.model.Language
+import com.example.dosezy.data.model.NotificationIconStyle
 import com.example.dosezy.data.model.ReminderType
 import com.example.dosezy.data.model.Theme
 import com.example.dosezy.data.model.TimeFormat
@@ -46,7 +47,7 @@ class PreferencesScreenOrganizationTest {
         val appearance = PreferenceSection.APPEARANCE
         assertEquals(R.string.pref_section_appearance, appearance.titleRes)
         assertEquals(R.string.pref_section_appearance_desc, appearance.descRes)
-        assertEquals(5, appearance.settingsCount)
+        assertEquals(6, appearance.settingsCount)
         assertNotNull(appearance.icon)
 
         // Notifications & Alarms
@@ -63,9 +64,9 @@ class PreferencesScreenOrganizationTest {
         assertEquals(10, doseTracking.settingsCount)
         assertNotNull(doseTracking.icon)
 
-        // Total settings count across all sections equals 27
+        // Total settings count across all sections equals 28
         val totalSettings = sections.sumOf { it.settingsCount }
-        assertEquals(27, totalSettings)
+        assertEquals(28, totalSettings)
     }
 
     @Test
@@ -181,6 +182,8 @@ class PreferencesScreenOrganizationTest {
         val customized = User(
             userId = "profile_123",
             profilePicPath = "/tmp/avatar.png",
+            avatarIcon = "🐶",
+            avatarColor = "#10B981",
             fullName = "Alice Doe",
             age = 42,
             gender = Gender.FEMALE,
@@ -191,6 +194,7 @@ class PreferencesScreenOrganizationTest {
             language = Language.FRENCH,
             timeFormat = TimeFormat.HOUR_24,
             theme = Theme.DARK,
+            notificationIconStyle = NotificationIconStyle.MONOCHROME_WHITE,
             timelineModeEnabled = true,
             thickerCalendarDayHighlight = true,
             hideAddMedicineNavButton = true,
@@ -230,6 +234,7 @@ class PreferencesScreenOrganizationTest {
         // Reset APPEARANCE only
         val afterAppearance = customized.withResetPreferences(PreferenceSection.APPEARANCE)
         assertEquals(Theme.SYSTEM, afterAppearance.theme)
+        assertEquals(NotificationIconStyle.DEFAULT, afterAppearance.notificationIconStyle)
         assertFalse(afterAppearance.timelineModeEnabled)
         assertFalse(afterAppearance.thickerCalendarDayHighlight)
         assertFalse(afterAppearance.hideAddMedicineNavButton)
@@ -272,6 +277,8 @@ class PreferencesScreenOrganizationTest {
         val afterAll = customized.withResetPreferences(null)
         assertEquals("profile_123", afterAll.userId)
         assertEquals("/tmp/avatar.png", afterAll.profilePicPath)
+        assertEquals("🐶", afterAll.avatarIcon)
+        assertEquals("#10B981", afterAll.avatarColor)
         assertEquals("Alice Doe", afterAll.fullName)
         assertEquals(42, afterAll.age)
         assertEquals(Gender.FEMALE, afterAll.gender)

@@ -51,7 +51,9 @@ data class ImportableProfileSummary(
     val avatarTempPath: String?,
     val isConflict: Boolean,
     val existingLocalUserId: String?,
-    val profileFolder: File
+    val profileFolder: File,
+    val avatarIcon: String? = null,
+    val avatarColor: String? = null
 )
 
 data class ZipInspectionResult(
@@ -311,7 +313,9 @@ class BackupRestoreManager(
                         avatarTempPath = avatarPath,
                         isConflict = matchingLocalUser != null,
                         existingLocalUserId = matchingLocalUser?.userId,
-                        profileFolder = pDir
+                        profileFolder = pDir,
+                        avatarIcon = user.avatarIcon,
+                        avatarColor = user.avatarColor
                     )
                 )
             }
@@ -945,6 +949,13 @@ class BackupRestoreManager(
         val timeFormatVal = json.get("timeFormat")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { TimeFormat.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: TimeFormat.SYSTEM
         val languageVal = json.get("language")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { Language.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: Language.SYSTEM
         val alarmSoundVal = json.get("alarmSound")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { AlarmSound.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: AlarmSound.SYSTEM_DEFAULT
+        val notificationIconStyleVal = json.get("notificationIconStyle")?.takeUnless { it.isJsonNull }?.asString?.let {
+            runCatching { com.example.dosezy.data.model.NotificationIconStyle.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull()
+        } ?: com.example.dosezy.data.model.NotificationIconStyle.DEFAULT
+        val parsedAvatarIcon = json.get("avatarIcon")?.takeUnless { it.isJsonNull }?.asString?.trim()?.takeIf { it.isNotBlank() }
+        val parsedAvatarColor = json.get("avatarColor")?.takeUnless { it.isJsonNull }?.asString?.let {
+            com.example.dosezy.ui.components.normalizeHexColorInput(it)
+        }
 
         return User(
             userId = json.get("userId")?.takeUnless { it.isJsonNull }?.asString ?: UUID.randomUUID().toString(),
@@ -954,6 +965,8 @@ class BackupRestoreManager(
             gender = genderVal,
             contactNumber = json.get("contactNumber")?.takeUnless { it.isJsonNull }?.asString ?: "",
             profilePicPath = json.get("profilePicPath")?.let { if (it.isJsonNull) null else it.asString },
+            avatarIcon = parsedAvatarIcon,
+            avatarColor = parsedAvatarColor,
             isCurrentUser = json.get("isCurrentUser")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
             theme = themeVal,
             timeFormat = timeFormatVal,
@@ -999,8 +1012,9 @@ class BackupRestoreManager(
             customSnoozePopupEnabled = json.get("customSnoozePopupEnabled")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
             // Guard: Defensively parse reminder delivery style with fallback to ALARM for legacy backup archives (#111)
             reminderType = json.get("reminderType")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { com.example.dosezy.data.model.ReminderType.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: com.example.dosezy.data.model.ReminderType.ALARM,
-            // Guard: Defensively parse slotRollupEnabled with fallback to false for legacy backup archives (#138)
-            slotRollupEnabled = json.get("slotRollupEnabled")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false
+            // Guard: Defensively parse slotRollupEnabled and notificationIconStyle for legacy backup archives (#138, #184)
+            slotRollupEnabled = json.get("slotRollupEnabled")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
+            notificationIconStyle = notificationIconStyleVal
         )
     }
 

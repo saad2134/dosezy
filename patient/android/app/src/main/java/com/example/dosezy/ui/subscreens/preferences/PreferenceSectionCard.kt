@@ -64,7 +64,7 @@ enum class PreferenceSection(
         titleRes = R.string.pref_section_appearance,
         descRes = R.string.pref_section_appearance_desc,
         icon = Icons.Default.Palette,
-        settingsCount = 5
+        settingsCount = 6
     ),
     NOTIFICATIONS(
         titleRes = R.string.pref_section_notifications,
@@ -104,6 +104,7 @@ fun User.withResetPreferences(section: PreferenceSection? = null): User {
         )
         PreferenceSection.APPEARANCE -> copy(
             theme = defaults.theme,
+            notificationIconStyle = defaults.notificationIconStyle,
             timelineModeEnabled = defaults.timelineModeEnabled,
             thickerCalendarDayHighlight = defaults.thickerCalendarDayHighlight,
             hideAddMedicineNavButton = defaults.hideAddMedicineNavButton,

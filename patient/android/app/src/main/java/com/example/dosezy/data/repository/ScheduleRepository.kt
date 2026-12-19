@@ -508,8 +508,9 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                 val (medicine, newStock) = refillPair
                 // Guard: Ensure notification channels are registered before posting refill alerts to prevent Android 8.0+ (API 26+) from dropping notifications
                 com.example.dosezy.notifications.MedicineAlarmReceiver.createNotificationChannels(context)
-                // Guard: Resolve notification strings using target profile language to prevent English or mismatched language in multi-profile refill alerts (#BUG-REFILL-LOCALE)
-                val userLang = database.userDao().getUserByIdDirect(prevForNotif.userId)?.language
+                // Guard: Resolve notification strings and icon style using target profile to respect per-profile theme & language (#BUG-REFILL-LOCALE, #184)
+                val targetUser = database.userDao().getUserByIdDirect(prevForNotif.userId)
+                val userLang = targetUser?.language
                     ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
                 val localizedContext = com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, userLang)
                 val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
@@ -527,16 +528,13 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
                 )
 
-                // Guard: Use monochrome vector small icon and adaptive-safe large bitmap across Android API 24-36 (#BUG-REFILL-NOTIF-BUILDER)
-                val refillIconBitmap = com.example.dosezy.notifications.MedicineAlarmReceiver.resolveLauncherLargeIconBitmap(context)
+                // Guard: Use monochrome vector small icon and user-selected shade large icon across Android API 24-36 (#BUG-REFILL-NOTIF-BUILDER, #184)
+                val iconStyle = com.example.dosezy.notifications.MedicineAlarmReceiver.resolveNotificationIconStyle(context, targetUser)
 
                 val formattedStock = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(newStock)
                 val builder = androidx.core.app.NotificationCompat.Builder(localizedContext, com.example.dosezy.notifications.MedicineAlarmReceiver.REFILL_CHANNEL_ID)
-                    .setSmallIcon(com.example.dosezy.R.drawable.ic_medicine_notification)
                     .apply {
-                        if (refillIconBitmap != null) {
-                            setLargeIcon(refillIconBitmap)
-                        }
+                        com.example.dosezy.notifications.MedicineAlarmReceiver.applyNotificationIcons(this, context, iconStyle)
                     }
                     .setContentTitle(localizedContext.getString(com.example.dosezy.R.string.notif_refill_alert_title, medicine.medicationName))
                     .setContentText(localizedContext.getString(com.example.dosezy.R.string.notif_refill_alert_text, formattedStock))
@@ -1100,8 +1098,9 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             if (context != null && shouldNotifyRefill) {
                 // Guard: Ensure notification channels are registered before posting refill alerts to prevent Android 8.0+ (API 26+) from dropping notifications
                 com.example.dosezy.notifications.MedicineAlarmReceiver.createNotificationChannels(context)
-                // Guard: Resolve notification strings using target profile language to prevent English or mismatched language in multi-profile refill alerts (#BUG-REFILL-LOCALE)
-                val userLang = database.userDao().getUserByIdDirect(freshMedicine.userId)?.language
+                // Guard: Resolve notification strings and icon style using target profile (#BUG-REFILL-LOCALE, #184)
+                val targetUser = database.userDao().getUserByIdDirect(freshMedicine.userId)
+                val userLang = targetUser?.language
                     ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
                 val localizedContext = com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, userLang)
                 val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
@@ -1117,16 +1116,13 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     },
                     android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
                 )
-                // Guard: Use monochrome vector small icon and adaptive-safe large bitmap across Android API 24-36 (#BUG-REFILL-NOTIF-BUILDER)
-                val refillIconBitmap = com.example.dosezy.notifications.MedicineAlarmReceiver.resolveLauncherLargeIconBitmap(context)
+                // Guard: Use monochrome vector small icon and user-selected shade large icon across Android API 24-36 (#BUG-REFILL-NOTIF-BUILDER, #184)
+                val iconStyle = com.example.dosezy.notifications.MedicineAlarmReceiver.resolveNotificationIconStyle(context, targetUser)
 
                 val formattedStock = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(newStock)
                 val builder = androidx.core.app.NotificationCompat.Builder(localizedContext, com.example.dosezy.notifications.MedicineAlarmReceiver.REFILL_CHANNEL_ID)
-                    .setSmallIcon(com.example.dosezy.R.drawable.ic_medicine_notification)
                     .apply {
-                        if (refillIconBitmap != null) {
-                            setLargeIcon(refillIconBitmap)
-                        }
+                        com.example.dosezy.notifications.MedicineAlarmReceiver.applyNotificationIcons(this, context, iconStyle)
                     }
                     .setContentTitle(localizedContext.getString(com.example.dosezy.R.string.notif_refill_alert_title, freshMedicine.medicationName))
                     .setContentText(localizedContext.getString(com.example.dosezy.R.string.notif_refill_alert_text, formattedStock))

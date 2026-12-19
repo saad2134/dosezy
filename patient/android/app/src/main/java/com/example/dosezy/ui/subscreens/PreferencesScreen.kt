@@ -68,6 +68,7 @@ import androidx.navigation.NavController
 import com.example.dosezy.R
 import com.example.dosezy.data.model.AlarmSound
 import com.example.dosezy.data.model.Language
+import com.example.dosezy.data.model.NotificationIconStyle
 import com.example.dosezy.data.model.Theme
 import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.data.model.User
@@ -78,6 +79,7 @@ import com.example.dosezy.ui.subscreens.preferences.IntakeDurationSelectionDialo
 import com.example.dosezy.ui.subscreens.preferences.LanguageSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.LateAfterSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.MissedAfterSelectionDialog
+import com.example.dosezy.ui.subscreens.preferences.NotificationIconStyleSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.PreferenceSection
 import com.example.dosezy.ui.subscreens.preferences.PreferenceSectionCard
 import com.example.dosezy.ui.subscreens.preferences.ReminderTypeSelectionDialog
@@ -124,6 +126,7 @@ fun PreferencesScreen(navController: NavController) {
 
     // State for showing dialogs
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showNotificationIconDialog by remember { mutableStateOf(false) }
     var showTimeFormatDialog by remember { mutableStateOf(false) }
     var showLateAfterDialog by remember { mutableStateOf(false) }
     var showMissedAfterDialog by remember { mutableStateOf(false) }
@@ -281,6 +284,7 @@ fun PreferencesScreen(navController: NavController) {
                         appearancePreferencesSection(
                             currentUser = currentUser,
                             onThemeClick = { showThemeDialog = true },
+                            onNotificationIconClick = { showNotificationIconDialog = true },
                             onTimelineModeChange = { isChecked ->
                                 userViewModel.updateCurrentUser { it.copy(timelineModeEnabled = isChecked) }
                             },
@@ -479,6 +483,7 @@ fun PreferencesScreen(navController: NavController) {
                                 appearancePreferencesSection(
                                     currentUser = currentUser,
                                     onThemeClick = { showThemeDialog = true },
+                                    onNotificationIconClick = { showNotificationIconDialog = true },
                                     onTimelineModeChange = { isChecked ->
                                         userViewModel.updateCurrentUser { it.copy(timelineModeEnabled = isChecked) }
                                     },
@@ -644,6 +649,18 @@ fun PreferencesScreen(navController: NavController) {
                     showThemeDialog = false
                 },
                 onDismiss = { showThemeDialog = false }
+            )
+        }
+
+        // Notification Icon Style Selection Dialog (#184)
+        if (showNotificationIconDialog) {
+            NotificationIconStyleSelectionDialog(
+                currentStyle = currentUser?.notificationIconStyle ?: NotificationIconStyle.DEFAULT,
+                onStyleSelected = { newStyle ->
+                    userViewModel.updateCurrentUser { it.copy(notificationIconStyle = newStyle) }
+                    showNotificationIconDialog = false
+                },
+                onDismiss = { showNotificationIconDialog = false }
             )
         }
 
@@ -862,6 +879,13 @@ private fun hasAnyPreferenceMatches(
         Theme.DARK -> stringResource(R.string.theme_dark)
     }
     if (themeTitle.contains(q, ignoreCase = true) || themeVal.contains(q, ignoreCase = true)) return true
+    val notifIconTitle = stringResource(R.string.pref_notification_icon_style_title)
+    val notifIconVal = when (currentUser?.notificationIconStyle ?: NotificationIconStyle.DEFAULT) {
+        NotificationIconStyle.DEFAULT -> stringResource(R.string.notif_icon_style_default)
+        NotificationIconStyle.MONOCHROME_WHITE -> stringResource(R.string.notif_icon_style_white)
+        NotificationIconStyle.MONOCHROME_BLACK -> stringResource(R.string.notif_icon_style_black)
+    }
+    if (notifIconTitle.contains(q, ignoreCase = true) || notifIconVal.contains(q, ignoreCase = true)) return true
     if (stringResource(R.string.pref_timeline_mode_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_timeline_mode_desc).contains(q, ignoreCase = true)) return true
     if (stringResource(R.string.pref_calendar_thicker_highlight_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_calendar_thicker_highlight_desc).contains(q, ignoreCase = true)) return true
     if (stringResource(R.string.pref_hide_add_nav_button_title).contains(q, ignoreCase = true) || stringResource(R.string.pref_hide_add_nav_button_desc).contains(q, ignoreCase = true)) return true

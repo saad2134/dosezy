@@ -97,6 +97,8 @@ fun ProfileSetupPage(
     var allergies by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var medicalConditions by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var profilePicPath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var avatarIcon by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var avatarColor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val createdDraftImages = androidx.compose.runtime.saveable.rememberSaveable(saver = com.example.dosezy.utils.FormStateSavers.StringSnapshotListSaver) { androidx.compose.runtime.mutableStateListOf<String>() }
     var isSaved by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showGenderDropdown by remember { mutableStateOf(false) }
@@ -196,13 +198,24 @@ fun ProfileSetupPage(
                 onDraftImageCreated = { draftPath ->
                     createdDraftImages.add(draftPath)
                 },
-                modifier = Modifier.size(128.dp)
+                avatarIcon = avatarIcon,
+                avatarColor = avatarColor,
+                fullName = fullName,
+                onAvatarSelected = { icon, colorHex ->
+                    avatarIcon = icon
+                    avatarColor = colorHex
+                },
+                modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = if (profilePicPath != null) stringResource(R.string.profile_change_pic) else stringResource(R.string.profile_upload_pic),
+                text = when {
+                    profilePicPath != null -> stringResource(R.string.profile_change_pic)
+                    avatarIcon != null -> stringResource(R.string.profile_change_avatar_caption)
+                    else -> stringResource(R.string.profile_upload_pic_or_avatar)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -381,6 +394,8 @@ fun ProfileSetupPage(
             isSaved = true
             val user = User(
                 profilePicPath = profilePicPath,
+                avatarIcon = avatarIcon,
+                avatarColor = avatarColor,
                 fullName = fullName.trim(),
                 age = parsedAge,
                 gender = gender!!,

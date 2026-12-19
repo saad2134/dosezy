@@ -294,38 +294,20 @@ private fun ProfilePicture(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
     ) {
-        if (currentUser?.profilePicPath != null) {
-            val modelData = remember(currentUser.profilePicPath) { com.example.dosezy.utils.ImageUtils.resolveImageModel(currentUser.profilePicPath) }
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(modelData)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = "Profile Picture",
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(16.dp)),
-                placeholder = androidx.compose.ui.res.painterResource(id = R.drawable.default_profile),
-                error = androidx.compose.ui.res.painterResource(id = R.drawable.default_profile),
-                contentScale = ContentScale.Crop
-            )
-        } else {
-            androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(id = R.drawable.default_profile),
-                contentDescription = "Profile Picture",
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(16.dp)),
-                contentScale = ContentScale.Crop
-            )
-        }
+        ProfileAvatar(
+            profilePicPath = currentUser?.profilePicPath,
+            avatarIcon = currentUser?.avatarIcon,
+            avatarColor = currentUser?.avatarColor,
+            fullName = currentUser?.fullName.orEmpty(),
+            size = 48.dp,
+            cornerRadius = 16.dp,
+            contentDescription = stringResource(R.string.cd_profile_picture)
+        )
     }
 }
 
