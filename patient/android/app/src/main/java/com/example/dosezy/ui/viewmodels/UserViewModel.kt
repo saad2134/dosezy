@@ -264,10 +264,12 @@ class UserViewModel @Inject constructor(
         }
         viewModelScope.launch {
             try {
+                var weekendConfigChanged = false
                 val effectiveUser = profileMutationMutex.withLock {
                     val resolved = withContext(Dispatchers.IO) {
                         // Guard: Preserve latest persisted isCurrentUser under mutex so concurrent profile switches cannot be reverted by a stale UI snapshot
                         val latest = userRepository.getUserByIdSync(user.userId)
+                        weekendConfigChanged = latest != null && (latest.weekendDays != user.weekendDays || latest.language != user.language)
                         val mergedUser = if (latest != null) user.copy(isCurrentUser = latest.isCurrentUser) else user
                         userRepository.updateUser(mergedUser)
                         if (mergedUser.isCurrentUser) {
@@ -280,6 +282,11 @@ class UserViewModel @Inject constructor(
                     }
                     onComplete?.invoke()
                     resolved
+                }
+                if (weekendConfigChanged) {
+                    withContext(Dispatchers.IO) {
+                        medicineRepository.regenerateSchedulesForWeekendChange(effectiveUser.userId)
+                    }
                 }
                 // Guard: Run alarm rescheduling, DataStore theme sync, and widget refresh outside mutex lock
                 medicineNotificationManager.scheduleAlarmsForUser(effectiveUser.userId)
@@ -309,10 +316,12 @@ class UserViewModel @Inject constructor(
         _currentUser.value = optimistic
         viewModelScope.launch {
             try {
+                var weekendConfigChanged = false
                 val updated = profileMutationMutex.withLock {
                     val resolved = withContext(Dispatchers.IO) {
                         val latest = userRepository.getUserByIdSync(snapshot.userId) ?: snapshot
                         val transformed = transform(latest)
+                        weekendConfigChanged = latest.weekendDays != transformed.weekendDays || latest.language != transformed.language
                         userRepository.updateUser(transformed)
                         if (transformed.isCurrentUser) {
                             syncActiveProfileSystemPrefs(transformed)
@@ -324,6 +333,11 @@ class UserViewModel @Inject constructor(
                     }
                     onComplete?.invoke()
                     resolved
+                }
+                if (weekendConfigChanged) {
+                    withContext(Dispatchers.IO) {
+                        medicineRepository.regenerateSchedulesForWeekendChange(updated.userId)
+                    }
                 }
                 medicineNotificationManager.scheduleAlarmsForUser(updated.userId)
                 if (updated.isCurrentUser) {

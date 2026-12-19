@@ -46,6 +46,7 @@ data class PhaseFormDraft(
     val asNeededNotifyEligible: Boolean = true,
     val selectedDosePreset: String = "1x",
     val scheduledTimesList: List<LocalTime> = listOf(LocalTime.of(8, 0)),
+    val weekendScheduledTimesList: List<LocalTime> = emptyList(),
     val hasDifferentDosages: Boolean = false,
     val perTimeDosages: Map<String, String> = emptyMap(),
     val hasDayOfWeekDosages: Boolean = false,
@@ -64,17 +65,23 @@ data class PhaseFormDraft(
 
     fun toMedicationPhase(phaseNumber: Int): MedicationPhase {
         val cleanTimes = if (selectedFrequency == FrequencyPattern.AS_NEEDED) emptyList() else scheduledTimesList
+        val cleanWeekendTimes = if (selectedFrequency == FrequencyPattern.AS_NEEDED || selectedFrequency == FrequencyPattern.EVERY_X_HOURS) {
+            null
+        } else {
+            weekendScheduledTimesList.takeIf { it.isNotEmpty() }
+        }
+        val allDistinctTimes = (cleanTimes + cleanWeekendTimes.orEmpty()).distinct()
         val baseDose = resolveEffectiveBaseDose(
             dosageText = dosage,
             selectedFrequency = selectedFrequency,
             hasDifferentDosages = hasDifferentDosages,
-            scheduledTimesList = cleanTimes,
+            scheduledTimesList = allDistinctTimes,
             perTimeDosages = perTimeDosages
         )
         val mergedCustomDosages = buildMergedCustomDosagesMap(
             selectedFrequency = selectedFrequency,
             hasDifferentDosages = hasDifferentDosages,
-            scheduledTimesList = cleanTimes,
+            scheduledTimesList = allDistinctTimes,
             perTimeDosages = perTimeDosages,
             hasDayOfWeekDosages = hasDayOfWeekDosages,
             perDayDosages = perDayDosages,
@@ -111,7 +118,8 @@ data class PhaseFormDraft(
             scheduledTimes = cleanTimes,
             timesPerDay = if (selectedFrequency == FrequencyPattern.AS_NEEDED) 0 else cleanTimes.size,
             dosage = baseDose,
-            customDosages = mergedCustomDosages
+            customDosages = mergedCustomDosages,
+            weekendScheduledTimes = cleanWeekendTimes
         )
     }
 
@@ -139,6 +147,7 @@ data class PhaseFormDraft(
                     obj.put("asNeededNotifyEligible", d.asNeededNotifyEligible)
                     obj.put("selectedDosePreset", d.selectedDosePreset)
                     obj.put("scheduledTimesList", JSONArray(d.scheduledTimesList.map { it.toString() }))
+                    obj.put("weekendScheduledTimesList", JSONArray(d.weekendScheduledTimesList.map { it.toString() }))
                     obj.put("hasDifferentDosages", d.hasDifferentDosages)
                     obj.put("perTimeDosages", JSONObject(d.perTimeDosages))
                     obj.put("hasDayOfWeekDosages", d.hasDayOfWeekDosages)
@@ -166,6 +175,10 @@ data class PhaseFormDraft(
                         val timesList = if (timesArr != null) {
                             (0 until timesArr.length()).mapNotNull { runCatching { LocalTime.parse(timesArr.getString(it)) }.getOrNull() }
                         } else listOf(LocalTime.of(8, 0))
+                        val weekendTimesArr = obj.optJSONArray("weekendScheduledTimesList")
+                        val weekendTimesList = if (weekendTimesArr != null) {
+                            (0 until weekendTimesArr.length()).mapNotNull { runCatching { LocalTime.parse(weekendTimesArr.getString(it)) }.getOrNull() }
+                        } else emptyList()
                         val perTimeObj = obj.optJSONObject("perTimeDosages")
                         val perTimeMap = mutableMapOf<String, String>()
                         perTimeObj?.keys()?.forEach { k -> perTimeMap[k] = perTimeObj.optString(k, "") }
@@ -191,6 +204,7 @@ data class PhaseFormDraft(
                             asNeededNotifyEligible = obj.optBoolean("asNeededNotifyEligible", true),
                             selectedDosePreset = obj.optString("selectedDosePreset", "1x"),
                             scheduledTimesList = timesList.ifEmpty { listOf(LocalTime.of(8, 0)) },
+                            weekendScheduledTimesList = weekendTimesList,
                             hasDifferentDosages = obj.optBoolean("hasDifferentDosages", false),
                             perTimeDosages = perTimeMap,
                             hasDayOfWeekDosages = obj.optBoolean("hasDayOfWeekDosages", false),
@@ -250,6 +264,7 @@ fun MedicationPhase.toDraft(): PhaseFormDraft {
             else -> "Custom"
         },
         scheduledTimesList = scheduledTimes.ifEmpty { listOf(LocalTime.of(8, 0)) },
+        weekendScheduledTimesList = weekendScheduledTimes.orEmpty(),
         hasDifferentDosages = timeCustom.isNotEmpty(),
         perTimeDosages = timeCustom.entries.associate { (k, v) ->
             k.normalizeArabicDigits() to (if (v % 1 == 0.0) v.toInt().toString() else v.toString())
@@ -318,6 +333,7 @@ fun appendChainedPhaseDraft(existingPhases: List<PhaseFormDraft>): List<PhaseFor
         cycleRestDaysText = last.cycleRestDaysText,
         selectedDosePreset = last.selectedDosePreset,
         scheduledTimesList = last.scheduledTimesList,
+        weekendScheduledTimesList = last.weekendScheduledTimesList,
         dosage = last.dosage.ifBlank { "1" }
     )
     updated.add(nextDraft)
@@ -340,11 +356,12 @@ fun validateMultiPhaseForm(
         )
     }
     val perPhaseValidations = phases.map { p ->
+        val allTimesForPhase = (p.scheduledTimesList + p.weekendScheduledTimesList).distinct()
         validateMedicineForm(
             medicationName = medicationName.ifBlank { "Placeholder" },
             dosage = p.dosage,
             hasDifferentDosages = p.hasDifferentDosages,
-            scheduledTimesList = p.scheduledTimesList,
+            scheduledTimesList = allTimesForPhase,
             perTimeDosages = p.perTimeDosages,
             selectedFrequency = p.selectedFrequency,
             selectedDaysOfWeek = p.selectedDaysOfWeek,
@@ -486,6 +503,7 @@ internal data class MedicineScheduleSnapshot(
     val timesPerDay: Int,
     val frequency: Frequency,
     val scheduledTimes: List<LocalTime>,
+    val weekendScheduledTimes: List<LocalTime>?,
     val startDate: LocalDate,
     val endDate: LocalDate?,
     val durationDays: Int?,
@@ -512,6 +530,7 @@ internal fun buildMedicineScheduleSnapshot(
             timesPerDay = first.timesPerDay,
             frequency = first.frequency,
             scheduledTimes = first.scheduledTimes,
+            weekendScheduledTimes = first.weekendScheduledTimes,
             startDate = overallStart,
             endDate = overallEnd,
             durationDays = overallDays,
@@ -525,6 +544,7 @@ internal fun buildMedicineScheduleSnapshot(
         timesPerDay = single.timesPerDay,
         frequency = single.frequency,
         scheduledTimes = single.scheduledTimes,
+        weekendScheduledTimes = single.weekendScheduledTimes,
         startDate = single.startDate,
         endDate = single.endDate,
         durationDays = single.durationDays,

@@ -1205,4 +1205,15 @@
     <string name="med_form_patch">贴剂</string>
     <string name="med_form_sachet">袋装冲剂</string>
     <string name="med_form_powder">粉剂</string>
+
+    <!-- Weekend Days Preference & Alternate Weekend Schedule Timers (#191) -->
+    <string name="pref_weekend_days">周末日期</string>
+    <string name="pref_select_weekend_days">选择周末日期</string>
+    <string name="weekend_days_sat_sun">周六 - 周日</string>
+    <string name="weekend_days_fri_sat">周五 - 周六</string>
+    <string name="weekend_days_sat_sun_short">周六 - 周日</string>
+    <string name="weekend_days_fri_sat_short">周五 - 周六</string>
+    <string name="med_weekend_times_toggle">周末备用服药时间 (%1$s)</string>
+    <string name="med_weekend_times_subtitle">在周末使用不同的提醒时间</string>
+    <string name="med_weekend_time_add_btn">+ 添加周末时间</string>
 </resources>

@@ -1226,4 +1226,15 @@ Do you want to continue?</string>
     <string name="med_form_patch">Patch</string>
     <string name="med_form_sachet">Sachet</string>
     <string name="med_form_powder">Powder</string>
+
+    <!-- Weekend Days Preference & Alternate Weekend Schedule Timers (#191) -->
+    <string name="pref_weekend_days">Weekend Days</string>
+    <string name="pref_select_weekend_days">Select Weekend Days</string>
+    <string name="weekend_days_sat_sun">Saturday - Sunday</string>
+    <string name="weekend_days_fri_sat">Friday - Saturday</string>
+    <string name="weekend_days_sat_sun_short">Sat - Sun</string>
+    <string name="weekend_days_fri_sat_short">Fri - Sat</string>
+    <string name="med_weekend_times_toggle">Alternate weekend times (%1$s)</string>
+    <string name="med_weekend_times_subtitle">Use different reminder times on weekend days</string>
+    <string name="med_weekend_time_add_btn">+ Add Weekend Time</string>
 </resources>

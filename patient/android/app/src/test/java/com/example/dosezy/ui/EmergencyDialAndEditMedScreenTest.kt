@@ -21,6 +21,7 @@ import com.example.dosezy.data.model.Gender
 import com.example.dosezy.data.model.Language
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.User
+import com.example.dosezy.data.model.getLocalizedFrequencyDisplay
 import com.example.dosezy.data.model.normalizeArabicDigits
 import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.ui.components.deleteOldImage
@@ -1790,6 +1791,95 @@ class EmergencyDialAndEditMedScreenTest {
         assertFalse("Cleared finite durationDaysText must fail validation even with existingEndDate", result.isAllValid)
         assertFalse(result.perPhaseValidations[0].isFiniteDurationValid)
         assertEquals(setOf(0), result.invalidPhaseIndices)
+    }
+
+    @Test
+    fun medicinesSummary_formatsConfiguredNonDailyFrequenciesAccurately() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val every6Hours = Medicine(
+            medicineId = "m_6h",
+            userId = "u1",
+            medicationName = "Ibuprofen",
+            dosage = 400.0,
+            dosageUnit = DosageUnit.MG,
+            timesPerDay = 1,
+            frequency = Frequency(pattern = FrequencyPattern.EVERY_X_HOURS, intervalHours = 6),
+            scheduledTimes = listOf(LocalTime.of(8, 0))
+        )
+        val weeklyMed = Medicine(
+            medicineId = "m_wk",
+            userId = "u1",
+            medicationName = "Methotrexate",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(
+                pattern = FrequencyPattern.WEEKLY,
+                selectedDaysOfWeek = listOf(1, 4) // Mon, Thu
+            ),
+            scheduledTimes = listOf(LocalTime.of(9, 0))
+        )
+        val multiWeekCustomMed = Medicine(
+            medicineId = "m_biwk",
+            userId = "u1",
+            medicationName = "BiWeeklyMed",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 2,
+            frequency = Frequency(
+                pattern = FrequencyPattern.CUSTOM,
+                intervalWeeks = 2,
+                selectedDaysOfWeek = listOf(3) // Wed
+            ),
+            scheduledTimes = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0))
+        )
+        val every3DaysMed = Medicine(
+            medicineId = "m_3d",
+            userId = "u1",
+            medicationName = "Patch",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.MG,
+            timesPerDay = 1,
+            frequency = Frequency(pattern = FrequencyPattern.EVERY_X_DAYS, intervalDays = 3),
+            scheduledTimes = listOf(LocalTime.of(9, 0))
+        )
+        val singleWeekCustom = multiWeekCustomMed.copy(
+            frequency = Frequency(
+                pattern = FrequencyPattern.CUSTOM,
+                intervalWeeks = 1,
+                selectedDaysOfWeek = listOf(2, 5) // Tue, Fri
+            )
+        )
+
+        val formatted = mutableListOf<String>()
+        var localizedSingleWeek = ""
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            activity.setContent {
+                com.example.dosezy.ui.theme.DosezyTheme {
+                    formatted.add(com.example.dosezy.ui.screens.formatDosageInfo(every6Hours))
+                    formatted.add(com.example.dosezy.ui.screens.formatDosageInfo(weeklyMed))
+                    formatted.add(com.example.dosezy.ui.screens.formatDosageInfo(multiWeekCustomMed))
+                    formatted.add(com.example.dosezy.ui.screens.formatDosageInfo(every3DaysMed))
+                    localizedSingleWeek = singleWeekCustom.getLocalizedFrequencyDisplay()
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller.destroy()
+        }
+
+        val expected6h = context.getString(com.example.dosezy.R.string.freq_every_hours_format, 6)
+        val expected3d = context.getString(com.example.dosezy.R.string.freq_every_days_format, 3)
+        assertEquals("400 mg, $expected6h", formatted[0])
+        assertTrue("Expected Weekly days in summary, got: ${formatted[1]}", formatted[1].contains("Mon") && formatted[1].contains("Thu"))
+        assertFalse("Weekly summary must not fall back to 1 time a day: ${formatted[1]}", formatted[1].contains("1 time a day"))
+        assertTrue("Expected Every 2 weeks in summary, got: ${formatted[2]}", formatted[2].contains("every 2 weeks", ignoreCase = true))
+        assertTrue("Expected 2 times a day alongside multi-week summary: ${formatted[2]}", formatted[2].contains("2 times a day"))
+        assertEquals("1 mg, $expected3d", formatted[3])
+        assertTrue("Expected Tue & Fri in single-week CUSTOM display, got: $localizedSingleWeek", localizedSingleWeek.contains("Tue") && localizedSingleWeek.contains("Fri"))
     }
 }
 

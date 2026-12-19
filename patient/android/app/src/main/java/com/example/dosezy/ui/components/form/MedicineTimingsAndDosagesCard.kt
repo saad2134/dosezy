@@ -33,6 +33,7 @@ import com.example.dosezy.R
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.data.model.WeekendDays
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import java.time.LocalTime
 
@@ -93,7 +94,11 @@ fun MedicineTimingsAndDosagesCard(
     onPerDayDosagesChange: (Map<String, String>) -> Unit = {},
     invalidDayKeys: Set<String> = emptySet(),
     phaseHeaderLabel: String? = null,
-    stateKey: Any? = null
+    stateKey: Any? = null,
+    weekendScheduledTimesList: List<LocalTime> = emptyList(),
+    onWeekendScheduledTimesChange: (List<LocalTime>) -> Unit = {},
+    onOpenWeekendTimePicker: (timeIndex: Int?, initialTime: LocalTime) -> Unit = { _, _ -> },
+    resolvedWeekendDaysOption: WeekendDays = WeekendDays.SAT_SUN
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -188,7 +193,11 @@ fun MedicineTimingsAndDosagesCard(
                 onPerTimeDosagesChange = onPerTimeDosagesChange,
                 timeFormat = timeFormat,
                 defaultInitialTime = defaultInitialTime,
-                onOpenTimePicker = onOpenTimePicker
+                onOpenTimePicker = onOpenTimePicker,
+                weekendScheduledTimesList = weekendScheduledTimesList,
+                onWeekendScheduledTimesChange = onWeekendScheduledTimesChange,
+                onOpenWeekendTimePicker = onOpenWeekendTimePicker,
+                resolvedWeekendDaysOption = resolvedWeekendDaysOption
             )
 
             // 3. Single dosage / per-time dosage configuration
@@ -213,7 +222,8 @@ fun MedicineTimingsAndDosagesCard(
                 onHasDayOfWeekDosagesChange = onHasDayOfWeekDosagesChange,
                 perDayDosages = perDayDosages,
                 onPerDayDosagesChange = onPerDayDosagesChange,
-                invalidDayKeys = invalidDayKeys
+                invalidDayKeys = invalidDayKeys,
+                weekendScheduledTimesList = weekendScheduledTimesList
             )
         }
     }

@@ -1189,4 +1189,15 @@ Möchten Sie fortfahren?</string>
     <string name="med_form_patch">Pflaster</string>
     <string name="med_form_sachet">Beutel</string>
     <string name="med_form_powder">Pulver</string>
+
+    <!-- Weekend Days Preference & Alternate Weekend Schedule Timers (#191) -->
+    <string name="pref_weekend_days">Wochenendtage</string>
+    <string name="pref_select_weekend_days">Wochenendtage wählen</string>
+    <string name="weekend_days_sat_sun">Samstag - Sonntag</string>
+    <string name="weekend_days_fri_sat">Freitag - Samstag</string>
+    <string name="weekend_days_sat_sun_short">Sa - So</string>
+    <string name="weekend_days_fri_sat_short">Fr - Sa</string>
+    <string name="med_weekend_times_toggle">Abweichende Wochenendzeiten (%1$s)</string>
+    <string name="med_weekend_times_subtitle">Andere Erinnerungszeiten an Wochenendtagen verwenden</string>
+    <string name="med_weekend_time_add_btn">+ Wochenendzeit hinzufügen</string>
 </resources>

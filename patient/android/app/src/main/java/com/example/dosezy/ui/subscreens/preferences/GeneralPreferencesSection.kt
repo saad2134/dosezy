@@ -18,6 +18,7 @@ import com.example.dosezy.R
 import com.example.dosezy.data.model.Language
 import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.data.model.User
+import com.example.dosezy.data.model.WeekendDays
 import com.example.dosezy.ui.components.PreferenceItem
 import com.example.dosezy.utils.LocaleHelper
 import com.example.dosezy.utils.TimeFormatUtils
@@ -26,6 +27,7 @@ fun LazyListScope.generalPreferencesSection(
     currentUser: User?,
     onLanguageClick: () -> Unit,
     onTimeFormatClick: () -> Unit,
+    onWeekendDaysClick: () -> Unit = {},
     searchQuery: String = "",
     showHeader: Boolean = true
 ) {
@@ -72,7 +74,22 @@ fun LazyListScope.generalPreferencesSection(
             timeFormatTitle.contains(query, ignoreCase = true) ||
             timeFormatValue.contains(query, ignoreCase = true)
 
-        if (matchesLang || matchesTimeFormat) {
+        val userLocale = LocaleHelper.getLocale(currentUser?.language ?: Language.SYSTEM)
+        val sysWeekendPair = when (TimeFormatUtils.resolveWeekendDaysOption(WeekendDays.SYSTEM, userLocale)) {
+            WeekendDays.FRI_SAT -> stringResource(R.string.weekend_days_fri_sat_short)
+            else -> stringResource(R.string.weekend_days_sat_sun_short)
+        }
+        val weekendTitle = stringResource(R.string.pref_weekend_days)
+        val weekendValue = when (currentUser?.weekendDays ?: WeekendDays.SYSTEM) {
+            WeekendDays.SYSTEM -> "${stringResource(R.string.system_default)} ($sysWeekendPair)"
+            WeekendDays.SAT_SUN -> stringResource(R.string.weekend_days_sat_sun)
+            WeekendDays.FRI_SAT -> stringResource(R.string.weekend_days_fri_sat)
+        }
+        val matchesWeekendDays = query.isEmpty() ||
+            weekendTitle.contains(query, ignoreCase = true) ||
+            weekendValue.contains(query, ignoreCase = true)
+
+        if (matchesLang || matchesTimeFormat || matchesWeekendDays) {
             Column {
                 if (showHeader) {
                     Text(
@@ -97,6 +114,14 @@ fun LazyListScope.generalPreferencesSection(
                         currentValue = timeFormatValue,
                         iconName = "schedule",
                         onClick = onTimeFormatClick
+                    )
+                }
+                if (matchesWeekendDays) {
+                    PreferenceItem(
+                        title = weekendTitle,
+                        currentValue = weekendValue,
+                        iconName = "calendar_today",
+                        onClick = onWeekendDaysClick
                     )
                 }
             }

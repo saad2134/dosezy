@@ -26,7 +26,9 @@ data class MedicationPhase(
     val scheduledTimes: List<LocalTime> = listOf(LocalTime.of(8, 0)),
     val timesPerDay: Int = scheduledTimes.size,
     val dosage: Double = 1.0,
-    val customDosages: Map<String, Double>? = null
+    val customDosages: Map<String, Double>? = null,
+    // Guard: Optional alternate reminder times used on weekend days resolved from User.weekendDays (#191)
+    val weekendScheduledTimes: List<LocalTime>? = null
 ) {
 
     fun effectiveEndDate(): LocalDate? {
@@ -48,6 +50,22 @@ data class MedicationPhase(
 
     fun getDosageForDateTime(dateTime: LocalDateTime?): Double {
         return resolveDateTimeDosageFromCustomMap(dosage, customDosages, dateTime)
+    }
+
+    fun effectiveScheduledTimesForDate(
+        date: LocalDate,
+        weekendDays: Set<java.time.DayOfWeek> = com.example.dosezy.utils.TimeFormatUtils.DEFAULT_WEEKEND_DAYS
+    ): List<LocalTime> {
+        return if (
+            frequency.pattern != FrequencyPattern.AS_NEEDED &&
+            frequency.pattern != FrequencyPattern.EVERY_X_HOURS &&
+            date.dayOfWeek in weekendDays &&
+            !weekendScheduledTimes.isNullOrEmpty()
+        ) {
+            weekendScheduledTimes
+        } else {
+            scheduledTimes
+        }
     }
 }
 

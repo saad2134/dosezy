@@ -114,12 +114,14 @@ fun AddMedScreen(
     }
     var showTimePicker by remember { mutableStateOf(false) }
     var editingTimeIndex by remember { mutableStateOf<Int?>(null) }
+    var isEditingWeekendTime by remember { mutableStateOf(false) }
     var selectedDaysOfWeek by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver) { mutableStateOf(listOf<Int>()) }
     var selectedDaysOfMonth by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver) { mutableStateOf(listOf<Int>()) }
 
     // Multi-Dose Presets & Stock Inventory State
     var selectedDosePreset by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("1x") }
     var scheduledTimesList by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.LocalTimeListSaver) { mutableStateOf(listOf(defaultInitialTime)) }
+    var weekendScheduledTimesList by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.LocalTimeListSaver) { mutableStateOf(emptyList<LocalTime>()) }
     var hasDifferentDosages by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var perTimeDosages by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.StringMapSaver) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var hasDayOfWeekDosages by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -244,7 +246,7 @@ fun AddMedScreen(
         medicationName = medicationName,
         dosage = dosage,
         hasDifferentDosages = hasDifferentDosages,
-        scheduledTimesList = scheduledTimesList,
+        scheduledTimesList = (scheduledTimesList + weekendScheduledTimesList).distinct(),
         perTimeDosages = perTimeDosages,
         selectedFrequency = selectedFrequency,
         selectedDaysOfWeek = selectedDaysOfWeek,
@@ -277,6 +279,7 @@ fun AddMedScreen(
         asNeededNotifyEligible = asNeededNotifyEligible,
         selectedDosePreset = selectedDosePreset,
         scheduledTimesList = scheduledTimesList,
+        weekendScheduledTimesList = weekendScheduledTimesList,
         hasDifferentDosages = hasDifferentDosages,
         perTimeDosages = perTimeDosages,
         hasDayOfWeekDosages = hasDayOfWeekDosages,
@@ -480,6 +483,7 @@ fun AddMedScreen(
                                     customDosages = snapshot.customDosages,
                                     reminderType = selectedReminderType,
                                     medicationForm = selectedMedicationForm,
+                                    weekendScheduledTimes = snapshot.weekendScheduledTimes,
                                     phases = snapshot.phases
                                 )
                                 isSaved = true
@@ -650,11 +654,14 @@ fun AddMedScreen(
                                 asNeededNotifyEligible = d.asNeededNotifyEligible
                                 selectedDosePreset = d.selectedDosePreset
                                 scheduledTimesList = d.scheduledTimesList
+                                weekendScheduledTimesList = d.weekendScheduledTimesList
                                 hasDifferentDosages = d.hasDifferentDosages
                                 perTimeDosages = d.perTimeDosages
                                 hasDayOfWeekDosages = d.hasDayOfWeekDosages
                                 perDayDosages = d.perDayDosages
                             }
+                            val userLocale = com.example.dosezy.utils.LocaleHelper.getLocale(currentUser?.language ?: com.example.dosezy.data.model.Language.SYSTEM)
+                            val resolvedWeekendOption = com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDaysOption(currentUser?.weekendDays, userLocale)
                             MedicineStep2ScheduleSection(
                                 isMultiPhase = isMultiPhase,
                                 onIsMultiPhaseChange = { enabled ->
@@ -691,6 +698,7 @@ fun AddMedScreen(
                                 timeFormat = com.example.dosezy.utils.TimeFormatUtils.resolve(currentUser?.timeFormat, context),
                                 defaultInitialTime = defaultInitialTime,
                                 onOpenTimePicker = { index, time ->
+                                    isEditingWeekendTime = false
                                     editingTimeIndex = index
                                     selectedTime = time
                                     showTimePicker = true
@@ -698,7 +706,14 @@ fun AddMedScreen(
                                 singleValidation = validation,
                                 multiPhaseValidation = multiPhaseValidation,
                                 showValidationErrors = showValidationErrors,
-                                scrollState = scrollState
+                                scrollState = scrollState,
+                                resolvedWeekendDaysOption = resolvedWeekendOption,
+                                onOpenWeekendTimePicker = { index, time ->
+                                    isEditingWeekendTime = true
+                                    editingTimeIndex = index
+                                    selectedTime = time
+                                    showTimePicker = true
+                                }
                             )
                         }
                         3 -> {
@@ -744,33 +759,44 @@ fun AddMedScreen(
                 if (isMultiPhase && phases.isNotEmpty()) {
                     val idx = selectedPhaseIndex.coerceIn(0, phases.lastIndex)
                     val targetPhase = phases[idx]
+                    val targetList = if (isEditingWeekendTime) targetPhase.weekendScheduledTimesList else targetPhase.scheduledTimesList
                     val (nextTimes, nextDosages) = applyPickedTimeToSchedule(
                         cleanTime = cleanTime,
                         editingTimeIndex = editingTimeIndex,
-                        scheduledTimesList = targetPhase.scheduledTimesList,
+                        scheduledTimesList = targetList,
                         perTimeDosages = targetPhase.perTimeDosages,
                         dosageText = targetPhase.dosage
                     )
                     val mutable = phases.toMutableList()
-                    mutable[idx] = targetPhase.copy(
-                        scheduledTimesList = nextTimes,
-                        perTimeDosages = nextDosages,
-                        selectedDosePreset = "Custom"
-                    )
+                    mutable[idx] = if (isEditingWeekendTime) {
+                        targetPhase.copy(weekendScheduledTimesList = nextTimes, perTimeDosages = nextDosages)
+                    } else {
+                        targetPhase.copy(
+                            scheduledTimesList = nextTimes,
+                            perTimeDosages = nextDosages,
+                            selectedDosePreset = "Custom"
+                        )
+                    }
                     phases = mutable
                 } else {
+                    val targetList = if (isEditingWeekendTime) weekendScheduledTimesList else scheduledTimesList
                     val (nextTimes, nextDosages) = applyPickedTimeToSchedule(
                         cleanTime = cleanTime,
                         editingTimeIndex = editingTimeIndex,
-                        scheduledTimesList = scheduledTimesList,
+                        scheduledTimesList = targetList,
                         perTimeDosages = perTimeDosages,
                         dosageText = dosage
                     )
-                    scheduledTimesList = nextTimes
+                    if (isEditingWeekendTime) {
+                        weekendScheduledTimesList = nextTimes
+                    } else {
+                        scheduledTimesList = nextTimes
+                        selectedDosePreset = "Custom"
+                    }
                     perTimeDosages = nextDosages
-                    selectedDosePreset = "Custom"
                 }
                 editingTimeIndex = null
+                isEditingWeekendTime = false
                 showTimePicker = false
             },
             onDismiss = { showTimePicker = false }

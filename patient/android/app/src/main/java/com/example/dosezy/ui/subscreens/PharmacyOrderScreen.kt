@@ -220,7 +220,11 @@ fun PharmacyOrderScreen(
     val userEditedMedicineIds = remember { mutableSetOf<String>() }
 
     fun calculateDefaultQty(med: Medicine, days: Int): Int {
-        return med.calculateRefillQuantity(days)
+        val owner = allUsers.find { it.userId == med.userId }
+        val userLocale = owner?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language) }
+            ?: java.util.Locale.getDefault()
+        val weekendDays = com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDayOfWeeks(owner?.weekendDays, userLocale)
+        return med.calculateRefillQuantity(days, weekendDays)
     }
 
     // Guard: Only initialize default quantities for medicines not manually adjusted by the user

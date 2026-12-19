@@ -49,15 +49,23 @@ class MedicineRepository @Inject constructor(
     suspend fun getMedicinesByUserDirect(userId: String): List<Medicine> =
         database.medicineDao().getMedicinesByUserDirect(userId)
 
+    private suspend fun resolveUserWeekendDays(userId: String): Set<java.time.DayOfWeek> {
+        val user = database.userDao().getUserByIdDirect(userId)
+        val locale = user?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language) }
+            ?: java.util.Locale.getDefault()
+        return com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDayOfWeeks(user?.weekendDays, locale)
+    }
+
     @RequiresApi(Build.VERSION_CODES.O)
     @Suppress("UNUSED_PARAMETER")
     suspend fun insertMedicine(medicine: Medicine, context: Context? = null) {
         Log.d(TAG, "Inserting medicine: ${medicine.medicationName} for user: ${medicine.userId}")
+        val weekendDays = resolveUserWeekendDays(medicine.userId)
 
         // Guard: Atomically insert medicine and initial 30-day schedule entries in a single Room transaction
         database.withTransaction {
             database.medicineDao().insertMedicine(medicine)
-            val scheduleEntries = medicine.generateScheduleEntries(LocalDate.now(), 30)
+            val scheduleEntries = medicine.generateScheduleEntries(LocalDate.now(), 30, weekendDays)
             database.scheduleDao().insertScheduleEntries(scheduleEntries)
             Log.d(TAG, "Generated and batch inserted ${scheduleEntries.size} schedule entries")
         }
@@ -95,7 +103,9 @@ class MedicineRepository @Inject constructor(
         }
 
         if (oldMedicine != null) {
+            val weekendDays = resolveUserWeekendDays(medicine.userId)
             val scheduleChanged = oldMedicine.scheduledTimes != medicine.scheduledTimes ||
+                    oldMedicine.weekendScheduledTimes != medicine.weekendScheduledTimes ||
                     oldMedicine.frequency != medicine.frequency ||
                     oldMedicine.timesPerDay != medicine.timesPerDay ||
                     oldMedicine.dosage != medicine.dosage ||
@@ -139,7 +149,8 @@ class MedicineRepository @Inject constructor(
                             windowStart = tomorrowStart,
                             fallbackStartDate = today.plusDays(1),
                             existingEntries = existingEntries,
-                            preserveRollingAnchor = preserveRollingAnchor
+                            preserveRollingAnchor = preserveRollingAnchor,
+                            weekendDays = weekendDays
                         )
                         database.scheduleDao().insertScheduleEntries(newEntries)
                     }
@@ -149,7 +160,7 @@ class MedicineRepository @Inject constructor(
                     // Guard: Wrap medicine metadata update and schedule regeneration atomically in withTransaction (#BUG-ATOMIC-MED-UPDATE)
                     database.withTransaction {
                         database.medicineDao().updateMedicine(medicine)
-                        regenerateTodaySchedulePreservingHistory(medicine, preserveRollingAnchor = preserveRollingAnchor)
+                        regenerateTodaySchedulePreservingHistory(medicine, preserveRollingAnchor = preserveRollingAnchor, weekendDays = weekendDays)
                     }
                 }
 
@@ -162,12 +173,13 @@ class MedicineRepository @Inject constructor(
                 scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
             }
         } else {
+            val weekendDays = resolveUserWeekendDays(medicine.userId)
             // Fallback if old medicine wasn't in DB: cancel existing alarms first
             scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context)
             // Guard: Atomically update medicine metadata, delete untaken entries, and insert new entries (#BUG-ATOMIC-MED-UPDATE)
             database.withTransaction {
                 database.medicineDao().updateMedicine(medicine)
-                regenerateTodaySchedulePreservingHistory(medicine)
+                regenerateTodaySchedulePreservingHistory(medicine, weekendDays = weekendDays)
             }
             scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
         }
@@ -185,7 +197,8 @@ class MedicineRepository @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.O)
     private suspend fun regenerateTodaySchedulePreservingHistory(
         medicine: Medicine,
-        preserveRollingAnchor: Boolean = false
+        preserveRollingAnchor: Boolean = false,
+        weekendDays: Set<java.time.DayOfWeek> = com.example.dosezy.utils.TimeFormatUtils.DEFAULT_WEEKEND_DAYS
     ) {
         val now = LocalDateTime.now()
         val today = now.toLocalDate()
@@ -198,7 +211,7 @@ class MedicineRepository @Inject constructor(
 
         val activePhaseToday = medicine.resolvePhaseForDate(today)
         val effectiveFreqToday = activePhaseToday?.frequency ?: medicine.frequency
-        val effectiveTimesToday = activePhaseToday?.scheduledTimes ?: medicine.scheduledTimes
+        val effectiveTimesToday = medicine.effectiveScheduledTimesForDate(today, weekendDays)
         val shouldTakeToday = !medicine.isArchived &&
             effectiveFreqToday.pattern != com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED &&
             com.example.dosezy.domain.ScheduleRecurrenceEngine.shouldTakeOnDate(medicine, today)
@@ -229,7 +242,8 @@ class MedicineRepository @Inject constructor(
             windowStart = cutoff,
             fallbackStartDate = today,
             existingEntries = existingEntries,
-            preserveRollingAnchor = preserveRollingAnchor
+            preserveRollingAnchor = preserveRollingAnchor,
+            weekendDays = weekendDays
         )
         database.scheduleDao().insertScheduleEntries(newEntries)
     }
@@ -240,15 +254,16 @@ class MedicineRepository @Inject constructor(
         windowStart: LocalDateTime,
         fallbackStartDate: LocalDate,
         existingEntries: List<ScheduleEntry>,
-        preserveRollingAnchor: Boolean
+        preserveRollingAnchor: Boolean,
+        weekendDays: Set<java.time.DayOfWeek> = com.example.dosezy.utils.TimeFormatUtils.DEFAULT_WEEKEND_DAYS
     ): List<ScheduleEntry> {
         if (!medicine.phases.isNullOrEmpty()) {
             val rollingPhases = medicine.phases.filter { it.frequency.isRollingInterval }
             if (!preserveRollingAnchor || rollingPhases.isEmpty()) {
-                return medicine.generateScheduleEntries(fallbackStartDate, 30)
+                return medicine.generateScheduleEntries(fallbackStartDate, 30, weekendDays)
             }
             val combined = mutableListOf<ScheduleEntry>()
-            val baseEntries = medicine.generateScheduleEntries(fallbackStartDate, 30)
+            val baseEntries = medicine.generateScheduleEntries(fallbackStartDate, 30, weekendDays)
             for (phase in medicine.phases) {
                 val phaseEnd = phase.effectiveEndDate()
                 if (!phase.frequency.isRollingInterval) {
@@ -325,7 +340,30 @@ class MedicineRepository @Inject constructor(
                 )
             }
         }
-        return medicine.generateScheduleEntries(fallbackStartDate, 30)
+        return medicine.generateScheduleEntries(fallbackStartDate, 30, weekendDays)
+    }
+
+    /**
+     * Regenerates upcoming pending schedules for active medications using alternate weekend times
+     * when the profile's weekend definition changes in Preferences > General (#191).
+     */
+    @RequiresApi(Build.VERSION_CODES.O)
+    suspend fun regenerateSchedulesForWeekendChange(userId: String) {
+        val weekendDays = resolveUserWeekendDays(userId)
+        val medicines = database.medicineDao().getActiveMedicinesByUserDirect(userId)
+            .filter { !it.isArchived && it.hasWeekendScheduledTimes() }
+        if (medicines.isEmpty()) return
+
+        for (med in medicines) {
+            scheduleRepository.cancelAlarmsForMedicine(med.medicineId, this.context)
+            database.withTransaction {
+                regenerateTodaySchedulePreservingHistory(med, preserveRollingAnchor = false, weekendDays = weekendDays)
+            }
+        }
+        scheduleRepository.rescheduleAllAlarms(userId, this.context)
+        try {
+            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(this.context)
+        } catch (_: Exception) {}
     }
 
     /**
@@ -417,7 +455,8 @@ class MedicineRepository @Inject constructor(
         }
 
         // 2. Generate new schedule entries starting from today for 30 days
-        val newEntries = activeMedicine.generateScheduleEntries(today, 30)
+        val weekendDays = resolveUserWeekendDays(medicine.userId)
+        val newEntries = activeMedicine.generateScheduleEntries(today, 30, weekendDays)
         // Guard: Atomically update medicine and insert regenerated schedule entries in a Room transaction
         database.withTransaction {
             if (isExpiredFiniteCourse) {

@@ -23,6 +23,7 @@ import com.example.dosezy.R
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.data.model.WeekendDays
 import com.example.dosezy.ui.components.MedicineFormValidationResult
 import com.example.dosezy.ui.components.MedicineTimingsAndDosagesCard
 import java.time.LocalTime
@@ -58,7 +59,9 @@ fun MedicineStep2ScheduleSection(
     singleValidation: MedicineFormValidationResult,
     multiPhaseValidation: MultiPhaseValidationResult?,
     showValidationErrors: Boolean,
-    scrollState: ScrollState? = null
+    scrollState: ScrollState? = null,
+    resolvedWeekendDaysOption: WeekendDays = WeekendDays.SAT_SUN,
+    onOpenWeekendTimePicker: (timeIndex: Int?, initialTime: LocalTime) -> Unit = { _, _ -> }
 ) {
     // Guard: When user toggles Multi-phase ON (previously positioned below timings), scroll smoothly up to the phase toggle & tab strip
     var wasMultiPhase by remember { mutableStateOf(isMultiPhase) }
@@ -214,7 +217,11 @@ fun MedicineStep2ScheduleSection(
             onPerDayDosagesChange = { map -> transformActiveDraft { it.copy(perDayDosages = map) } },
             invalidDayKeys = if (showValidationErrors) activeValidation.invalidDayKeys else emptySet(),
             phaseHeaderLabel = if (isMultiPhase) stringResource(R.string.phase_tab_title, safePhaseIndex + 1) else null,
-            stateKey = if (isMultiPhase) activeDraft.phaseId else "single"
+            stateKey = if (isMultiPhase) activeDraft.phaseId else "single",
+            weekendScheduledTimesList = activeDraft.weekendScheduledTimesList,
+            onWeekendScheduledTimesChange = { wkTimes -> transformActiveDraft { it.copy(weekendScheduledTimesList = wkTimes) } },
+            onOpenWeekendTimePicker = onOpenWeekendTimePicker,
+            resolvedWeekendDaysOption = resolvedWeekendDaysOption
         )
     }
 

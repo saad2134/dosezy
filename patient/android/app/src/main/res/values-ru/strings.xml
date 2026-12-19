@@ -1189,4 +1189,15 @@
     <string name="med_form_patch">Пластырь</string>
     <string name="med_form_sachet">Саше</string>
     <string name="med_form_powder">Порошок</string>
+
+    <!-- Weekend Days Preference & Alternate Weekend Schedule Timers (#191) -->
+    <string name="pref_weekend_days">Выходные дни</string>
+    <string name="pref_select_weekend_days">Выберите выходные дни</string>
+    <string name="weekend_days_sat_sun">Суббота - Воскресенье</string>
+    <string name="weekend_days_fri_sat">Пятница - Суббота</string>
+    <string name="weekend_days_sat_sun_short">Сб - Вс</string>
+    <string name="weekend_days_fri_sat_short">Пт - Сб</string>
+    <string name="med_weekend_times_toggle">Другое время в выходные (%1$s)</string>
+    <string name="med_weekend_times_subtitle">Использовать другое время напоминаний в выходные дни</string>
+    <string name="med_weekend_time_add_btn">+ Добавить время для выходных</string>
 </resources>

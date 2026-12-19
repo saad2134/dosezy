@@ -2379,5 +2379,88 @@ class DatabaseRestoreTransactionAndMigrationTest {
         assertEquals(com.example.dosezy.data.model.MedicationForm.GELCAP, parsed.medicationForm)
         assertEquals(30, parsed.frequency.intervalMinutes)
     }
+
+    @Test
+    fun migration27_28_addsWeekendDaysAndWeekendScheduledTimesColumns() {
+        val sqliteDb = mockk<SupportSQLiteDatabase>(relaxed = true)
+        DosezyDatabase.MIGRATION_27_28.migrate(sqliteDb)
+
+        verify(exactly = 1) {
+            sqliteDb.execSQL("ALTER TABLE users ADD COLUMN weekendDays TEXT NOT NULL DEFAULT 'SYSTEM'")
+        }
+        verify(exactly = 1) {
+            sqliteDb.execSQL("ALTER TABLE medicines ADD COLUMN weekendScheduledTimes TEXT DEFAULT NULL")
+        }
+    }
+
+    @Test
+    fun convertersAndBackupRoundTrip_preserveWeekendDaysAndWeekendScheduledTimes() {
+        val converters = com.example.dosezy.data.converters.Converters()
+        assertEquals("FRI_SAT", converters.fromWeekendDays(com.example.dosezy.data.model.WeekendDays.FRI_SAT))
+        assertEquals(
+            com.example.dosezy.data.model.WeekendDays.FRI_SAT,
+            converters.toWeekendDays("FRI_SAT")
+        )
+        assertEquals(
+            com.example.dosezy.data.model.WeekendDays.SYSTEM,
+            converters.toWeekendDays(null)
+        )
+
+        val phasesJson = converters.fromMedicationPhaseList(
+            listOf(
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p1",
+                    phaseNumber = 1,
+                    startDate = java.time.LocalDate.of(2026, 10, 1),
+                    endDate = null,
+                    durationDays = null,
+                    frequency = Frequency(FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(java.time.LocalTime.of(8, 0)),
+                    weekendScheduledTimes = listOf(java.time.LocalTime.of(10, 30)),
+                    timesPerDay = 1,
+                    dosage = 1.0
+                )
+            )
+        )
+        val restoredPhase = converters.toMedicationPhaseList(phasesJson)?.single()
+        assertEquals(
+            listOf(java.time.LocalTime.of(10, 30)),
+            restoredPhase?.weekendScheduledTimes
+        )
+
+        val userJson = """
+            {
+              "userId": "u_wknd",
+              "fullName": "Tariq",
+              "age": 35,
+              "gender": "MALE",
+              "contactNumber": "",
+              "weekendDays": "FRI_SAT"
+            }
+        """.trimIndent()
+        val parsedUser = backupManager.parseUserFromJson(userJson)
+        assertEquals(com.example.dosezy.data.model.WeekendDays.FRI_SAT, parsedUser.weekendDays)
+
+        val medJson = """
+            [
+              {
+                "medicineId": "med_wknd",
+                "userId": "u_wknd",
+                "medicationName": "Vitamin C",
+                "dosage": 500.0,
+                "dosageUnit": "MG",
+                "timesPerDay": 2,
+                "frequency": { "pattern": "DAILY" },
+                "scheduledTimes": ["08:00", "20:00"],
+                "weekendScheduledTimes": ["10:00", "22:00"]
+              }
+            ]
+        """.trimIndent()
+        val parsedMed = backupManager.parseMedicinesFromJson(medJson).single()
+        assertEquals(
+            listOf(java.time.LocalTime.of(10, 0), java.time.LocalTime.of(22, 0)),
+            parsedMed.weekendScheduledTimes
+        )
+    }
 }
 

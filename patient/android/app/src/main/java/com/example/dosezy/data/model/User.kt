@@ -69,7 +69,9 @@ data class User(
     // Guard: Option to allow collapsing and expanding medication time slots on the Home screen; disabled by default to prevent missed doses (#138)
     val slotRollupEnabled: Boolean = false,
     // Guard: Notification shade and header icon appearance preference (Default Blue vs Monochrome White or Black) (#184)
-    val notificationIconStyle: NotificationIconStyle = NotificationIconStyle.DEFAULT
+    val notificationIconStyle: NotificationIconStyle = NotificationIconStyle.DEFAULT,
+    // Guard: Profile-level weekend definition (System, Sat-Sun, or Fri-Sat) used by alternate weekend schedule timers (#191)
+    val weekendDays: WeekendDays = WeekendDays.SYSTEM
 ) {
     // Guard: Defensive getters normalizing legacy whole-hour values (< 15) to minutes for seamless backward compatibility (#119)
     val lateAfterMinutes: Int get() = if (considerLateAfter in 1..14) considerLateAfter * 60 else considerLateAfter
@@ -125,4 +127,8 @@ enum class Language {
 
 enum class NotificationIconStyle {
     DEFAULT, MONOCHROME_WHITE, MONOCHROME_BLACK
+}
+
+enum class WeekendDays {
+    SYSTEM, SAT_SUN, FRI_SAT
 }

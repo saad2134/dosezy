@@ -602,6 +602,28 @@ fun ReminderTypeSelectionDialog(
     )
 }
 
+// Guard: Weekend Days Selection Dialog (System, Sat-Sun, Fri-Sat) (#191)
+@Composable
+fun WeekendDaysSelectionDialog(
+    currentWeekendDays: com.example.dosezy.data.model.WeekendDays,
+    systemResolvedLabel: String,
+    onWeekendDaysSelected: (com.example.dosezy.data.model.WeekendDays) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val options = listOf(
+        "${stringResource(R.string.system_default)} ($systemResolvedLabel)" to com.example.dosezy.data.model.WeekendDays.SYSTEM,
+        stringResource(R.string.weekend_days_sat_sun) to com.example.dosezy.data.model.WeekendDays.SAT_SUN,
+        stringResource(R.string.weekend_days_fri_sat) to com.example.dosezy.data.model.WeekendDays.FRI_SAT
+    )
+    SelectionDialog(
+        title = stringResource(R.string.pref_select_weekend_days),
+        options = options,
+        currentSelection = currentWeekendDays,
+        onOptionSelected = onWeekendDaysSelected,
+        onDismiss = onDismiss
+    )
+}
+
 // Guard: Notification Icon Style selection dialog (Default Blue vs Monochrome White / Black) (#184)
 @Composable
 fun NotificationIconStyleSelectionDialog(

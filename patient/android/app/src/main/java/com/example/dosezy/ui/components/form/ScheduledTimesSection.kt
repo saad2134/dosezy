@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.data.model.WeekendDays
+import com.example.dosezy.ui.components.AppSwitch
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.utils.TimeFormatUtils
 import java.time.LocalTime
@@ -57,7 +59,11 @@ fun ScheduledTimesSection(
     timeFormat: TimeFormat,
     defaultInitialTime: LocalTime,
     onOpenTimePicker: (timeIndex: Int?, initialTime: LocalTime) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    weekendScheduledTimesList: List<LocalTime> = emptyList(),
+    onWeekendScheduledTimesChange: (List<LocalTime>) -> Unit = {},
+    onOpenWeekendTimePicker: (timeIndex: Int?, initialTime: LocalTime) -> Unit = { _, _ -> },
+    resolvedWeekendDaysOption: WeekendDays = WeekendDays.SAT_SUN
 ) {
     if (selectedFrequency == FrequencyPattern.AS_NEEDED) return
 
@@ -214,20 +220,181 @@ fun ScheduledTimesSection(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.med_time_add_btn),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+        }
+
+        // Guard: Optional alternate weekend schedule timers for fixed-time frequencies (#191)
+        if (selectedFrequency != FrequencyPattern.EVERY_X_HOURS) {
+            val useWeekendTimes = weekendScheduledTimesList.isNotEmpty()
+            val weekendPairLabel = when (resolvedWeekendDaysOption) {
+                WeekendDays.FRI_SAT -> stringResource(R.string.weekend_days_fri_sat_short)
+                else -> stringResource(R.string.weekend_days_sat_sun_short)
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        if (useWeekendTimes) {
+                            onWeekendScheduledTimesChange(emptyList())
+                        } else {
+                            onWeekendScheduledTimesChange(scheduledTimesList.ifEmpty { listOf(defaultInitialTime) })
+                        }
+                    }
+                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.med_weekend_times_toggle, weekendPairLabel),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.med_weekend_times_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                AppSwitch(
+                    checked = useWeekendTimes,
+                    onCheckedChange = { enabled ->
+                        if (enabled) {
+                            onWeekendScheduledTimesChange(scheduledTimesList.ifEmpty { listOf(defaultInitialTime) })
+                        } else {
+                            onWeekendScheduledTimesChange(emptyList())
+                        }
+                    },
+                    checkedTrackColor = androidx.compose.ui.graphics.Color(0xFF1193D4)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.med_time_add_btn),
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
-                )
+            }
+
+            if (useWeekendTimes) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Spacer(modifier = Modifier.height(8.dp))
+                weekendScheduledTimesList.chunked(2).forEachIndexed { rowIndex, pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        pair.forEachIndexed { colIndex, time ->
+                            val itemIndex = rowIndex * 2 + colIndex
+                            val formatted = TimeFormatUtils.formatLocalTime(time, timeFormat, context = context)
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        onOpenWeekendTimePicker(itemIndex, time)
+                                    },
+                                color = MaterialTheme.colorScheme.surface,
+                                border = dosezyStrongBorder(width = 1.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Schedule,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = formatted,
+                                        style = MaterialTheme.typography.bodyLarge.copy(
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(horizontal = 6.dp)
+                                    )
+                                    if (weekendScheduledTimesList.size > 1) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable {
+                                                    onWeekendScheduledTimesChange(weekendScheduledTimesList - time)
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = stringResource(R.string.med_time_remove_cd),
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (pair.size < 2) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                    border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clickable {
+                            val nextTime = weekendScheduledTimesList.lastOrNull()?.plusHours(4) ?: defaultInitialTime
+                            onOpenWeekendTimePicker(null, nextTime)
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.med_weekend_time_add_btn),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
             }
         }
     }
-}

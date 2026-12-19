@@ -1205,4 +1205,15 @@
     <string name="med_form_patch">पैच</string>
     <string name="med_form_sachet">सैशे</string>
     <string name="med_form_powder">पाउडर</string>
+
+    <!-- Weekend Days Preference & Alternate Weekend Schedule Timers (#191) -->
+    <string name="pref_weekend_days">सप्ताहांत के दिन</string>
+    <string name="pref_select_weekend_days">सप्ताहांत के दिन चुनें</string>
+    <string name="weekend_days_sat_sun">शनिवार - रविवार</string>
+    <string name="weekend_days_fri_sat">शुक्रवार - शनिवार</string>
+    <string name="weekend_days_sat_sun_short">शनि - रवि</string>
+    <string name="weekend_days_fri_sat_short">शुक्र - शनि</string>
+    <string name="med_weekend_times_toggle">सप्ताहांत के वैकल्पिक समय (%1$s)</string>
+    <string name="med_weekend_times_subtitle">सप्ताहांत के दिनों में अलग रिमाइंडर समय का उपयोग करें</string>
+    <string name="med_weekend_time_add_btn">+ सप्ताहांत समय जोड़ें</string>
 </resources>

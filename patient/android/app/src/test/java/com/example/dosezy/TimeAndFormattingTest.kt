@@ -10,6 +10,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.Locale
@@ -338,5 +339,36 @@ class TimeAndFormattingTest {
         assertEquals(TimeFormat.HOUR_24, TimeFormatUtils.resolve(TimeFormat.SYSTEM, locale = Locale.GERMANY))
         assertEquals("8:15 PM", TimeFormatUtils.formatTime(evening, TimeFormat.SYSTEM, Locale.US))
         assertEquals("20:15", TimeFormatUtils.formatTime(evening, TimeFormat.SYSTEM, Locale.GERMANY))
+    }
+
+    @Test
+    fun weekendDaysResolution_respectsSystemLocaleAndManualOverrides() {
+        assertEquals(
+            com.example.dosezy.data.model.WeekendDays.SAT_SUN,
+            TimeFormatUtils.resolveWeekendDaysOption(com.example.dosezy.data.model.WeekendDays.SAT_SUN, Locale("ar", "SA"))
+        )
+        assertEquals(
+            com.example.dosezy.data.model.WeekendDays.FRI_SAT,
+            TimeFormatUtils.resolveWeekendDaysOption(com.example.dosezy.data.model.WeekendDays.FRI_SAT, Locale.US)
+        )
+        assertEquals(
+            com.example.dosezy.data.model.WeekendDays.SAT_SUN,
+            TimeFormatUtils.resolveWeekendDaysOption(com.example.dosezy.data.model.WeekendDays.SYSTEM, Locale.US)
+        )
+        assertEquals(
+            com.example.dosezy.data.model.WeekendDays.FRI_SAT,
+            TimeFormatUtils.resolveWeekendDaysOption(com.example.dosezy.data.model.WeekendDays.SYSTEM, Locale("ar", "SA"))
+        )
+
+        val friday = LocalDate.of(2026, 12, 18) // Friday
+        val saturday = LocalDate.of(2026, 12, 19) // Saturday
+        val sunday = LocalDate.of(2026, 12, 20) // Sunday
+        assertFalse(TimeFormatUtils.isWeekend(friday, com.example.dosezy.data.model.WeekendDays.SAT_SUN))
+        assertTrue(TimeFormatUtils.isWeekend(saturday, com.example.dosezy.data.model.WeekendDays.SAT_SUN))
+        assertTrue(TimeFormatUtils.isWeekend(sunday, com.example.dosezy.data.model.WeekendDays.SAT_SUN))
+
+        assertTrue(TimeFormatUtils.isWeekend(friday, com.example.dosezy.data.model.WeekendDays.FRI_SAT))
+        assertTrue(TimeFormatUtils.isWeekend(saturday, com.example.dosezy.data.model.WeekendDays.FRI_SAT))
+        assertFalse(TimeFormatUtils.isWeekend(sunday, com.example.dosezy.data.model.WeekendDays.FRI_SAT))
     }
 }

@@ -62,6 +62,7 @@ object ScheduleRecurrenceEngine {
             durationDays = phase.durationDays,
             frequency = phase.frequency,
             scheduledTimes = phase.scheduledTimes,
+            weekendScheduledTimes = phase.weekendScheduledTimes,
             timesPerDay = phase.timesPerDay,
             dosage = phase.dosage,
             customDosages = phase.customDosages,
@@ -127,11 +128,13 @@ object ScheduleRecurrenceEngine {
      * @param days Number of days to generate entries for (default: 30 days).
      * @return List of computed [ScheduleEntry] objects.
      */
+    @JvmOverloads
     @RequiresApi(Build.VERSION_CODES.O)
     fun generateScheduleEntries(
         medicine: Medicine,
         startDateRange: LocalDate,
-        days: Int = 30
+        days: Int = 30,
+        weekendDays: Set<DayOfWeek> = com.example.dosezy.utils.TimeFormatUtils.DEFAULT_WEEKEND_DAYS
     ): List<ScheduleEntry> {
         if (medicine.isArchived) return emptyList()
 
@@ -149,6 +152,7 @@ object ScheduleRecurrenceEngine {
                     durationDays = phase.durationDays,
                     frequency = phase.frequency,
                     scheduledTimes = phase.scheduledTimes,
+                    weekendScheduledTimes = phase.weekendScheduledTimes,
                     timesPerDay = phase.timesPerDay,
                     dosage = phase.dosage,
                     customDosages = phase.customDosages,
@@ -159,7 +163,7 @@ object ScheduleRecurrenceEngine {
                 val sliceEnd = if (phaseEnd != null && phaseEnd.isBefore(horizonEnd)) phaseEnd else horizonEnd
                 if (!sliceStart.isAfter(sliceEnd)) {
                     val sliceDays = java.time.temporal.ChronoUnit.DAYS.between(sliceStart, sliceEnd).toInt().coerceAtLeast(0)
-                    combined.addAll(generateScheduleEntries(phaseSlice, sliceStart, sliceDays))
+                    combined.addAll(generateScheduleEntries(phaseSlice, sliceStart, sliceDays, weekendDays))
                 }
             }
             return combined.distinctBy { it.entryId }.sortedBy { it.scheduledDateTime }
@@ -252,9 +256,11 @@ object ScheduleRecurrenceEngine {
             // Check if medicine should be taken on this day based on frequency
             if (shouldTakeOnDate(medicine, currentDate)) {
                 val now = LocalDateTime.now()
+                // Guard: Apply alternate weekend times on profile weekend days when configured (#191)
+                val dateTimes = medicine.effectiveScheduledTimesForDate(currentDate, weekendDays)
                 // Guard: Provide default reminder times matching timesPerDay if scheduledTimes list is empty to prevent generating 0 doses for active medicines; return empty if timesPerDay <= 0 (#BUG-RECURRENCE-ZERO-TIMES)
-                val effectiveTimes = if (medicine.scheduledTimes.isNotEmpty()) {
-                    medicine.scheduledTimes
+                val effectiveTimes = if (dateTimes.isNotEmpty()) {
+                    dateTimes
                 } else if (medicine.timesPerDay <= 0) {
                     emptyList()
                 } else {

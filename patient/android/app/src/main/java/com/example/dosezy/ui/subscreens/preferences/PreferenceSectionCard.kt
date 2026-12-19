@@ -100,7 +100,8 @@ fun User.withResetPreferences(section: PreferenceSection? = null): User {
     return when (section) {
         PreferenceSection.GENERAL -> copy(
             language = defaults.language,
-            timeFormat = defaults.timeFormat
+            timeFormat = defaults.timeFormat,
+            weekendDays = defaults.weekendDays
         )
         PreferenceSection.APPEARANCE -> copy(
             theme = defaults.theme,

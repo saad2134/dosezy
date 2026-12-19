@@ -32,6 +32,10 @@ class GenerateSchedulesUseCase @Inject constructor(
     suspend fun autoExtendSchedules(userId: String) {
         try {
             // Guard: Use getActiveMedicinesByUserDirect to avoid Flow InvalidationTracker observer overhead in autoExtendSchedules
+            val user = database.userDao().getUserByIdDirect(userId)
+            val userLocale = user?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language) }
+                ?: java.util.Locale.getDefault()
+            val weekendDays = com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDayOfWeeks(user?.weekendDays, userLocale)
             val medicines = database.medicineDao().getActiveMedicinesByUserDirect(userId)
             medicines.forEach { medicine ->
                 // Guard: Skip expired finite medications whose endDate is in the past to prevent redundant SQLite queries and recalculations
@@ -99,16 +103,16 @@ class GenerateSchedulesUseCase @Inject constructor(
                                 )
                                 // Guard: Append any subsequent multi-phase segments starting after the active rolling phase ends
                                 if (!medicine.phases.isNullOrEmpty() && latestPhaseSlice.endDate != null) {
-                                    (rollingChunk + ScheduleRecurrenceEngine.generateScheduleEntries(medicine, latestPhaseSlice.endDate.plusDays(1), 30))
+                                    (rollingChunk + ScheduleRecurrenceEngine.generateScheduleEntries(medicine, latestPhaseSlice.endDate.plusDays(1), 30, weekendDays))
                                         .distinctBy { it.entryId }
                                 } else {
                                     rollingChunk
                                 }
                             } else {
-                                ScheduleRecurrenceEngine.generateScheduleEntries(medicine, startGenerateFrom, 30)
+                                ScheduleRecurrenceEngine.generateScheduleEntries(medicine, startGenerateFrom, 30, weekendDays)
                             }
                         } else {
-                            ScheduleRecurrenceEngine.generateScheduleEntries(medicine, startGenerateFrom, 30)
+                            ScheduleRecurrenceEngine.generateScheduleEntries(medicine, startGenerateFrom, 30, weekendDays)
                         }.filter { latestEntry == null || it.scheduledDateTime.isAfter(latestEntry.scheduledDateTime) }
                         if (newEntries.isNotEmpty()) {
                             database.scheduleDao().insertScheduleEntries(newEntries)
@@ -124,9 +128,13 @@ class GenerateSchedulesUseCase @Inject constructor(
 
     suspend fun generateInitialSchedules(medicine: Medicine, daysCount: Int = 30): List<ScheduleEntry> {
         val today = LocalDate.now()
+        val user = database.userDao().getUserByIdDirect(medicine.userId)
+        val userLocale = user?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language) }
+            ?: java.util.Locale.getDefault()
+        val weekendDays = com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDayOfWeeks(user?.weekendDays, userLocale)
         // Guard: Anchor initial schedule generation to today if startDate is backdated to prevent generating stale historical PENDING entries
         val start = if (medicine.startDate != null && medicine.startDate.isBefore(today)) today else (medicine.startDate ?: today)
-        val entries = ScheduleRecurrenceEngine.generateScheduleEntries(medicine, start, daysCount)
+        val entries = ScheduleRecurrenceEngine.generateScheduleEntries(medicine, start, daysCount, weekendDays)
         if (entries.isNotEmpty()) {
             database.scheduleDao().insertScheduleEntries(entries)
         }

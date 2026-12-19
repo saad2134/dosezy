@@ -264,9 +264,10 @@ class DataExporter(
         userObj.put("customSnoozePopupEnabled", user.customSnoozePopupEnabled)
         // Guard: Explicitly serialize reminderType to retain user alert delivery preference on backup restore (#111)
         userObj.put("reminderType", user.reminderType.name)
-        // Guard: Explicitly serialize slotRollupEnabled and notificationIconStyle to retain preferences on backup restore (#138, #184)
+        // Guard: Explicitly serialize slotRollupEnabled, notificationIconStyle, and weekendDays to retain preferences on backup restore (#138, #184, #191)
         userObj.put("slotRollupEnabled", user.slotRollupEnabled)
         userObj.put("notificationIconStyle", user.notificationIconStyle.name)
+        userObj.put("weekendDays", user.weekendDays.name)
         root.put("user", userObj)
 
         val medArray = JSONArray()
@@ -330,6 +331,9 @@ class DataExporter(
             freqObj.put("asNeededNotifyEligible", med.frequency.asNeededNotifyEligible)
             mObj.put("frequency", freqObj)
             mObj.put("scheduledTimes", JSONArray(med.scheduledTimes.map { it.toString() }))
+            med.weekendScheduledTimes?.takeIf { it.isNotEmpty() }?.let { wk ->
+                mObj.put("weekendScheduledTimes", JSONArray(wk.map { it.toString() }))
+            }
             mObj.put("imageUri", med.imageUri ?: "")
             mObj.put("currentStock", med.currentStock)
             mObj.put("refillThreshold", med.refillThreshold)
@@ -407,8 +411,8 @@ class DataExporter(
 
             // User Information Section
             csvBuilder.append("USER INFORMATION\n")
-            // Guard: Include Reminder Type, Slot Rollup, Avatar fields, and Notification Icon Style in user CSV section (#111, #138, #184, #185)
-            csvBuilder.append("User ID,Full Name,Age,Gender,Contact Number,Allergies,Medical Conditions,Profile Picture Path,Avatar Icon,Avatar Color,Is Current User,Reminder Type,Slot Rollup Enabled,Notification Icon Style\n")
+            // Guard: Include Reminder Type, Slot Rollup, Avatar fields, Notification Icon Style, and Weekend Days in user CSV section (#111, #138, #184, #185, #191)
+            csvBuilder.append("User ID,Full Name,Age,Gender,Contact Number,Allergies,Medical Conditions,Profile Picture Path,Avatar Icon,Avatar Color,Is Current User,Reminder Type,Slot Rollup Enabled,Notification Icon Style,Weekend Days\n")
             csvBuilder.append(
                 "${escapeCsv(user.userId)}," +
                 "${escapeCsv(user.fullName)}," +
@@ -423,16 +427,18 @@ class DataExporter(
                 "${user.isCurrentUser}," +
                 "${user.reminderType.name}," +
                 "${user.slotRollupEnabled}," +
-                "${user.notificationIconStyle.name}\n\n"
+                "${user.notificationIconStyle.name}," +
+                "${user.weekendDays.name}\n\n"
             )
 
             // Medicines Section
             csvBuilder.append("MEDICINES\n")
-            // Guard: Include Refill Threshold, Auto Deduct Stock, Is Archived, Custom Dosages, Days of Week/Month, Rolling Interval, Cyclical/PRN, Phases, Medication Form, and Interval Minutes fields in CSV exports
-            csvBuilder.append("Medicine ID,User ID,Medication Name,Dosage,Dosage Unit,Times Per Day,Frequency Pattern,Interval Hours,Interval Days,Interval Weeks,Rolling Interval,Days Per Week,Days Per Month,Selected Days Of Week,Selected Days Of Month,Scheduled Times,Pill Shape,Pill Color,Doctor Notes,Start Date,End Date,Duration Days,Stock,Refill Threshold,Auto Deduct Stock,Is Archived,Custom Dosages,Image URI,Reminder Type,Cycle Active Days,Cycle Rest Days,As-Needed Min Interval Hours,As-Needed Notify Eligible,Phases,Medication Form,Interval Minutes\n")
+            // Guard: Include Refill Threshold, Auto Deduct Stock, Is Archived, Custom Dosages, Days of Week/Month, Rolling Interval, Cyclical/PRN, Phases, Medication Form, Interval Minutes, and Weekend Times fields in CSV exports
+            csvBuilder.append("Medicine ID,User ID,Medication Name,Dosage,Dosage Unit,Times Per Day,Frequency Pattern,Interval Hours,Interval Days,Interval Weeks,Rolling Interval,Days Per Week,Days Per Month,Selected Days Of Week,Selected Days Of Month,Scheduled Times,Pill Shape,Pill Color,Doctor Notes,Start Date,End Date,Duration Days,Stock,Refill Threshold,Auto Deduct Stock,Is Archived,Custom Dosages,Image URI,Reminder Type,Cycle Active Days,Cycle Rest Days,As-Needed Min Interval Hours,As-Needed Notify Eligible,Phases,Medication Form,Interval Minutes,Weekend Scheduled Times\n")
             val converters = com.example.dosezy.data.converters.Converters()
             medicines.forEach { medicine ->
                 val scheduledTimesStr = medicine.scheduledTimes.joinToString(";") { it.toString() }
+                val weekendTimesStr = medicine.weekendScheduledTimes?.joinToString(";") { it.toString() } ?: ""
                 val customDosagesStr = medicine.customDosages?.entries?.joinToString(";") { "${it.key}:${it.value}" } ?: ""
                 val selectedDaysOfWeekStr = medicine.frequency.selectedDaysOfWeek?.joinToString(";") ?: ""
                 val selectedDaysOfMonthStr = medicine.frequency.selectedDaysOfMonth?.joinToString(";") ?: ""
@@ -473,7 +479,8 @@ class DataExporter(
                     "${medicine.frequency.asNeededNotifyEligible}," +
                     "${escapeCsv(phasesStr)}," +
                     "${medicine.medicationForm?.name ?: ""}," +
-                    "${medicine.frequency.intervalMinutes ?: ""}\n"
+                    "${medicine.frequency.intervalMinutes ?: ""}," +
+                    "${escapeCsv(weekendTimesStr)}\n"
                 )
             }
             csvBuilder.append("\n")

@@ -306,7 +306,11 @@ fun MedicineTimingsAndDosagesCard(
     perDayDosages: Map<String, String> = emptyMap(),
     onPerDayDosagesChange: (Map<String, String>) -> Unit = {},
     invalidDayKeys: Set<String> = emptySet(),
-    phaseHeaderLabel: String? = null
+    phaseHeaderLabel: String? = null,
+    weekendScheduledTimesList: List<LocalTime> = emptyList(),
+    onWeekendScheduledTimesChange: (List<LocalTime>) -> Unit = {},
+    onOpenWeekendTimePicker: (timeIndex: Int?, initialTime: LocalTime) -> Unit = { _, _ -> },
+    resolvedWeekendDaysOption: com.example.dosezy.data.model.WeekendDays = com.example.dosezy.data.model.WeekendDays.SAT_SUN
 ) = com.example.dosezy.ui.components.form.MedicineTimingsAndDosagesCard(
     selectedFrequency = selectedFrequency,
     onFrequencyChange = onFrequencyChange,
@@ -357,7 +361,11 @@ fun MedicineTimingsAndDosagesCard(
     perDayDosages = perDayDosages,
     onPerDayDosagesChange = onPerDayDosagesChange,
     invalidDayKeys = invalidDayKeys,
-    phaseHeaderLabel = phaseHeaderLabel
+    phaseHeaderLabel = phaseHeaderLabel,
+    weekendScheduledTimesList = weekendScheduledTimesList,
+    onWeekendScheduledTimesChange = onWeekendScheduledTimesChange,
+    onOpenWeekendTimePicker = onOpenWeekendTimePicker,
+    resolvedWeekendDaysOption = resolvedWeekendDaysOption
 )
 
 @RequiresApi(Build.VERSION_CODES.O)

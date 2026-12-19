@@ -193,6 +193,7 @@ class PreferencesScreenOrganizationTest {
             medicalConditions = "Hypertension",
             language = Language.FRENCH,
             timeFormat = TimeFormat.HOUR_24,
+            weekendDays = com.example.dosezy.data.model.WeekendDays.FRI_SAT,
             theme = Theme.DARK,
             notificationIconStyle = NotificationIconStyle.MONOCHROME_WHITE,
             timelineModeEnabled = true,
@@ -227,6 +228,7 @@ class PreferencesScreenOrganizationTest {
         val afterGeneral = customized.withResetPreferences(PreferenceSection.GENERAL)
         assertEquals(Language.SYSTEM, afterGeneral.language)
         assertEquals(TimeFormat.SYSTEM, afterGeneral.timeFormat)
+        assertEquals(com.example.dosezy.data.model.WeekendDays.SYSTEM, afterGeneral.weekendDays)
         assertEquals(Theme.DARK, afterGeneral.theme)
         assertEquals(ReminderType.NOTIFICATION, afterGeneral.reminderType)
         assertTrue(afterGeneral.allowDoseSkipping)
@@ -240,6 +242,7 @@ class PreferencesScreenOrganizationTest {
         assertFalse(afterAppearance.hideAddMedicineNavButton)
         assertFalse(afterAppearance.slotRollupEnabled)
         assertEquals(Language.FRENCH, afterAppearance.language)
+        assertEquals(com.example.dosezy.data.model.WeekendDays.FRI_SAT, afterAppearance.weekendDays)
         assertTrue(afterAppearance.naggingRemindersEnabled)
 
         // Reset NOTIFICATIONS only

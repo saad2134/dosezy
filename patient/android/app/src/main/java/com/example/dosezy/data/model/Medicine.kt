@@ -53,7 +53,9 @@ data class Medicine(
     // Guard: Optional sequential multi-phase regimen definitions sharing this medicine's single stock pool (#132)
     val phases: List<MedicationPhase>? = null,
     // Guard: Optional medication form label (pill, tablet, capsule, gelcap, injection, inhalation, drops, etc.) (#189)
-    val medicationForm: MedicationForm? = null
+    val medicationForm: MedicationForm? = null,
+    // Guard: Optional alternate scheduled times used on profile weekend days (#191)
+    val weekendScheduledTimes: List<LocalTime>? = null
 ) {
 
     companion object {
@@ -97,6 +99,31 @@ data class Medicine(
 
     fun effectiveScheduledTimes(date: LocalDate = LocalDate.now()): List<LocalTime> =
         resolveDisplayPhase(date)?.scheduledTimes ?: scheduledTimes
+
+    fun effectiveScheduledTimesForDate(
+        date: LocalDate,
+        weekendDays: Set<java.time.DayOfWeek> = com.example.dosezy.utils.TimeFormatUtils.DEFAULT_WEEKEND_DAYS
+    ): List<LocalTime> {
+        val activePhase = resolveDisplayPhase(date)
+        if (activePhase != null) {
+            return activePhase.effectiveScheduledTimesForDate(date, weekendDays)
+        }
+        return if (
+            frequency.pattern != FrequencyPattern.AS_NEEDED &&
+            frequency.pattern != FrequencyPattern.EVERY_X_HOURS &&
+            date.dayOfWeek in weekendDays &&
+            !weekendScheduledTimes.isNullOrEmpty()
+        ) {
+            weekendScheduledTimes
+        } else {
+            scheduledTimes
+        }
+    }
+
+    fun hasWeekendScheduledTimes(): Boolean {
+        return !weekendScheduledTimes.isNullOrEmpty() ||
+            phases?.any { !it.weekendScheduledTimes.isNullOrEmpty() } == true
+    }
 
     // Guard: Evaluate active phase on date so Phase-2+ PRN regimens surface when active and Phase-1 PRN hides after Phase 1 ends
     fun isAsNeededOnDate(date: LocalDate = LocalDate.now()): Boolean {
@@ -151,9 +178,14 @@ data class Medicine(
      * Generates schedule entries for this medicine for a given date range.
      * Delegated to [com.example.dosezy.domain.ScheduleRecurrenceEngine] for clean domain separation.
      */
+    @JvmOverloads
     @RequiresApi(Build.VERSION_CODES.O)
-    fun generateScheduleEntries(startDateRange: LocalDate, days: Int = 30): List<ScheduleEntry> {
-        return com.example.dosezy.domain.ScheduleRecurrenceEngine.generateScheduleEntries(this, startDateRange, days)
+    fun generateScheduleEntries(
+        startDateRange: LocalDate,
+        days: Int = 30,
+        weekendDays: Set<java.time.DayOfWeek> = com.example.dosezy.utils.TimeFormatUtils.DEFAULT_WEEKEND_DAYS
+    ): List<ScheduleEntry> {
+        return com.example.dosezy.domain.ScheduleRecurrenceEngine.generateScheduleEntries(this, startDateRange, days, weekendDays)
     }
 
     /**
@@ -284,7 +316,11 @@ data class Medicine(
      * Calculates the estimated refill quantity needed for a given number of supply days.
      * Accurately accounts for frequency pattern, interval, dose amount, and dosage unit.
      */
-    fun calculateRefillQuantity(supplyDays: Int): Int {
+    @JvmOverloads
+    fun calculateRefillQuantity(
+        supplyDays: Int,
+        weekendDays: Set<java.time.DayOfWeek> = com.example.dosezy.utils.TimeFormatUtils.DEFAULT_WEEKEND_DAYS
+    ): Int {
         val days = supplyDays.coerceAtLeast(1)
         // Guard: Exclude nasal/oral sprays from bottle drop defaults even when PillShape.DROPS is selected
         val isDrop = dosageUnit == DosageUnit.DROP || (dosageUnit != DosageUnit.SPRAY && pillShape == PillShape.DROPS)
@@ -319,14 +355,16 @@ data class Medicine(
                         endDate = phase.effectiveEndDate(),
                         frequency = phase.frequency,
                         scheduledTimes = phase.scheduledTimes,
+                        weekendScheduledTimes = phase.weekendScheduledTimes,
                         timesPerDay = phase.timesPerDay,
                         dosage = phase.dosage,
                         customDosages = phase.customDosages,
                         phases = null
                     )
                     if (com.example.dosezy.domain.ScheduleRecurrenceEngine.shouldTakeOnDate(evalPhaseMed, d)) {
-                        val phaseTimes = if (phase.scheduledTimes.isNotEmpty()) {
-                            phase.scheduledTimes
+                        val dateTimes = phase.effectiveScheduledTimesForDate(d, weekendDays)
+                        val phaseTimes = if (dateTimes.isNotEmpty()) {
+                            dateTimes
                         } else {
                             val count = phase.timesPerDay.coerceAtLeast(1)
                             List(count) { idx -> LocalTime.of(8, 0).plusHours((idx * (12 / count.coerceAtLeast(1))).toLong()) }
@@ -344,8 +382,8 @@ data class Medicine(
             }
         }
 
-        // Guard: When day-of-week variable dosing ("DOW_1".."DOW_7") is configured, sum exact day-by-day schedule over the supply window
-        if (hasDayOfWeekDosages() && frequency.pattern != FrequencyPattern.AS_NEEDED) {
+        // Guard: When day-of-week dosing or alternate weekend timers are configured, sum exact day-by-day schedule over the supply window (#191)
+        if ((hasDayOfWeekDosages() || !weekendScheduledTimes.isNullOrEmpty()) && frequency.pattern != FrequencyPattern.AS_NEEDED) {
             if (frequency.pattern == FrequencyPattern.EVERY_X_HOURS) {
                 val intervalMins = frequency.effectiveIntervalMinutes().toLong()
                 val startDt = (startDate ?: LocalDate.now()).atTime(scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0))
@@ -365,16 +403,17 @@ data class Medicine(
             } else {
                 val anchorStart = startDate ?: LocalDate.now()
                 val evalMed = copy(startDate = anchorStart, endDate = null)
-                val effectiveTimes = if (scheduledTimes.isNotEmpty()) {
-                    scheduledTimes
-                } else {
-                    val count = timesPerDay.coerceAtLeast(1)
-                    List(count) { idx -> LocalTime.of(8, 0).plusHours((idx * (12 / count.coerceAtLeast(1))).toLong()) }
-                }
                 var totalUnits = 0.0
                 for (offset in 0 until days) {
                     val d = anchorStart.plusDays(offset.toLong())
                     if (com.example.dosezy.domain.ScheduleRecurrenceEngine.shouldTakeOnDate(evalMed, d)) {
+                        val dateTimes = effectiveScheduledTimesForDate(d, weekendDays)
+                        val effectiveTimes = if (dateTimes.isNotEmpty()) {
+                            dateTimes
+                        } else {
+                            val count = timesPerDay.coerceAtLeast(1)
+                            List(count) { idx -> LocalTime.of(8, 0).plusHours((idx * (12 / count.coerceAtLeast(1))).toLong()) }
+                        }
                         for (t in effectiveTimes) {
                             totalUnits += unitConsumptionForSlot(getDosageForDateTime(LocalDateTime.of(d, t)), isDrop)
                         }
@@ -712,19 +751,54 @@ fun Medicine.getLocalizedFrequencyDisplay(date: LocalDate = LocalDate.now()): St
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_every_days_format, days)
         }
         FrequencyPattern.WEEKLY -> {
-            val days = targetFreq.daysPerWeek ?: 7
-            androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.times_per_week_format, days)
+            val days = targetFreq.selectedDaysOfWeek?.takeIf { it.isNotEmpty() }
+            if (days != null) {
+                val config = androidx.compose.ui.platform.LocalConfiguration.current
+                val locale = androidx.core.os.ConfigurationCompat.getLocales(config)[0] ?: java.util.Locale.getDefault()
+                val dayLabels = days.sorted().mapNotNull { d ->
+                    if (d in 1..7) java.time.DayOfWeek.of(d).getDisplayName(java.time.format.TextStyle.SHORT, locale) else null
+                }.joinToString(", ")
+                val countLabel = if (days.size == 1) {
+                    androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.time_per_week_format, 1)
+                } else {
+                    androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.times_per_week_format, days.size)
+                }
+                if (dayLabels.isNotBlank()) "$countLabel ($dayLabels)" else countLabel
+            } else {
+                val count = targetFreq.daysPerWeek ?: 7
+                if (count == 1) {
+                    androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.time_per_week_format, 1)
+                } else {
+                    androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.times_per_week_format, count)
+                }
+            }
         }
         FrequencyPattern.MONTHLY -> {
-            val days = targetFreq.daysPerMonth ?: 30
-            androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.times_per_month_format, days)
+            val days = targetFreq.selectedDaysOfMonth?.takeIf { it.isNotEmpty() }?.size ?: targetFreq.daysPerMonth ?: 30
+            if (days == 1) {
+                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.time_per_month_format, 1)
+            } else {
+                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.times_per_month_format, days)
+            }
         }
         FrequencyPattern.CUSTOM -> {
             val interval = targetFreq.intervalWeeks ?: 1
-            if (interval > 1) {
-                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_every_x_weeks_format, interval)
-            } else {
-                androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_custom)
+            val days = targetFreq.selectedDaysOfWeek?.takeIf { it.isNotEmpty() }
+            val dayLabels = days?.let { selected ->
+                val config = androidx.compose.ui.platform.LocalConfiguration.current
+                val locale = androidx.core.os.ConfigurationCompat.getLocales(config)[0] ?: java.util.Locale.getDefault()
+                selected.sorted().mapNotNull { d ->
+                    if (d in 1..7) java.time.DayOfWeek.of(d).getDisplayName(java.time.format.TextStyle.SHORT, locale) else null
+                }.joinToString(", ")
+            }.orEmpty()
+            when {
+                interval > 1 && dayLabels.isNotBlank() ->
+                    androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.custom_recurrence_summary, interval, dayLabels)
+                interval > 1 ->
+                    androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_every_x_weeks_format, interval)
+                dayLabels.isNotBlank() ->
+                    "${androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_every_x_weeks_format, 1)} ($dayLabels)"
+                else -> androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.freq_custom)
             }
         }
     }

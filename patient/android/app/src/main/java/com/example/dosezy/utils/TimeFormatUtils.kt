@@ -2,6 +2,9 @@ package com.example.dosezy.utils
 
 import android.content.Context
 import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.data.model.WeekendDays
+import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.chrono.IsoChronology
@@ -155,4 +158,61 @@ object TimeFormatUtils {
         val pattern = if (includeYear) "d MMM yyyy" else "d MMM"
         return date.format(DateTimeFormatter.ofPattern(pattern, locale))
     }
+
+    val DEFAULT_WEEKEND_DAYS: Set<DayOfWeek> = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
+
+    // Fallback region set used only when android.icu.util.Calendar is stubbed (e.g., plain JVM unit tests)
+    private val FRI_SAT_WEEKEND_REGIONS: Set<String> = setOf(
+        "AE", "AF", "BH", "DJ", "DZ", "EG", "IL", "IQ", "JO", "KW", "LY", "OM", "PS", "QA", "SA", "SD", "SY", "YE"
+    )
+
+    /**
+     * Resolves concrete weekend [WeekendDays] pair (`SAT_SUN` or `FRI_SAT`) from profile setting
+     * or OS ICU region week data (API 24+), falling back safely to `SAT_SUN` (#191).
+     */
+    fun resolveWeekendDaysOption(
+        weekendDays: WeekendDays?,
+        locale: Locale = Locale.getDefault()
+    ): WeekendDays {
+        return when (weekendDays) {
+            WeekendDays.SAT_SUN -> WeekendDays.SAT_SUN
+            WeekendDays.FRI_SAT -> WeekendDays.FRI_SAT
+            WeekendDays.SYSTEM, null -> {
+                val effectiveLocale = if (locale.country.isNullOrBlank()) Locale.getDefault() else locale
+                val icuDetectedFriSat = runCatching {
+                    val cal = android.icu.util.Calendar.getInstance(android.icu.util.ULocale.forLocale(effectiveLocale))
+                    val weekData = cal?.weekData ?: if (!effectiveLocale.country.isNullOrBlank()) {
+                        android.icu.util.Calendar.getWeekDataForRegion(effectiveLocale.country.uppercase(Locale.US))
+                    } else {
+                        null
+                    }
+                    if (weekData != null) {
+                        weekData.weekendOnset == android.icu.util.Calendar.FRIDAY &&
+                            weekData.weekendCease == android.icu.util.Calendar.SATURDAY
+                    } else {
+                        effectiveLocale.country.uppercase(Locale.US) in FRI_SAT_WEEKEND_REGIONS
+                    }
+                }.getOrElse {
+                    effectiveLocale.country.uppercase(Locale.US) in FRI_SAT_WEEKEND_REGIONS
+                }
+                if (icuDetectedFriSat) WeekendDays.FRI_SAT else WeekendDays.SAT_SUN
+            }
+        }
+    }
+
+    fun resolveWeekendDayOfWeeks(
+        weekendDays: WeekendDays?,
+        locale: Locale = Locale.getDefault()
+    ): Set<DayOfWeek> {
+        return when (resolveWeekendDaysOption(weekendDays, locale)) {
+            WeekendDays.FRI_SAT -> setOf(DayOfWeek.FRIDAY, DayOfWeek.SATURDAY)
+            else -> DEFAULT_WEEKEND_DAYS
+        }
+    }
+
+    fun isWeekend(
+        date: LocalDate,
+        weekendDays: WeekendDays?,
+        locale: Locale = Locale.getDefault()
+    ): Boolean = date.dayOfWeek in resolveWeekendDayOfWeeks(weekendDays, locale)
 }

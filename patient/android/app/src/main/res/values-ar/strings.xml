@@ -1189,4 +1189,15 @@
     <string name="med_form_patch">لصقة</string>
     <string name="med_form_sachet">كيس</string>
     <string name="med_form_powder">مسحوق</string>
+
+    <!-- Weekend Days Preference & Alternate Weekend Schedule Timers (#191) -->
+    <string name="pref_weekend_days">أيام عطلة نهاية الأسبوع</string>
+    <string name="pref_select_weekend_days">اختر أيام عطلة نهاية الأسبوع</string>
+    <string name="weekend_days_sat_sun">السبت - الأحد</string>
+    <string name="weekend_days_fri_sat">الجمعة - السبت</string>
+    <string name="weekend_days_sat_sun_short">سبت - أحد</string>
+    <string name="weekend_days_fri_sat_short">جمعة - سبت</string>
+    <string name="med_weekend_times_toggle">أوقات بديلة في عطلة نهاية الأسبوع (%1$s)</string>
+    <string name="med_weekend_times_subtitle">استخدام أوقات تذكير مختلفة في أيام العطلة</string>
+    <string name="med_weekend_time_add_btn">+ إضافة وقت للعطلة</string>
 </resources>

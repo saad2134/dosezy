@@ -105,9 +105,11 @@ import com.example.dosezy.R
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.example.dosezy.data.model.DosageUnit
+import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.MedicineSortMode
 import com.example.dosezy.data.model.getLocalizedDosageDisplay
+import com.example.dosezy.data.model.getLocalizedFrequencyDisplay
 import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.ui.components.TopBar
 import com.example.dosezy.ui.theme.DosezyTheme
@@ -1305,7 +1307,7 @@ fun EmptyMedicinesState(onAddMedicineClick: () -> Unit = {}) {
 }
 
 @Composable
-private fun formatDosageInfo(medicine: Medicine): String {
+internal fun formatDosageInfo(medicine: Medicine): String {
     // Guard: Resolve active phase metadata for today so Phase-2+ titrations/tapers never render stale Phase-1 dosage or cadence
     val today = java.time.LocalDate.now()
     val activeTimes = medicine.effectiveScheduledTimes(today)
@@ -1314,14 +1316,25 @@ private fun formatDosageInfo(medicine: Medicine): String {
     val formText = medicine.medicationForm?.getLocalizedName()
     val prefix = com.example.dosezy.utils.DosageFormatUtils.formatDosageWithForm(dosageText, formText)
     val activeFreq = medicine.effectiveFrequency(today)
-    val freqPart = if (activeFreq.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED) {
-        stringResource(R.string.freq_as_needed)
+    val effectiveTimesPerDay = medicine.effectiveTimesPerDay(today)
+    val timesPart = if (effectiveTimesPerDay == 1) {
+        stringResource(R.string.time_per_day_format, effectiveTimesPerDay)
     } else {
-        val effectiveTimesPerDay = medicine.effectiveTimesPerDay(today)
-        if (effectiveTimesPerDay == 1) {
-            stringResource(R.string.time_per_day_format, effectiveTimesPerDay)
-        } else {
-            stringResource(R.string.times_per_day_format, effectiveTimesPerDay)
+        stringResource(R.string.times_per_day_format, effectiveTimesPerDay)
+    }
+    // Guard: Surface the medication's actual configured frequency (Every X Hours, Every X Weeks, Weekly, etc.) instead of always displaying daily (#190)
+    val freqPart = when (activeFreq.pattern) {
+        FrequencyPattern.DAILY -> {
+            if (activeFreq.isRollingInterval) {
+                "$timesPart (${stringResource(R.string.freq_rolling_badge)})"
+            } else {
+                timesPart
+            }
+        }
+        FrequencyPattern.AS_NEEDED, FrequencyPattern.EVERY_X_HOURS -> medicine.getLocalizedFrequencyDisplay(today)
+        else -> {
+            val baseFreq = medicine.getLocalizedFrequencyDisplay(today)
+            if (effectiveTimesPerDay > 1) "$baseFreq • $timesPart" else baseFreq
         }
     }
     return if (prefix.isNotBlank()) "$prefix, $freqPart" else freqPart

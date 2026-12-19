@@ -1189,4 +1189,15 @@ Voulez-vous continuer ?</string>
     <string name="med_form_patch">Patch</string>
     <string name="med_form_sachet">Sachet</string>
     <string name="med_form_powder">Poudre</string>
+
+    <!-- Weekend Days Preference & Alternate Weekend Schedule Timers (#191) -->
+    <string name="pref_weekend_days">Jours de week-end</string>
+    <string name="pref_select_weekend_days">Choisir les jours de week-end</string>
+    <string name="weekend_days_sat_sun">Samedi - Dimanche</string>
+    <string name="weekend_days_fri_sat">Vendredi - Samedi</string>
+    <string name="weekend_days_sat_sun_short">Sam - Dim</string>
+    <string name="weekend_days_fri_sat_short">Ven - Sam</string>
+    <string name="med_weekend_times_toggle">Horaires alternatifs le week-end (%1$s)</string>
+    <string name="med_weekend_times_subtitle">Utiliser d\'autres heures de rappel les jours de week-end</string>
+    <string name="med_weekend_time_add_btn">+ Ajouter un horaire week-end</string>
 </resources>

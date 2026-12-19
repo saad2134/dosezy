@@ -72,6 +72,7 @@ import com.example.dosezy.data.model.NotificationIconStyle
 import com.example.dosezy.data.model.Theme
 import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.data.model.User
+import com.example.dosezy.data.model.WeekendDays
 import com.example.dosezy.ui.components.TopBar
 import com.example.dosezy.ui.subscreens.preferences.AlarmDurationSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.AlarmSoundSelectionDialog
@@ -88,6 +89,7 @@ import com.example.dosezy.ui.subscreens.preferences.ResetPreferencesConfirmation
 import com.example.dosezy.ui.subscreens.preferences.SnoozeSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.ThemeSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.TimeFormatSelectionDialog
+import com.example.dosezy.ui.subscreens.preferences.WeekendDaysSelectionDialog
 import com.example.dosezy.ui.subscreens.preferences.appearancePreferencesSection
 import com.example.dosezy.ui.subscreens.preferences.doseTrackingPreferencesSection
 import com.example.dosezy.ui.subscreens.preferences.generalPreferencesSection
@@ -134,6 +136,7 @@ fun PreferencesScreen(navController: NavController) {
     var showAlarmSoundDialog by remember { mutableStateOf(false) }
     var showAlarmDurationDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var showWeekendDaysDialog by remember { mutableStateOf(false) }
     var showNaggingIntervalDialog by remember { mutableStateOf(false) }
     var showNaggingRepeatsDialog by remember { mutableStateOf(false) }
     var showIntakeDurationDialog by remember { mutableStateOf(false) }
@@ -276,6 +279,7 @@ fun PreferencesScreen(navController: NavController) {
                             currentUser = currentUser,
                             onLanguageClick = { showLanguageDialog = true },
                             onTimeFormatClick = { showTimeFormatDialog = true },
+                            onWeekendDaysClick = { showWeekendDaysDialog = true },
                             searchQuery = searchQuery,
                             showHeader = true
                         )
@@ -466,6 +470,7 @@ fun PreferencesScreen(navController: NavController) {
                                     currentUser = currentUser,
                                     onLanguageClick = { showLanguageDialog = true },
                                     onTimeFormatClick = { showTimeFormatDialog = true },
+                                    onWeekendDaysClick = { showWeekendDaysDialog = true },
                                     showHeader = false
                                 )
                                 preferenceSectionResetFooter(
@@ -733,6 +738,24 @@ fun PreferencesScreen(navController: NavController) {
             )
         }
 
+        // Weekend Days Selection Dialog (#191)
+        if (showWeekendDaysDialog) {
+            val userLocale = LocaleHelper.getLocale(currentUser?.language ?: Language.SYSTEM)
+            val sysResolvedLabel = when (com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDaysOption(WeekendDays.SYSTEM, userLocale)) {
+                WeekendDays.FRI_SAT -> stringResource(R.string.weekend_days_fri_sat_short)
+                else -> stringResource(R.string.weekend_days_sat_sun_short)
+            }
+            WeekendDaysSelectionDialog(
+                currentWeekendDays = currentUser?.weekendDays ?: WeekendDays.SYSTEM,
+                systemResolvedLabel = sysResolvedLabel,
+                onWeekendDaysSelected = { newWeekendDays ->
+                    userViewModel.updateCurrentUser { it.copy(weekendDays = newWeekendDays) }
+                    showWeekendDaysDialog = false
+                },
+                onDismiss = { showWeekendDaysDialog = false }
+            )
+        }
+
         // Snooze Selection Dialog
         if (showSnoozeDialog) {
             SnoozeSelectionDialog(
@@ -870,6 +893,17 @@ private fun hasAnyPreferenceMatches(
         TimeFormat.HOUR_24 -> stringResource(R.string.time_format_24)
     }
     if (stringResource(R.string.pref_time_format).contains(q, ignoreCase = true) || timeFormatLabel.contains(q, ignoreCase = true)) return true
+    val userLocaleForSearch = LocaleHelper.getLocale(currentUser?.language ?: Language.SYSTEM)
+    val sysWeekendShort = when (com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDaysOption(WeekendDays.SYSTEM, userLocaleForSearch)) {
+        WeekendDays.FRI_SAT -> stringResource(R.string.weekend_days_fri_sat_short)
+        else -> stringResource(R.string.weekend_days_sat_sun_short)
+    }
+    val weekendLabel = when (currentUser?.weekendDays ?: WeekendDays.SYSTEM) {
+        WeekendDays.SYSTEM -> "${stringResource(R.string.system_default)} ($sysWeekendShort)"
+        WeekendDays.SAT_SUN -> stringResource(R.string.weekend_days_sat_sun)
+        WeekendDays.FRI_SAT -> stringResource(R.string.weekend_days_fri_sat)
+    }
+    if (stringResource(R.string.pref_weekend_days).contains(q, ignoreCase = true) || weekendLabel.contains(q, ignoreCase = true)) return true
 
     // Appearance
     val themeTitle = stringResource(R.string.pref_theme)

@@ -88,7 +88,8 @@ fun DosageInputSection(
     onHasDayOfWeekDosagesChange: (Boolean) -> Unit = {},
     perDayDosages: Map<String, String> = emptyMap(),
     onPerDayDosagesChange: (Map<String, String>) -> Unit = {},
-    invalidDayKeys: Set<String> = emptySet()
+    invalidDayKeys: Set<String> = emptySet(),
+    weekendScheduledTimesList: List<LocalTime> = emptyList()
 ) {
     var dosageUnitExpanded by remember { mutableStateOf(false) }
 
@@ -97,7 +98,10 @@ fun DosageInputSection(
         dosageUnitExpanded = false
     }
 
-    val showDifferentDosagesOption = scheduledTimesList.size > 1 && selectedFrequency != FrequencyPattern.AS_NEEDED
+    val allDistinctTimesList = remember(scheduledTimesList, weekendScheduledTimesList) {
+        (scheduledTimesList + weekendScheduledTimesList).distinct().sorted()
+    }
+    val showDifferentDosagesOption = allDistinctTimesList.size > 1 && selectedFrequency != FrequencyPattern.AS_NEEDED
     val showDayOfWeekDosagesOption = selectedFrequency != FrequencyPattern.AS_NEEDED
 
     // Guard: Skip per-dose amount fields when user explicitly selected "No specific dosage" (DosageUnit.NONE) (#189)
@@ -192,7 +196,7 @@ fun DosageInputSection(
 
             // Per-time doses list with aligned, equal-height (56.dp) time and dose containers
             val context = androidx.compose.ui.platform.LocalContext.current
-            scheduledTimesList.forEach { time ->
+            allDistinctTimesList.forEach { time ->
                 val key = String.format(Locale.US, "%02d:%02d", time.hour, time.minute)
                 val timeStr = TimeFormatUtils.formatLocalTime(time, timeFormat, context = context)
                 val currentVal = perTimeDosages[key] ?: (if (dosage.isNotBlank()) dosage else "")

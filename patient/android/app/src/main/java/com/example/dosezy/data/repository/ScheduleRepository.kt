@@ -1234,6 +1234,11 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             val allEntries = database.scheduleDao().getAllScheduleEntries(userId)
             if (allEntries.isEmpty()) return 0
 
+            val user = database.userDao().getUserByIdDirect(userId)
+            val userLocale = user?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language) }
+                ?: java.util.Locale.getDefault()
+            val weekendDays = com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDayOfWeeks(user?.weekendDays, userLocale)
+
             val medicines = database.medicineDao().getMedicinesByUserDirect(userId)
             val medMap = medicines.associateBy { it.medicineId }
 
@@ -1246,8 +1251,9 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                 // 2. Fallback: match against parent Medicine.scheduledTimes (skip rolling interval meds whose dynamic doses validly occur outside initial scheduledTimes)
                 if (intendedDateTime == null) {
                     val med = medMap[entry.medicineId]
-                    if (med != null && !med.frequency.isRollingInterval && med.scheduledTimes.isNotEmpty()) {
-                        intendedDateTime = findClosestScheduledTime(entry.scheduledDateTime, med.scheduledTimes)
+                    val dayTimes = med?.effectiveScheduledTimesForDate(entry.scheduledDateTime.toLocalDate(), weekendDays).orEmpty()
+                    if (med != null && !med.frequency.isRollingInterval && dayTimes.isNotEmpty()) {
+                        intendedDateTime = findClosestScheduledTime(entry.scheduledDateTime, dayTimes)
                     }
                 }
 

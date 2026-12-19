@@ -773,4 +773,87 @@ class ScheduleGenerationTest {
             finalDayTimes
         )
     }
+
+    @Test
+    fun alternateWeekendScheduledTimes_appliesWeekendTimersAndRespectsPreference() {
+        // Friday Jan 8, Saturday Jan 9, Sunday Jan 10, Monday Jan 11 (2027)
+        val startDate = LocalDate.of(2027, 1, 8)
+        val weekdayTimes = listOf(LocalTime.of(7, 30), LocalTime.of(19, 30))
+        val weekendTimes = listOf(LocalTime.of(10, 0), LocalTime.of(21, 0), LocalTime.of(23, 0))
+        val m = med(
+            freq = Frequency(FrequencyPattern.DAILY),
+            times = weekdayTimes,
+            start = startDate,
+            end = LocalDate.of(2027, 1, 11)
+        ).copy(weekendScheduledTimes = weekendTimes)
+
+        val satSunWeekend = setOf(java.time.DayOfWeek.SATURDAY, java.time.DayOfWeek.SUNDAY)
+        val friSatWeekend = setOf(java.time.DayOfWeek.FRIDAY, java.time.DayOfWeek.SATURDAY)
+
+        val satSunEntries = m.generateScheduleEntries(
+            startDateRange = startDate,
+            days = 3,
+            weekendDays = satSunWeekend
+        ).groupBy { it.scheduledDateTime.toLocalDate() }
+            .mapValues { (_, list) -> list.map { it.scheduledDateTime.toLocalTime() } }
+
+        assertEquals(weekdayTimes, satSunEntries[LocalDate.of(2027, 1, 8)])
+        assertEquals(weekendTimes, satSunEntries[LocalDate.of(2027, 1, 9)])
+        assertEquals(weekendTimes, satSunEntries[LocalDate.of(2027, 1, 10)])
+        assertEquals(weekdayTimes, satSunEntries[LocalDate.of(2027, 1, 11)])
+
+        val friSatEntries = m.generateScheduleEntries(
+            startDateRange = startDate,
+            days = 3,
+            weekendDays = friSatWeekend
+        ).groupBy { it.scheduledDateTime.toLocalDate() }
+            .mapValues { (_, list) -> list.map { it.scheduledDateTime.toLocalTime() } }
+
+        assertEquals(weekendTimes, friSatEntries[LocalDate.of(2027, 1, 8)])
+        assertEquals(weekendTimes, friSatEntries[LocalDate.of(2027, 1, 9)])
+        assertEquals(weekdayTimes, friSatEntries[LocalDate.of(2027, 1, 10)])
+        assertEquals(weekdayTimes, friSatEntries[LocalDate.of(2027, 1, 11)])
+
+        // Refill calculation should count 2 weekday days (2x2) + 2 weekend days (2x3) = 10 physical doses
+        assertEquals(
+            10,
+            m.calculateRefillQuantity(
+                supplyDays = 4,
+                weekendDays = satSunWeekend
+            )
+        )
+    }
+
+    @Test
+    fun multiPhaseAlternateWeekendTimes_resolvesPerPhaseWeekendTimers() {
+        val phase1 = com.example.dosezy.data.model.MedicationPhase(
+            phaseId = "p1",
+            phaseNumber = 1,
+            startDate = LocalDate.of(2027, 1, 8),  // Fri
+            endDate = LocalDate.of(2027, 1, 10),   // Sun
+            durationDays = 3,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            weekendScheduledTimes = listOf(LocalTime.of(10, 15)),
+            timesPerDay = 1,
+            dosage = 1.0
+        )
+        val m = med(
+            freq = Frequency(FrequencyPattern.DAILY),
+            times = listOf(LocalTime.of(8, 0)),
+            start = LocalDate.of(2027, 1, 8),
+            end = LocalDate.of(2027, 1, 10)
+        ).copy(phases = listOf(phase1))
+
+        val entries = com.example.dosezy.domain.ScheduleRecurrenceEngine.generateScheduleEntries(
+            medicine = m,
+            startDateRange = LocalDate.of(2027, 1, 8),
+            days = 3,
+            weekendDays = setOf(java.time.DayOfWeek.SATURDAY, java.time.DayOfWeek.SUNDAY)
+        ).associate { it.scheduledDateTime.toLocalDate() to it.scheduledDateTime.toLocalTime() }
+
+        assertEquals(LocalTime.of(8, 0), entries[LocalDate.of(2027, 1, 8)])
+        assertEquals(LocalTime.of(10, 15), entries[LocalDate.of(2027, 1, 9)])
+        assertEquals(LocalTime.of(10, 15), entries[LocalDate.of(2027, 1, 10)])
+    }
 }

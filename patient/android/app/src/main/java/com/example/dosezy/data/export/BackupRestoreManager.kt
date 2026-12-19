@@ -952,6 +952,9 @@ class BackupRestoreManager(
         val notificationIconStyleVal = json.get("notificationIconStyle")?.takeUnless { it.isJsonNull }?.asString?.let {
             runCatching { com.example.dosezy.data.model.NotificationIconStyle.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull()
         } ?: com.example.dosezy.data.model.NotificationIconStyle.DEFAULT
+        val weekendDaysVal = json.get("weekendDays")?.takeUnless { it.isJsonNull }?.asString?.let {
+            runCatching { com.example.dosezy.data.model.WeekendDays.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull()
+        } ?: com.example.dosezy.data.model.WeekendDays.SYSTEM
         val parsedAvatarIcon = json.get("avatarIcon")?.takeUnless { it.isJsonNull }?.asString?.trim()?.takeIf { it.isNotBlank() }
         val parsedAvatarColor = json.get("avatarColor")?.takeUnless { it.isJsonNull }?.asString?.let {
             com.example.dosezy.ui.components.normalizeHexColorInput(it)
@@ -1012,9 +1015,10 @@ class BackupRestoreManager(
             customSnoozePopupEnabled = json.get("customSnoozePopupEnabled")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
             // Guard: Defensively parse reminder delivery style with fallback to ALARM for legacy backup archives (#111)
             reminderType = json.get("reminderType")?.takeUnless { it.isJsonNull }?.asString?.let { runCatching { com.example.dosezy.data.model.ReminderType.valueOf(it.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull() } ?: com.example.dosezy.data.model.ReminderType.ALARM,
-            // Guard: Defensively parse slotRollupEnabled and notificationIconStyle for legacy backup archives (#138, #184)
+            // Guard: Defensively parse slotRollupEnabled, notificationIconStyle, and weekendDays for legacy backup archives (#138, #184, #191)
             slotRollupEnabled = json.get("slotRollupEnabled")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: false,
-            notificationIconStyle = notificationIconStyleVal
+            notificationIconStyle = notificationIconStyleVal,
+            weekendDays = weekendDaysVal
         )
     }
 
@@ -1035,6 +1039,11 @@ class BackupRestoreManager(
             val timesList = timesArray.mapNotNull {
                 try { LocalTime.parse(it.asString) } catch (_: Exception) { null }
             }
+            val weekendTimesList = if (obj.has("weekendScheduledTimes") && !obj.get("weekendScheduledTimes").isJsonNull && obj.get("weekendScheduledTimes").isJsonArray) {
+                obj.getAsJsonArray("weekendScheduledTimes").mapNotNull {
+                    try { LocalTime.parse(it.asString) } catch (_: Exception) { null }
+                }.takeIf { it.isNotEmpty() }
+            } else null
 
             // Guard: Defensively parse frequency object (nested or flattened from DataExporter/legacy backups) to prevent resetting non-daily schedules to DAILY
             val freqObj = if (obj.has("frequency") && !obj.get("frequency").isJsonNull && obj.get("frequency").isJsonObject) {
@@ -1186,6 +1195,7 @@ class BackupRestoreManager(
                 } else null,
                 reminderType = reminderTypeVal,
                 medicationForm = medicationFormVal,
+                weekendScheduledTimes = weekendTimesList,
                 phases = if (obj.has("phases") && !obj.get("phases").isJsonNull && obj.get("phases").isJsonArray) {
                     com.example.dosezy.data.converters.Converters().toMedicationPhaseList(obj.getAsJsonArray("phases").toString())
                 } else null

@@ -13,6 +13,7 @@ import com.example.dosezy.data.model.MedicationPhase
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.Theme
 import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.data.model.WeekendDays
 import com.example.dosezy.data.model.normalizeArabicDigits
 import org.json.JSONArray
 import org.json.JSONObject
@@ -341,6 +342,21 @@ class Converters {
         com.example.dosezy.data.model.NotificationIconStyle.DEFAULT
     }
 
+    // WeekendDays converters (#191)
+    @TypeConverter
+    fun fromWeekendDays(weekendDays: WeekendDays): String = weekendDays.name
+
+    @TypeConverter
+    fun toWeekendDays(value: String?): WeekendDays = try {
+        if (!value.isNullOrBlank()) {
+            WeekendDays.valueOf(value.trim().uppercase(java.util.Locale.ROOT))
+        } else {
+            WeekendDays.SYSTEM
+        }
+    } catch (_: Exception) {
+        WeekendDays.SYSTEM
+    }
+
     // List<MedicationPhase> converters for multi-phase treatment regimens (#132)
     @RequiresApi(Build.VERSION_CODES.O)
     @TypeConverter
@@ -356,6 +372,9 @@ class Converters {
             phase.durationDays?.let { obj.put("durationDays", it) }
             fromFrequency(phase.frequency)?.let { obj.put("frequency", JSONObject(it)) }
             fromLocalTimeList(phase.scheduledTimes)?.let { obj.put("scheduledTimes", JSONArray(it)) }
+            phase.weekendScheduledTimes?.takeIf { it.isNotEmpty() }?.let { wk ->
+                fromLocalTimeList(wk)?.let { obj.put("weekendScheduledTimes", JSONArray(it)) }
+            }
             obj.put("timesPerDay", phase.timesPerDay)
             obj.put("dosage", phase.dosage)
             fromCustomDosagesMap(phase.customDosages)?.let { obj.put("customDosages", JSONObject(it)) }
@@ -387,6 +406,9 @@ class Converters {
                 val scheduledTimes = if (obj.has("scheduledTimes") && !obj.isNull("scheduledTimes")) {
                     toLocalTimeList(obj.optJSONArray("scheduledTimes")?.toString())
                 } else listOf(LocalTime.of(8, 0))
+                val weekendScheduledTimes = if (obj.has("weekendScheduledTimes") && !obj.isNull("weekendScheduledTimes")) {
+                    toLocalTimeList(obj.optJSONArray("weekendScheduledTimes")?.toString()).takeIf { it.isNotEmpty() }
+                } else null
                 val timesPerDay = obj.optInt("timesPerDay", scheduledTimes.size).coerceAtLeast(0)
                 val dosage = obj.optDouble("dosage", 1.0).takeIf { !it.isNaN() && !it.isInfinite() && it >= 0.0 } ?: 1.0
                 val customDosages = if (obj.has("customDosages") && !obj.isNull("customDosages")) {
@@ -403,7 +425,8 @@ class Converters {
                         scheduledTimes = scheduledTimes,
                         timesPerDay = timesPerDay,
                         dosage = dosage,
-                        customDosages = customDosages
+                        customDosages = customDosages,
+                        weekendScheduledTimes = weekendScheduledTimes
                     )
                 )
             }

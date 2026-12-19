@@ -1188,4 +1188,15 @@
     <string name="med_form_patch">প্যাচ</string>
     <string name="med_form_sachet">স্যাশে</string>
     <string name="med_form_powder">পাউডার</string>
+
+    <!-- Weekend Days Preference & Alternate Weekend Schedule Timers (#191) -->
+    <string name="pref_weekend_days">সাপ্তাহিক ছুটির দিন</string>
+    <string name="pref_select_weekend_days">সাপ্তাহিক ছুটির দিন নির্বাচন করুন</string>
+    <string name="weekend_days_sat_sun">শনিবার - রবিবার</string>
+    <string name="weekend_days_fri_sat">শুক্রবার - শনিবার</string>
+    <string name="weekend_days_sat_sun_short">শনি - রবি</string>
+    <string name="weekend_days_fri_sat_short">শুক্র - শনি</string>
+    <string name="med_weekend_times_toggle">সাপ্তাহিক ছুটিতে বিকল্প সময় (%1$s)</string>
+    <string name="med_weekend_times_subtitle">ছুটির দিনে আলাদা রিমাইন্ডার সময় ব্যবহার করুন</string>
+    <string name="med_weekend_time_add_btn">+ ছুটির দিনের সময় যোগ করুন</string>
 </resources>
