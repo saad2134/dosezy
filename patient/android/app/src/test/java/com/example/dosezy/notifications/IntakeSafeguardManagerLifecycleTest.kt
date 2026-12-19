@@ -2420,6 +2420,49 @@ class IntakeSafeguardManagerLifecycleTest {
             db.close()
         }
     }
+
+    @Test
+    fun confirmIntake_preservesCustomTakenAtTimestampFromPrefs() = runBlocking {
+        val scheduled = LocalDateTime.of(2030, 6, 1, 8, 0)
+        val chosenCustom = scheduled.plusMinutes(45)
+        val med = testMedicine.copy(medicineId = "med_custom_time_sg")
+        val entry = ScheduleEntry(
+            entryId = "e_custom_time_sg",
+            userId = testUser.userId,
+            medicineId = med.medicineId,
+            scheduledDateTime = scheduled,
+            status = MedicationStatus.PENDING,
+            dosage = 20.0
+        )
+        database.userDao().insertUser(testUser)
+        database.medicineDao().insertMedicine(med)
+        database.scheduleDao().insertScheduleEntry(entry)
+
+        val customIso = chosenCustom.format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = entry.entryId,
+            entryIds = listOf(entry.entryId),
+            medicineName = med.medicationName,
+            medicineNames = listOf(med.medicationName),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 120,
+            userId = testUser.userId,
+            notes = "Took after breakfast",
+            customTakenAt = customIso
+        )
+
+        val persisted = IntakeSafeguardManager.getPersistedState(context)
+        assertEquals(customIso, persisted?.customTakenAt)
+
+        val confirmed = IntakeSafeguardManager.confirmIntake(context, database)
+        assertTrue(confirmed)
+
+        val updated = database.scheduleDao().getScheduleEntryById(entry.entryId)!!
+        assertEquals(MedicationStatus.TAKEN_ON_TIME, updated.status)
+        assertEquals(chosenCustom, updated.takenAt)
+        assertEquals("Took after breakfast", updated.doseNotes)
+    }
 }
 
 

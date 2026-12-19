@@ -54,7 +54,8 @@ object IntakeSafeguardManager {
         val targetTimestamp: Long,
         val totalDurationSeconds: Int,
         val userId: String? = null,
-        val notes: String? = null
+        val notes: String? = null,
+        val customTakenAt: String? = null
     )
 
     enum class CountdownEndReason {
@@ -129,7 +130,8 @@ object IntakeSafeguardManager {
         scheduledTime: String,
         durationSeconds: Int,
         userId: String? = null,
-        notes: String? = null
+        notes: String? = null,
+        customTakenAt: String? = null
     ): IntakeCountdownState {
         val scheduler = AlarmScheduler(context)
 
@@ -176,7 +178,8 @@ object IntakeSafeguardManager {
             targetTimestamp = target,
             totalDurationSeconds = safeDuration,
             userId = userId,
-            notes = notes
+            notes = notes,
+            customTakenAt = customTakenAt
         )
 
         saveState(context, state)
@@ -249,14 +252,16 @@ object IntakeSafeguardManager {
         _activeCountdown.value = null
 
         val scheduleRepository = ScheduleRepository(database)
-        val now = LocalDateTime.now()
-        val takenAt = now.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+        val recordedTime = current.customTakenAt?.let {
+            runCatching { LocalDateTime.parse(it, DateTimeFormatter.ISO_LOCAL_DATE_TIME) }.getOrNull()
+        } ?: LocalDateTime.now()
+        val takenAt = recordedTime.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
         current.entryIds.forEach { id ->
             val entry = database.scheduleDao().getScheduleEntryById(id)
             val user = entry?.let { database.userDao().getUserByIdDirect(it.userId) }
             val lateAfter = user?.lateAfterMinutes ?: 180
-            val status = if (entry != null && TimeCalculationUtils.isTakenLate(entry.scheduledDateTime, now, lateAfter)) {
+            val status = if (entry != null && TimeCalculationUtils.isTakenLate(entry.scheduledDateTime, recordedTime, lateAfter)) {
                 "TAKEN_LATE"
             } else {
                 "TAKEN_ON_TIME"
@@ -814,6 +819,11 @@ object IntakeSafeguardManager {
         } else {
             editor.remove("notes")
         }
+        if (state.customTakenAt != null) {
+            editor.putString("custom_taken_at", state.customTakenAt)
+        } else {
+            editor.remove("custom_taken_at")
+        }
         editor.apply()
     }
 
@@ -832,6 +842,7 @@ object IntakeSafeguardManager {
         val durationSec = prefs.getInt("duration_sec", 120)
         val userId = prefs.getString("user_id", null)
         val notes = prefs.getString("notes", null)
+        val customTakenAt = prefs.getString("custom_taken_at", null)
 
         val entryIds = entryIdsStr.split(",").filter { it.isNotBlank() }
         val medNames = medNamesStr.split("|||").filter { it.isNotBlank() }
@@ -846,7 +857,8 @@ object IntakeSafeguardManager {
             targetTimestamp = targetTime,
             totalDurationSeconds = durationSec,
             userId = userId,
-            notes = notes
+            notes = notes,
+            customTakenAt = customTakenAt
         )
     }
 

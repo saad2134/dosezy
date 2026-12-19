@@ -54,9 +54,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
+import com.example.dosezy.ui.components.AppSwitch
 import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.data.model.DosageUnit
+import com.example.dosezy.data.model.MedicationForm
 import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.data.reference.MedicineReferenceVariant
 
@@ -77,13 +79,24 @@ fun MedicineDosageCard(
     referenceStrengthOptions: List<MedicineReferenceVariant> = emptyList(),
     referenceOptionsIncludeForm: Boolean = false,
     selectedReferenceVariant: MedicineReferenceVariant? = null,
-    onReferenceVariantSelected: ((MedicineReferenceVariant) -> Unit)? = null
+    onReferenceVariantSelected: ((MedicineReferenceVariant) -> Unit)? = null,
+    selectedMedicationForm: MedicationForm? = null,
+    onMedicationFormChange: ((MedicationForm?) -> Unit)? = null
 ) {
     var dosageUnitExpanded by remember { mutableStateOf(false) }
+    var formDropdownExpanded by remember { mutableStateOf(false) }
+    var lastNonNoneUnit by remember {
+        mutableStateOf(if (selectedDosageUnit != DosageUnit.NONE) selectedDosageUnit else DosageUnit.MG)
+    }
+    if (selectedDosageUnit != DosageUnit.NONE && lastNonNoneUnit != selectedDosageUnit) {
+        lastNonNoneUnit = selectedDosageUnit
+    }
+    val isNoSpecificDosage = selectedDosageUnit == DosageUnit.NONE
 
-    // Guard: Intercept back press when dosage unit dropdown is open to close menu instead of popping form step (#BUG-FORM-BACK-DROPDOWN)
-    BackHandler(enabled = dosageUnitExpanded) {
+    // Guard: Intercept back press when dropdown menus are open so back closes menu instead of popping form step (#BUG-FORM-BACK-DROPDOWN)
+    BackHandler(enabled = dosageUnitExpanded || formDropdownExpanded) {
         dosageUnitExpanded = false
+        formDropdownExpanded = false
     }
 
     Surface(
@@ -123,40 +136,189 @@ fun MedicineDosageCard(
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    shape = RoundedCornerShape(16.dp),
-                    value = dosage,
-                    onValueChange = onDosageChange,
-                    modifier = Modifier
-                        .weight(1.3f)
-                        .defaultMinSize(minHeight = 56.dp),
-                    label = { Text(stringResource(R.string.form_dosage)) },
-                    placeholder = { Text(stringResource(R.string.form_dosage_placeholder)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    isError = isDosageError,
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = if (isDosageError) MaterialTheme.colorScheme.error else Color(0xFF1193D4),
-                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isDosageError),
-                        errorBorderColor = MaterialTheme.colorScheme.error
-                    )
-                )
-
-                ExposedDropdownMenuBox(
-                    expanded = dosageUnitExpanded,
-                    onExpandedChange = { dosageUnitExpanded = !dosageUnitExpanded },
-                    modifier = Modifier.weight(1f)
+            if (!isNoSpecificDosage) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedTextField(
                         shape = RoundedCornerShape(16.dp),
-                        value = selectedDosageUnit.getLocalizedName(),
+                        value = dosage,
+                        onValueChange = onDosageChange,
+                        modifier = Modifier
+                            .weight(1.3f)
+                            .defaultMinSize(minHeight = 56.dp),
+                        label = { Text(stringResource(R.string.form_dosage)) },
+                        placeholder = { Text(stringResource(R.string.form_dosage_placeholder)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = isDosageError,
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = if (isDosageError) MaterialTheme.colorScheme.error else Color(0xFF1193D4),
+                            unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isDosageError),
+                            errorBorderColor = MaterialTheme.colorScheme.error
+                        )
+                    )
+
+                    ExposedDropdownMenuBox(
+                        expanded = dosageUnitExpanded,
+                        onExpandedChange = { dosageUnitExpanded = !dosageUnitExpanded },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        OutlinedTextField(
+                            shape = RoundedCornerShape(16.dp),
+                            value = selectedDosageUnit.getLocalizedName(),
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(stringResource(R.string.form_dosage_unit)) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 56.dp)
+                                .menuAnchor(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFF1193D4),
+                                unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
+                            ),
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = dosageUnitExpanded)
+                            }
+                        )
+
+                        ExposedDropdownMenu(
+                            expanded = dosageUnitExpanded,
+                            onDismissRequest = { dosageUnitExpanded = false },
+                            modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+                        ) {
+                            DosageUnit.values().filter { it != DosageUnit.NONE }.forEach { unit ->
+                                DropdownMenuItem(
+                                    text = { Text(unit.getLocalizedName()) },
+                                    onClick = {
+                                        onDosageUnitChange(unit)
+                                        dosageUnitExpanded = false
+                                    },
+                                    modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Quick fractional dose chips for discrete units (tablets, capsules, sachets, and scoops)
+                if (selectedDosageUnit == DosageUnit.TABLET || selectedDosageUnit == DosageUnit.CAPSULE ||
+                    selectedDosageUnit == DosageUnit.SACHET || selectedDosageUnit == DosageUnit.SCOOP) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val quickDoses = listOf("0.5" to "½", "1" to "1", "1.5" to "1½", "2" to "2")
+                        quickDoses.forEach { (value, label) ->
+                            val isSelected = dosage.trim() == value
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) Color(0xFF1193D4).copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                border = if (isSelected) BorderStroke(1.dp, Color(0xFF1193D4)) else dosezyStrongBorder(width = 1.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onDosageChange(value) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 14.sp
+                                        ),
+                                        color = if (isSelected) Color(0xFF1193D4) else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (isDosageError && !dosageErrorMessage.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = dosageErrorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Optional toggle allowing blank dosage for supplements or vitamins (#189)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        if (isNoSpecificDosage) {
+                            onDosageUnitChange(lastNonNoneUnit)
+                        } else {
+                            onDosageUnitChange(DosageUnit.NONE)
+                            onDosageChange("")
+                        }
+                    }
+                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.form_no_specific_dosage_toggle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.form_no_specific_dosage_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                AppSwitch(
+                    checked = isNoSpecificDosage,
+                    onCheckedChange = { enabled ->
+                        if (enabled) {
+                            onDosageUnitChange(DosageUnit.NONE)
+                            onDosageChange("")
+                        } else {
+                            onDosageUnitChange(lastNonNoneUnit)
+                        }
+                    },
+                    checkedTrackColor = Color(0xFF1193D4)
+                )
+            }
+
+            // Optional Medication Form label (pill, tablet, capsule, gelcap, injection, inhalation, drops, etc.) (#189)
+            if (onMedicationFormChange != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                ExposedDropdownMenuBox(
+                    expanded = formDropdownExpanded,
+                    onExpandedChange = { formDropdownExpanded = !formDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        shape = RoundedCornerShape(16.dp),
+                        value = selectedMedicationForm?.getLocalizedName()
+                            ?: stringResource(R.string.medication_form_none),
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text(stringResource(R.string.form_dosage_unit)) },
+                        label = { Text(stringResource(R.string.form_medication_form_label)) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 56.dp)
@@ -166,77 +328,35 @@ fun MedicineDosageCard(
                             unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
                         ),
                         trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = dosageUnitExpanded)
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = formDropdownExpanded)
                         }
                     )
 
                     ExposedDropdownMenu(
-                        expanded = dosageUnitExpanded,
-                        onDismissRequest = { dosageUnitExpanded = false },
+                        expanded = formDropdownExpanded,
+                        onDismissRequest = { formDropdownExpanded = false },
                         modifier = Modifier.background(MaterialTheme.colorScheme.surface)
                     ) {
-                        DosageUnit.values().forEach { unit ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.medication_form_none)) },
+                            onClick = {
+                                onMedicationFormChange(null)
+                                formDropdownExpanded = false
+                            },
+                            modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+                        )
+                        MedicationForm.values().forEach { medForm ->
                             DropdownMenuItem(
-                                text = { Text(unit.getLocalizedName()) },
+                                text = { Text(medForm.getLocalizedName()) },
                                 onClick = {
-                                    onDosageUnitChange(unit)
-                                    dosageUnitExpanded = false
+                                    onMedicationFormChange(medForm)
+                                    formDropdownExpanded = false
                                 },
                                 modifier = Modifier.background(MaterialTheme.colorScheme.surface)
                             )
                         }
                     }
                 }
-            }
-
-            // Quick fractional dose chips for discrete units (tablets, capsules, sachets, and scoops)
-            if (selectedDosageUnit == DosageUnit.TABLET || selectedDosageUnit == DosageUnit.CAPSULE ||
-                selectedDosageUnit == DosageUnit.SACHET || selectedDosageUnit == DosageUnit.SCOOP) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val quickDoses = listOf("0.5" to "½", "1" to "1", "1.5" to "1½", "2" to "2")
-                    quickDoses.forEach { (value, label) ->
-                        val isSelected = dosage.trim() == value
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) Color(0xFF1193D4).copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = if (isSelected) BorderStroke(1.dp, Color(0xFF1193D4)) else dosezyStrongBorder(width = 1.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onDosageChange(value) }
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 14.sp
-                                    ),
-                                    color = if (isSelected) Color(0xFF1193D4) else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (isDosageError && !dosageErrorMessage.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = dosageErrorMessage,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(start = 4.dp)
-                )
             }
         }
     }

@@ -1049,7 +1049,7 @@ Voulez-vous continuer ?</string>
     <string name="pref_section_dose_tracking_desc">Retards, notes et garde-fous</string>
     <string name="pref_settings_count">%1$d paramètres</string>
     <string name="pref_setting_count_single">1 paramètre</string>
-    <string name="form_error_interval_hours">Entrez un intervalle valide entre 1 et 24 heures</string>
+    <string name="form_error_interval_hours">Entrez un intervalle valide entre 0.1 et 24 heures (au moins 5 minutes)</string>
     <string name="form_error_interval_days">L\'intervalle doit être d\'au moins 1 jour</string>
     <string name="form_error_interval_weeks">L\'intervalle doit être d\'au moins 1 semaine</string>
     <string name="form_error_cycle_days">Entrez des jours actifs (&gt; 0) et jours de repos (&gt;= 0) valides</string>
@@ -1162,4 +1162,31 @@ Voulez-vous continuer ?</string>
     <string name="avatar_category_care">Soin et bien-être</string>
     <string name="profile_avatar_custom_emoji_label">Emoji personnalisé</string>
     <string name="profile_avatar_bg_color_label">Couleur de fond</string>
+
+    <!-- Sub-hour Intervals, Intake Timestamp Visibility, Units (g/IU/None) & Medication Forms (#187, #188, #189) -->
+    <string name="dose_taken_at_format">Pris à %1$s</string>
+    <string name="freq_every_hours_decimal_format">Toutes les %1$s heures</string>
+    <string name="freq_every_minutes_format">Toutes les %1$d min</string>
+    <string name="interval_hours_decimal_hint">Prend en charge les décimales (ex. 0.5 pour 30 min, 3.5 pour 3h 30)</string>
+    <string name="interval_hours_breakdown_hm">Toutes les %1$dh %2$dm (%3$d min)</string>
+    <string name="interval_hours_breakdown_m">Toutes les %1$d min</string>
+    <string name="unit_g">g</string>
+    <string name="unit_iu">UI</string>
+    <string name="unit_none">Sans dosage</string>
+    <string name="form_no_specific_dosage_toggle">Sans dosage précis</string>
+    <string name="form_no_specific_dosage_subtitle">Laisser vide pour les vitamines ou compléments</string>
+    <string name="form_medication_form_label">Forme du médicament (Optionnel)</string>
+    <string name="medication_form_none">Aucune (Optionnel)</string>
+    <string name="med_form_pill">Pilule</string>
+    <string name="med_form_tablet">Comprimé</string>
+    <string name="med_form_capsule">Gélule</string>
+    <string name="med_form_gelcap">Capsule molle</string>
+    <string name="med_form_injection">Injection</string>
+    <string name="med_form_inhalation">Inhalation</string>
+    <string name="med_form_drops">Gouttes</string>
+    <string name="med_form_liquid">Liquide</string>
+    <string name="med_form_spray">Spray</string>
+    <string name="med_form_patch">Patch</string>
+    <string name="med_form_sachet">Sachet</string>
+    <string name="med_form_powder">Poudre</string>
 </resources>

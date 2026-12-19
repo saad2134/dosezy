@@ -2332,5 +2332,52 @@ class DatabaseRestoreTransactionAndMigrationTest {
         tempDir.deleteRecursively()
         Unit
     }
+
+    @Test
+    fun migration26_27_addsMedicationFormColumnWithNullDefault() {
+        val sqliteDb = mockk<SupportSQLiteDatabase>(relaxed = true)
+        DosezyDatabase.MIGRATION_26_27.migrate(sqliteDb)
+
+        verify(exactly = 1) {
+            sqliteDb.execSQL("ALTER TABLE medicines ADD COLUMN medicationForm TEXT DEFAULT NULL")
+        }
+    }
+
+    @Test
+    fun convertersAndBackupRoundTrip_preserveIntervalMinutesMedicationFormAndBlankDosage() {
+        val converters = com.example.dosezy.data.converters.Converters()
+        val freq = Frequency(pattern = FrequencyPattern.EVERY_X_HOURS, intervalMinutes = 210, isRollingInterval = true)
+        val restoredFreq = converters.toFrequency(converters.fromFrequency(freq))
+        assertEquals(210, restoredFreq?.intervalMinutes)
+        assertEquals(true, restoredFreq?.isRollingInterval)
+
+        assertEquals("GELCAP", converters.fromMedicationForm(com.example.dosezy.data.model.MedicationForm.GELCAP))
+        assertEquals(com.example.dosezy.data.model.MedicationForm.GELCAP, converters.toMedicationForm("gelcap"))
+        assertNull(converters.toMedicationForm(null))
+
+        val medJson = """
+            [
+              {
+                "medicineId": "med_supp",
+                "userId": "u1",
+                "medicationName": "Vitamin D",
+                "dosage": 0.0,
+                "dosageUnit": "NONE",
+                "medicationForm": "GELCAP",
+                "timesPerDay": 1,
+                "frequency": {
+                  "pattern": "EVERY_X_HOURS",
+                  "intervalMinutes": 30
+                },
+                "scheduledTimes": ["08:00"]
+              }
+            ]
+        """.trimIndent()
+        val parsed = backupManager.parseMedicinesFromJson(medJson).single()
+        assertEquals(0.0, parsed.dosage, 0.001)
+        assertEquals(DosageUnit.NONE, parsed.dosageUnit)
+        assertEquals(com.example.dosezy.data.model.MedicationForm.GELCAP, parsed.medicationForm)
+        assertEquals(30, parsed.frequency.intervalMinutes)
+    }
 }
 

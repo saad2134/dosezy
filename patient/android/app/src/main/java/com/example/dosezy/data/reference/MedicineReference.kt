@@ -6,6 +6,7 @@
 package com.example.dosezy.data.reference
 
 import com.example.dosezy.data.model.DosageUnit
+import com.example.dosezy.data.model.MedicationForm
 import com.example.dosezy.data.model.PillShape
 import java.util.Locale
 
@@ -120,6 +121,32 @@ data class MedicineReferenceVariant(
             LIQUID_FORMS.any { form.contains(it) } -> PillShape.LIQUID
             form.contains("caplet") || form.contains("oval") -> PillShape.OVAL
             form.contains("tablet") || form.contains("lozenge") || form.contains("chewable") -> PillShape.ROUND
+            else -> null
+        }
+    }
+
+    /**
+     * Maps the FDA dosage form and route to the closest clinical [MedicationForm] label (#189).
+     */
+    fun suggestedMedicationForm(): MedicationForm? {
+        val form = dosageForm.lowercase(Locale.ROOT)
+        val routeLower = route.lowercase(Locale.ROOT)
+        return when {
+            form.contains("gelcap") || form.contains("softgel") ||
+                (form.contains("capsule") && form.contains("liquid filled")) -> MedicationForm.GELCAP
+            form.contains("capsule") -> MedicationForm.CAPSULE
+            form.contains("tablet") || form.contains("caplet") || form.contains("lozenge") -> MedicationForm.TABLET
+            form.contains("pill") -> MedicationForm.PILL
+            form.contains("inhal") || form.contains("aerosol, metered") || form.contains("powder, metered") -> MedicationForm.INHALATION
+            form.contains("spray") -> MedicationForm.SPRAY
+            form.contains("injection") || routeLower.contains("subcutaneous") ||
+                routeLower.contains("intravenous") || routeLower.contains("intramuscular") -> MedicationForm.INJECTION
+            form.contains("patch") -> MedicationForm.PATCH
+            form.contains("drop") || ((routeLower.contains("ophthalmic") || routeLower.contains("otic")) &&
+                (form.contains("solution") || form.contains("suspension"))) -> MedicationForm.DROPS
+            form.contains("sachet") || form.contains("packet") -> MedicationForm.SACHET
+            form.contains("powder") || form.contains("granule") -> MedicationForm.POWDER
+            LIQUID_FORMS.any { form.contains(it) } -> MedicationForm.LIQUID
             else -> null
         }
     }

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.HorizontalRule
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Upcoming
@@ -175,12 +176,23 @@ fun ScheduleActionDialog(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage, dateTime = entry.scheduledDateTime) ?: "",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    val dosageStr = medicine?.getLocalizedDosageDisplay(
+                        entry.scheduledDateTime.toLocalTime(),
+                        entry.dosage,
+                        dateTime = entry.scheduledDateTime
+                    ) ?: ""
+                    val dosageAndForm = DosageFormatUtils.formatDosageWithForm(
+                        dosageDisplay = dosageStr,
+                        formName = medicine?.medicationForm?.getLocalizedName()
                     )
+                    if (dosageAndForm.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = dosageAndForm,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         },
@@ -225,6 +237,43 @@ fun ScheduleActionDialog(
                                 color = statusColor,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                // Surface exact recorded intake timestamp inside dialog whenever taken (#188)
+                val recordedTakenAt = entry.takenAt
+                if (isTaken && recordedTakenAt != null) {
+                    val formattedTakenAt = TimeFormatUtils.formatTakenAtDisplay(
+                        scheduledDateTime = entry.scheduledDateTime,
+                        takenAt = recordedTakenAt,
+                        timeFormat = timeFormat,
+                        locale = targetLocale,
+                        context = context
+                    )
+                    Surface(
+                        color = Color(0xFF10B981).copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = dosezyStrongBorder(color = Color(0xFF10B981).copy(alpha = 0.35f), width = 1.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Schedule,
+                                contentDescription = null,
+                                tint = Color(0xFF10B981),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.dose_taken_at_format, formattedTakenAt),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -330,7 +379,7 @@ fun ScheduleActionDialog(
                             }
 
                             // Secondary Adjust Dose & Take Action (allows one-off fractional/multi-unit adjustments #132)
-                            if (onTakeAdjustedDose != null && medicine != null && baselineDosage != null) {
+                            if (onTakeAdjustedDose != null && medicine != null && baselineDosage != null && baselineDosage > 0.0 && medicine.dosageUnit != DosageUnit.NONE) {
                                 if (!showDoseAdjuster) {
                                     Button(
                                         onClick = { showDoseAdjuster = true },

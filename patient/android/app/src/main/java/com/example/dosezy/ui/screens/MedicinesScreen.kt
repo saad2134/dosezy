@@ -108,6 +108,7 @@ import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.MedicineSortMode
 import com.example.dosezy.data.model.getLocalizedDosageDisplay
+import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.ui.components.TopBar
 import com.example.dosezy.ui.theme.DosezyTheme
 import com.example.dosezy.ui.viewmodels.MedicineViewModel
@@ -1310,17 +1311,20 @@ private fun formatDosageInfo(medicine: Medicine): String {
     val activeTimes = medicine.effectiveScheduledTimes(today)
     val referenceDt = java.time.LocalDateTime.of(today, activeTimes.firstOrNull() ?: java.time.LocalTime.NOON)
     val dosageText = medicine.getLocalizedDosageDisplay(dateTime = referenceDt)
+    val formText = medicine.medicationForm?.getLocalizedName()
+    val prefix = com.example.dosezy.utils.DosageFormatUtils.formatDosageWithForm(dosageText, formText)
     val activeFreq = medicine.effectiveFrequency(today)
-    if (activeFreq.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED) {
-        return "$dosageText, ${stringResource(R.string.freq_as_needed)}"
-    }
-    val effectiveTimesPerDay = medicine.effectiveTimesPerDay(today)
-    val timesText = if (effectiveTimesPerDay == 1) {
-        stringResource(R.string.time_per_day_format, effectiveTimesPerDay)
+    val freqPart = if (activeFreq.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED) {
+        stringResource(R.string.freq_as_needed)
     } else {
-        stringResource(R.string.times_per_day_format, effectiveTimesPerDay)
+        val effectiveTimesPerDay = medicine.effectiveTimesPerDay(today)
+        if (effectiveTimesPerDay == 1) {
+            stringResource(R.string.time_per_day_format, effectiveTimesPerDay)
+        } else {
+            stringResource(R.string.times_per_day_format, effectiveTimesPerDay)
+        }
     }
-    return "$dosageText, $timesText"
+    return if (prefix.isNotBlank()) "$prefix, $freqPart" else freqPart
 }
 
 @Preview(showBackground = true)

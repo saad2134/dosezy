@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Upcoming
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,8 +74,10 @@ import com.example.dosezy.data.model.ScheduleEntry
 import com.example.dosezy.data.model.ScheduleWithMedicine
 import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.data.model.getLocalizedDosageDisplay
+import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.ui.screens.MedicineImage
 import com.example.dosezy.ui.theme.dosezyStrongBorder
+import com.example.dosezy.utils.DosageFormatUtils
 import com.example.dosezy.utils.TimeFormatUtils
 import com.example.dosezy.utils.TimeCalculationUtils
 import java.time.LocalDate
@@ -794,12 +797,61 @@ fun ScheduleListItem(
                                     )
                                 }
                             }
-                            Text(
-                                text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage, dateTime = entry.scheduledDateTime)
-                                    ?: stringResource(R.string.unknown_dosage),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            val dosageStr = medicine?.getLocalizedDosageDisplay(
+                                entry.scheduledDateTime.toLocalTime(),
+                                entry.dosage,
+                                dateTime = entry.scheduledDateTime
                             )
+                            val dosageAndForm = if (medicine == null) {
+                                stringResource(R.string.unknown_dosage)
+                            } else {
+                                DosageFormatUtils.formatDosageWithForm(
+                                    dosageDisplay = dosageStr ?: "",
+                                    formName = medicine.medicationForm?.getLocalizedName()
+                                )
+                            }
+                            if (dosageAndForm.isNotBlank()) {
+                                Text(
+                                    text = dosageAndForm,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            val recordedTakenAt = entry.takenAt
+                            if (isTaken && recordedTakenAt != null && TimeFormatUtils.hasDistinctTakenAt(entry.scheduledDateTime, recordedTakenAt)) {
+                                val formattedTakenAt = TimeFormatUtils.formatTakenAtDisplay(
+                                    scheduledDateTime = entry.scheduledDateTime,
+                                    takenAt = recordedTakenAt,
+                                    timeFormat = timeFormat,
+                                    locale = targetLocale,
+                                    context = context
+                                )
+                                Surface(
+                                    color = Color(0xFF10B981).copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = dosezyStrongBorder(color = Color(0xFF10B981).copy(alpha = 0.35f), width = 0.75.dp),
+                                    modifier = Modifier.padding(top = 2.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Schedule,
+                                            contentDescription = null,
+                                            tint = Color(0xFF10B981),
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.dose_taken_at_format, formattedTakenAt),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 },

@@ -1049,7 +1049,7 @@ Möchten Sie fortfahren?</string>
     <string name="pref_section_dose_tracking_desc">Verspätung, Notizen &amp; Schutzfunktionen</string>
     <string name="pref_settings_count">%1$d Einstellungen</string>
     <string name="pref_setting_count_single">1 Einstellung</string>
-    <string name="form_error_interval_hours">Geben Sie ein gültiges Intervall zwischen 1 und 24 Stunden ein</string>
+    <string name="form_error_interval_hours">Gültiges Intervall zwischen 0.1 und 24 Stunden eingeben (mind. 5 Minuten)</string>
     <string name="form_error_interval_days">Das Intervall muss mindestens 1 Tag betragen</string>
     <string name="form_error_interval_weeks">Das Intervall muss mindestens 1 Woche betragen</string>
     <string name="form_error_cycle_days">Geben Sie gültige aktive Tage (&gt; 0) und Ruhetage (&gt;= 0) ein</string>
@@ -1162,4 +1162,31 @@ Möchten Sie fortfahren?</string>
     <string name="avatar_category_care">Pflege &amp; Wohlbefinden</string>
     <string name="profile_avatar_custom_emoji_label">Eigenes Emoji</string>
     <string name="profile_avatar_bg_color_label">Hintergrundfarbe</string>
+
+    <!-- Sub-hour Intervals, Intake Timestamp Visibility, Units (g/IU/None) & Medication Forms (#187, #188, #189) -->
+    <string name="dose_taken_at_format">Eingenommen um %1$s</string>
+    <string name="freq_every_hours_decimal_format">Alle %1$s Stunden</string>
+    <string name="freq_every_minutes_format">Alle %1$d Min.</string>
+    <string name="interval_hours_decimal_hint">Unterstützt Dezimalwerte (z. B. 0.5 für 30 Min., 3.5 für 3 Std. 30 Min.)</string>
+    <string name="interval_hours_breakdown_hm">Alle %1$d Std. %2$d Min. (%3$d Min.)</string>
+    <string name="interval_hours_breakdown_m">Alle %1$d Min.</string>
+    <string name="unit_g">g</string>
+    <string name="unit_iu">IE</string>
+    <string name="unit_none">Keine Dosierung</string>
+    <string name="form_no_specific_dosage_toggle">Keine bestimmte Dosierung</string>
+    <string name="form_no_specific_dosage_subtitle">Für Vitamine oder Nahrungsergänzungsmittel leer lassen</string>
+    <string name="form_medication_form_label">Darreichungsform (Optional)</string>
+    <string name="medication_form_none">Keine (Optional)</string>
+    <string name="med_form_pill">Pille</string>
+    <string name="med_form_tablet">Tablette</string>
+    <string name="med_form_capsule">Kapsel</string>
+    <string name="med_form_gelcap">Weichkapsel</string>
+    <string name="med_form_injection">Injektion</string>
+    <string name="med_form_inhalation">Inhalation</string>
+    <string name="med_form_drops">Tropfen</string>
+    <string name="med_form_liquid">Flüssigkeit</string>
+    <string name="med_form_spray">Spray</string>
+    <string name="med_form_patch">Pflaster</string>
+    <string name="med_form_sachet">Beutel</string>
+    <string name="med_form_powder">Pulver</string>
 </resources>

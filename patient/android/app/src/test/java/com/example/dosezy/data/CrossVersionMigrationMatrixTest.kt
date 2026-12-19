@@ -55,7 +55,7 @@ class CrossVersionMigrationMatrixTest {
     companion object {
         // Every historical schema version exported from git release history
         val ALL_HISTORICAL_VERSIONS = listOf(
-            4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
+            4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26
         )
 
         // Release-to-release upgrade hops: (oldDbVersion, targetDbVersion, releaseLabel)
@@ -64,22 +64,23 @@ class CrossVersionMigrationMatrixTest {
             Triple(16, 22, "v2.5.7 -> v2.5.13"),
             Triple(16, 23, "v2.5.7 -> v2.5.14"),
             Triple(16, 25, "v2.5.7 -> v2.5.15-dev"),
-            Triple(16, 26, "v2.5.7 -> v2.5.15"),
+            Triple(16, 27, "v2.5.7 -> v2.5.15"),
             Triple(17, 23, "v2.5.10 -> v2.5.14"),
             Triple(19, 22, "v2.5.11 -> v2.5.13"),
             Triple(19, 23, "v2.5.11 -> v2.5.14"),
             Triple(20, 23, "v2.5.12 -> v2.5.14"),
             Triple(22, 23, "v2.5.13 -> v2.5.14"),
-            Triple(23, 26, "v2.5.14 -> v2.5.15"),
-            Triple(24, 26, "v2.5.14+ -> v2.5.15"),
-            Triple(25, 26, "v2.5.15-alpha -> v2.5.15")
+            Triple(23, 27, "v2.5.14 -> v2.5.15"),
+            Triple(24, 27, "v2.5.14+ -> v2.5.15"),
+            Triple(25, 27, "v2.5.15-alpha -> v2.5.15"),
+            Triple(26, 27, "v2.5.15-beta -> v2.5.15")
         )
     }
 
     @Test
-    fun upgradeAllHistoricalVersionsToV26_preservesAllDataAndForeignKeys() = runBlocking {
+    fun upgradeAllHistoricalVersionsToV27_preservesAllDataAndForeignKeys() = runBlocking {
         for (startVersion in ALL_HISTORICAL_VERSIONS) {
-            verifyUpgradePath(startVersion = startVersion, targetVersion = 26)
+            verifyUpgradePath(startVersion = startVersion, targetVersion = 27)
         }
     }
 
@@ -122,7 +123,7 @@ class CrossVersionMigrationMatrixTest {
             }
 
             // Step 3: When target is current schema (v25), open via real Room + DAOs + TypeConverters
-            if (targetVersion == 25) {
+            if (targetVersion == 27) {
                 val roomDb = Room.databaseBuilder(
                     instrumentation.targetContext,
                     DosezyDatabase::class.java,
@@ -226,6 +227,7 @@ class CrossVersionMigrationMatrixTest {
                 put("customSnoozePopupEnabled", 1)
                 put("reminderType", "ALARM")
                 put("slotRollupEnabled", 0)
+                put("notificationIconStyle", "DEFAULT")
             }
         )
 
@@ -266,6 +268,7 @@ class CrossVersionMigrationMatrixTest {
                 put("customSnoozePopupEnabled", 0)
                 put("reminderType", "ALARM")
                 put("slotRollupEnabled", 0)
+                put("notificationIconStyle", "DEFAULT")
             }
         )
 

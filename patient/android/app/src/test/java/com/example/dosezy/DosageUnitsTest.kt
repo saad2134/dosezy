@@ -44,15 +44,26 @@ class DosageUnitsTest {
 
     @Test
     fun testDosageUnitEnumCompleteness() {
-        val expectedUnits = listOf("MG", "MCG", "ML", "DROP", "TABLET", "CAPSULE", "MEQ", "PUFF", "AMPULE", "SPRAY", "SACHET", "SCOOP")
+        val expectedUnits = listOf("MG", "MCG", "G", "IU", "ML", "DROP", "TABLET", "CAPSULE", "MEQ", "PUFF", "AMPULE", "SPRAY", "SACHET", "SCOOP", "NONE")
         val actualUnits = DosageUnit.values().map { it.name }
         assertEquals(expectedUnits.size, actualUnits.size)
         assertTrue(actualUnits.containsAll(expectedUnits))
     }
 
     @Test
+    fun testMedicationFormEnumCompleteness() {
+        val expectedForms = listOf("PILL", "TABLET", "CAPSULE", "GELCAP", "INJECTION", "INHALATION", "DROPS", "LIQUID", "SPRAY", "PATCH", "SACHET", "POWDER")
+        val actualForms = com.example.dosezy.data.model.MedicationForm.values().map { it.name }
+        assertEquals(expectedForms.size, actualForms.size)
+        assertTrue(actualForms.containsAll(expectedForms))
+    }
+
+    @Test
     fun testDisplayNameMappings() {
         assertEquals("mEq", DosageUnit.MEQ.displayName)
+        assertEquals("g", DosageUnit.G.displayName)
+        assertEquals("IU", DosageUnit.IU.displayName)
+        assertEquals("", DosageUnit.NONE.displayName)
         assertEquals("puff", DosageUnit.PUFF.displayName)
         assertEquals("ampule", DosageUnit.AMPULE.displayName)
         assertEquals("mg", DosageUnit.MG.displayName)
@@ -223,6 +234,11 @@ class DosageUnitsTest {
         assertEquals(DosageUnit.SCOOP, manager.parseMedicinesFromJson(createMedJson("SCOOP")).first().dosageUnit)
         assertEquals(DosageUnit.SCOOP, manager.parseMedicinesFromJson(createMedJson("scoop")).first().dosageUnit)
         assertEquals(DosageUnit.SCOOP, manager.parseMedicinesFromJson(createMedJson("scoops")).first().dosageUnit)
+        assertEquals(DosageUnit.G, manager.parseMedicinesFromJson(createMedJson("g")).first().dosageUnit)
+        assertEquals(DosageUnit.G, manager.parseMedicinesFromJson(createMedJson("gram")).first().dosageUnit)
+        assertEquals(DosageUnit.IU, manager.parseMedicinesFromJson(createMedJson("iu")).first().dosageUnit)
+        assertEquals(DosageUnit.IU, manager.parseMedicinesFromJson(createMedJson("I.U.")).first().dosageUnit)
+        assertEquals(DosageUnit.NONE, manager.parseMedicinesFromJson(createMedJson("NONE")).first().dosageUnit)
 
         // Test fallback on unknown string
         assertEquals(DosageUnit.TABLET, manager.parseMedicinesFromJson(createMedJson("unknown_unit")).first().dosageUnit)

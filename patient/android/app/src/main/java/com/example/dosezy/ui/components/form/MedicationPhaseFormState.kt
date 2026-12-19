@@ -83,6 +83,9 @@ data class PhaseFormDraft(
             baseDose = baseDose
         )
         val durationInt = if (isFiniteCourse) durationDaysText.normalizeArabicDigits().toIntOrNull()?.takeIf { it > 0 } else null
+        val parsedIntervalMinutes = if (selectedFrequency == FrequencyPattern.EVERY_X_HOURS) {
+            com.example.dosezy.ui.components.parseIntervalHoursToMinutes(intervalHoursText)
+        } else null
         return MedicationPhase(
             phaseId = phaseId,
             phaseNumber = phaseNumber,
@@ -95,7 +98,8 @@ data class PhaseFormDraft(
                 daysPerMonth = if (selectedFrequency == FrequencyPattern.MONTHLY) selectedDaysOfMonth.size else null,
                 selectedDaysOfWeek = if (selectedFrequency == FrequencyPattern.WEEKLY || selectedFrequency == FrequencyPattern.CUSTOM) selectedDaysOfWeek else null,
                 selectedDaysOfMonth = if (selectedFrequency == FrequencyPattern.MONTHLY) selectedDaysOfMonth else null,
-                intervalHours = if (selectedFrequency == FrequencyPattern.EVERY_X_HOURS) intervalHoursText.normalizeArabicDigits().toIntOrNull() else null,
+                intervalHours = parsedIntervalMinutes?.takeIf { it % 60 == 0 }?.let { it / 60 },
+                intervalMinutes = parsedIntervalMinutes,
                 intervalDays = if (selectedFrequency == FrequencyPattern.EVERY_X_DAYS) intervalDaysText.normalizeArabicDigits().toIntOrNull() else null,
                 intervalWeeks = if (selectedFrequency == FrequencyPattern.CUSTOM) (intervalWeeksText.normalizeArabicDigits().toIntOrNull() ?: 1).coerceAtLeast(1) else null,
                 isRollingInterval = isRollingInterval && (selectedFrequency == FrequencyPattern.DAILY || selectedFrequency == FrequencyPattern.EVERY_X_HOURS || selectedFrequency == FrequencyPattern.EVERY_X_DAYS),
@@ -224,7 +228,11 @@ fun MedicationPhase.toDraft(): PhaseFormDraft {
         durationDaysText = resolvedDays,
         existingEndDate = endDate,
         selectedFrequency = frequency.pattern,
-        intervalHoursText = frequency.intervalHours?.toString() ?: "4",
+        intervalHoursText = if (frequency.pattern == FrequencyPattern.EVERY_X_HOURS && (frequency.intervalMinutes != null || frequency.intervalHours != null)) {
+            frequency.formatIntervalHoursDisplay()
+        } else {
+            frequency.intervalHours?.toString() ?: "4"
+        },
         intervalDaysText = frequency.intervalDays?.toString() ?: "2",
         intervalWeeksText = frequency.intervalWeeks?.toString() ?: "2",
         selectedDaysOfWeek = frequency.selectedDaysOfWeek ?: emptyList(),
@@ -318,7 +326,8 @@ fun appendChainedPhaseDraft(existingPhases: List<PhaseFormDraft>): List<PhaseFor
 
 fun validateMultiPhaseForm(
     medicationName: String,
-    phases: List<PhaseFormDraft>
+    phases: List<PhaseFormDraft>,
+    selectedDosageUnit: com.example.dosezy.data.model.DosageUnit = com.example.dosezy.data.model.DosageUnit.MG
 ): MultiPhaseValidationResult {
     if (phases.isEmpty()) {
         return MultiPhaseValidationResult(
@@ -350,7 +359,8 @@ fun validateMultiPhaseForm(
             intervalHoursText = p.intervalHoursText,
             intervalDaysText = p.intervalDaysText,
             hasDayOfWeekDosages = p.hasDayOfWeekDosages,
-            perDayDosages = p.perDayDosages
+            perDayDosages = p.perDayDosages,
+            selectedDosageUnit = selectedDosageUnit
         )
     }
 

@@ -1049,7 +1049,7 @@
     <string name="pref_section_dose_tracking_desc">التأخير والملاحظات والضمانات</string>
     <string name="pref_settings_count">%1$d إعدادات</string>
     <string name="pref_setting_count_single">إعداد واحد</string>
-    <string name="form_error_interval_hours">أدخل فاصلاً زمنياً صالحاً بين 1 و 24 ساعة</string>
+    <string name="form_error_interval_hours">أدخل فترة صالحة بين 0.1 و 24 ساعة (5 دقائق على الأقل)</string>
     <string name="form_error_interval_days">يجب أن يكون الفاصل يوماً واحداً على الأقل</string>
     <string name="form_error_interval_weeks">يجب أن يكون الفاصل أسبوعاً واحداً على الأقل</string>
     <string name="form_error_cycle_days">أدخل أيام النشاط (&gt; 0) وأيام الراحة (&gt;= 0) بشكل صحيح</string>
@@ -1162,4 +1162,31 @@
     <string name="avatar_category_care">الرعاية والعافية</string>
     <string name="profile_avatar_custom_emoji_label">رمز تعبيري مخصص</string>
     <string name="profile_avatar_bg_color_label">لون الخلفية</string>
+
+    <!-- Sub-hour Intervals, Intake Timestamp Visibility, Units (g/IU/None) & Medication Forms (#187, #188, #189) -->
+    <string name="dose_taken_at_format">تم التناول في %1$s</string>
+    <string name="freq_every_hours_decimal_format">كل %1$s ساعات</string>
+    <string name="freq_every_minutes_format">كل %1$d دقيقة</string>
+    <string name="interval_hours_decimal_hint">يدعم الأرقام العشرية (مثل 0.5 لـ 30 دقيقة، 3.5 لـ 3 ساعات و30 دقيقة)</string>
+    <string name="interval_hours_breakdown_hm">كل %1$d س %2$d د (%3$d دقيقة)</string>
+    <string name="interval_hours_breakdown_m">كل %1$d دقيقة</string>
+    <string name="unit_g">جم</string>
+    <string name="unit_iu">وحدة دولية</string>
+    <string name="unit_none">بدون جرعة</string>
+    <string name="form_no_specific_dosage_toggle">بدون جرعة محددة</string>
+    <string name="form_no_specific_dosage_subtitle">اترك الجرعة فارغة للفيتامينات أو المكملات</string>
+    <string name="form_medication_form_label">الشكل الدوائي (اختياري)</string>
+    <string name="medication_form_none">بدون (اختياري)</string>
+    <string name="med_form_pill">حبة</string>
+    <string name="med_form_tablet">قرص</string>
+    <string name="med_form_capsule">كبسولة</string>
+    <string name="med_form_gelcap">كبسولة هلامية</string>
+    <string name="med_form_injection">حقنة</string>
+    <string name="med_form_inhalation">استنشاق</string>
+    <string name="med_form_drops">قطرات</string>
+    <string name="med_form_liquid">سائل</string>
+    <string name="med_form_spray">بخاخ</string>
+    <string name="med_form_patch">لصقة</string>
+    <string name="med_form_sachet">كيس</string>
+    <string name="med_form_powder">مسحوق</string>
 </resources>

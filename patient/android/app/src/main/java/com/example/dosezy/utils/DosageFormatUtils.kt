@@ -28,6 +28,7 @@ object DosageFormatUtils {
      * Uses standard decimals (e.g. 0.5, 1.5, 2.5) for chemical/continuous units (MG, ML, etc.).
      */
     fun formatDosageAmount(dosage: Double, unit: DosageUnit): String {
+        if (unit == DosageUnit.NONE && (dosage <= 0.0 || dosage.isNaN() || dosage.isInfinite())) return ""
         // Guard: Handle NaN, infinite, and non-positive dosages gracefully to prevent runtime formatting crashes
         if (dosage <= 0.0 || dosage.isNaN() || dosage.isInfinite()) return "0"
 
@@ -62,6 +63,9 @@ object DosageFormatUtils {
      * Supports true plural inflection for discrete units when dosage exceeds 1.0 (#F15).
      */
     fun formatDosageDisplay(dosage: Double, unit: DosageUnit): String {
+        if (unit == DosageUnit.NONE) {
+            return if (dosage <= 0.0 || dosage.isNaN() || dosage.isInfinite()) "" else formatDosageAmount(dosage, unit)
+        }
         val amountStr = formatDosageAmount(dosage, unit)
         val unitStr = getUnitAbbreviation(unit, dosage)
         return "$amountStr $unitStr"
@@ -73,6 +77,9 @@ object DosageFormatUtils {
      */
     @Composable
     fun formatLocalizedDosageDisplay(dosage: Double, unit: DosageUnit): String {
+        if (unit == DosageUnit.NONE) {
+            return if (dosage <= 0.0 || dosage.isNaN() || dosage.isInfinite()) "" else formatDosageAmount(dosage, unit)
+        }
         val amountStr = formatDosageAmount(dosage, unit)
         val unitName = unit.getLocalizedName(dosage > 1.0)
         return "$amountStr $unitName"
@@ -83,9 +90,23 @@ object DosageFormatUtils {
      * Supports true plural inflection for discrete units when dosage exceeds 1.0 (#F15).
      */
     fun formatLocalizedDosageDisplay(context: Context, dosage: Double, unit: DosageUnit): String {
+        if (unit == DosageUnit.NONE) {
+            return if (dosage <= 0.0 || dosage.isNaN() || dosage.isInfinite()) "" else formatDosageAmount(dosage, unit)
+        }
         val amountStr = formatDosageAmount(dosage, unit)
         val unitName = unit.getLocalizedName(context, dosage > 1.0)
         return "$amountStr $unitName"
+    }
+
+    fun formatDosageWithForm(dosageDisplay: String, formName: String?): String {
+        val d = dosageDisplay.trim()
+        val f = formName?.trim().orEmpty()
+        return when {
+            d.isNotEmpty() && f.isNotEmpty() -> "$d • $f"
+            d.isNotEmpty() -> d
+            f.isNotEmpty() -> f
+            else -> ""
+        }
     }
 
     /**
@@ -109,7 +130,7 @@ object DosageFormatUtils {
         // Guard: Keep stock display unit aligned with getStockDeductionAmount() so drops/mL stock is never mislabeled as bottles (#BUG-DROPS-STOCK-UNIT)
         // Guard: Use unit_units for chemical strength to prevent displaying stock as "30 mg" instead of "30 units" (#129)
         return when (unit) {
-            DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> {
+            DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ, DosageUnit.G, DosageUnit.IU, DosageUnit.NONE -> {
                 context.getString(R.string.unit_units)
             }
             else -> unit.getLocalizedName(context, isPlural = quantity > 1.0)
@@ -123,7 +144,7 @@ object DosageFormatUtils {
     fun formatLocalizedStockUnit(unit: DosageUnit, @Suppress("UNUSED_PARAMETER") shape: PillShape, quantity: Double = 1.0): String {
         // Guard: Keep composable stock unit aligned with formatStockUnit and getStockDeductionAmount() (#BUG-DROPS-STOCK-UNIT)
         return when (unit) {
-            DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> {
+            DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ, DosageUnit.G, DosageUnit.IU, DosageUnit.NONE -> {
                 stringResource(R.string.unit_units)
             }
             else -> unit.getLocalizedName(isPlural = quantity > 1.0)
@@ -138,7 +159,7 @@ object DosageFormatUtils {
         return if (isBottle) {
             if (quantity > 1) context.getString(R.string.unit_bottles) else context.getString(R.string.unit_bottle)
         } else when (unit) {
-            DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> {
+            DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ, DosageUnit.G, DosageUnit.IU, DosageUnit.NONE -> {
                 context.getString(R.string.unit_units)
             }
             else -> unit.getLocalizedName(context, isPlural = quantity > 1)
@@ -170,7 +191,7 @@ object DosageFormatUtils {
         return if (isBottle) {
             if (quantity > 1) stringResource(R.string.unit_bottles) else stringResource(R.string.unit_bottle)
         } else when (unit) {
-            DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ -> {
+            DosageUnit.MG, DosageUnit.MCG, DosageUnit.MEQ, DosageUnit.G, DosageUnit.IU, DosageUnit.NONE -> {
                 stringResource(R.string.unit_units)
             }
             else -> unit.getLocalizedName(isPlural = quantity > 1)
@@ -198,6 +219,9 @@ object DosageFormatUtils {
         return when (unit) {
             DosageUnit.MG -> "mg"
             DosageUnit.MCG -> "mcg"
+            DosageUnit.G -> "g"
+            DosageUnit.IU -> "IU"
+            DosageUnit.NONE -> ""
             DosageUnit.ML -> "mL"
             DosageUnit.MEQ -> "mEq"
             DosageUnit.DROP -> if (isPlural) "drops" else "drop"

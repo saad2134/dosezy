@@ -1065,7 +1065,7 @@
     <string name="pref_section_dose_tracking_desc">देरी, नोट्स और सुरक्षा</string>
     <string name="pref_settings_count">%1$d सेटिंग्स</string>
     <string name="pref_setting_count_single">1 सेटिंग</string>
-    <string name="form_error_interval_hours">1 से 24 घंटे के बीच एक मान्य अंतराल दर्ज करें</string>
+    <string name="form_error_interval_hours">0.1 से 24 घंटे के बीच मान्य अंतराल दर्ज करें (कम से कम 5 मिनट)</string>
     <string name="form_error_interval_days">अंतराल कम से कम 1 दिन होना चाहिए</string>
     <string name="form_error_interval_weeks">अंतराल कम से कम 1 सप्ताह होना चाहिए</string>
     <string name="form_error_cycle_days">मान्य सक्रिय दिन (&gt; 0) और विश्राम दिन (&gt;= 0) दर्ज करें</string>
@@ -1178,4 +1178,31 @@
     <string name="avatar_category_care">देखभाल और स्वास्थ्य</string>
     <string name="profile_avatar_custom_emoji_label">कस्टम इमोजी</string>
     <string name="profile_avatar_bg_color_label">पृष्ठभूमि का रंग</string>
+
+    <!-- Sub-hour Intervals, Intake Timestamp Visibility, Units (g/IU/None) & Medication Forms (#187, #188, #189) -->
+    <string name="dose_taken_at_format">%1$s पर लिया गया</string>
+    <string name="freq_every_hours_decimal_format">हर %1$s घंटे में</string>
+    <string name="freq_every_minutes_format">हर %1$d मिनट में</string>
+    <string name="interval_hours_decimal_hint">दशमलव समर्थित हैं (जैसे 30 मिनट के लिए 0.5, 3घं 30मि के लिए 3.5)</string>
+    <string name="interval_hours_breakdown_hm">हर %1$d घं %2$d मि (%3$d मिनट)</string>
+    <string name="interval_hours_breakdown_m">हर %1$d मिनट</string>
+    <string name="unit_g">g</string>
+    <string name="unit_iu">IU</string>
+    <string name="unit_none">कोई खुराक नहीं</string>
+    <string name="form_no_specific_dosage_toggle">कोई विशिष्ट खुराक नहीं</string>
+    <string name="form_no_specific_dosage_subtitle">विटामिन या सप्लीमेंट के लिए खुराक खाली छोड़ें</string>
+    <string name="form_medication_form_label">दवा का रूप (वैकल्पिक)</string>
+    <string name="medication_form_none">कोई नहीं (वैकल्पिक)</string>
+    <string name="med_form_pill">गोली (पिल)</string>
+    <string name="med_form_tablet">टैबलेट</string>
+    <string name="med_form_capsule">कैप्सूल</string>
+    <string name="med_form_gelcap">जेलकैप</string>
+    <string name="med_form_injection">इंजेक्शन</string>
+    <string name="med_form_inhalation">इनहेलेशन</string>
+    <string name="med_form_drops">ड्रॉप्स</string>
+    <string name="med_form_liquid">तरल</string>
+    <string name="med_form_spray">स्प्रे</string>
+    <string name="med_form_patch">पैच</string>
+    <string name="med_form_sachet">सैशे</string>
+    <string name="med_form_powder">पाउडर</string>
 </resources>

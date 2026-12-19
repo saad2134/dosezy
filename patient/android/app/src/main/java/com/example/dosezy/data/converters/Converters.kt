@@ -8,6 +8,7 @@ import com.example.dosezy.data.model.Frequency
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.Gender
 import com.example.dosezy.data.model.Language
+import com.example.dosezy.data.model.MedicationForm
 import com.example.dosezy.data.model.MedicationPhase
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.Theme
@@ -148,6 +149,14 @@ class Converters {
         com.example.dosezy.data.model.PillShape.ROUND
     }
 
+    @TypeConverter
+    fun fromMedicationForm(form: MedicationForm?): String? = form?.name
+
+    @TypeConverter
+    fun toMedicationForm(value: String?): MedicationForm? = value?.trim()?.takeIf { it.isNotEmpty() }?.let { raw ->
+        runCatching { MedicationForm.valueOf(raw.uppercase(java.util.Locale.ROOT)) }.getOrNull()
+    }
+
     // Frequency converters
     @TypeConverter
     fun fromFrequency(frequency: Frequency?): String? {
@@ -157,6 +166,7 @@ class Converters {
             freq.daysPerWeek?.let { jsonObject.put("daysPerWeek", it) }
             freq.daysPerMonth?.let { jsonObject.put("daysPerMonth", it) }
             freq.intervalHours?.let { jsonObject.put("intervalHours", it) }
+            freq.intervalMinutes?.let { jsonObject.put("intervalMinutes", it) }
             freq.intervalDays?.let { jsonObject.put("intervalDays", it) }
             freq.intervalWeeks?.let { jsonObject.put("intervalWeeks", it) }
             freq.cycleActiveDays?.let { jsonObject.put("cycleActiveDays", it) }
@@ -198,6 +208,7 @@ class Converters {
                 val daysPerWeek = if (jsonObject.has("daysPerWeek") && !jsonObject.isNull("daysPerWeek")) jsonObject.getInt("daysPerWeek") else null
                 val daysPerMonth = if (jsonObject.has("daysPerMonth") && !jsonObject.isNull("daysPerMonth")) jsonObject.getInt("daysPerMonth") else null
                 val intervalHours = if (jsonObject.has("intervalHours") && !jsonObject.isNull("intervalHours")) jsonObject.getInt("intervalHours") else null
+                val intervalMinutes = if (jsonObject.has("intervalMinutes") && !jsonObject.isNull("intervalMinutes")) jsonObject.getInt("intervalMinutes") else null
                 val intervalDays = if (jsonObject.has("intervalDays") && !jsonObject.isNull("intervalDays")) jsonObject.getInt("intervalDays") else null
                 val intervalWeeks = if (jsonObject.has("intervalWeeks") && !jsonObject.isNull("intervalWeeks")) jsonObject.getInt("intervalWeeks") else null
                 val selectedDaysOfWeek = if (jsonObject.has("selectedDaysOfWeek") && !jsonObject.isNull("selectedDaysOfWeek")) {
@@ -220,6 +231,7 @@ class Converters {
                     selectedDaysOfWeek = selectedDaysOfWeek,
                     selectedDaysOfMonth = selectedDaysOfMonth,
                     intervalHours = intervalHours,
+                    intervalMinutes = intervalMinutes,
                     intervalDays = intervalDays,
                     intervalWeeks = intervalWeeks,
                     isRollingInterval = isRollingInterval,
@@ -376,7 +388,7 @@ class Converters {
                     toLocalTimeList(obj.optJSONArray("scheduledTimes")?.toString())
                 } else listOf(LocalTime.of(8, 0))
                 val timesPerDay = obj.optInt("timesPerDay", scheduledTimes.size).coerceAtLeast(0)
-                val dosage = obj.optDouble("dosage", 1.0).takeIf { !it.isNaN() && !it.isInfinite() && it > 0.0 } ?: 1.0
+                val dosage = obj.optDouble("dosage", 1.0).takeIf { !it.isNaN() && !it.isInfinite() && it >= 0.0 } ?: 1.0
                 val customDosages = if (obj.has("customDosages") && !obj.isNull("customDosages")) {
                     toCustomDosagesMap(obj.optJSONObject("customDosages")?.toString())?.takeIf { it.isNotEmpty() }
                 } else null

@@ -56,6 +56,7 @@ import androidx.navigation.NavController
 import com.example.dosezy.R
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.FrequencyPattern
+import com.example.dosezy.data.model.MedicationForm
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.PillShape
 import com.example.dosezy.data.model.ReminderType
@@ -152,6 +153,7 @@ fun EditMedScreen(
     // Pill Visual, Notes, Course Duration & Interval
     var selectedPillShape by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(PillShape.ROUND)) { mutableStateOf(PillShape.ROUND) }
     var selectedPillColor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("#1193D4") }
+    var selectedMedicationForm by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.nullableEnumSaver<MedicationForm>()) { mutableStateOf<MedicationForm?>(null) }
     var doctorNotes by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var isFiniteCourse by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var selectedStartDate by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.LocalDateSaver) { mutableStateOf(medicineToEdit?.startDate ?: LocalDate.now()) }
@@ -188,6 +190,7 @@ fun EditMedScreen(
                 refillThresholdText = medicineToEdit.refillThreshold?.let { com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(it) } ?: ""
                 selectedPillShape = medicineToEdit.pillShape
                 selectedPillColor = medicineToEdit.pillColor
+                selectedMedicationForm = medicineToEdit.medicationForm
                 doctorNotes = medicineToEdit.notes ?: ""
                 selectedReminderType = medicineToEdit.reminderType
                 isFiniteCourse = (medicineToEdit.endDate != null || medicineToEdit.durationDays != null)
@@ -198,7 +201,11 @@ fun EditMedScreen(
                     if (days > 0) days.toInt() else null
                 } else null
                 durationDaysText = computedDays?.toString() ?: ""
-                intervalHoursText = medicineToEdit.frequency.intervalHours?.toString() ?: "4"
+                intervalHoursText = if (medicineToEdit.frequency.pattern == FrequencyPattern.EVERY_X_HOURS && (medicineToEdit.frequency.intervalMinutes != null || medicineToEdit.frequency.intervalHours != null)) {
+                    medicineToEdit.frequency.formatIntervalHoursDisplay()
+                } else {
+                    medicineToEdit.frequency.intervalHours?.toString() ?: "4"
+                }
                 intervalDaysText = medicineToEdit.frequency.intervalDays?.toString() ?: "2"
                 intervalWeeksText = medicineToEdit.frequency.intervalWeeks?.toString() ?: "2"
                 isRollingInterval = medicineToEdit.frequency.isRollingInterval
@@ -280,7 +287,8 @@ fun EditMedScreen(
         intervalHoursText = intervalHoursText,
         intervalDaysText = intervalDaysText,
         hasDayOfWeekDosages = hasDayOfWeekDosages,
-        perDayDosages = perDayDosages
+        perDayDosages = perDayDosages,
+        selectedDosageUnit = selectedDosageUnit
     )
     val singlePhaseDraft = PhaseFormDraft(
         isFiniteCourse = isFiniteCourse,
@@ -306,9 +314,9 @@ fun EditMedScreen(
         perDayDosages = perDayDosages,
         dosage = dosage
     )
-    val multiPhaseValidation = if (isMultiPhase) validateMultiPhaseForm(medicationName, phases) else null
-    // Guard: Validate stages individually to prevent invalid stage skipping and auto-route on submit (#145, #132)
-    val isStep1Valid = validation.isNameValid && (dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true)
+    val multiPhaseValidation = if (isMultiPhase) validateMultiPhaseForm(medicationName, phases, selectedDosageUnit = selectedDosageUnit) else null
+    // Guard: Validate stages individually to prevent invalid stage skipping and auto-route on submit (#145, #132); allow blank dosage when DosageUnit.NONE is selected (#189)
+    val isStep1Valid = validation.isNameValid && (selectedDosageUnit == DosageUnit.NONE || dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true)
     val hasSlotErrors = hasDifferentDosages && scheduledTimesList.size > 1 && validation.invalidTimeSlotKeys.isNotEmpty()
     val hasDayErrors = hasDayOfWeekDosages && validation.invalidDayKeys.isNotEmpty()
     val isStep2Valid = if (isMultiPhase) {
@@ -518,6 +526,7 @@ fun EditMedScreen(
                                         isArchived = medicineToEdit?.isArchived ?: false,
                                         customDosages = snapshot.customDosages,
                                         reminderType = selectedReminderType,
+                                        medicationForm = selectedMedicationForm,
                                         phases = snapshot.phases
                                     )
 
@@ -716,7 +725,7 @@ fun EditMedScreen(
 
                                     Spacer(modifier = Modifier.height(16.dp))
 
-                                    val isBaseDosageValid = dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true
+                                    val isBaseDosageValid = selectedDosageUnit == DosageUnit.NONE || dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true
                                     MedicineDosageCard(
                                         dosage = dosage,
                                         onDosageChange = { dosage = it },
@@ -727,7 +736,9 @@ fun EditMedScreen(
                                         dosageErrorMessage = stringResource(
                                             if (dosage.isBlank() && perTimeDosages.isEmpty()) R.string.form_error_dosage_required
                                             else R.string.form_error_dosage_invalid
-                                        )
+                                        ),
+                                        selectedMedicationForm = selectedMedicationForm,
+                                        onMedicationFormChange = { selectedMedicationForm = it }
                                     )
                                 }
                                 2 -> {
@@ -758,7 +769,8 @@ fun EditMedScreen(
                                         isMultiPhase = isMultiPhase,
                                         onIsMultiPhaseChange = { enabled ->
                                             if (enabled) {
-                                                val syncedSingle = singlePhaseDraft.copy(dosage = dosage.ifBlank { "1" })
+                                                val seedDose = if (selectedDosageUnit == DosageUnit.NONE) "" else dosage.ifBlank { "1" }
+                                                val syncedSingle = singlePhaseDraft.copy(dosage = seedDose)
                                                 // Guard: Preserve single-phase edits in Phase 1 when toggling Multi-Phase back ON
                                                 phases = if (phases.isEmpty()) {
                                                     listOf(syncedSingle)
@@ -771,7 +783,9 @@ fun EditMedScreen(
                                             } else {
                                                 phases.firstOrNull()?.let { first ->
                                                     applySingleDraft(first)
-                                                    if (first.dosage.isNotBlank()) dosage = first.dosage
+                                                    if (selectedDosageUnit != DosageUnit.NONE && first.dosage.isNotBlank()) {
+                                                        dosage = first.dosage
+                                                    }
                                                 }
                                             }
                                             isMultiPhase = enabled

@@ -1049,7 +1049,7 @@
     <string name="pref_section_dose_tracking_desc">遅延・メモ・セーフガード</string>
     <string name="pref_settings_count">%1$d個の設定</string>
     <string name="pref_setting_count_single">1個の設定</string>
-    <string name="form_error_interval_hours">1〜24時間の有効な間隔を入力してください</string>
+    <string name="form_error_interval_hours">0.1〜24時間の範囲で有効な間隔を入力してください（最短5分）</string>
     <string name="form_error_interval_days">間隔は1日以上である必要があります</string>
     <string name="form_error_interval_weeks">間隔は1週間以上である必要があります</string>
     <string name="form_error_cycle_days">有効な服用日数 (&gt; 0) と休薬日数 (&gt;= 0) を入力してください</string>
@@ -1162,4 +1162,31 @@
     <string name="avatar_category_care">ケア・健康</string>
     <string name="profile_avatar_custom_emoji_label">カスタム絵文字</string>
     <string name="profile_avatar_bg_color_label">背景色</string>
+
+    <!-- Sub-hour Intervals, Intake Timestamp Visibility, Units (g/IU/None) & Medication Forms (#187, #188, #189) -->
+    <string name="dose_taken_at_format">%1$s に服用</string>
+    <string name="freq_every_hours_decimal_format">%1$s時間ごと</string>
+    <string name="freq_every_minutes_format">%1$d分ごと</string>
+    <string name="interval_hours_decimal_hint">小数に対応（例: 30分なら0.5、3時間30分なら3.5）</string>
+    <string name="interval_hours_breakdown_hm">%1$d時間%2$d分ごと（%3$d分）</string>
+    <string name="interval_hours_breakdown_m">%1$d分ごと</string>
+    <string name="unit_g">g</string>
+    <string name="unit_iu">IU</string>
+    <string name="unit_none">用量指定なし</string>
+    <string name="form_no_specific_dosage_toggle">特定の用量なし</string>
+    <string name="form_no_specific_dosage_subtitle">ビタミンやサプリメントでは空欄にできます</string>
+    <string name="form_medication_form_label">剤形（任意）</string>
+    <string name="medication_form_none">なし（任意）</string>
+    <string name="med_form_pill">丸剤</string>
+    <string name="med_form_tablet">錠剤</string>
+    <string name="med_form_capsule">カプセル</string>
+    <string name="med_form_gelcap">ソフトカプセル</string>
+    <string name="med_form_injection">注射</string>
+    <string name="med_form_inhalation">吸入</string>
+    <string name="med_form_drops">点眼・点鼻・滴剤</string>
+    <string name="med_form_liquid">液剤</string>
+    <string name="med_form_spray">スプレー</string>
+    <string name="med_form_patch">貼付剤</string>
+    <string name="med_form_sachet">分包</string>
+    <string name="med_form_powder">散剤・粉末</string>
 </resources>

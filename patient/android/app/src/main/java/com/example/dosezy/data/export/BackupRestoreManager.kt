@@ -1057,6 +1057,7 @@ class BackupRestoreManager(
                     selectedDaysOfWeek = selectedDaysOfWeek,
                     selectedDaysOfMonth = selectedDaysOfMonth,
                     intervalHours = freqObj.get("intervalHours")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
+                    intervalMinutes = freqObj.get("intervalMinutes")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
                     intervalDays = freqObj.get("intervalDays")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
                     intervalWeeks = freqObj.get("intervalWeeks")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
                     // Guard: Restore rolling interval flag from frequency JSON object (#119)
@@ -1084,6 +1085,7 @@ class BackupRestoreManager(
                     selectedDaysOfWeek = selectedDaysOfWeek,
                     selectedDaysOfMonth = selectedDaysOfMonth,
                     intervalHours = obj.get("intervalHours")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
+                    intervalMinutes = obj.get("intervalMinutes")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
                     intervalDays = obj.get("intervalDays")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
                     intervalWeeks = obj.get("intervalWeeks")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull(),
                     // Guard: Restore rolling interval flag from flattened frequency properties (#119)
@@ -1116,12 +1118,13 @@ class BackupRestoreManager(
             val medName = obj.get("medicationName")?.takeUnless { it.isJsonNull }?.asString ?: "Unknown Medication"
             val medId = obj.get("medicineId")?.takeUnless { it.isJsonNull }?.asString ?: UUID.randomUUID().toString()
             val uId = obj.get("userId")?.takeUnless { it.isJsonNull }?.asString ?: ""
-            // Guard: Validate dosage amount to be positive and finite, defaulting to 1.0 to prevent corrupted or NaN dosage calculations (#BUG-BACKUP-NUMERIC-SANITIZATION)
-            val dosageVal = obj.get("dosage")?.takeUnless { it.isJsonNull }?.runCatching { asDouble }?.getOrNull()?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
-            // Guard: Safe-parse dosage unit with Locale.ROOT normalization for aliases (puffs, actuations, ampules, mEq) and fallback to TABLET
+            // Guard: Safe-parse dosage unit with Locale.ROOT normalization for aliases (puffs, actuations, ampules, mEq, IU, g, none) and fallback to TABLET
             val dosageUnitVal = obj.get("dosageUnit")?.takeUnless { it.isJsonNull }?.asString?.let { raw ->
                 val normalized = raw.trim().uppercase(java.util.Locale.ROOT)
                 when (normalized) {
+                    "G", "GRAM", "GRAMS", "GM", "GMS" -> DosageUnit.G
+                    "IU", "I.U.", "INTERNATIONAL UNIT", "INTERNATIONAL UNITS" -> DosageUnit.IU
+                    "NONE", "BLANK", "NO_DOSAGE" -> DosageUnit.NONE
                     "MEQ", "MILLIEQUIVALENT", "MILLIEQUIVALENTS" -> DosageUnit.MEQ
                     "PUFF", "PUFFS", "ACTUATION", "ACTUATIONS" -> DosageUnit.PUFF
                     "AMPULE", "AMPULES", "AMP", "AMPOULE", "AMPOULES" -> DosageUnit.AMPULE
@@ -1131,6 +1134,16 @@ class BackupRestoreManager(
                     else -> runCatching { DosageUnit.valueOf(normalized) }.getOrNull()
                 }
             } ?: DosageUnit.TABLET
+            // Guard: Validate dosage amount to be positive and finite (allowing 0.0 only for DosageUnit.NONE), defaulting to 1.0 to prevent corrupted or NaN dosage calculations (#BUG-BACKUP-NUMERIC-SANITIZATION)
+            val rawParsedDosage = obj.get("dosage")?.takeUnless { it.isJsonNull }?.runCatching { asDouble }?.getOrNull()
+            val dosageVal = if (dosageUnitVal == DosageUnit.NONE) {
+                rawParsedDosage?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+            } else {
+                rawParsedDosage?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+            }
+            val medicationFormVal = obj.get("medicationForm")?.takeUnless { it.isJsonNull }?.asString?.let { raw ->
+                runCatching { MedicationForm.valueOf(raw.trim().uppercase(java.util.Locale.ROOT)) }.getOrNull()
+            }
             // Guard: Ensure timesPerDay is at least 1 to prevent division by zero in recurrence calculations (#BUG-BACKUP-NUMERIC-SANITIZATION)
             val timesPerDayVal = obj.get("timesPerDay")?.takeUnless { it.isJsonNull }?.runCatching { asInt }?.getOrNull()?.coerceAtLeast(1) ?: 1
             // Guard: Defensively parse per-medicine reminderType override with fallback to null (#111)
@@ -1172,6 +1185,7 @@ class BackupRestoreManager(
                     if (map.isNotEmpty()) map else null
                 } else null,
                 reminderType = reminderTypeVal,
+                medicationForm = medicationFormVal,
                 phases = if (obj.has("phases") && !obj.get("phases").isJsonNull && obj.get("phases").isJsonArray) {
                     com.example.dosezy.data.converters.Converters().toMedicationPhaseList(obj.getAsJsonArray("phases").toString())
                 } else null

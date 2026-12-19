@@ -1049,7 +1049,7 @@
     <string name="pref_section_dose_tracking_desc">Опоздания, заметки и защита</string>
     <string name="pref_settings_count">%1$d настроек</string>
     <string name="pref_setting_count_single">1 настройка</string>
-    <string name="form_error_interval_hours">Введите допустимый интервал от 1 до 24 часов</string>
+    <string name="form_error_interval_hours">Введите интервал от 0.1 до 24 часов (минимум 5 минут)</string>
     <string name="form_error_interval_days">Интервал должен быть не менее 1 дня</string>
     <string name="form_error_interval_weeks">Интервал должен быть не менее 1 недели</string>
     <string name="form_error_cycle_days">Введите корректные активные дни (&gt; 0) и дни перерыва (&gt;= 0)</string>
@@ -1162,4 +1162,31 @@
     <string name="avatar_category_care">Забота и здоровье</string>
     <string name="profile_avatar_custom_emoji_label">Свой эмодзи</string>
     <string name="profile_avatar_bg_color_label">Цвет фона</string>
+
+    <!-- Sub-hour Intervals, Intake Timestamp Visibility, Units (g/IU/None) & Medication Forms (#187, #188, #189) -->
+    <string name="dose_taken_at_format">Принято в %1$s</string>
+    <string name="freq_every_hours_decimal_format">Каждые %1$s ч</string>
+    <string name="freq_every_minutes_format">Каждые %1$d мин</string>
+    <string name="interval_hours_decimal_hint">Поддерживаются десятичные (напр., 0.5 для 30 мин, 3.5 для 3 ч 30 мин)</string>
+    <string name="interval_hours_breakdown_hm">Каждые %1$d ч %2$d мин (%3$d мин)</string>
+    <string name="interval_hours_breakdown_m">Каждые %1$d мин</string>
+    <string name="unit_g">г</string>
+    <string name="unit_iu">МЕ</string>
+    <string name="unit_none">Без дозировки</string>
+    <string name="form_no_specific_dosage_toggle">Без указания дозировки</string>
+    <string name="form_no_specific_dosage_subtitle">Оставьте пустым для витаминов или добавок</string>
+    <string name="form_medication_form_label">Форма выпуска (необязательно)</string>
+    <string name="medication_form_none">Нет (необязательно)</string>
+    <string name="med_form_pill">Пилюля</string>
+    <string name="med_form_tablet">Таблетка</string>
+    <string name="med_form_capsule">Капсула</string>
+    <string name="med_form_gelcap">Гелевая капсула</string>
+    <string name="med_form_injection">Инъекция</string>
+    <string name="med_form_inhalation">Ингаляция</string>
+    <string name="med_form_drops">Капли</string>
+    <string name="med_form_liquid">Жидкость</string>
+    <string name="med_form_spray">Спрей</string>
+    <string name="med_form_patch">Пластырь</string>
+    <string name="med_form_sachet">Саше</string>
+    <string name="med_form_powder">Порошок</string>
 </resources>

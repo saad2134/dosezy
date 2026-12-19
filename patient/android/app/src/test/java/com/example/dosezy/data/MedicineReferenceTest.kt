@@ -157,4 +157,32 @@ class MedicineReferenceTest {
         assertEquals("160 mg/5 mL", product("Tylenol").variants.first { it.dosageForm == "Suspension" }.supplementalNotesText(doseAutofilled = false))
         assertEquals("Acetaminophen 325 mg; Hydrocodone Bitartrate 5 mg", product("Norco").variants.single().supplementalNotesText(doseAutofilled = false))
     }
+
+    @Test
+    fun suggestedMedicationForm_mapsFdaFormsIncludingGelcapAndInhalation() {
+        assertEquals(
+            com.example.dosezy.data.model.MedicationForm.GELCAP,
+            MedicineReferenceVariant("200 mg", "Capsule, liquid filled", "Oral", false, "").suggestedMedicationForm()
+        )
+        assertEquals(
+            com.example.dosezy.data.model.MedicationForm.GELCAP,
+            MedicineReferenceVariant("200 mg", "Gelcap", "Oral", false, "").suggestedMedicationForm()
+        )
+        assertEquals(
+            com.example.dosezy.data.model.MedicationForm.TABLET,
+            product("Lisinopril").variants[1].suggestedMedicationForm()
+        )
+        assertEquals(
+            com.example.dosezy.data.model.MedicationForm.INHALATION,
+            product("Albuterol").variants.single().suggestedMedicationForm()
+        )
+        assertEquals(
+            com.example.dosezy.data.model.MedicationForm.INJECTION,
+            product("Insulin Glargine").variants.single().suggestedMedicationForm()
+        )
+        assertEquals(
+            com.example.dosezy.data.model.MedicationForm.DROPS,
+            MedicineReferenceVariant("5 mg/mL", "Solution", "Ophthalmic", true, "").suggestedMedicationForm()
+        )
+    }
 }

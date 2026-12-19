@@ -279,4 +279,38 @@ class DosageFormatUtilsTest {
             assertEquals("Pure audit tag '$tag' must extract as empty string", "", DosageFormatUtils.extractUserNote(tag))
         }
     }
+
+    @Test
+    fun testFormatDosageAmountAndDisplay_iuGramsAndNone() {
+        assertEquals("2000", DosageFormatUtils.formatDosageAmount(2000.0, DosageUnit.IU))
+        assertEquals("2000 IU", DosageFormatUtils.formatDosageDisplay(2000.0, DosageUnit.IU))
+        assertEquals("1.5 g", DosageFormatUtils.formatDosageDisplay(1.5, DosageUnit.G))
+
+        // DosageUnit.NONE with 0.0 hides numeric amount and unit cleanly for blank supplement dosing (#189)
+        assertEquals("", DosageFormatUtils.formatDosageAmount(0.0, DosageUnit.NONE))
+        assertEquals("", DosageFormatUtils.formatDosageDisplay(0.0, DosageUnit.NONE))
+
+        // Combine dosage and optional MedicationForm cleanly (#189)
+        assertEquals("2000 IU • Gelcap", DosageFormatUtils.formatDosageWithForm("2000 IU", "Gelcap"))
+        assertEquals("Gelcap", DosageFormatUtils.formatDosageWithForm("", "Gelcap"))
+        assertEquals("500 mg", DosageFormatUtils.formatDosageWithForm("500 mg", null))
+        assertEquals("", DosageFormatUtils.formatDosageWithForm("", null))
+    }
+
+    @Test
+    fun testHasDistinctTakenAt_andFormatTakenAtDisplay() {
+        val scheduled = java.time.LocalDateTime.of(2030, 6, 1, 8, 0)
+        org.junit.Assert.assertFalse(com.example.dosezy.utils.TimeFormatUtils.hasDistinctTakenAt(scheduled, null))
+        org.junit.Assert.assertFalse(com.example.dosezy.utils.TimeFormatUtils.hasDistinctTakenAt(scheduled, scheduled.plusSeconds(20)))
+        org.junit.Assert.assertTrue(com.example.dosezy.utils.TimeFormatUtils.hasDistinctTakenAt(scheduled, scheduled.plusMinutes(5)))
+        org.junit.Assert.assertTrue(com.example.dosezy.utils.TimeFormatUtils.hasDistinctTakenAt(scheduled, scheduled.plusDays(1)))
+
+        val sameDay = com.example.dosezy.utils.TimeFormatUtils.formatTakenAtDisplay(
+            scheduledDateTime = scheduled,
+            takenAt = scheduled.plusMinutes(42),
+            timeFormat = com.example.dosezy.data.model.TimeFormat.HOUR_24,
+            locale = java.util.Locale.US
+        )
+        assertEquals("08:42", sameDay)
+    }
 }

@@ -45,6 +45,7 @@ import androidx.navigation.NavController
 import com.example.dosezy.R
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.FrequencyPattern
+import com.example.dosezy.data.model.MedicationForm
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.PillShape
 import com.example.dosezy.data.model.ReminderType
@@ -132,6 +133,7 @@ fun AddMedScreen(
     // Pill Visual, Notes, Course Duration & Interval
     var selectedPillShape by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(PillShape.ROUND)) { mutableStateOf(PillShape.ROUND) }
     var selectedPillColor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("#1193D4") }
+    var selectedMedicationForm by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.nullableEnumSaver<MedicationForm>()) { mutableStateOf<MedicationForm?>(null) }
     var doctorNotes by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
     // Offline medicine search & autofill (bundled US reference list; nothing leaves the device)
@@ -179,8 +181,9 @@ fun AddMedScreen(
             lastAutofilledDosage = null
             variant.suggestedDosageUnit()?.let { selectedDosageUnit = it }
         }
-        // Guard: Prefill visual medicine type/shape (e.g. tablet, capsule, liquid, inhaler) into pillShape rather than duplicating into Doctor Notes
+        // Guard: Prefill visual medicine type/shape and optional clinical form label (e.g. tablet, capsule, gelcap, inhaler) (#189)
         variant.suggestedPillShape()?.let { selectedPillShape = it }
+        variant.suggestedMedicationForm()?.let { selectedMedicationForm = it }
         // Guard: Never copy redundant medicine name, strength, or dosage form into doctorNotes; keep only supplemental combo ingredients or concentration
         if (doctorNotes.isBlank() || doctorNotes == lastAutofilledNotes) {
             val notes = variant.supplementalNotesText(doseAutofilled = dose != null)
@@ -254,7 +257,8 @@ fun AddMedScreen(
         intervalHoursText = intervalHoursText,
         intervalDaysText = intervalDaysText,
         hasDayOfWeekDosages = hasDayOfWeekDosages,
-        perDayDosages = perDayDosages
+        perDayDosages = perDayDosages,
+        selectedDosageUnit = selectedDosageUnit
     )
     val singlePhaseDraft = PhaseFormDraft(
         isFiniteCourse = isFiniteCourse,
@@ -279,9 +283,9 @@ fun AddMedScreen(
         perDayDosages = perDayDosages,
         dosage = dosage
     )
-    val multiPhaseValidation = if (isMultiPhase) validateMultiPhaseForm(medicationName, phases) else null
-    // Guard: Validate stages individually to prevent invalid stage skipping and auto-route on submit (#145, #132)
-    val isStep1Valid = validation.isNameValid && (dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true)
+    val multiPhaseValidation = if (isMultiPhase) validateMultiPhaseForm(medicationName, phases, selectedDosageUnit = selectedDosageUnit) else null
+    // Guard: Validate stages individually to prevent invalid stage skipping and auto-route on submit (#145, #132); allow blank dosage when DosageUnit.NONE is selected (#189)
+    val isStep1Valid = validation.isNameValid && (selectedDosageUnit == DosageUnit.NONE || dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true)
     val hasSlotErrors = hasDifferentDosages && scheduledTimesList.size > 1 && validation.invalidTimeSlotKeys.isNotEmpty()
     val hasDayErrors = hasDayOfWeekDosages && validation.invalidDayKeys.isNotEmpty()
     val isStep2Valid = if (isMultiPhase) {
@@ -329,7 +333,7 @@ fun AddMedScreen(
     val isNameError = showValidationErrors && !validation.isNameValid
     val nameErrorMessage = if (isNameError) stringResource(R.string.form_error_med_name_required) else null
 
-    val isBaseDosageValid = dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true
+    val isBaseDosageValid = selectedDosageUnit == DosageUnit.NONE || dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true
     // Guard: Only highlight Step 1 base dosage field from Step 1 base validation so Step 2 per-time errors never bleed into Step 1
     val isDosageError = showValidationErrors && !isBaseDosageValid
     val dosageErrorMessage = when {
@@ -475,6 +479,7 @@ fun AddMedScreen(
                                     durationDays = snapshot.durationDays,
                                     customDosages = snapshot.customDosages,
                                     reminderType = selectedReminderType,
+                                    medicationForm = selectedMedicationForm,
                                     phases = snapshot.phases
                                 )
                                 isSaved = true
@@ -602,6 +607,9 @@ fun AddMedScreen(
                                         product.variants.mapNotNull { it.suggestedPillShape() }.distinct().singleOrNull()?.let {
                                             selectedPillShape = it
                                         }
+                                        product.variants.mapNotNull { it.suggestedMedicationForm() }.distinct().singleOrNull()?.let {
+                                            selectedMedicationForm = it
+                                        }
                                     }
                                 }
                             )
@@ -618,7 +626,9 @@ fun AddMedScreen(
                                 referenceStrengthOptions = selectedReferenceProduct?.variants.orEmpty(),
                                 referenceOptionsIncludeForm = selectedReferenceProduct?.hasMultipleForms == true,
                                 selectedReferenceVariant = selectedReferenceVariant,
-                                onReferenceVariantSelected = applyReferenceVariant
+                                onReferenceVariantSelected = applyReferenceVariant,
+                                selectedMedicationForm = selectedMedicationForm,
+                                onMedicationFormChange = { selectedMedicationForm = it }
                             )
                         }
                         2 -> {
@@ -649,7 +659,8 @@ fun AddMedScreen(
                                 isMultiPhase = isMultiPhase,
                                 onIsMultiPhaseChange = { enabled ->
                                     if (enabled) {
-                                        val syncedSingle = singlePhaseDraft.copy(dosage = dosage.ifBlank { "1" })
+                                        val seedDose = if (selectedDosageUnit == DosageUnit.NONE) "" else dosage.ifBlank { "1" }
+                                        val syncedSingle = singlePhaseDraft.copy(dosage = seedDose)
                                         // Guard: Preserve any single-phase edits in Phase 1 when toggling Multi-Phase back ON
                                         phases = if (phases.isEmpty()) {
                                             listOf(syncedSingle)
@@ -662,7 +673,9 @@ fun AddMedScreen(
                                     } else {
                                         phases.firstOrNull()?.let { first ->
                                             applySingleDraft(first)
-                                            if (first.dosage.isNotBlank()) dosage = first.dosage
+                                            if (selectedDosageUnit != DosageUnit.NONE && first.dosage.isNotBlank()) {
+                                                dosage = first.dosage
+                                            }
                                         }
                                     }
                                     isMultiPhase = enabled

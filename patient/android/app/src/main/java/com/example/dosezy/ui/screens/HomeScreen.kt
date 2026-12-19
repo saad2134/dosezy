@@ -365,7 +365,7 @@ fun HomeScreen(
         }
     }
 
-    val startIntakeSafeguard: (String, ScheduleWithMedicine?, String?) -> Unit = { entryId, target, note ->
+    val startIntakeSafeguard: (String, ScheduleWithMedicine?, String?, LocalDateTime?) -> Unit = { entryId, target, note, customTakenAt ->
         // Guard: Start intake countdown timer with re-alert safeguard for ADHD support (#104, #BUG-SAFEGUARD-BYPASS)
         val medName = target?.medicine?.medicationName ?: context.getString(R.string.form_med_name)
         // Guard: Respect explicit TimeFormat.HOUR_12 rather than falling back to OS 24h setting when user is known
@@ -376,6 +376,7 @@ fun HomeScreen(
         ) ?: ""
         val countdownSeconds = currentUser?.intakeCountdownSeconds ?: 120
         val safeguardUserId = currentUser?.userId
+        val serializedCustomTakenAt = customTakenAt?.format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME)
         // Guard: Dispatch IntakeSafeguardManager off Main thread so AlarmScheduler and Room queries do not runBlocking on Main
         coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             IntakeSafeguardManager.startCountdown(
@@ -387,7 +388,8 @@ fun HomeScreen(
                 scheduledTime = scheduledTimeStr,
                 durationSeconds = countdownSeconds,
                 userId = safeguardUserId,
-                notes = note
+                notes = note,
+                customTakenAt = serializedCustomTakenAt
             )
         }
     }
@@ -398,7 +400,7 @@ fun HomeScreen(
             if (target != null) {
                 manualRecordEntry = target
             } else if (currentUser?.intakeSafeguardEnabled == true) {
-                startIntakeSafeguard(entryId, target, null)
+                startIntakeSafeguard(entryId, target, null, null)
             } else {
                 executeTakeDose(entryId, LocalDateTime.now(), null, null)
             }
@@ -406,12 +408,12 @@ fun HomeScreen(
             if (target != null) {
                 notePromptEntry = target
             } else if (currentUser?.intakeSafeguardEnabled == true) {
-                startIntakeSafeguard(entryId, target, null)
+                startIntakeSafeguard(entryId, target, null, null)
             } else {
                 executeTakeDose(entryId, LocalDateTime.now(), null, null)
             }
         } else if (currentUser?.intakeSafeguardEnabled == true) {
-            startIntakeSafeguard(entryId, target, null)
+            startIntakeSafeguard(entryId, target, null, null)
         } else {
             executeTakeDose(entryId, LocalDateTime.now(), null, null)
         }
@@ -423,7 +425,7 @@ fun HomeScreen(
             if (target != null) {
                 manualRecordEntry = target
             } else if (currentUser?.intakeSafeguardEnabled == true) {
-                startIntakeSafeguard(entryId, target, null)
+                startIntakeSafeguard(entryId, target, null, null)
             } else {
                 executeTakeDose(entryId, LocalDateTime.now(), null, null)
             }
@@ -431,12 +433,12 @@ fun HomeScreen(
             if (target != null) {
                 notePromptEntry = target
             } else if (currentUser?.intakeSafeguardEnabled == true) {
-                startIntakeSafeguard(entryId, target, null)
+                startIntakeSafeguard(entryId, target, null, null)
             } else {
                 executeTakeDose(entryId, LocalDateTime.now(), null, null)
             }
         } else if (currentUser?.intakeSafeguardEnabled == true) {
-            startIntakeSafeguard(entryId, target, null)
+            startIntakeSafeguard(entryId, target, null, null)
         } else {
             executeTakeDose(entryId, LocalDateTime.now(), null, null)
         }
@@ -825,7 +827,7 @@ fun HomeScreen(
                 // Guard: Execute directly when explicit dosageOverride is chosen so countdown safeguard does not discard adjusted dose (#132)
                 val isRecent = !resolvedDateTime.isBefore(LocalDateTime.now().minusMinutes(5))
                 if (currentUser?.intakeSafeguardEnabled == true && isRecent && dosageOverride == null) {
-                    startIntakeSafeguard(targetId, target, note?.takeIf { it.isNotBlank() })
+                    startIntakeSafeguard(targetId, target, note?.takeIf { it.isNotBlank() }, resolvedDateTime)
                 } else {
                     executeTakeDose(targetId, resolvedDateTime, note, dosageOverride)
                 }
@@ -873,7 +875,7 @@ fun HomeScreen(
                 val trimmedNote = note.takeIf { it.isNotBlank() }
                 // Guard: If ADHD safeguard is enabled, start countdown with entered note instead of bypassing safeguard (#BUG-SAFEGUARD-BYPASS)
                 if (currentUser?.intakeSafeguardEnabled == true) {
-                    startIntakeSafeguard(entryId, target, trimmedNote)
+                    startIntakeSafeguard(entryId, target, trimmedNote, null)
                 } else {
                     executeTakeDose(entryId, LocalDateTime.now(), trimmedNote, null)
                 }
@@ -882,7 +884,7 @@ fun HomeScreen(
                 notePromptEntry = null
                 // Guard: If ADHD safeguard is enabled, start countdown buffer upon skipping note prompt instead of bypassing safeguard (#BUG-SAFEGUARD-BYPASS)
                 if (currentUser?.intakeSafeguardEnabled == true) {
-                    startIntakeSafeguard(entryId, target, null)
+                    startIntakeSafeguard(entryId, target, null, null)
                 } else {
                     executeTakeDose(entryId, LocalDateTime.now(), null, null)
                 }
@@ -1025,7 +1027,8 @@ fun HomeScreen(
                         scheduledTime = slotTime,
                         durationSeconds = currentUser?.intakeCountdownSeconds ?: 120,
                         userId = currentUser?.userId,
-                        notes = trimmedNote
+                        notes = trimmedNote,
+                        customTakenAt = resolvedDateTime.format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME)
                     )
                 } else {
                     val lateAfter = currentUser?.lateAfterMinutes ?: 180

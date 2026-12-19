@@ -293,6 +293,7 @@ class DataExporter(
                 mObj.put("selectedDaysOfMonth", arr)
             }
             mObj.put("intervalHours", med.frequency.intervalHours)
+            mObj.put("intervalMinutes", med.frequency.intervalMinutes)
             mObj.put("intervalDays", med.frequency.intervalDays)
             mObj.put("intervalWeeks", med.frequency.intervalWeeks)
             // Guard: Explicitly export rolling interval setting at root level for flat JSON compatibility and BackupRestoreManager fallback (#119, #BUG-EXPORT-ROLLING)
@@ -318,6 +319,7 @@ class DataExporter(
                 freqObj.put("selectedDaysOfMonth", arr)
             }
             freqObj.put("intervalHours", med.frequency.intervalHours)
+            freqObj.put("intervalMinutes", med.frequency.intervalMinutes)
             freqObj.put("intervalDays", med.frequency.intervalDays)
             freqObj.put("intervalWeeks", med.frequency.intervalWeeks)
             // Guard: Explicitly export rolling interval setting so restored backup preserves dynamic intake spacing (#119)
@@ -341,6 +343,7 @@ class DataExporter(
             mObj.put("isArchived", med.isArchived)
             // Guard: Explicitly serialize per-medicine reminderType override to retain alert delivery settings on backup restore (#111)
             med.reminderType?.let { mObj.put("reminderType", it.name) }
+            med.medicationForm?.let { mObj.put("medicationForm", it.name) }
             med.customDosages?.let { cd ->
                 val cdObj = JSONObject()
                 cd.forEach { (timeStr, dosageVal) ->
@@ -425,8 +428,8 @@ class DataExporter(
 
             // Medicines Section
             csvBuilder.append("MEDICINES\n")
-            // Guard: Include Refill Threshold, Auto Deduct Stock, Is Archived, Custom Dosages, Days of Week/Month, Rolling Interval, Cyclical/PRN, and Phases fields in CSV exports
-            csvBuilder.append("Medicine ID,User ID,Medication Name,Dosage,Dosage Unit,Times Per Day,Frequency Pattern,Interval Hours,Interval Days,Interval Weeks,Rolling Interval,Days Per Week,Days Per Month,Selected Days Of Week,Selected Days Of Month,Scheduled Times,Pill Shape,Pill Color,Doctor Notes,Start Date,End Date,Duration Days,Stock,Refill Threshold,Auto Deduct Stock,Is Archived,Custom Dosages,Image URI,Reminder Type,Cycle Active Days,Cycle Rest Days,As-Needed Min Interval Hours,As-Needed Notify Eligible,Phases\n")
+            // Guard: Include Refill Threshold, Auto Deduct Stock, Is Archived, Custom Dosages, Days of Week/Month, Rolling Interval, Cyclical/PRN, Phases, Medication Form, and Interval Minutes fields in CSV exports
+            csvBuilder.append("Medicine ID,User ID,Medication Name,Dosage,Dosage Unit,Times Per Day,Frequency Pattern,Interval Hours,Interval Days,Interval Weeks,Rolling Interval,Days Per Week,Days Per Month,Selected Days Of Week,Selected Days Of Month,Scheduled Times,Pill Shape,Pill Color,Doctor Notes,Start Date,End Date,Duration Days,Stock,Refill Threshold,Auto Deduct Stock,Is Archived,Custom Dosages,Image URI,Reminder Type,Cycle Active Days,Cycle Rest Days,As-Needed Min Interval Hours,As-Needed Notify Eligible,Phases,Medication Form,Interval Minutes\n")
             val converters = com.example.dosezy.data.converters.Converters()
             medicines.forEach { medicine ->
                 val scheduledTimesStr = medicine.scheduledTimes.joinToString(";") { it.toString() }
@@ -468,7 +471,9 @@ class DataExporter(
                     "${medicine.frequency.cycleRestDays ?: ""}," +
                     "${medicine.frequency.asNeededIntervalHours ?: ""}," +
                     "${medicine.frequency.asNeededNotifyEligible}," +
-                    "${escapeCsv(phasesStr)}\n"
+                    "${escapeCsv(phasesStr)}," +
+                    "${medicine.medicationForm?.name ?: ""}," +
+                    "${medicine.frequency.intervalMinutes ?: ""}\n"
                 )
             }
             csvBuilder.append("\n")
@@ -609,16 +614,24 @@ class DataExporter(
                 val showDosageInTitle = includeDosage && when (med.dosageUnit) {
                     com.example.dosezy.data.model.DosageUnit.MG,
                     com.example.dosezy.data.model.DosageUnit.MCG,
+                    com.example.dosezy.data.model.DosageUnit.G,
+                    com.example.dosezy.data.model.DosageUnit.IU,
                     com.example.dosezy.data.model.DosageUnit.ML,
-                    com.example.dosezy.data.model.DosageUnit.MEQ -> true
+                    com.example.dosezy.data.model.DosageUnit.MEQ -> titleDosage > 0
+                    com.example.dosezy.data.model.DosageUnit.NONE -> false
                     else -> titleDosage > 0
                 }
                 // Guard: Format dosage using DosageFormatUtils to preserve vulgar fractions for discrete units and clean decimals (#123)
-                val dosageDisplay = if (titleDosage > 0) {
+                val dosageDisplay = if (titleDosage > 0 && med.dosageUnit != com.example.dosezy.data.model.DosageUnit.NONE) {
                     com.example.dosezy.utils.DosageFormatUtils.formatDosageAmount(titleDosage, med.dosageUnit)
                 } else ""
                 // Guard: Singularize fractional dosages (<= 1.0) in pharmacy order exports (e.g. "0.5 spray")
                 val strengthUnitStr = med.dosageUnit.getLocalizedName(context, isPlural = titleDosage > 1.0)
+                val formStr = med.medicationForm?.getLocalizedName(context).orEmpty()
+                val titleMeta = com.example.dosezy.utils.DosageFormatUtils.formatDosageWithForm(
+                    dosageDisplay = if (showDosageInTitle && dosageDisplay.isNotBlank()) "$dosageDisplay $strengthUnitStr" else "",
+                    formName = formStr.takeIf { it.isNotBlank() }
+                )
 
                 // Guard: Format order unit via DosageFormatUtils to accurately show countable units instead of chemical strengths (#129)
                 val orderUnitStr = com.example.dosezy.utils.DosageFormatUtils.formatOrderUnit(
@@ -629,8 +642,8 @@ class DataExporter(
                 )
 
                 sb.append("${index + 1}. *${med.medicationName}*")
-                if (showDosageInTitle && dosageDisplay.isNotBlank()) {
-                    sb.append(" ($dosageDisplay $strengthUnitStr)")
+                if (titleMeta.isNotBlank()) {
+                    sb.append(" ($titleMeta)")
                 }
                 sb.append("\n")
                 sb.append("   • ").append(context.getString(com.example.dosezy.R.string.pharmacy_order_qty_needed, totalNeeded, orderUnitStr)).append("\n")

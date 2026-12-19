@@ -1048,7 +1048,7 @@
     <string name="pref_section_dose_tracking_desc">বিলম্ব, নোট এবং সুরক্ষা</string>
     <string name="pref_settings_count">%1$dটি সেটিংস</string>
     <string name="pref_setting_count_single">১টি সেটিংস</string>
-    <string name="form_error_interval_hours">১ থেকে ২৪ ঘণ্টার মধ্যে একটি সঠিক ব্যবধান দিন</string>
+    <string name="form_error_interval_hours">0.1 থেকে 24 ঘণ্টার মধ্যে একটি বৈধ ব্যবধান লিখুন (কমপক্ষে 5 মিনিট)</string>
     <string name="form_error_interval_days">ব্যবধান কমপক্ষে ১ দিন হতে হবে</string>
     <string name="form_error_interval_weeks">ব্যবধান কমপক্ষে ১ সপ্তাহ হতে হবে</string>
     <string name="form_error_cycle_days">সঠিক সক্রিয় দিন (&gt; 0) ও বিশ্রামের দিন (&gt;= 0) দিন</string>
@@ -1161,4 +1161,31 @@
     <string name="avatar_category_care">যত্ন ও সুস্থতা</string>
     <string name="profile_avatar_custom_emoji_label">কাস্টম ইমোজি</string>
     <string name="profile_avatar_bg_color_label">পটভূমির রঙ</string>
+
+    <!-- Sub-hour Intervals, Intake Timestamp Visibility, Units (g/IU/None) & Medication Forms (#187, #188, #189) -->
+    <string name="dose_taken_at_format">নেওয়া হয়েছে %1$s-এ</string>
+    <string name="freq_every_hours_decimal_format">প্রতি %1$s ঘণ্টা পর</string>
+    <string name="freq_every_minutes_format">প্রতি %1$d মিনিট পর</string>
+    <string name="interval_hours_decimal_hint">দশমিক সমর্থন করে (যেমন 30 মিনিটের জন্য 0.5, 3 ঘণ্টা 30 মিনিটের জন্য 3.5)</string>
+    <string name="interval_hours_breakdown_hm">প্রতি %1$d ঘ %2$d মি (%3$d মিনিট)</string>
+    <string name="interval_hours_breakdown_m">প্রতি %1$d মিনিট</string>
+    <string name="unit_g">গ্রাম</string>
+    <string name="unit_iu">IU</string>
+    <string name="unit_none">নির্দিষ্ট মাত্রা নেই</string>
+    <string name="form_no_specific_dosage_toggle">নির্দিষ্ট ডোজ নেই</string>
+    <string name="form_no_specific_dosage_subtitle">ভিটামিন বা সাপ্লিমেন্টের জন্য ডোজ খালি রাখুন</string>
+    <string name="form_medication_form_label">ওষুধের ধরন (ঐচ্ছিক)</string>
+    <string name="medication_form_none">কোনোটিই নয় (ঐচ্ছিক)</string>
+    <string name="med_form_pill">পিল</string>
+    <string name="med_form_tablet">ট্যাবলেট</string>
+    <string name="med_form_capsule">ক্যাপসুল</string>
+    <string name="med_form_gelcap">জেলক্যাপ</string>
+    <string name="med_form_injection">ইনজেকশন</string>
+    <string name="med_form_inhalation">ইনহেলেশন</string>
+    <string name="med_form_drops">ড্রপস</string>
+    <string name="med_form_liquid">তরল</string>
+    <string name="med_form_spray">স্প্রে</string>
+    <string name="med_form_patch">প্যাচ</string>
+    <string name="med_form_sachet">স্যাশে</string>
+    <string name="med_form_powder">পাউডার</string>
 </resources>

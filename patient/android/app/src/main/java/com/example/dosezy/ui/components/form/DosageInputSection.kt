@@ -100,6 +100,11 @@ fun DosageInputSection(
     val showDifferentDosagesOption = scheduledTimesList.size > 1 && selectedFrequency != FrequencyPattern.AS_NEEDED
     val showDayOfWeekDosagesOption = selectedFrequency != FrequencyPattern.AS_NEEDED
 
+    // Guard: Skip per-dose amount fields when user explicitly selected "No specific dosage" (DosageUnit.NONE) (#189)
+    if (selectedDosageUnit == DosageUnit.NONE) {
+        return
+    }
+
     if (!showSingleDosageRow && !showDifferentDosagesOption && !showDayOfWeekDosagesOption) {
         return
     }
@@ -170,7 +175,7 @@ fun DosageInputSection(
                     onDismissRequest = { dosageUnitExpanded = false },
                     modifier = Modifier.background(MaterialTheme.colorScheme.surface)
                 ) {
-                    DosageUnit.values().forEach { unit ->
+                    DosageUnit.values().filter { it != DosageUnit.NONE }.forEach { unit ->
                         DropdownMenuItem(
                             text = { Text(unit.getLocalizedName()) },
                             onClick = {
@@ -326,7 +331,7 @@ fun DosageInputSection(
                         onDismissRequest = { dosageUnitExpanded = false },
                         modifier = Modifier.background(MaterialTheme.colorScheme.surface)
                     ) {
-                        DosageUnit.values().forEach { unit ->
+                        DosageUnit.values().filter { it != DosageUnit.NONE }.forEach { unit ->
                             DropdownMenuItem(
                                 text = { Text(unit.getLocalizedName()) },
                                 onClick = {

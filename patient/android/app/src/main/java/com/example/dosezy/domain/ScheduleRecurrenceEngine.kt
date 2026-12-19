@@ -39,11 +39,7 @@ object ScheduleRecurrenceEngine {
                 val times = medicine.timesPerDay.coerceAtLeast(1)
                 1440L / times
             }
-            FrequencyPattern.EVERY_X_HOURS -> {
-                // Guard: Support full 1..24h intervals matching form validation and calculateRefillQuantity (#BUG-EVERY-24H)
-                val hours = (medicine.frequency.intervalHours ?: 4).coerceIn(1, 24)
-                hours * 60L
-            }
+            FrequencyPattern.EVERY_X_HOURS -> medicine.frequency.effectiveIntervalMinutes().toLong()
             FrequencyPattern.EVERY_X_DAYS -> {
                 val days = (medicine.frequency.intervalDays ?: 1).coerceAtLeast(1)
                 days * 1440L
@@ -197,8 +193,8 @@ object ScheduleRecurrenceEngine {
 
         // Guard: Generate EVERY_X_HOURS along a continuous timeline across midnight boundaries rather than day-by-day truncation to prevent missing nocturnal doses and schedule drift
         if (medicine.frequency.pattern == FrequencyPattern.EVERY_X_HOURS) {
-            // Guard: Support 24h interval without clamping to 23h which drifts dose times 1h earlier daily (#BUG-EVERY-24H)
-            val interval = (medicine.frequency.intervalHours ?: 4).coerceIn(1, 24)
+            // Guard: Step in minutes (5..1440) so sub-hour and fractional-hour intervals (e.g. 0.5h = 30m, 3.5h = 210m) schedule accurately (#187)
+            val intervalMins = medicine.frequency.effectiveIntervalMinutes().toLong()
             val startTime = (medicine.scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0)).withSecond(0).withNano(0)
             // Guard: Anchor to stable epoch if startDate is null to allow timeline to step across midnight boundaries and preserve nocturnal doses
             val baseDate = medicine.startDate ?: LocalDate.of(2020, 1, 1)
@@ -207,22 +203,22 @@ object ScheduleRecurrenceEngine {
 
             var cursor = baseAnchor
             if (cursor.isBefore(effectiveStart.atStartOfDay())) {
-                val hoursDiff = java.time.Duration.between(cursor, effectiveStart.atStartOfDay()).toHours()
-                val steps = (hoursDiff / interval).coerceAtLeast(0)
-                cursor = cursor.plusHours(steps * interval)
+                val minsDiff = java.time.Duration.between(cursor, effectiveStart.atStartOfDay()).toMinutes()
+                val steps = (minsDiff / intervalMins).coerceAtLeast(0)
+                cursor = cursor.plusMinutes(steps * intervalMins)
                 while (cursor.isBefore(effectiveStart.atStartOfDay())) {
-                    cursor = cursor.plusHours(interval.toLong())
+                    cursor = cursor.plusMinutes(intervalMins)
                 }
             } else if (medicine.startDate == null && cursor.isAfter(effectiveStart.atStartOfDay())) {
                 // Guard: Step cursor backward in interval multiples when baseAnchor is after effectiveStart to align timeline symmetrically
-                val hoursDiff = java.time.Duration.between(effectiveStart.atStartOfDay(), cursor).toHours()
-                val steps = (hoursDiff / interval).coerceAtLeast(0)
-                cursor = cursor.minusHours(steps * interval)
+                val minsDiff = java.time.Duration.between(effectiveStart.atStartOfDay(), cursor).toMinutes()
+                val steps = (minsDiff / intervalMins).coerceAtLeast(0)
+                cursor = cursor.minusMinutes(steps * intervalMins)
                 while (cursor.isAfter(effectiveStart.atStartOfDay())) {
-                    cursor = cursor.minusHours(interval.toLong())
+                    cursor = cursor.minusMinutes(intervalMins)
                 }
                 while (cursor.isBefore(effectiveStart.atStartOfDay())) {
-                    cursor = cursor.plusHours(interval.toLong())
+                    cursor = cursor.plusMinutes(intervalMins)
                 }
             }
 
@@ -246,7 +242,7 @@ object ScheduleRecurrenceEngine {
                     )
                     entries.add(entry)
                 }
-                cursor = cursor.plusHours(interval.toLong())
+                cursor = cursor.plusMinutes(intervalMins)
             }
             return entries
         }

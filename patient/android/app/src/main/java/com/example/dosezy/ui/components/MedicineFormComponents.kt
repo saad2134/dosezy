@@ -45,7 +45,23 @@ val DosageUnit.displayName: String
         DosageUnit.SPRAY -> "spray"
         DosageUnit.SACHET -> "sachet"
         DosageUnit.SCOOP -> "scoop"
+        DosageUnit.G -> "g"
+        DosageUnit.IU -> "IU"
+        DosageUnit.NONE -> ""
     }
+
+/**
+ * Parses hours-between-doses input (integers or decimals like "3.5", "0.5", or comma decimals)
+ * into total minutes bounded to 5..1440 (up to 24 hours). Returns null if invalid or out of range (#187).
+ */
+fun parseIntervalHoursToMinutes(raw: String): Int? {
+    val normalized = raw.normalizeArabicDigits().replace(',', '.').trim()
+    if (normalized.isEmpty()) return null
+    val hours = normalized.toDoubleOrNull() ?: return null
+    if (!hours.isFinite() || hours <= 0.0 || hours > 24.0) return null
+    val minutes = Math.round(hours * 60.0).toInt()
+    return if (minutes in 5..1440) minutes else null
+}
 
 fun isMedicineFormValid(
     medicationName: String,
@@ -72,7 +88,7 @@ fun isMedicineFormValid(
     }
     val isFrequencyValid = when (selectedFrequency) {
         FrequencyPattern.DAILY, FrequencyPattern.AS_NEEDED -> true
-        FrequencyPattern.EVERY_X_HOURS -> (intervalHoursText.normalizeArabicDigits().toIntOrNull() ?: 0) in 1..24
+        FrequencyPattern.EVERY_X_HOURS -> parseIntervalHoursToMinutes(intervalHoursText) != null
         FrequencyPattern.EVERY_X_DAYS -> (intervalDaysText.normalizeArabicDigits().toIntOrNull() ?: 0) >= 1
         FrequencyPattern.WEEKLY -> selectedDaysOfWeek.isNotEmpty()
         FrequencyPattern.MONTHLY -> selectedDaysOfMonth.isNotEmpty()
@@ -114,11 +130,13 @@ fun validateMedicineForm(
     intervalHoursText: String = "4",
     intervalDaysText: String = "2",
     hasDayOfWeekDosages: Boolean = false,
-    perDayDosages: Map<String, String> = emptyMap()
+    perDayDosages: Map<String, String> = emptyMap(),
+    selectedDosageUnit: DosageUnit = DosageUnit.MG
 ): MedicineFormValidationResult {
     val isNameValid = medicationName.isNotBlank()
+    val isOptionalNoDosage = selectedDosageUnit == DosageUnit.NONE
 
-    val invalidSlots = if (hasDifferentDosages && scheduledTimesList.size > 1 && selectedFrequency != FrequencyPattern.AS_NEEDED) {
+    val invalidSlots = if (!isOptionalNoDosage && hasDifferentDosages && scheduledTimesList.size > 1 && selectedFrequency != FrequencyPattern.AS_NEEDED) {
         scheduledTimesList.mapNotNull { t ->
             val key = String.format(java.util.Locale.US, "%02d:%02d", t.hour, t.minute)
             val valueStr = perTimeDosages[key] ?: (if (dosage.isNotBlank()) dosage else null)
@@ -138,7 +156,7 @@ fun validateMedicineForm(
         (1..7).toList()
     }
 
-    val invalidDays = if (hasDayOfWeekDosages && selectedFrequency != FrequencyPattern.AS_NEEDED) {
+    val invalidDays = if (!isOptionalNoDosage && hasDayOfWeekDosages && selectedFrequency != FrequencyPattern.AS_NEEDED) {
         activeWeekdaysForValidation.mapNotNull { dayVal ->
             val key = dayVal.toString()
             val valueStr = perDayDosages[key] ?: (if (dosage.isNotBlank()) dosage else null)
@@ -149,16 +167,19 @@ fun validateMedicineForm(
         emptySet()
     }
 
-    val isDosageValid = if (hasDifferentDosages && scheduledTimesList.size > 1 && selectedFrequency != FrequencyPattern.AS_NEEDED) {
-        invalidSlots.isEmpty() && invalidDays.isEmpty()
-    } else {
-        val d = dosage.normalizeArabicDigits().toDoubleOrNull()
-        d != null && d > 0.0 && invalidDays.isEmpty()
+    val isDosageValid = when {
+        isOptionalNoDosage -> dosage.isBlank() || ((dosage.normalizeArabicDigits().toDoubleOrNull() ?: -1.0) >= 0.0)
+        hasDifferentDosages && scheduledTimesList.size > 1 && selectedFrequency != FrequencyPattern.AS_NEEDED ->
+            invalidSlots.isEmpty() && invalidDays.isEmpty()
+        else -> {
+            val d = dosage.normalizeArabicDigits().toDoubleOrNull()
+            d != null && d > 0.0 && invalidDays.isEmpty()
+        }
     }
 
     val isFrequencyValid = when (selectedFrequency) {
         FrequencyPattern.DAILY, FrequencyPattern.AS_NEEDED -> true
-        FrequencyPattern.EVERY_X_HOURS -> (intervalHoursText.normalizeArabicDigits().toIntOrNull() ?: 0) in 1..24
+        FrequencyPattern.EVERY_X_HOURS -> parseIntervalHoursToMinutes(intervalHoursText) != null
         FrequencyPattern.EVERY_X_DAYS -> (intervalDaysText.normalizeArabicDigits().toIntOrNull() ?: 0) >= 1
         FrequencyPattern.WEEKLY -> selectedDaysOfWeek.isNotEmpty()
         FrequencyPattern.MONTHLY -> selectedDaysOfMonth.isNotEmpty()
@@ -426,7 +447,9 @@ fun MedicineDosageCard(
     referenceStrengthOptions: List<com.example.dosezy.data.reference.MedicineReferenceVariant> = emptyList(),
     referenceOptionsIncludeForm: Boolean = false,
     selectedReferenceVariant: com.example.dosezy.data.reference.MedicineReferenceVariant? = null,
-    onReferenceVariantSelected: ((com.example.dosezy.data.reference.MedicineReferenceVariant) -> Unit)? = null
+    onReferenceVariantSelected: ((com.example.dosezy.data.reference.MedicineReferenceVariant) -> Unit)? = null,
+    selectedMedicationForm: com.example.dosezy.data.model.MedicationForm? = null,
+    onMedicationFormChange: ((com.example.dosezy.data.model.MedicationForm?) -> Unit)? = null
 ) = com.example.dosezy.ui.components.form.MedicineDosageCard(
     dosage = dosage,
     onDosageChange = onDosageChange,
@@ -438,7 +461,9 @@ fun MedicineDosageCard(
     referenceStrengthOptions = referenceStrengthOptions,
     referenceOptionsIncludeForm = referenceOptionsIncludeForm,
     selectedReferenceVariant = selectedReferenceVariant,
-    onReferenceVariantSelected = onReferenceVariantSelected
+    onReferenceVariantSelected = onReferenceVariantSelected,
+    selectedMedicationForm = selectedMedicationForm,
+    onMedicationFormChange = onMedicationFormChange
 )
 
 @Composable

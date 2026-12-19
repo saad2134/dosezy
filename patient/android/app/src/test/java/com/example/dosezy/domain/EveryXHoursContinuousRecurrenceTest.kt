@@ -1,4 +1,4 @@
-﻿package com.example.dosezy.domain
+package com.example.dosezy.domain
 
 import android.content.Context
 import com.example.dosezy.data.DosezyDatabase
@@ -191,5 +191,55 @@ class EveryXHoursContinuousRecurrenceTest {
         assertEquals("Male", Gender.MALE.displayName)
         assertEquals("Female", Gender.FEMALE.displayName)
         assertEquals("Do not specify", Gender.DO_NOT_SPECIFY.displayName)
+    }
+
+    @Test
+    fun testEveryXHours_decimalAndSubHourIntervals_stepAccuratelyInMinutes() {
+        val start = LocalDate.of(2030, 5, 1)
+        val med35h = Medicine(
+            medicineId = "med_35h",
+            userId = "user_1",
+            medicationName = "Custom Dose",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(
+                pattern = FrequencyPattern.EVERY_X_HOURS,
+                intervalMinutes = 210,
+                isRollingInterval = true
+            ),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            startDate = start
+        )
+        val entries35 = med35h.generateScheduleEntries(startDateRange = start, days = 1)
+        val expected35 = listOf(
+            LocalDateTime.of(2030, 5, 1, 8, 0),
+            LocalDateTime.of(2030, 5, 1, 11, 30),
+            LocalDateTime.of(2030, 5, 1, 15, 0),
+            LocalDateTime.of(2030, 5, 1, 18, 30),
+            LocalDateTime.of(2030, 5, 1, 22, 0),
+            LocalDateTime.of(2030, 5, 2, 1, 30),
+            LocalDateTime.of(2030, 5, 2, 5, 0),
+            LocalDateTime.of(2030, 5, 2, 8, 30),
+            LocalDateTime.of(2030, 5, 2, 12, 0),
+            LocalDateTime.of(2030, 5, 2, 15, 30),
+            LocalDateTime.of(2030, 5, 2, 19, 0),
+            LocalDateTime.of(2030, 5, 2, 22, 30)
+        )
+        assertEquals(expected35, entries35.map { it.scheduledDateTime })
+        assertEquals(210L, ScheduleRecurrenceEngine.getRollingIntervalMinutes(med35h))
+        assertEquals("3.5", med35h.frequency.formatIntervalHoursDisplay())
+
+        // Sub-hour (30 minutes = 0.5h): 48 doses over 1 day window
+        val medHalfHour = med35h.copy(
+            medicineId = "med_30m",
+            frequency = Frequency(pattern = FrequencyPattern.EVERY_X_HOURS, intervalMinutes = 30),
+            scheduledTimes = listOf(LocalTime.of(0, 0))
+        )
+        val entriesHalf = medHalfHour.generateScheduleEntries(startDateRange = start, days = 0)
+        assertEquals(48, entriesHalf.size)
+        assertEquals(LocalDateTime.of(2030, 5, 1, 0, 30), entriesHalf[1].scheduledDateTime)
+        assertEquals(48, medHalfHour.calculateRefillQuantity(supplyDays = 1))
+        assertEquals("0.5", medHalfHour.frequency.formatIntervalHoursDisplay())
     }
 }

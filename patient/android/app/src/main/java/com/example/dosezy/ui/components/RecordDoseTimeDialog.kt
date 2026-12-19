@@ -245,7 +245,7 @@ fun RecordDoseTimeDialog(
                     }
                 }
 
-                if (allowDoseAdjustment && scheduledDosage != null && dosageUnit != null) {
+                if (allowDoseAdjustment && scheduledDosage != null && scheduledDosage > 0.0 && dosageUnit != null && dosageUnit != DosageUnit.NONE) {
                     Spacer(modifier = Modifier.height(6.dp))
                     if (!isAdjustingDose) {
                         val plannedFormatted = DosageFormatUtils.formatLocalizedDosageDisplay(scheduledDosage, dosageUnit)

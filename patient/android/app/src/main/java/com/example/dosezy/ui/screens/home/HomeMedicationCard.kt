@@ -20,8 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -36,16 +40,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
+import com.example.dosezy.data.model.Language
 import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.ScheduleWithMedicine
+import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.getLocalizedDosageDisplay
+import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.ui.components.EqualHeightTrailingRow
 import com.example.dosezy.ui.components.MedicationNoteChip
 import com.example.dosezy.ui.components.MedicationStockBadge
 import com.example.dosezy.ui.screens.MedicineImage
 import com.example.dosezy.ui.theme.dosezyStrongBorder
+import com.example.dosezy.utils.DosageFormatUtils
+import com.example.dosezy.utils.LocaleHelper
 import com.example.dosezy.utils.TimeCalculationUtils
+import com.example.dosezy.utils.TimeFormatUtils
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -177,13 +187,66 @@ fun HomeMedicationCard(
                             }
                         }
 
-                        // 2. Qty / Dosage
-                        Text(
-                            text = medicine?.getLocalizedDosageDisplay(entry.scheduledDateTime.toLocalTime(), entry.dosage, dateTime = entry.scheduledDateTime)
-                                ?: stringResource(R.string.unknown_dosage),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        // 2. Qty / Dosage + optional medication form (#189)
+                        val dosageStr = medicine?.getLocalizedDosageDisplay(
+                            entry.scheduledDateTime.toLocalTime(),
+                            entry.dosage,
+                            dateTime = entry.scheduledDateTime
                         )
+                        val dosageAndForm = if (medicine == null) {
+                            stringResource(R.string.unknown_dosage)
+                        } else {
+                            DosageFormatUtils.formatDosageWithForm(
+                                dosageDisplay = dosageStr ?: "",
+                                formName = medicine.medicationForm?.getLocalizedName()
+                            )
+                        }
+                        if (dosageAndForm.isNotBlank()) {
+                            Text(
+                                text = dosageAndForm,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        // 2b. Surface recorded custom/actual intake time when distinct from scheduled slot (#188)
+                        val recordedTakenAt = entry.takenAt
+                        if (isTaken && recordedTakenAt != null && TimeFormatUtils.hasDistinctTakenAt(entry.scheduledDateTime, recordedTakenAt)) {
+                            val context = LocalContext.current
+                            val targetLocale = LocaleHelper.getLocale(currentUser?.language ?: Language.SYSTEM)
+                            val formattedTakenAt = TimeFormatUtils.formatTakenAtDisplay(
+                                scheduledDateTime = entry.scheduledDateTime,
+                                takenAt = recordedTakenAt,
+                                timeFormat = currentUser?.timeFormat ?: TimeFormat.SYSTEM,
+                                locale = targetLocale,
+                                context = context
+                            )
+                            Surface(
+                                color = Color(0xFF10B981).copy(alpha = 0.12f),
+                                shape = RoundedCornerShape(8.dp),
+                                border = dosezyStrongBorder(color = Color(0xFF10B981).copy(alpha = 0.35f), width = 0.75.dp),
+                                modifier = Modifier.padding(top = 2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Schedule,
+                                        contentDescription = null,
+                                        tint = Color(0xFF10B981),
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.dose_taken_at_format, formattedTakenAt),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
 
                         // 3. Refill warning / stock badge
                         medicine?.currentStock?.let { stock ->

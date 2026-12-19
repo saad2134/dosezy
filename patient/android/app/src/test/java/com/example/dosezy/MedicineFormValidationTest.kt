@@ -702,4 +702,75 @@ class MedicineFormValidationTest {
         assertTrue(explicitNone.isNone)
         assertFalse(explicitNone.showHoursInput)
     }
+
+    @Test
+    fun everyXHours_supportsSubHourAndDecimalHoursValidation() {
+        assertEquals(30, com.example.dosezy.ui.components.parseIntervalHoursToMinutes("0.5"))
+        assertEquals(210, com.example.dosezy.ui.components.parseIntervalHoursToMinutes("3.5"))
+        assertEquals(210, com.example.dosezy.ui.components.parseIntervalHoursToMinutes("3,5"))
+        assertEquals(15, com.example.dosezy.ui.components.parseIntervalHoursToMinutes("0.25"))
+        assertEquals(1440, com.example.dosezy.ui.components.parseIntervalHoursToMinutes("24"))
+        assertEquals(null, com.example.dosezy.ui.components.parseIntervalHoursToMinutes("0"))
+        assertEquals(null, com.example.dosezy.ui.components.parseIntervalHoursToMinutes("0.01"))
+        assertEquals(null, com.example.dosezy.ui.components.parseIntervalHoursToMinutes("24.5"))
+
+        val validDecimal = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Eye Drops",
+            dosage = "1",
+            hasDifferentDosages = false,
+            scheduledTimesList = listOf(LocalTime.of(8, 0)),
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.EVERY_X_HOURS,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "1",
+            intervalHoursText = "3.5"
+        )
+        assertTrue(validDecimal.isFrequencyValid)
+
+        val validSubHour = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Saline Nebulizer",
+            dosage = "1",
+            hasDifferentDosages = false,
+            scheduledTimesList = listOf(LocalTime.of(8, 0)),
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.EVERY_X_HOURS,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "1",
+            intervalHoursText = "0.5"
+        )
+        assertTrue(validSubHour.isFrequencyValid)
+    }
+
+    @Test
+    fun optionalNoSpecificDosage_allowsBlankDosageOnlyForDosageUnitNone() {
+        val vitaminBlankValid = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Multivitamin",
+            dosage = "",
+            hasDifferentDosages = false,
+            scheduledTimesList = listOf(LocalTime.of(9, 0)),
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.DAILY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "1",
+            selectedDosageUnit = DosageUnit.NONE
+        )
+        assertTrue(vitaminBlankValid.isValid)
+
+        val mgBlankStillInvalid = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Metformin",
+            dosage = "",
+            hasDifferentDosages = false,
+            scheduledTimesList = listOf(LocalTime.of(9, 0)),
+            perTimeDosages = emptyMap(),
+            selectedFrequency = FrequencyPattern.DAILY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "1",
+            selectedDosageUnit = DosageUnit.MG
+        )
+        assertFalse(mgBlankStillInvalid.isDosageValid)
+    }
 }

@@ -88,6 +88,43 @@ object TimeFormatUtils {
         return localTime.format(formatter)
     }
 
+    /**
+     * Returns true when the recorded intake timestamp differs meaningfully (>= 1 min or different date)
+     * from the scheduled time so UI cards can surface the actual recorded intake time (#188).
+     */
+    fun hasDistinctTakenAt(scheduledDateTime: LocalDateTime, takenAt: LocalDateTime?): Boolean {
+        if (takenAt == null) return false
+        if (takenAt.toLocalDate() != scheduledDateTime.toLocalDate()) return true
+        val diffMins = kotlin.math.abs(
+            java.time.Duration.between(
+                scheduledDateTime.withSecond(0).withNano(0),
+                takenAt.withSecond(0).withNano(0)
+            ).toMinutes()
+        )
+        return diffMins >= 1L
+    }
+
+    /**
+     * Formats [takenAt] cleanly for intake badges and action dialogs, including date when taken on a different day (#188).
+     */
+    fun formatTakenAtDisplay(
+        scheduledDateTime: LocalDateTime,
+        takenAt: LocalDateTime,
+        timeFormat: TimeFormat,
+        locale: Locale = Locale.getDefault(),
+        context: Context? = null
+    ): String {
+        val timeStr = formatTime(takenAt, timeFormat, locale, context)
+        return if (takenAt.toLocalDate() == scheduledDateTime.toLocalDate()) {
+            timeStr
+        } else {
+            val dateStr = takenAt.toLocalDate().format(
+                DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+            )
+            "$dateStr, $timeStr"
+        }
+    }
+
     // Guard: Trim and try fallback patterns (unspaced AM/PM, single-digit 24h) to prevent DateTimeParseException (#BUG-TIME-PARSING-FLEXIBLE)
     fun parseTime(
         timeString: String,

@@ -419,17 +419,42 @@ fun FrequencyConfigSection(
         }
 
         if (selectedFrequency == FrequencyPattern.EVERY_X_HOURS) {
+            val parsedMins = com.example.dosezy.ui.components.parseIntervalHoursToMinutes(intervalHoursText)
+            val isHoursError = isFrequencyError && parsedMins == null
             Spacer(modifier = Modifier.height(14.dp))
             OutlinedTextField(
                 value = intervalHoursText,
-                onValueChange = { if (it.all { c -> c.isDigit() }) onIntervalHoursChange(it) },
+                onValueChange = { raw ->
+                    val normalized = raw.replace(',', '.')
+                    if (normalized.count { it == '.' } <= 1 && normalized.all { c -> c.isDigit() || c == '.' }) {
+                        onIntervalHoursChange(normalized)
+                    }
+                },
                 label = { Text(stringResource(R.string.interval_hours_label)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                isError = isHoursError,
+                supportingText = {
+                    val helperText = when {
+                        parsedMins != null && parsedMins % 60 != 0 -> {
+                            val h = parsedMins / 60
+                            val m = parsedMins % 60
+                            if (h > 0) stringResource(R.string.interval_hours_breakdown_hm, h, m, parsedMins)
+                            else stringResource(R.string.interval_hours_breakdown_m, parsedMins)
+                        }
+                        else -> stringResource(R.string.interval_hours_decimal_hint)
+                    }
+                    Text(
+                        text = helperText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isHoursError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color(0xFF1193D4),
-                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
+                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isHoursError),
+                    errorBorderColor = MaterialTheme.colorScheme.error
                 )
             )
         }
