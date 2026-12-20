@@ -32,6 +32,8 @@ from . import edge_model
 from .edge_model import EdgeModel
 from .fast_features import single_patient_features
 from .tiers import build_alert_plan
+from .schema import StockForecastRequest, StockForecastResponse
+from .forecast import forecast as stock_forecast
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_WEIGHTS_PATH = ROOT / "models" / "adherence_weights.json"
@@ -187,6 +189,11 @@ def create_app(model: EdgeModel | None = None,
               dependencies=[Depends(require_token)])
     def score(req: ScoreRequest) -> ScoreResponse:
         return score_request(app.state.model, req)
+
+    @app.post("/api/v1/adherence/stock-forecast", response_model=StockForecastResponse,
+              dependencies=[Depends(require_token)])
+    def forecast_stock(req: StockForecastRequest) -> StockForecastResponse:
+        return stock_forecast(req)
 
     return app
 

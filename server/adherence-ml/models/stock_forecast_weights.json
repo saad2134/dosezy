@@ -1,0 +1,1 @@
+{"cohorts":{"PRN-heavy":{"center":1.0,"high":0.4444444444444444,"low":0.4444444444444444},"fractional-dose":{"center":0.9866666666666667,"high":0.12162162162162148,"low":0.12162162162162148},"high-skip":{"center":0.9444444444444446,"high":0.23529411764705868,"low":0.23529411764705868},"regular":{"center":1.0,"high":0.0,"low":0.0}},"method":"split_conformal_v1"}

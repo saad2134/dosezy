@@ -7,6 +7,28 @@ risk tier, an adaptive snooze length and, for High risk, a caregiver alert.
 The contract is `POST /api/v1/adherence/score` in `api/openapi.yaml`. It is an
 internal service-to-service endpoint: the patient app never calls it.
 
+## Probabilistic stock forecast
+
+`adherence.forecast` estimates observed daily use from taken dose amounts.
+Skipped and missed days contribute zero use, so gaps and streaks reduce the
+estimated velocity; fractional amounts and PRN bursts retain their observed
+magnitude. Short histories use the planned daily amount (or observed average)
+with a wider cold-start band. Quantile bounds are ordered p10 <= p50 <= p90.
+Refill timing subtracts pharmacy lead time and the p90-p50 uncertainty margin
+from p10. Urgency is CRITICAL when p10 is within lead time, HIGH when p50 is
+within lead time + 2 days, MEDIUM within lead time + 7 days, otherwise LOW.
+
+Weights are JSON only and checked against the adjacent `.sha256` file. No
+patient records are used for training; the evaluator uses synthetic cohorts.
+Requests identify a medicine with an opaque ID and never include names or notes.
+The evaluator uses a fixed seed and separate train, calibration, and held-out
+test partitions for regular, high-skip, fractional-dose, and PRN-heavy synthetic
+cohorts. Split conformal calibration targets an 80% p10-p90 interval. Its output
+reports empirical p10-p90 coverage and pinball loss for p10, p50, and p90 for
+each held-out cohort; these are computed from that run. Run it from this
+directory with `$env:PYTHONPATH = "src"; python -m adherence.train_forecast`
+to write the calibrated JSON weights and regenerate their SHA-256 file.
+
 ## Setup and tests
 ```
 py -3.11 -m venv .venv
