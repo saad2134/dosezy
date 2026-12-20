@@ -25,7 +25,8 @@ function harness(opts: {
     enabled: opts.enabled ?? true, timeoutMs: 1000, minIntervalMs: 60_000,
     fetchImpl: opts.fetchImpl ?? (async (url: string | URL | Request, init?: RequestInit) => {
       fetchCalls.push({ url: String(url), init: init ?? {} });
-      return new Response(JSON.stringify(opts.response ?? result()), { status: opts.status ?? 200 });
+      const medicineId = (JSON.parse(String(init?.body)) as { medicineId: string }).medicineId;
+      return new Response(JSON.stringify(opts.response ?? result(medicineId)), { status: opts.status ?? 200 });
     }) as typeof fetch,
     now: () => NOW, log: (message) => logs.push(message),
   };
