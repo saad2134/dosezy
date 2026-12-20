@@ -76,3 +76,16 @@ export interface AdherenceAlertEvent {
   reasons: string[];
   receivedAt: string;
 }
+
+export type RefillUrgency = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+export interface StockForecastAlert {
+  medicineId: string;
+  p10: number;
+  p50: number;
+  p90: number;
+  refill_by: string | null;
+  urgency: RefillUrgency;
+  has_history: boolean;
+  warnings: string[];
+}
