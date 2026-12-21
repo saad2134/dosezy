@@ -1,8 +1,8 @@
 [versions]
 agp = "8.13.2"
-kotlin = "1.9.22"
+kotlin = "1.9.25"
 datastorePreferences = "1.1.7"
-coreKtx = "1.12.0"
+coreKtx = "1.15.0"
 junit = "4.13.2"
 junitVersion = "1.1.5"
 espressoCore = "3.5.1"
@@ -13,7 +13,7 @@ navigationFragmentKtx = "2.7.5"
 navigationUiKtx = "2.7.5"
 
 # Compose versions
-composeBom = "2023.10.01"
+composeBom = "2024.12.01"
 activityCompose = "1.8.1"
 lifecycleViewModelCompose = "2.7.0"
 navigationCompose = "2.7.5"

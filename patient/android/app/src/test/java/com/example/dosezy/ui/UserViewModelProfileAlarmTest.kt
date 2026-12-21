@@ -441,18 +441,41 @@ class UserViewModelProfileAlarmTest {
 
     @Test
     fun testCreateImageFile_allocatesInCacheAndCanBeDeleted() {
-        val result = com.example.dosezy.ui.components.createImageFile(context)
-        assertNotNull("createImageFile must return non-null result", result)
-        val (uri, file) = result!!
-        assertNotNull("Generated URI must not be null", uri)
-        assertTrue("Generated temporary file must exist on disk", file.exists())
-
         val expectedCachePath = (context.externalCacheDir ?: context.cacheDir).canonicalPath
-        assertTrue("Temporary camera capture file must reside in cacheDir", file.canonicalPath.startsWith(expectedCachePath))
+        val isWindowsHost = File.separatorChar == '\\'
+        if (isWindowsHost) {
+            // Guard: androidx.core 1.13+ FileProvider.belongsToRoot() hardcodes '/' instead of File.separatorChar, breaking backslash canonical paths on Windows Robolectric hosts
+            io.mockk.mockkStatic(androidx.core.content.FileProvider::class)
+            io.mockk.every {
+                androidx.core.content.FileProvider.getUriForFile(any(), any(), any())
+            } answers {
+                val ctx = firstArg<Context>()
+                val authority = secondArg<String>()
+                val targetFile = thirdArg<File>()
+                assertEquals("${ctx.packageName}.provider", authority)
+                assertTrue(
+                    "FileProvider target must reside under configured cache root",
+                    targetFile.canonicalPath.startsWith(expectedCachePath)
+                )
+                android.net.Uri.parse("content://$authority/cache_images/${targetFile.name}")
+            }
+        }
+        try {
+            val result = com.example.dosezy.ui.components.createImageFile(context)
+            assertNotNull("createImageFile must return non-null result", result)
+            val (uri, file) = result!!
+            assertNotNull("Generated URI must not be null", uri)
+            assertTrue("Generated temporary file must exist on disk", file.exists())
+            assertTrue("Temporary camera capture file must reside in cacheDir", file.canonicalPath.startsWith(expectedCachePath))
 
-        // Clean up file and verify it is removed
-        assertTrue("Deleting temp file must succeed", file.delete())
-        assertFalse("Deleted temp file must not exist", file.exists())
+            // Clean up file and verify it is removed
+            assertTrue("Deleting temp file must succeed", file.delete())
+            assertFalse("Deleted temp file must not exist", file.exists())
+        } finally {
+            if (isWindowsHost) {
+                io.mockk.unmockkStatic(androidx.core.content.FileProvider::class)
+            }
+        }
     }
 
     @Test

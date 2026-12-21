@@ -10,6 +10,7 @@ import android.content.Intent
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1880,6 +1881,175 @@ class EmergencyDialAndEditMedScreenTest {
         assertTrue("Expected 2 times a day alongside multi-week summary: ${formatted[2]}", formatted[2].contains("2 times a day"))
         assertEquals("1 mg, $expected3d", formatted[3])
         assertTrue("Expected Tue & Fri in single-week CUSTOM display, got: $localizedSingleWeek", localizedSingleWeek.contains("Tue") && localizedSingleWeek.contains("Fri"))
+    }
+
+    @Test
+    fun formStateSavers_emptyAndPopulatedState_surviveSaveableStateRegistryWithoutNulls() {
+        val initialRegistry = androidx.compose.runtime.saveable.SaveableStateRegistry(
+            restoredValues = null,
+            canBeSaved = { true }
+        )
+        val controller1 = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        val savedStateMap: Map<String, List<Any?>>
+        try {
+            controller1.get().setContent {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.runtime.saveable.LocalSaveableStateRegistry provides initialRegistry
+                ) {
+                    val daysOfWeek by androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "dow",
+                        stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver
+                    ) { androidx.compose.runtime.mutableStateOf(emptyList<Int>()) }
+                    val daysOfMonth by androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "dom",
+                        stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver
+                    ) { androidx.compose.runtime.mutableStateOf(emptyList<Int>()) }
+                    val perTimeDosages by androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "ptd",
+                        stateSaver = com.example.dosezy.utils.FormStateSavers.StringMapSaver
+                    ) { androidx.compose.runtime.mutableStateOf(emptyMap<String, String>()) }
+                    val weekendTimes by androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "wknd",
+                        stateSaver = com.example.dosezy.utils.FormStateSavers.LocalTimeListSaver
+                    ) { androidx.compose.runtime.mutableStateOf(emptyList<LocalTime>()) }
+                    val drafts = androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "drafts",
+                        saver = com.example.dosezy.utils.FormStateSavers.StringSnapshotListSaver
+                    ) { androidx.compose.runtime.mutableStateListOf<String>() }
+
+                    assertTrue(daysOfWeek.isEmpty() && daysOfMonth.isEmpty() && perTimeDosages.isEmpty() && weekendTimes.isEmpty() && drafts.isEmpty())
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            savedStateMap = initialRegistry.performSave()
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller1.destroy()
+        }
+
+        val restoredRegistry = androidx.compose.runtime.saveable.SaveableStateRegistry(
+            restoredValues = savedStateMap,
+            canBeSaved = { true }
+        )
+        var validationAfterRestore: com.example.dosezy.ui.components.MedicineFormValidationResult? = null
+        val controller2 = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        try {
+            controller2.get().setContent {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.runtime.saveable.LocalSaveableStateRegistry provides restoredRegistry
+                ) {
+                    val daysOfWeek by androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "dow",
+                        stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver
+                    ) { androidx.compose.runtime.mutableStateOf(listOf(1)) }
+                    val daysOfMonth by androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "dom",
+                        stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver
+                    ) { androidx.compose.runtime.mutableStateOf(listOf(15)) }
+                    val perTimeDosages by androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "ptd",
+                        stateSaver = com.example.dosezy.utils.FormStateSavers.StringMapSaver
+                    ) { androidx.compose.runtime.mutableStateOf(mapOf("08:00" to "10")) }
+                    val weekendTimes by androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "wknd",
+                        stateSaver = com.example.dosezy.utils.FormStateSavers.LocalTimeListSaver
+                    ) { androidx.compose.runtime.mutableStateOf(listOf(LocalTime.of(9, 0))) }
+                    val drafts = androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "drafts",
+                        saver = com.example.dosezy.utils.FormStateSavers.StringSnapshotListSaver
+                    ) { androidx.compose.runtime.mutableStateListOf("fallback.jpg") }
+
+                    assertEquals(emptyList<Int>(), daysOfWeek)
+                    assertEquals(emptyList<Int>(), daysOfMonth)
+                    assertEquals(emptyMap<String, String>(), perTimeDosages)
+                    assertEquals(emptyList<LocalTime>(), weekendTimes)
+                    assertEquals(emptyList<String>(), drafts.toList())
+
+                    // Regression guard: restored empty collections must never pass null to validateMedicineForm
+                    validationAfterRestore = com.example.dosezy.ui.components.validateMedicineForm(
+                        medicationName = "Metformin",
+                        dosage = "500",
+                        hasDifferentDosages = false,
+                        scheduledTimesList = listOf(LocalTime.of(8, 0)) + weekendTimes,
+                        perTimeDosages = perTimeDosages,
+                        selectedFrequency = FrequencyPattern.DAILY,
+                        selectedDaysOfWeek = daysOfWeek,
+                        selectedDaysOfMonth = daysOfMonth,
+                        intervalWeeksText = "1"
+                    )
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller2.destroy()
+        }
+
+        assertTrue(validationAfterRestore?.isValid == true)
+
+        // Also verify populated collections round-trip accurately
+        val popInitRegistry = androidx.compose.runtime.saveable.SaveableStateRegistry(restoredValues = null, canBeSaved = { true })
+        val controller3 = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        val popSavedMap: Map<String, List<Any?>>
+        try {
+            controller3.get().setContent {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.runtime.saveable.LocalSaveableStateRegistry provides popInitRegistry
+                ) {
+                    val days by androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "dow_pop",
+                        stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver
+                    ) { androidx.compose.runtime.mutableStateOf(listOf(1, 5)) }
+                    val map by androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "ptd_pop",
+                        stateSaver = com.example.dosezy.utils.FormStateSavers.StringMapSaver
+                    ) { androidx.compose.runtime.mutableStateOf(mapOf("08:00" to "25")) }
+                    val wknd by androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "wknd_pop",
+                        stateSaver = com.example.dosezy.utils.FormStateSavers.LocalTimeListSaver
+                    ) { androidx.compose.runtime.mutableStateOf(listOf(LocalTime.of(10, 30))) }
+                    assertEquals(2, days.size)
+                    assertEquals("25", map["08:00"])
+                    assertEquals(1, wknd.size)
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            popSavedMap = popInitRegistry.performSave()
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller3.destroy()
+        }
+
+        val popRestoredRegistry = androidx.compose.runtime.saveable.SaveableStateRegistry(restoredValues = popSavedMap, canBeSaved = { true })
+        val controller4 = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        try {
+            controller4.get().setContent {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.runtime.saveable.LocalSaveableStateRegistry provides popRestoredRegistry
+                ) {
+                    val days by androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "dow_pop",
+                        stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver
+                    ) { androidx.compose.runtime.mutableStateOf(emptyList<Int>()) }
+                    val map by androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "ptd_pop",
+                        stateSaver = com.example.dosezy.utils.FormStateSavers.StringMapSaver
+                    ) { androidx.compose.runtime.mutableStateOf(emptyMap<String, String>()) }
+                    val wknd by androidx.compose.runtime.saveable.rememberSaveable(
+                        key = "wknd_pop",
+                        stateSaver = com.example.dosezy.utils.FormStateSavers.LocalTimeListSaver
+                    ) { androidx.compose.runtime.mutableStateOf(emptyList<LocalTime>()) }
+
+                    assertEquals(listOf(1, 5), days)
+                    assertEquals(mapOf("08:00" to "25"), map)
+                    assertEquals(listOf(LocalTime.of(10, 30)), wknd)
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller4.destroy()
+        }
     }
 }
 

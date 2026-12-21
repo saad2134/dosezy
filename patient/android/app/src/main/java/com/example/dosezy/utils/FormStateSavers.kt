@@ -2,8 +2,9 @@ package com.example.dosezy.utils
 
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import org.json.JSONArray
+import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -24,35 +25,73 @@ object FormStateSavers {
         restore = { runCatching { LocalDate.parse(it) }.getOrDefault(LocalDate.now()) }
     )
 
-    val LocalTimeListSaver: Saver<List<LocalTime>, Any> = listSaver(
-        save = { list -> list.map { it.toString() } },
-        restore = { saved ->
-            saved.mapNotNull { runCatching { LocalTime.parse(it) }.getOrNull() }
-                .ifEmpty { listOf(LocalTime.of(8, 0)) }
+    // Guard: Serialize collections as non-null JSON strings instead of Compose listSaver(), which returns null on empty lists and causes mutableStateSaver() to restore null into non-null State (#CRASH-VALIDATE-FORM-NPE)
+    val LocalTimeListSaver: Saver<List<LocalTime>, String> = Saver(
+        save = { list ->
+            JSONArray().apply {
+                list.forEach { put(it.toString()) }
+            }.toString()
+        },
+        restore = { raw ->
+            runCatching {
+                val arr = JSONArray(raw)
+                (0 until arr.length()).mapNotNull { idx ->
+                    runCatching { LocalTime.parse(arr.optString(idx, "")) }.getOrNull()
+                }
+            }.getOrDefault(emptyList())
         }
     )
 
-    val IntListSaver: Saver<List<Int>, Any> = listSaver(
-        save = { it },
-        restore = { it }
+    val IntListSaver: Saver<List<Int>, String> = Saver(
+        save = { list ->
+            JSONArray().apply {
+                list.forEach { put(it) }
+            }.toString()
+        },
+        restore = { raw ->
+            runCatching {
+                val arr = JSONArray(raw)
+                List(arr.length()) { idx -> arr.getInt(idx) }
+            }.getOrDefault(emptyList())
+        }
     )
 
-    val StringMapSaver: Saver<Map<String, String>, Any> = listSaver(
-        save = { map -> map.entries.flatMap { listOf(it.key, it.value) } },
-        restore = { saved ->
-            val result = mutableMapOf<String, String>()
-            var i = 0
-            while (i + 1 < saved.size) {
-                result[saved[i]] = saved[i + 1]
-                i += 2
+    val StringMapSaver: Saver<Map<String, String>, String> = Saver(
+        save = { map ->
+            JSONObject().apply {
+                map.forEach { (k, v) -> put(k, v) }
+            }.toString()
+        },
+        restore = { raw ->
+            runCatching {
+                val obj = JSONObject(raw)
+                buildMap {
+                    val keys = obj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        put(k, obj.optString(k, ""))
+                    }
+                }
+            }.getOrDefault(emptyMap())
+        }
+    )
+
+    val StringSnapshotListSaver: Saver<SnapshotStateList<String>, String> = Saver(
+        save = { list ->
+            JSONArray().apply {
+                list.forEach { put(it) }
+            }.toString()
+        },
+        restore = { raw ->
+            mutableStateListOf<String>().apply {
+                runCatching {
+                    val arr = JSONArray(raw)
+                    for (idx in 0 until arr.length()) {
+                        add(arr.optString(idx, ""))
+                    }
+                }
             }
-            result
         }
-    )
-
-    val StringSnapshotListSaver: Saver<SnapshotStateList<String>, Any> = listSaver(
-        save = { it.toList() },
-        restore = { saved -> mutableStateListOf<String>().apply { addAll(saved) } }
     )
 
     inline fun <reified E : Enum<E>> enumSaver(defaultValue: E): Saver<E, String> = Saver(
