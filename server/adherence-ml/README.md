@@ -12,8 +12,10 @@ internal service-to-service endpoint: the patient app never calls it.
 `adherence.forecast` estimates observed daily use from taken dose amounts.
 Skipped and missed days contribute zero use, so gaps and streaks reduce the
 estimated velocity; fractional amounts and PRN bursts retain their observed
-magnitude. Short histories use the planned daily amount (or observed average)
-with a wider cold-start band. Quantile bounds are ordered p10 <= p50 <= p90.
+magnitude. Short histories and 30-day windows with zero taken doses use the planned daily
+amount (when provided) or fall back to the cold-start path with a warning and
+wider interval. Returned horizons and `refill_by` offsets are capped at
+`MAX_HORIZON_DAYS` (365 days). Quantile bounds are ordered p10 <= p50 <= p90.
 Refill timing subtracts pharmacy lead time and the p90-p50 uncertainty margin
 from p10. Urgency is CRITICAL when p10 is within lead time, HIGH when p50 is
 within lead time + 2 days, MEDIUM within lead time + 7 days, otherwise LOW.
@@ -23,11 +25,24 @@ patient records are used for training; the evaluator uses synthetic cohorts.
 Requests identify a medicine with an opaque ID and never include names or notes.
 The evaluator uses a fixed seed and separate train, calibration, and held-out
 test partitions for regular, high-skip, fractional-dose, and PRN-heavy synthetic
-cohorts. Split conformal calibration targets an 80% p10-p90 interval. Its output
-reports empirical p10-p90 coverage and pinball loss for p10, p50, and p90 for
-each held-out cohort; these are computed from that run. Run it from this
-directory with `$env:PYTHONPATH = "src"; python -m adherence.train_forecast`
-to write the calibrated JSON weights and regenerate their SHA-256 file.
+cohorts. Split conformal calibration targets an 80% p10-p90 interval and writes
+both per-cohort metrics and a single pooled conformal quantile used at serving
+time (loaded via `load_weights()` and applied directly in `forecast()` without
+an extra scaling factor). Run it from this directory with
+`$env:PYTHONPATH = "src"; python -m adherence.train_forecast` to write the
+calibrated JSON weights and regenerate their SHA-256 file:
+
+```text
+regular: interval_coverage=1.000 pinball_p10=0.000 pinball_p50=0.000 pinball_p90=0.000
+regular (pooled_production): interval_coverage=1.000
+high-skip: interval_coverage=0.787 pinball_p10=1.662 pinball_p50=3.695 pinball_p90=1.729
+high-skip (pooled_production): interval_coverage=0.800
+fractional-dose: interval_coverage=0.827 pinball_p10=0.581 pinball_p50=1.080 pinball_p90=0.511
+fractional-dose (pooled_production): interval_coverage=0.960
+PRN-heavy: interval_coverage=0.893 pinball_p10=1.459 pinball_p50=5.326 pinball_p90=2.699
+PRN-heavy (pooled_production): interval_coverage=0.453
+pooled (production): center=1.0000 low=0.1733 high=0.1733 interval_coverage=0.803 pinball_p10=1.624 pinball_p50=2.587 pinball_p90=1.303
+```
 
 ## Setup and tests
 ```

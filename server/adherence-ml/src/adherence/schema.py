@@ -8,10 +8,10 @@ Medicine names, dose notes and skip reasons are never used or accepted.
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 LOG_COLUMNS = ["patient_id", "medicine_id", "scheduled_at", "status", "taken_at"]
 MEDICINE_COLUMNS = ["patient_id", "medicine_id", "doses_per_day", "current_stock",
@@ -53,6 +53,22 @@ class StockForecastRequest(ForecastStrict):
     asOf: datetime
     doses: list[DoseObservation] = Field(default_factory=list, max_length=5000)
     planned_daily_amount: float | None = Field(default=None, gt=0, le=100)
+
+    @model_validator(mode="after")
+    def normalize_timestamps(self) -> "StockForecastRequest":
+        """Treat naive timestamps as UTC and reject observations after asOf."""
+        if self.asOf.tzinfo is None or self.asOf.utcoffset() is None:
+            self.asOf = self.asOf.replace(tzinfo=timezone.utc)
+        else:
+            self.asOf = self.asOf.astimezone(timezone.utc)
+        for item in self.doses:
+            if item.day.tzinfo is None or item.day.utcoffset() is None:
+                item.day = item.day.replace(tzinfo=timezone.utc)
+            else:
+                item.day = item.day.astimezone(timezone.utc)
+            if item.day > self.asOf:
+                raise ValueError("dose day cannot be after asOf")
+        return self
 
 
 class StockForecastResponse(ForecastStrict):

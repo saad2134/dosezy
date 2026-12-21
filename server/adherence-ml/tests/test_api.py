@@ -12,6 +12,7 @@ from adherence import edge_model
 from adherence.api import ScoreRequest, create_app, score_request
 
 URL = "/api/v1/adherence/score"
+FORECAST_URL = "/api/v1/adherence/stock-forecast"
 TOKEN = "unit-test-service-token-0123456789"
 AS_OF = datetime(2026, 10, 11)
 ROOT = Path(__file__).resolve().parents[1]
@@ -311,3 +312,80 @@ def test_unknown_route_returns_404(client):
 def test_interactive_docs_are_not_exposed(client):
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert client.get(path).status_code == 404
+
+
+# ---------------------------------------------------------- stock-forecast
+
+def forecast_payload(**overrides):
+    as_of = datetime(2026, 10, 30)
+    doses = [
+        {"day": (as_of - timedelta(days=i)).isoformat() + "Z",
+         "status": "TAKEN_ON_TIME", "amount": 1.0}
+        for i in range(14)
+    ]
+    body = {
+        "medicineId": "opaque-1",
+        "currentStock": 30.0,
+        "lead_time_days": 2.0,
+        "asOf": as_of.isoformat() + "Z",
+        "doses": doses,
+        "planned_daily_amount": 1.0,
+    }
+    body.update(overrides)
+    return body
+
+
+def post_forecast(client, body, headers=AUTH):
+    return client.post(FORECAST_URL, json=body, headers=headers)
+
+
+def test_stock_forecast_valid_request(client):
+    r = post_forecast(client, forecast_payload())
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body) == {
+        "medicineId", "p10", "p50", "p90", "refill_by",
+        "urgency", "has_history", "warnings"}
+    assert body["has_history"] is True
+    assert body["p10"] <= body["p50"] <= body["p90"]
+    assert body["p90"] > body["p10"]
+    assert body["refill_by"] is not None
+    assert datetime.strptime(body["refill_by"], "%Y-%m-%d")
+    assert body["urgency"] in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
+
+
+@pytest.mark.negative
+def test_stock_forecast_missing_token_is_rejected(client):
+    r = client.post(FORECAST_URL, json=forecast_payload())
+    assert r.status_code == 401
+    assert r.headers["www-authenticate"] == "Bearer"
+    assert r.json()["error"] == "UNAUTHORIZED"
+
+
+@pytest.mark.negative
+@pytest.mark.parametrize("header", [
+    "Bearer wrong-token-wrong-token-1234", "Bearer ", "Bearer", TOKEN,
+    f"Basic {TOKEN}", f"Bearer {TOKEN}x"])
+def test_stock_forecast_bad_token_is_rejected(client, header):
+    assert post_forecast(client, forecast_payload(), {"Authorization": header}).status_code == 401
+
+
+@pytest.mark.negative
+def test_stock_forecast_future_dose_is_rejected(client):
+    body = forecast_payload(doses=[{
+        "day": "2026-10-31T00:00:00Z", "status": "TAKEN_ON_TIME", "amount": 1.0}])
+    assert post_forecast(client, body).status_code == 422
+
+
+@pytest.mark.negative
+def test_stock_forecast_negative_stock_is_rejected(client):
+    assert post_forecast(client, forecast_payload(currentStock=-1.0)).status_code == 422
+
+
+@pytest.mark.negative
+def test_stock_forecast_mixed_naive_and_aware_after_as_of_is_rejected(client):
+    body = forecast_payload(
+        asOf="2026-10-30T00:00:00",
+        doses=[{"day": "2026-10-30T01:00:00+00:00", "status": "TAKEN_ON_TIME", "amount": 1.0}],
+    )
+    assert post_forecast(client, body).status_code == 422

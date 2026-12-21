@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from adherence.forecast import forecast, load_weights
+from adherence.forecast import MAX_HORIZON_DAYS, forecast, load_weights
 from adherence.schema import DoseObservation, StockForecastRequest
 from adherence.train_forecast import COHORTS, _calibrate, _cohort_rows
 
@@ -35,11 +35,101 @@ def test_invalid_lead_time_is_rejected():
 
 @pytest.mark.negative
 def test_future_observation_is_rejected():
-    req = request(doses=[DoseObservation(
-        day=datetime(2026, 11, 1, tzinfo=timezone.utc),
+    with pytest.raises(ValidationError, match="after asOf"):
+        request(doses=[DoseObservation(
+            day=datetime(2026, 11, 1, tzinfo=timezone.utc),
+            status="TAKEN_ON_TIME", amount=1)])
+
+
+@pytest.mark.negative
+def test_mixed_naive_and_aware_timestamps_are_compared_as_utc():
+    req = request(asOf=datetime(2026, 10, 30), doses=[DoseObservation(
+        day=datetime(2026, 10, 29, tzinfo=timezone.utc),
         status="TAKEN_ON_TIME", amount=1)])
-    with pytest.raises(ValueError, match="after asOf"):
-        forecast(req, {"low": 1, "high": 1, "cold_start": 1})
+    assert req.asOf.tzinfo == timezone.utc
+    assert req.doses[0].day.tzinfo == timezone.utc
+
+
+@pytest.mark.negative
+def test_mixed_naive_and_aware_future_dose_raises_validation_error():
+    with pytest.raises(ValidationError, match="after asOf"):
+        request(asOf=datetime(2026, 10, 30), doses=[DoseObservation(
+            day=datetime(2026, 10, 30, 1, tzinfo=timezone.utc),
+            status="TAKEN_ON_TIME", amount=1)])
+
+
+@pytest.mark.negative
+def test_naive_timestamps_are_normalized_to_utc():
+    req = request(asOf=datetime(2026, 10, 30), doses=[DoseObservation(
+        day=datetime(2026, 10, 29), status="TAKEN_ON_TIME", amount=1)])
+    assert req.asOf.utcoffset() == timedelta(0)
+    assert req.doses[0].day.utcoffset() == timedelta(0)
+
+
+def test_forecast_with_loaded_weights_has_nontrivial_interval():
+    as_of = datetime(2026, 10, 30, tzinfo=timezone.utc)
+    doses = [DoseObservation(
+        day=as_of - timedelta(days=i),
+        status="TAKEN_ON_TIME", amount=1.0)
+        for i in range(14)]
+    out = forecast(request(currentStock=30.0, doses=doses), load_weights())
+    assert out.has_history is True
+    assert out.p10 < out.p50 < out.p90
+    assert (out.p90 - out.p10) / out.p50 >= 0.25
+
+
+@pytest.mark.negative
+@pytest.mark.parametrize("planned", [None, 2.0])
+def test_all_skipped_history_does_not_overflow(planned):
+    as_of = datetime(2026, 10, 30, tzinfo=timezone.utc)
+    doses = [DoseObservation(
+        day=as_of - timedelta(days=i),
+        status="SKIPPED", amount=1.0)
+        for i in range(14)]
+    req = request(currentStock=1000.0, doses=doses, planned_daily_amount=planned)
+    out = forecast(req, load_weights())
+    assert out.has_history is False
+    assert out.warnings
+    assert 0.0 <= out.p10 <= out.p50 <= out.p90 <= MAX_HORIZON_DAYS
+    assert out.refill_by is not None
+    assert 0 <= (out.refill_by - req.asOf.date()).days <= MAX_HORIZON_DAYS
+
+
+@pytest.mark.negative
+@pytest.mark.parametrize("planned", [None, 2.0])
+def test_prn_dry_spell_does_not_overflow(planned):
+    as_of = datetime(2026, 10, 30, tzinfo=timezone.utc)
+    old_taken = [DoseObservation(
+        day=as_of - timedelta(days=40 + i),
+        status="TAKEN_ON_TIME", amount=0.5)
+        for i in range(5)]
+    recent_skipped = [DoseObservation(
+        day=as_of - timedelta(days=i),
+        status="SKIPPED", amount=1.0)
+        for i in range(5)]
+    req = request(currentStock=1000.0, doses=old_taken + recent_skipped,
+                  planned_daily_amount=planned)
+    out = forecast(req, load_weights())
+    assert out.has_history is False
+    assert out.warnings
+    assert 0.0 <= out.p10 <= out.p50 <= out.p90 <= MAX_HORIZON_DAYS
+    assert out.refill_by is not None
+    assert 0 <= (out.refill_by - req.asOf.date()).days <= MAX_HORIZON_DAYS
+
+
+@pytest.mark.negative
+def test_zero_taken_uses_planned_daily_amount():
+    as_of = datetime(2026, 10, 30, tzinfo=timezone.utc)
+    doses = [DoseObservation(
+        day=as_of - timedelta(days=i),
+        status="SKIPPED", amount=1.0)
+        for i in range(10)]
+    req = request(currentStock=20.0, doses=doses, planned_daily_amount=2.0)
+    out = forecast(req, load_weights())
+    assert out.has_history is False
+    assert out.warnings
+    assert out.p50 == 10.0
+    assert out.p10 <= out.p50 <= out.p90 <= MAX_HORIZON_DAYS
 
 
 def test_fractional_taken_doses_and_skip_days_inform_velocity():
