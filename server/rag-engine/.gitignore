@@ -1,0 +1,21 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Python test and coverage caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Benchmark-generated reports
+# Local virtual environments
+.venv_broken/
+
+# Python cache directories
+**/__pycache__/

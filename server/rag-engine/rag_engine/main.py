@@ -1,3 +1,4 @@
+
 import os
 from pathlib import Path
 
@@ -22,7 +23,7 @@ INDEX_DIR = Path(
     )
 )
 
-# Load the saved vector index and embedding model.
+# Load the saved vector index and multilingual embedding model.
 store = load_index(INDEX_DIR)
 embedding_engine = EmbeddingEngine()
 
@@ -34,10 +35,12 @@ redis_client = redis.Redis.from_url(
     socket_timeout=0.2,
 )
 
+# Use a separate cache namespace for the multilingual embedding model.
 semantic_cache = SemanticCache(
     client=redis_client,
     threshold=0.92,
     ttl=86400,
+    index_version="multilingual-v2",
 )
 
 retriever = Retriever(

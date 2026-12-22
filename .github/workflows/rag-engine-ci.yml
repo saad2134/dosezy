@@ -1,0 +1,73 @@
+
+name: RAG Engine CI
+
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - "resources/**"
+      - "patient/android/app/src/main/res/values*/strings.xml"
+      - "server/rag-engine/**"
+      - ".github/workflows/rag-engine-ci.yml"
+
+  push:
+    branches:
+      - v3-development
+    paths:
+      - "docs/**"
+      - "resources/**"
+      - "patient/android/app/src/main/res/values*/strings.xml"
+      - "server/rag-engine/**"
+      - ".github/workflows/rag-engine-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rag-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rag-engine:
+    name: Multilingual RAG tests and benchmarks
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: server/rag-engine
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: server/rag-engine/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest fakeredis
+
+      - name: Run complete RAG test suite
+        run: python -m pytest tests -q
+
+      - name: Run multilingual safety benchmark
+        run: python -m benchmarks.benchmark_safety
+
+      - name: Run semantic cache benchmark
+        run: python -m benchmarks.benchmark_semantic_cache
+
+      - name: Build multilingual vector index
+        run: python -m rag_engine.ingestion.indexer
+
+      - name: Verify generated index
+        run: |
+          python -c "from pathlib import Path; from rag_engine.ingestion.indexer import load_index; p=Path('data/rag_index'); assert (p/'manifest.json').is_file(); store=load_index(p); assert len(store.chunks)>0; assert store.vectors.shape[1]==384; print(f'Index verified: {len(store.chunks)} chunks, 384 dimensions')"
+
+      - name: Run multilingual retrieval benchmark
+        run: python -m benchmarks.benchmark_retrieval

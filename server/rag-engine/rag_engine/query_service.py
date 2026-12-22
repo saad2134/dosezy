@@ -6,8 +6,14 @@ from rag_engine.safety.guardrails import check_medical_safety
 from rag_engine.cache.semantic_cache import SemanticCache
 
 
+SUPPORTED_LOCALES = {
+    "en", "ar", "bn", "de", "es", "fr",
+    "hi", "it", "ja", "pt", "ru", "zh",
+}
+
+
 class DosezyQueryService:
-    """Safety-first RAG pipeline with grounded answers and citations."""
+    """Safety-first multilingual RAG pipeline with grounded citations."""
 
     def __init__(
         self,
@@ -21,7 +27,32 @@ class DosezyQueryService:
         self.cache = cache
         self.metrics = metrics
 
-    def answer(self, query: str, top_k: int = 3) -> dict:
+    def answer(
+        self,
+        query: str,
+        top_k: int = 3,
+        locale: str | None = "en",
+    ) -> dict:
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("Query must not be empty.")
+
+        if top_k <= 0:
+            raise ValueError("top_k must be greater than zero.")
+
+        query = query.strip()
+
+        # Default to English when no locale is supplied.
+        if locale is None:
+            locale = "en"
+
+        if not isinstance(locale, str) or not locale.strip():
+            raise ValueError("Locale must be a non-empty string.")
+
+        locale = locale.strip().lower()
+
+        if locale not in SUPPORTED_LOCALES:
+            raise ValueError(f"Unsupported locale: {locale}")
+
         # Safety must run before cache lookup or retrieval.
         decision = check_medical_safety(query)
 
@@ -37,7 +68,10 @@ class DosezyQueryService:
 
         query_embedding = self.embedding_engine.encode([query])[0]
 
-        cached_result = self.cache.get_similar(query_embedding)
+        cached_result = self.cache.get_similar(
+            query_embedding,
+            locale=locale,
+        )
 
         if self.metrics is not None:
             self.metrics.record_cache_lookup(
@@ -49,7 +83,11 @@ class DosezyQueryService:
             result["cached"] = True
             return result
 
-        retrieval = self.retriever.retrieve(query, top_k=top_k)
+        retrieval = self.retriever.retrieve(
+            query,
+            top_k=top_k,
+            locale=locale,
+        )
 
         context = []
         citations = []
@@ -101,6 +139,10 @@ class DosezyQueryService:
             "cached": False,
         }
 
-        self.cache.set(query_embedding, response)
+        self.cache.set(
+            query_embedding,
+            response,
+            locale=locale,
+        )
 
         return response

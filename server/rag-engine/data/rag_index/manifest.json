@@ -1,6 +1,6 @@
 {
-  "model": "sentence-transformers/all-MiniLM-L6-v2",
+  "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
   "embedding_dimension": 384,
-  "chunk_count": 247,
+  "chunk_count": 5130,
   "missing_sources": []
 }
