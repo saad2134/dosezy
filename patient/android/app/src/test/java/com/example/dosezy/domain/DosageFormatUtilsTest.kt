@@ -320,4 +320,54 @@ class DosageFormatUtilsTest {
         val context = io.mockk.mockk<android.content.Context>(relaxed = true)
         assertEquals("", DosageFormatUtils.formatLocalizedDosageDisplay(context, 2.0, DosageUnit.NONE))
     }
+
+    @Test
+    fun testFormatLocalizedPharmacyItemMeta_usesActivePhaseFractionAndForm() {
+        val context = io.mockk.mockk<Context>()
+        every { context.getString(R.string.unit_tablet) } returns "tablet"
+        every { context.getString(R.string.unit_tablets) } returns "tablets"
+        every { context.getString(R.string.med_form_tablet) } returns "Tablet"
+
+        val today = java.time.LocalDate.of(2026, 8, 15)
+        val med = com.example.dosezy.data.model.Medicine(
+            medicineId = "m_ph_meta",
+            userId = "u1",
+            medicationName = "Prednisone",
+            dosage = 2.0,
+            dosageUnit = DosageUnit.TABLET,
+            medicationForm = com.example.dosezy.data.model.MedicationForm.TABLET,
+            timesPerDay = 1,
+            frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+            scheduledTimes = listOf(java.time.LocalTime.of(8, 0)),
+            phases = listOf(
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p1",
+                    phaseNumber = 1,
+                    startDate = today.minusDays(10),
+                    endDate = today.minusDays(1),
+                    durationDays = 10,
+                    frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(java.time.LocalTime.of(8, 0)),
+                    timesPerDay = 1,
+                    dosage = 2.0
+                ),
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p2",
+                    phaseNumber = 2,
+                    startDate = today,
+                    endDate = null,
+                    frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(java.time.LocalTime.of(8, 0)),
+                    timesPerDay = 1,
+                    dosage = 0.5
+                )
+            )
+        )
+
+        val meta = DosageFormatUtils.formatLocalizedPharmacyItemMeta(context, med, date = today)
+        assertEquals("½ tablet • Tablet", meta)
+
+        val noneMed = med.copy(dosageUnit = DosageUnit.NONE, medicationForm = null, phases = null)
+        assertEquals("", DosageFormatUtils.formatLocalizedPharmacyItemMeta(context, noneMed, date = today))
+    }
 }

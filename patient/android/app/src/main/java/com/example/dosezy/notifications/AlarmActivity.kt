@@ -79,7 +79,8 @@ class AlarmActivity : ComponentActivity() {
         fun stopActiveAlarmIfMatches(dismissedEntryIds: Collection<String>): Boolean {
             if (dismissedEntryIds.isEmpty()) return false
             val activity = activeInstance?.get()
-            if (activity != null) {
+            // Guard: Ignore finishing or destroyed AlarmActivity so stale UI instances never shadow heads-up audio dismissal
+            if (activity != null && !activity.isFinishing && !activity.isDestroyed) {
                 val activeIds = activity.activeEntryIdsState.value
                 if (activeIds.isEmpty() || activeIds.any { it in dismissedEntryIds }) {
                     stopActiveAlarm()
@@ -653,6 +654,8 @@ class AlarmActivity : ComponentActivity() {
     fun stopAlarm() {
         runCatching { alarmViewModel.cancelPendingPlayback() }
         AlarmAudioPlayer.stop()
+        // Guard: Clear tracked cohort entry IDs when AlarmActivity halts playback so subsequent heads-up notifications are not blocked from stopping audio
+        activeAudioEntryIds = emptySet()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -674,6 +677,7 @@ class AlarmActivity : ComponentActivity() {
         stopAlarm()
         if (activeInstance?.get() == this) {
             activeInstance = null
+            activeAudioEntryIds = emptySet()
         }
     }
 }

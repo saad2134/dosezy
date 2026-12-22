@@ -1111,6 +1111,8 @@ class AlarmAndNotificationRegressionTest {
             coVerify(atLeast = 1) { mockUserDao.getUserByIdDirect(targetUser.userId) }
             coVerify(exactly = 0) { mockUserDao.getAllUsersDirect() }
         } finally {
+            AlarmAudioPlayer.stop()
+            AlarmActivity.activeAudioEntryIds = emptySet()
             com.example.dosezy.data.DosezyDatabase.setInstance(null)
         }
     }
@@ -2493,9 +2495,135 @@ class AlarmAndNotificationRegressionTest {
             val stoppedMatch = AlarmActivity.stopActiveAlarmIfMatches(listOf("entry_ringing_b"))
             assertTrue("Matching dismissed entry must stop active ringing alarm", stoppedMatch)
             assertTrue(AlarmActivity.activeAudioEntryIds.isEmpty())
+
+            // Verify AlarmActivity.stopAlarm clears activeAudioEntryIds so a subsequent heads-up alert still silences on dismissal
+            val activity = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java).get()
+            AlarmActivity.activeAudioEntryIds = setOf("stale_alarm_id")
+            activity.stopAlarm()
+            assertTrue("stopAlarm must clear stale activeAudioEntryIds", AlarmActivity.activeAudioEntryIds.isEmpty())
+
+            // Verify finishing AlarmActivity does not shadow activeAudioEntryIds matching
+            val instanceField = AlarmActivity::class.java.getDeclaredField("activeInstance")
+            instanceField.isAccessible = true
+            val finishingController = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java)
+            try {
+                val finishingActivity = finishingController.get()
+                finishingActivity.finish()
+                instanceField.set(null, java.lang.ref.WeakReference(finishingActivity))
+                AlarmActivity.activeAudioEntryIds = setOf("heads_up_realert_1")
+                val stoppedHeadsUp = AlarmActivity.stopActiveAlarmIfMatches(listOf("heads_up_realert_1"))
+                assertTrue("Finishing AlarmActivity must not block heads-up audio dismissal", stoppedHeadsUp)
+                assertTrue(AlarmActivity.activeAudioEntryIds.isEmpty())
+            } finally {
+                instanceField.set(null, null)
+            }
         } finally {
             AlarmActivity.activeAudioEntryIds = emptySet()
             db.close()
+        }
+    }
+
+    @Test
+    fun rescheduleAllAlarmsForAllUsers_respectsGlobal300SlotUidCapAcrossProfiles() = kotlinx.coroutines.runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val shadowAlarmManager = org.robolectric.Shadows.shadowOf(alarmManager)
+
+        try {
+            val user1 = User(userId = "u_dense_1", fullName = "Dense One", age = 30, gender = Gender.MALE, contactNumber = "", isCurrentUser = true)
+            val user2 = User(userId = "u_dense_2", fullName = "Dense Two", age = 31, gender = Gender.FEMALE, contactNumber = "", isCurrentUser = false)
+            db.userDao().insertUser(user1)
+            db.userDao().insertUser(user2)
+
+            val now = LocalDateTime.now()
+            val entries1 = (1..250).map { idx ->
+                ScheduleEntry("e1_$idx", user1.userId, "m1", now.plusMinutes((idx * 5).toLong()), MedicationStatus.PENDING)
+            }
+            val entries2 = (1..250).map { idx ->
+                ScheduleEntry("e2_$idx", user2.userId, "m2", now.plusMinutes((idx * 5).toLong()), MedicationStatus.PENDING)
+            }
+            db.medicineDao().insertMedicine(
+                com.example.dosezy.data.model.Medicine("m1", user1.userId, "Med1", 1.0, com.example.dosezy.data.model.DosageUnit.TABLET, 1, com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY), listOf(java.time.LocalTime.of(8, 0)))
+            )
+            db.medicineDao().insertMedicine(
+                com.example.dosezy.data.model.Medicine("m2", user2.userId, "Med2", 1.0, com.example.dosezy.data.model.DosageUnit.TABLET, 1, com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY), listOf(java.time.LocalTime.of(9, 0)))
+            )
+            db.scheduleDao().insertScheduleEntries(entries1 + entries2)
+
+            val manager = MedicineNotificationManager(context, db)
+            manager.rescheduleAllAlarmsForAllUsers().join()
+
+            val totalScheduled = shadowAlarmManager.scheduledAlarms.size
+            assertTrue("Global UID cap <= 300 must be honored across all profiles (got $totalScheduled)", totalScheduled in 2..300)
+        } finally {
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
+
+    @Test
+    fun showNotification_interruptsWithFullScreenWhenOverlayGranted_andFallsBackWhenDenied() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val receiver = MedicineAlarmReceiver()
+        val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val shadowNotif = org.robolectric.Shadows.shadowOf(notifManager)
+        val shadowApp = org.robolectric.Shadows.shadowOf(context as android.app.Application)
+
+        try {
+            // Case 1: Display Over Other Apps permission granted -> dispatches full-screen AlarmActivity interrupt
+            org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true)
+            notifManager.cancelAll()
+            while (shadowApp.nextStartedActivity != null) { /* drain */ }
+
+            receiver.showNotification(
+                context = context,
+                entryId = "entry_fs_granted",
+                entryIds = arrayListOf("entry_fs_granted"),
+                medicineName = "Aspirin",
+                medicineNames = arrayListOf("Aspirin"),
+                scheduledTime = "08:00 AM",
+                isAlarmMode = true
+            )
+
+            val startedWhenGranted = shadowApp.nextStartedActivity
+            assertNotNull("AlarmActivity interrupt must be launched when overlay permission is granted", startedWhenGranted)
+            assertEquals(AlarmActivity::class.java.name, startedWhenGranted?.component?.className)
+            val postedGranted = shadowNotif.allNotifications.lastOrNull()
+            assertNotNull("Notification must also be posted with fullScreenIntent attached", postedGranted)
+            assertNotNull(postedGranted?.fullScreenIntent)
+
+            // Case 2: Overlay permission denied -> skips direct Activity launch and falls back cleanly to high-priority notification
+            org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false)
+            notifManager.cancelAll()
+            while (shadowApp.nextStartedActivity != null) { /* drain */ }
+
+            receiver.showNotification(
+                context = context,
+                entryId = "entry_fs_denied",
+                entryIds = arrayListOf("entry_fs_denied"),
+                medicineName = "Aspirin",
+                medicineNames = arrayListOf("Aspirin"),
+                scheduledTime = "08:00 AM",
+                isAlarmMode = true
+            )
+
+            val startedWhenDenied = shadowApp.nextStartedActivity
+            // On SDK < 29 in default Robolectric config direct startActivity still runs; on API 29+ without overlay it skips startActivity and relies on fullScreenIntent
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                assertNull("Without overlay on API 29+, bare startActivity must be skipped in favor of heads-up fullScreenIntent", startedWhenDenied)
+            }
+            val postedFallback = shadowNotif.allNotifications.lastOrNull()
+            assertNotNull("Heads-up fallback notification must be posted", postedFallback)
+            assertNotNull("Heads-up fallback notification must carry fullScreenIntent", postedFallback?.fullScreenIntent)
+        } finally {
+            org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false)
+            notifManager.cancelAll()
+            AlarmAudioPlayer.stop()
+            AlarmActivity.activeAudioEntryIds = emptySet()
         }
     }
 }

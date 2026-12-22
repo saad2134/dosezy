@@ -747,7 +747,7 @@ fun ScheduleListItem(
             border = dosezyStrongBorder()
         ) {
             EqualHeightTrailingRow(
-                trailingWidth = if (onClick != null) 116.dp else 92.dp,
+                trailingWidth = if (onClick != null) 126.dp else 102.dp,
                 trailingSpacing = 10.dp,
                 minRowHeight = 52.dp,
                 modifier = Modifier
@@ -817,41 +817,6 @@ fun ScheduleListItem(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            val recordedTakenAt = entry.takenAt
-                            if (isTaken && recordedTakenAt != null && TimeFormatUtils.hasDistinctTakenAt(entry.scheduledDateTime, recordedTakenAt)) {
-                                val formattedTakenAt = TimeFormatUtils.formatTakenAtDisplay(
-                                    scheduledDateTime = entry.scheduledDateTime,
-                                    takenAt = recordedTakenAt,
-                                    timeFormat = timeFormat,
-                                    locale = targetLocale,
-                                    context = context
-                                )
-                                Surface(
-                                    color = Color(0xFF10B981).copy(alpha = 0.12f),
-                                    shape = RoundedCornerShape(8.dp),
-                                    border = dosezyStrongBorder(color = Color(0xFF10B981).copy(alpha = 0.35f), width = 0.75.dp),
-                                    modifier = Modifier.padding(top = 2.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Schedule,
-                                            contentDescription = null,
-                                            tint = Color(0xFF10B981),
-                                            modifier = Modifier.size(11.dp)
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.dose_taken_at_format, formattedTakenAt),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
                 },
@@ -861,10 +826,24 @@ fun ScheduleListItem(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        // Uniform-width, full-height Status badge containing optional skip reason or dose note
+                        val recordedTakenAt = entry.takenAt
+                        val takenStatusText = if (isTaken && recordedTakenAt != null) {
+                            val formattedTakenAt = TimeFormatUtils.formatTakenAtDisplay(
+                                scheduledDateTime = entry.scheduledDateTime,
+                                takenAt = recordedTakenAt,
+                                timeFormat = timeFormat,
+                                locale = targetLocale,
+                                context = context
+                            )
+                            stringResource(R.string.dose_taken_at_format, formattedTakenAt)
+                        } else {
+                            statusText
+                        }
+
+                        // Uniform-width, full-height Status badge showing "Taken at [time]" when taken plus optional skip/note
                         Surface(
                             modifier = Modifier
-                                .width(92.dp)
+                                .width(102.dp)
                                 .fillMaxHeight(),
                             shape = RoundedCornerShape(10.dp),
                             color = color.copy(alpha = 0.15f),
@@ -888,11 +867,15 @@ fun ScheduleListItem(
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Text(
-                                        text = statusText,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        text = takenStatusText,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = if (isTaken && recordedTakenAt != null) 10.sp else 11.sp,
+                                            lineHeight = 13.sp
+                                        ),
                                         fontWeight = FontWeight.Bold,
                                         color = color,
-                                        maxLines = 1,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }

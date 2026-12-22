@@ -1215,4 +1215,5 @@
     <string name="med_weekend_times_toggle">周末备用服药时间 (%1$s)</string>
     <string name="med_weekend_times_subtitle">在周末使用不同的提醒时间</string>
     <string name="med_weekend_time_add_btn">+ 添加周末时间</string>
+    <string name="alarm_sound_custom_load_failed">无法加载自定义音频文件</string>
 </resources>

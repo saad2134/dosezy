@@ -120,7 +120,7 @@ fun BackupRestoreScreen(
     val showBackupSuccessDialog = uiState.showBackupSuccessDialog
 
     var selectedTabIndex by rememberSaveable { mutableStateOf(0) }
-    var showPrivacyDialog by remember { mutableStateOf(false) }
+    var showPrivacyDialog by rememberSaveable { mutableStateOf(false) }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()

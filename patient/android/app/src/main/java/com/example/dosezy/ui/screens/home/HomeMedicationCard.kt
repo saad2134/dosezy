@@ -98,9 +98,23 @@ fun HomeMedicationCard(
 
     val orangeColor = Color(0xFFF97316)
 
+    val context = LocalContext.current
+    val recordedTakenAt = entry.takenAt
+    val takenAtLabel = if (isTaken && recordedTakenAt != null) {
+        val targetLocale = LocaleHelper.getLocale(currentUser?.language ?: Language.SYSTEM)
+        val formattedTakenAt = TimeFormatUtils.formatTakenAtDisplay(
+            scheduledDateTime = entry.scheduledDateTime,
+            takenAt = recordedTakenAt,
+            timeFormat = currentUser?.timeFormat ?: TimeFormat.SYSTEM,
+            locale = targetLocale,
+            context = context
+        )
+        stringResource(R.string.dose_taken_at_format, formattedTakenAt)
+    } else null
+
     // Determine button properties
     val buttonText = when {
-        isTaken -> stringResource(R.string.home_action_taken)
+        isTaken -> takenAtLabel ?: stringResource(R.string.home_action_taken)
         isSkipped -> stringResource(R.string.home_action_skipped)
         isMissed -> stringResource(R.string.home_action_missed)
         isLate -> stringResource(R.string.home_action_mark_late)
@@ -209,45 +223,6 @@ fun HomeMedicationCard(
                             )
                         }
 
-                        // 2b. Surface recorded custom/actual intake time when distinct from scheduled slot (#188)
-                        val recordedTakenAt = entry.takenAt
-                        if (isTaken && recordedTakenAt != null && TimeFormatUtils.hasDistinctTakenAt(entry.scheduledDateTime, recordedTakenAt)) {
-                            val context = LocalContext.current
-                            val targetLocale = LocaleHelper.getLocale(currentUser?.language ?: Language.SYSTEM)
-                            val formattedTakenAt = TimeFormatUtils.formatTakenAtDisplay(
-                                scheduledDateTime = entry.scheduledDateTime,
-                                takenAt = recordedTakenAt,
-                                timeFormat = currentUser?.timeFormat ?: TimeFormat.SYSTEM,
-                                locale = targetLocale,
-                                context = context
-                            )
-                            Surface(
-                                color = Color(0xFF10B981).copy(alpha = 0.12f),
-                                shape = RoundedCornerShape(8.dp),
-                                border = dosezyStrongBorder(color = Color(0xFF10B981).copy(alpha = 0.35f), width = 0.75.dp),
-                                modifier = Modifier.padding(top = 2.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Schedule,
-                                        contentDescription = null,
-                                        tint = Color(0xFF10B981),
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.dose_taken_at_format, formattedTakenAt),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-                        }
-
                         // 3. Refill warning / stock badge
                         medicine?.currentStock?.let { stock ->
                             val doseAmount = medicine.getStockDeductionAmount(entry.scheduledDateTime.toLocalTime(), entry.dosage, dateTime = entry.scheduledDateTime)
@@ -312,8 +287,9 @@ fun HomeMedicationCard(
                             Text(
                                 text = buttonText,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                maxLines = 1,
+                                fontSize = if (isTaken && takenAtLabel != null) 12.sp else 14.sp,
+                                lineHeight = if (isTaken && takenAtLabel != null) 15.sp else 18.sp,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center
                             )

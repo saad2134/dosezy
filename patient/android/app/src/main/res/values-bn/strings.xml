@@ -1198,4 +1198,5 @@
     <string name="med_weekend_times_toggle">সাপ্তাহিক ছুটিতে বিকল্প সময় (%1$s)</string>
     <string name="med_weekend_times_subtitle">ছুটির দিনে আলাদা রিমাইন্ডার সময় ব্যবহার করুন</string>
     <string name="med_weekend_time_add_btn">+ ছুটির দিনের সময় যোগ করুন</string>
+    <string name="alarm_sound_custom_load_failed">কাস্টম অডিও ফাইল লোড করতে ব্যর্থ হয়েছে</string>
 </resources>

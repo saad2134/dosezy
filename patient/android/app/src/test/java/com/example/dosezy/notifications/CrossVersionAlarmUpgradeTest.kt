@@ -447,4 +447,66 @@ class CrossVersionAlarmUpgradeTest {
         }
         db.insert(table, SQLiteDatabase.CONFLICT_ABORT, filtered)
     }
+
+    @Test
+    fun rescheduleAllAlarmsGlobal_restoresPendingPrnEligibleNotification() = kotlinx.coroutines.runBlocking {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        val shadowAlarmManager = org.robolectric.Shadows.shadowOf(
+            context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        )
+
+        try {
+            val user = com.example.dosezy.data.model.User(
+                userId = "u_prn_boot",
+                fullName = "PRN User",
+                age = 40,
+                gender = com.example.dosezy.data.model.Gender.MALE,
+                contactNumber = "",
+                isCurrentUser = true
+            )
+            db.userDao().insertUser(user)
+            val prnMed = com.example.dosezy.data.model.Medicine(
+                medicineId = "med_prn_restore",
+                userId = user.userId,
+                medicationName = "Ibuprofen",
+                dosage = 1.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                timesPerDay = 0,
+                frequency = com.example.dosezy.data.model.Frequency(
+                    pattern = com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED,
+                    asNeededIntervalHours = 6,
+                    asNeededNotifyEligible = true
+                ),
+                scheduledTimes = emptyList()
+            )
+            db.medicineDao().insertMedicine(prnMed)
+            val takenTime = LocalDateTime.now().minusHours(1)
+            db.scheduleDao().insertScheduleEntry(
+                com.example.dosezy.data.model.ScheduleEntry(
+                    entryId = "PRN_boot_1",
+                    userId = user.userId,
+                    medicineId = prnMed.medicineId,
+                    scheduledDateTime = takenTime,
+                    status = com.example.dosezy.data.model.MedicationStatus.TAKEN_ON_TIME,
+                    takenAt = takenTime
+                )
+            )
+
+            MedicineAlarmReceiver.rescheduleAllAlarmsGlobal(context)
+
+            val prnAlarm = shadowAlarmManager.scheduledAlarms.firstOrNull { scheduled ->
+                val intent = org.robolectric.Shadows.shadowOf(scheduled.operation).savedIntent
+                intent.action == MedicineAlarmReceiver.ACTION_PRN_ELIGIBLE_ALERT &&
+                    intent.getStringExtra(MedicineAlarmReceiver.EXTRA_PRN_MEDICINE_ID) == prnMed.medicineId
+            }
+            assertNotNull("Pending PRN eligible notification must be restored across boot/package replace", prnAlarm)
+        } finally {
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
 }

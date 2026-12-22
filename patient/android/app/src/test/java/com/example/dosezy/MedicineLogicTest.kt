@@ -973,4 +973,69 @@ class MedicineLogicTest {
         assertEquals("1 tablet", multiPhaseMed.getDosageDisplay(dateTime = LocalDateTime.of(2026, 6, 10, 12, 0)))
         assertEquals("As Needed (min 6 hrs)", multiPhaseMed.getFrequencyDisplay(LocalDate.of(2026, 6, 10)))
     }
+
+    @Test
+    fun calculateRefillQuantity_chemicalStrengthWithDropsShape_doesNotInflateByDropDenominator() {
+        val vitaminDropsIu = med(
+            dosage = 1000.0,
+            unit = DosageUnit.IU,
+            freq = Frequency(FrequencyPattern.DAILY),
+            times = listOf(LocalTime.of(8, 0))
+        ).copy(pillShape = com.example.dosezy.data.model.PillShape.DROPS)
+
+        val dropsMg = med(
+            dosage = 500.0,
+            unit = DosageUnit.MG,
+            freq = Frequency(FrequencyPattern.DAILY),
+            times = listOf(LocalTime.of(8, 0))
+        ).copy(pillShape = com.example.dosezy.data.model.PillShape.DROPS)
+
+        assertEquals("1000 IU drops daily x30d must need 30 units, not 300 bottles", 30, vitaminDropsIu.calculateRefillQuantity(30))
+        assertEquals("500 mg drops daily x30d must need 30 units, not 150 bottles", 30, dropsMg.calculateRefillQuantity(30))
+    }
+
+    @Test
+    fun isAsNeededOnDate_enforcesSinglePhaseStartAndEndBounds() {
+        val boundedPrn = med(
+            dosage = 1.0,
+            unit = DosageUnit.TABLET,
+            freq = Frequency(FrequencyPattern.AS_NEEDED),
+            times = emptyList()
+        ).copy(
+            startDate = LocalDate.of(2026, 7, 10),
+            endDate = LocalDate.of(2026, 7, 20)
+        )
+
+        assertFalse("Future startDate must exclude PRN med", boundedPrn.isAsNeededOnDate(LocalDate.of(2026, 7, 9)))
+        assertTrue("Start date inclusive must include PRN med", boundedPrn.isAsNeededOnDate(LocalDate.of(2026, 7, 10)))
+        assertTrue("End date inclusive must include PRN med", boundedPrn.isAsNeededOnDate(LocalDate.of(2026, 7, 20)))
+        assertFalse("Past endDate must exclude PRN med", boundedPrn.isAsNeededOnDate(LocalDate.of(2026, 7, 21)))
+    }
+
+    @Test
+    fun getFrequencyDisplay_weeklyAndMonthlyHonorSelectedDaysWhenCountNull() {
+        val weeklySelectedOnly = med(
+            dosage = 1.0,
+            unit = DosageUnit.TABLET,
+            freq = Frequency(
+                pattern = FrequencyPattern.WEEKLY,
+                daysPerWeek = null,
+                selectedDaysOfWeek = listOf(1, 3, 5)
+            ),
+            times = listOf(LocalTime.of(8, 0))
+        )
+        val monthlySelectedOnly = med(
+            dosage = 1.0,
+            unit = DosageUnit.TABLET,
+            freq = Frequency(
+                pattern = FrequencyPattern.MONTHLY,
+                daysPerMonth = null,
+                selectedDaysOfMonth = listOf(1, 15)
+            ),
+            times = listOf(LocalTime.of(8, 0))
+        )
+
+        assertEquals("3 times per week", weeklySelectedOnly.getFrequencyDisplay())
+        assertEquals("2 times per month", monthlySelectedOnly.getFrequencyDisplay())
+    }
 }

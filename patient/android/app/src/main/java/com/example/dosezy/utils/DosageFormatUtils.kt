@@ -104,6 +104,25 @@ object DosageFormatUtils {
     }
 
     /**
+     * Formats an active medication's dosage strength and form consistently across
+     * pharmacy order checklist rows and exported WhatsApp/text summaries (#BUG-PHARMACY-ROW-PARITY).
+     */
+    fun formatLocalizedPharmacyItemMeta(
+        context: Context,
+        med: com.example.dosezy.data.model.Medicine,
+        date: java.time.LocalDate = java.time.LocalDate.now()
+    ): String {
+        val activeDosage = med.resolveDisplayPhase(date)?.dosage ?: med.dosage
+        val dosagePart = if (activeDosage > 0 && med.dosageUnit != DosageUnit.NONE) {
+            formatLocalizedDosageDisplay(context, activeDosage, med.dosageUnit)
+        } else {
+            ""
+        }
+        val formPart = med.medicationForm?.getLocalizedName(context)?.takeIf { it.isNotBlank() }
+        return formatDosageWithForm(dosagePart, formPart)
+    }
+
+    /**
      * Formats inventory stock numbers so integer stocks display without decimals ("30", "15")
      * and fractional stock balances retain exact single decimal precision ("29.5", "14.5").
      */

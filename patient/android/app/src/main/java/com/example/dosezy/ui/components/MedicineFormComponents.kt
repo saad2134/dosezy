@@ -12,13 +12,15 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -506,18 +508,34 @@ fun MedicineWizardBottomBarContainer(
 ) {
     val density = LocalDensity.current
     val isKeyboardOpen = shouldHideWizardBottomBarForIme(WindowInsets.ime.getBottom(density))
-    // Guard: Keep inset spacer active when buttons hide so Scaffold paddingValues continues lifting scrollable content above IME (#BUG-INSET-DOUBLE-PAD)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-    ) {
+    // Guard: Keep bottom inset spacing active when IME hides buttons and match 3-button nav bar background to bottomBar surface in Light & Dark themes (#BUG-NAVBAR-BG-MATCH)
+    Column(modifier = Modifier.fillMaxWidth()) {
         AnimatedVisibility(
             visible = visible && !isKeyboardOpen,
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically()
         ) {
             content()
+        }
+        if (isKeyboardOpen) {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsBottomHeight(WindowInsets.ime)
+            )
+        } else if (visible) {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsBottomHeight(WindowInsets.navigationBars)
+                    .background(MaterialTheme.colorScheme.surface)
+            )
+        } else {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsBottomHeight(WindowInsets.navigationBars)
+            )
         }
     }
 }

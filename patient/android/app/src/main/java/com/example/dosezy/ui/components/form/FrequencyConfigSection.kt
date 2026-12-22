@@ -49,6 +49,7 @@ import com.example.dosezy.R
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.data.model.normalizeArabicDigits
 
 // Guard: Preserve explicit custom PRN interval entry state across empty Backspace edits so clearing a digit never collapses the input field
@@ -235,26 +236,26 @@ fun FrequencyConfigSection(
                         }
                     }
                 ).forEach { (label, isSelected, onClick) ->
-                    Box(
+                    Surface(
+                        onClick = { onClick() },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 38.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (isSelected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surface
-                            )
-                            .clickable { onClick() },
-                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = label,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = label,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -359,25 +360,25 @@ fun FrequencyConfigSection(
                         // User can directly edit the text fields below
                     }
                 ).forEach { (label, isSelected, onClick) ->
-                    Box(
+                    Surface(
+                        onClick = { onClick() },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 40.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (isSelected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surface
-                            )
-                            .clickable { onClick() },
-                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = label,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = label,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -520,28 +521,28 @@ fun FrequencyConfigSection(
                 daysOfWeekNames.forEachIndexed { index, name ->
                     val dayValue = index + 1
                     val isSelected = selectedDaysOfWeek.contains(dayValue)
-                    Box(
+                    Surface(
+                        onClick = {
+                            onDaysOfWeekChange(
+                                if (isSelected) selectedDaysOfWeek - dayValue else selectedDaysOfWeek + dayValue
+                            )
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (isSelected) MaterialTheme.colorScheme.primary 
-                                else MaterialTheme.colorScheme.surface
-                            )
-                            .clickable {
-                                onDaysOfWeekChange(
-                                    if (isSelected) selectedDaysOfWeek - dayValue else selectedDaysOfWeek + dayValue
-                                )
-                            },
-                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = name,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = name,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        }
                     }
                 }
             }
@@ -562,28 +563,28 @@ fun FrequencyConfigSection(
                 daysOfWeekNames.forEachIndexed { index, name ->
                     val dayValue = index + 1
                     val isSelected = selectedDaysOfWeek.contains(dayValue)
-                    Box(
+                    Surface(
+                        onClick = {
+                            onDaysOfWeekChange(
+                                if (isSelected) selectedDaysOfWeek - dayValue else selectedDaysOfWeek + dayValue
+                            )
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (isSelected) MaterialTheme.colorScheme.primary 
-                                else MaterialTheme.colorScheme.surface
-                            )
-                            .clickable {
-                                onDaysOfWeekChange(
-                                    if (isSelected) selectedDaysOfWeek - dayValue else selectedDaysOfWeek + dayValue
-                                )
-                            },
-                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = name,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = name,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        }
                     }
                 }
             }
@@ -613,28 +614,28 @@ fun FrequencyConfigSection(
                     ) {
                         rowDays.forEach { day ->
                             val isSelected = selectedDaysOfMonth.contains(day)
-                            Box(
+                            Surface(
+                                onClick = {
+                                    onDaysOfMonthChange(
+                                        if (isSelected) selectedDaysOfMonth - day else selectedDaysOfMonth + day
+                                    )
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 40.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(
-                                        if (isSelected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.surface
-                                    )
-                                    .clickable {
-                                        onDaysOfMonthChange(
-                                            if (isSelected) selectedDaysOfMonth - day else selectedDaysOfMonth + day
-                                        )
-                                    },
-                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = "$day",
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "$day",
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp
+                                    )
+                                }
                             }
                         }
                         if (rowDays.size < 7) {

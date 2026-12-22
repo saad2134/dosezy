@@ -116,6 +116,47 @@ object FormStateSavers {
         }
     )
 
+    val StringBooleanSnapshotMapSaver: Saver<SnapshotStateMap<String, Boolean>, String> = Saver(
+        save = { map ->
+            JSONObject().apply {
+                map.forEach { (k, v) -> put(k, v) }
+            }.toString()
+        },
+        restore = { raw ->
+            mutableStateMapOf<String, Boolean>().apply {
+                runCatching {
+                    val obj = JSONObject(raw)
+                    val keys = obj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        put(k, obj.optBoolean(k, true))
+                    }
+                }
+            }
+        }
+    )
+
+    inline fun <reified E : Enum<E>> enumSnapshotMapSaver(defaultValue: E): Saver<SnapshotStateMap<String, E>, String> = Saver(
+        save = { map ->
+            JSONObject().apply {
+                map.forEach { (k, v) -> put(k, v.name) }
+            }.toString()
+        },
+        restore = { raw ->
+            mutableStateMapOf<String, E>().apply {
+                runCatching {
+                    val obj = JSONObject(raw)
+                    val keys = obj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val parsed = runCatching { enumValueOf<E>(obj.optString(k, "")) }.getOrDefault(defaultValue)
+                        put(k, parsed)
+                    }
+                }
+            }
+        }
+    )
+
     val StringMutableSetSaver: Saver<MutableSet<String>, String> = Saver(
         save = { set ->
             JSONArray().apply {

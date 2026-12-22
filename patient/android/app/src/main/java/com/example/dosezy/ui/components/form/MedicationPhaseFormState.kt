@@ -401,7 +401,8 @@ fun validateMultiPhaseForm(
     val firstOverlap = findFirstPhaseOverlapPair(modelPhases)
 
     val invalidFieldIndices = perPhaseValidations.mapIndexedNotNull { idx, res ->
-        val slotErr = phases[idx].hasDifferentDosages && phases[idx].scheduledTimesList.size > 1 && res.invalidTimeSlotKeys.isNotEmpty()
+        val distinctPhaseTimes = (phases[idx].scheduledTimesList + phases[idx].weekendScheduledTimesList).distinct()
+        val slotErr = phases[idx].hasDifferentDosages && distinctPhaseTimes.size > 1 && res.invalidTimeSlotKeys.isNotEmpty()
         val dayErr = phases[idx].hasDayOfWeekDosages && res.invalidDayKeys.isNotEmpty()
         if (!res.isDosageValid || !res.isFrequencyValid || !res.isFiniteDurationValid || slotErr || dayErr) idx else null
     }.toSet()
@@ -482,7 +483,8 @@ internal fun applyPickedTimeToSchedule(
     editingTimeIndex: Int?,
     scheduledTimesList: List<LocalTime>,
     perTimeDosages: Map<String, String>,
-    dosageText: String
+    dosageText: String,
+    otherScheduleTimes: List<LocalTime> = emptyList()
 ): Pair<List<LocalTime>, Map<String, String>> {
     return if (editingTimeIndex != null && editingTimeIndex in scheduledTimesList.indices) {
         val oldTime = scheduledTimesList[editingTimeIndex]
@@ -491,8 +493,13 @@ internal fun applyPickedTimeToSchedule(
         val updatedDosages = if (oldKey != newKey) {
             val existingVal = perTimeDosages[oldKey] ?: (if (dosageText.isNotBlank()) dosageText else "")
             val updated = perTimeDosages.toMutableMap()
-            updated.remove(oldKey)
-            if (existingVal.isNotBlank()) updated[newKey] = existingVal
+            // Guard: Only drop oldKey when the opposing weekday/weekend schedule no longer uses oldTime (#BUG-SHARED-SLOT-DOSAGE)
+            if (oldTime !in otherScheduleTimes) {
+                updated.remove(oldKey)
+            }
+            if (existingVal.isNotBlank() && !updated.containsKey(newKey)) {
+                updated[newKey] = existingVal
+            }
             updated
         } else {
             perTimeDosages

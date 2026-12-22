@@ -107,17 +107,16 @@ class MedicineNotificationManager @Inject constructor(
         }
     }
 
-    // Guard: Core library desugaring enables java.time on API 24+; allow alarm rescheduling on startup across all supported OS versions
-    fun rescheduleAllAlarmsForAllUsers() {
-        CoroutineScope(Dispatchers.IO).launch {
+    // Guard: Share global 300-slot UID budget across all profiles on cold startup without triggering boot-only safeguard/snooze recovery
+    fun rescheduleAllAlarmsForAllUsers(): kotlinx.coroutines.Job {
+        return CoroutineScope(Dispatchers.IO).launch {
             try {
-                val allUsers = userRepository.getAllUsersList()
-
-                allUsers.forEach { user ->
-                    scheduleRepository.rescheduleAllAlarms(user.userId, context)
-                }
-
-                Log.d(TAG, "Rescheduled alarms for all ${allUsers.size} users")
+                MedicineAlarmReceiver.rescheduleAllUsersDoseSlotsWithBudget(
+                    context = context,
+                    userRepository = userRepository,
+                    scheduleRepository = scheduleRepository
+                )
+                Log.d(TAG, "Rescheduled alarms globally with shared budget for all users")
             } catch (e: Exception) {
                 Log.e(TAG, "Error rescheduling alarms for all users", e)
             }

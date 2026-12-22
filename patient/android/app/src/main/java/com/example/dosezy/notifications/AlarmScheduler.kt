@@ -297,35 +297,39 @@ class AlarmScheduler(private val context: Context) {
 
         val isAlarm = resolveIsAlarmForEntryIds(entryIds, targetUserId)
 
-        if (isAlarm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && canScheduleExact()) {
-            val showIntent = createAlarmClockShowIntent(
-                requestCode = primaryId.hashCode() + 1500,
-                targetUserId = targetUserId,
-                targetEntryId = primaryId
-            )
-            alarmManager.setAlarmClock(
-                AlarmManager.AlarmClockInfo(triggerTime, showIntent),
-                pendingIntent
-            )
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (canScheduleExact()) {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerTime,
+        // Guard: Defend AlarmManager scheduling against SecurityException or 500-alarm IllegalStateException UID limit
+        try {
+            if (isAlarm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && canScheduleExact()) {
+                val showIntent = createAlarmClockShowIntent(
+                    requestCode = primaryId.hashCode() + 1500,
+                    targetUserId = targetUserId,
+                    targetEntryId = primaryId
+                )
+                alarmManager.setAlarmClock(
+                    AlarmManager.AlarmClockInfo(triggerTime, showIntent),
                     pendingIntent
                 )
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                if (canScheduleExact()) {
+                    alarmManager.setExactAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        triggerTime,
+                        pendingIntent
+                    )
+                } else {
+                    alarmManager.setAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        triggerTime,
+                        pendingIntent
+                    )
+                }
             } else {
-                alarmManager.setAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerTime,
-                    pendingIntent
-                )
+                alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
             }
-        } else {
-            alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+            Log.d(TAG, "Scheduled grouped snooze for ${entryIds.size} entries in $minutes minutes (primaryId=$primaryId)")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to schedule grouped snooze alarm", e)
         }
-
-        Log.d(TAG, "Scheduled grouped snooze for ${entryIds.size} entries in $minutes minutes (primaryId=$primaryId)")
     }
 
     fun cancelAlarm(
@@ -694,27 +698,32 @@ class AlarmScheduler(private val context: Context) {
         val targetUserId = userId ?: resolveUserId(entryId)
         val isAlarm = resolveIsAlarmForEntryIds(entryIds ?: arrayListOf(entryId), targetUserId)
 
-        if (isAlarm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && canScheduleExact()) {
-            val showIntent = createAlarmClockShowIntent(
-                requestCode = entryId.hashCode() + 2500,
-                targetUserId = targetUserId,
-                targetEntryId = entryId,
-                targetTime = scheduledTime
-            )
-            alarmManager.setAlarmClock(
-                AlarmManager.AlarmClockInfo(triggerTime, showIntent),
-                pendingIntent
-            )
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (canScheduleExact()) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+        // Guard: Defend AlarmManager scheduling against SecurityException or 500-alarm IllegalStateException UID limit
+        try {
+            if (isAlarm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && canScheduleExact()) {
+                val showIntent = createAlarmClockShowIntent(
+                    requestCode = entryId.hashCode() + 2500,
+                    targetUserId = targetUserId,
+                    targetEntryId = entryId,
+                    targetTime = scheduledTime
+                )
+                alarmManager.setAlarmClock(
+                    AlarmManager.AlarmClockInfo(triggerTime, showIntent),
+                    pendingIntent
+                )
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                if (canScheduleExact()) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+                }
             } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+                alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
             }
-        } else {
-            alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+            Log.d(TAG, "Scheduled nagging reminder #$naggingCount for entry: $entryId in $minutes minutes")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to schedule nagging reminder", e)
         }
-        Log.d(TAG, "Scheduled nagging reminder #$naggingCount for entry: $entryId in $minutes minutes")
     }
 
     fun cancelNagging(entryId: String) {
@@ -938,27 +947,32 @@ class AlarmScheduler(private val context: Context) {
 
         val isAlarm = resolveIsAlarmForEntryIds(entryIds ?: arrayListOf(entryId), targetUserId)
 
-        if (isAlarm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && canScheduleExact()) {
-            val showIntent = createAlarmClockShowIntent(
-                requestCode = entryId.hashCode() + 3500,
-                targetUserId = targetUserId,
-                targetEntryId = entryId,
-                targetTime = scheduledTime
-            )
-            alarmManager.setAlarmClock(
-                AlarmManager.AlarmClockInfo(triggerTime, showIntent),
-                pendingIntent
-            )
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (canScheduleExact()) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+        // Guard: Defend AlarmManager scheduling against SecurityException or 500-alarm IllegalStateException UID limit
+        try {
+            if (isAlarm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && canScheduleExact()) {
+                val showIntent = createAlarmClockShowIntent(
+                    requestCode = entryId.hashCode() + 3500,
+                    targetUserId = targetUserId,
+                    targetEntryId = entryId,
+                    targetTime = scheduledTime
+                )
+                alarmManager.setAlarmClock(
+                    AlarmManager.AlarmClockInfo(triggerTime, showIntent),
+                    pendingIntent
+                )
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                if (canScheduleExact()) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+                }
             } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+                alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
             }
-        } else {
-            alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+            Log.d(TAG, "Scheduled intake safeguard re-alert for entry: $entryId at $triggerTime")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to schedule intake safeguard re-alert", e)
         }
-        Log.d(TAG, "Scheduled intake safeguard re-alert for entry: $entryId at $triggerTime")
     }
 
     // Guard: Cancel intake safeguard re-alert alarm and release PendingIntent tokens (#104)
@@ -1011,16 +1025,20 @@ class AlarmScheduler(private val context: Context) {
         )
 
         // Non-alarming notification: use setAndAllowWhileIdle or setExactAndAllowWhileIdle if exact permission granted
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (canScheduleExact()) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerEpochMillis, pendingIntent)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                if (canScheduleExact()) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerEpochMillis, pendingIntent)
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerEpochMillis, pendingIntent)
+                }
             } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerEpochMillis, pendingIntent)
+                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerEpochMillis, pendingIntent)
             }
-        } else {
-            alarmManager.set(AlarmManager.RTC_WAKEUP, triggerEpochMillis, pendingIntent)
+            Log.d(TAG, "Scheduled PRN eligible notification for $medicineName ($medicineId) at $triggerEpochMillis")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to schedule PRN eligible notification", e)
         }
-        Log.d(TAG, "Scheduled PRN eligible notification for $medicineName ($medicineId) at $triggerEpochMillis")
     }
 
     // Guard: Cancel PRN eligible notification alarm and revoke pending intent (#142)

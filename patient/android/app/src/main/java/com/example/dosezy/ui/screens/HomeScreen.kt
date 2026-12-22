@@ -177,6 +177,10 @@ fun HomeScreen(
     var markAllRecordTimeSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
     var markAllNotePromptSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+    // Guard: Dismiss stale Undo snackbar when active profile switches (e.g. via notification tap) so another profile's Undo cannot appear (#BUG-CROSS-PROFILE-UNDO)
+    LaunchedEffect(activeUserIdKey) {
+        snackbarHostState.currentSnackbarData?.dismiss()
+    }
     val coroutineScope = rememberCoroutineScope()
     val reviewPrompter = remember(context) { ReviewPrompterImpl(context) }
     var hasPromptedReviewSession by rememberSaveable { mutableStateOf(false) }
@@ -347,6 +351,7 @@ fun HomeScreen(
             scheduleViewModel.markAsTaken(entryId, takenAt, note, dosageOverride = dosageOverride)
         }
 
+        val initiatedUserId = activeUserIdKey
         coroutineScope.launch {
             val message = if (medName.isNotBlank()) {
                 context.getString(R.string.home_dose_recorded, medName)
@@ -359,7 +364,7 @@ fun HomeScreen(
                 actionLabel = if (allowUndo) context.getString(R.string.btn_undo) else null,
                 duration = SnackbarDuration.Short
             )
-            if (result == SnackbarResult.ActionPerformed && allowUndo) {
+            if (result == SnackbarResult.ActionPerformed && allowUndo && initiatedUserId == currentUser?.userId) {
                 undoConfirmTarget = todayEntries.find { it.scheduleEntry.entryId == entryId } ?: capturedItem
             }
         }
@@ -791,6 +796,7 @@ fun HomeScreen(
                 scheduleViewModel.markAsSkipped(targetId, reason)
                 skippingEntryId = null
                 val allowUndo = currentUser?.allowDoseUndo == true
+                val initiatedUserId = activeUserIdKey
                 coroutineScope.launch {
                     val message = if (medName.isNotBlank()) {
                         context.getString(R.string.home_dose_skipped, medName)
@@ -802,7 +808,7 @@ fun HomeScreen(
                         actionLabel = if (allowUndo) context.getString(R.string.btn_undo) else null,
                         duration = SnackbarDuration.Short
                     )
-                    if (result == SnackbarResult.ActionPerformed && allowUndo) {
+                    if (result == SnackbarResult.ActionPerformed && allowUndo && initiatedUserId == currentUser?.userId) {
                         undoConfirmTarget = todayEntries.find { it.scheduleEntry.entryId == targetId } ?: capturedTarget
                     }
                 }

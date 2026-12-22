@@ -1215,6 +1215,7 @@ class TakeAllCohortFunctionalityTest {
         val entry = ScheduleEntry("e_stop_audio", testUser.userId, med.medicineId, LocalDateTime.now().minusMinutes(5), status = MedicationStatus.PENDING)
         database.scheduleDao().insertScheduleEntry(entry)
 
+        com.example.dosezy.notifications.AlarmActivity.activeAudioEntryIds = emptySet()
         val mpField = com.example.dosezy.notifications.AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer")
         mpField.isAccessible = true
         val mockPlayer = io.mockk.mockk<android.media.MediaPlayer>(relaxed = true)

@@ -5,17 +5,18 @@
 
 package com.example.dosezy.ui.screens.newuser
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,18 +41,18 @@ fun NewUserBottomBar(
     onNext: () -> Unit,
     onCompleteProfileSetup: () -> Unit = {}
 ) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            // Guard: Union navigationBars and ime insets so keyboard opening never double-pads bottom bar height (#BUG-IME-DOUBLE-PAD)
-            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 8.dp
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val isImeOpen = WindowInsets.ime.getBottom(density) > 0
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp
         ) {
+            Column(
+                modifier = Modifier.padding(16.dp)
+            ) {
             when (currentFrame) {
                 1 -> {
                     Column(
@@ -184,6 +185,22 @@ fun NewUserBottomBar(
                     }
                 }
             }
+        }
+        }
+        // Guard: Match 3-button Android navigation bar background to bottomBar surface in Light & Dark themes
+        if (isImeOpen) {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsBottomHeight(WindowInsets.ime)
+            )
+        } else {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsBottomHeight(WindowInsets.navigationBars)
+                    .background(MaterialTheme.colorScheme.surface)
+            )
         }
     }
 }

@@ -186,8 +186,10 @@ fun MedicineConsumptionSummaryCard(
 ) {
     val medicine = summary.medicine
     val headline = formatConsumptionHeadline(summary, activeLocale)
+    // Guard: Use localized units and omit blank chip when DosageUnit.NONE produces empty string (#BUG-HISTORY-LOCALE-NONE)
     val totalQtyDisplay = if (summary.takenCount > 0) {
-        DosageFormatUtils.formatDosageDisplay(summary.totalConsumedUnits, medicine.dosageUnit)
+        DosageFormatUtils.formatLocalizedDosageDisplay(summary.totalConsumedUnits, medicine.dosageUnit)
+            .takeIf { it.isNotBlank() }
     } else {
         null
     }
@@ -446,7 +448,8 @@ fun MedicineHistoryScreen(
         } else {
             val medicine = summary.medicine
             val headline = formatConsumptionHeadline(summary, activeLocale)
-            val totalQtyText = DosageFormatUtils.formatDosageDisplay(summary.totalConsumedUnits, medicine.dosageUnit)
+            val totalQtyText = DosageFormatUtils.formatLocalizedDosageDisplay(summary.totalConsumedUnits, medicine.dosageUnit)
+                .ifBlank { "-" }
 
             val filteredEntries = remember(summary.logEntries, selectedStatusFilter) {
                 when (selectedStatusFilter) {
@@ -535,9 +538,13 @@ fun MedicineHistoryScreen(
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))
                                     val nowDt = java.time.LocalDateTime.now()
-                                    // Guard: Format dosage in active locale and resolve active phase instead of hardcoded English Phase-1 root fields
+                                    // Guard: Format dosage in active locale, resolve active phase, and omit blank dosage segment for DosageUnit.NONE
+                                    val overviewSubtitle = listOfNotNull(
+                                        medicine.getLocalizedDosageDisplay(dateTime = nowDt).takeIf { it.isNotBlank() },
+                                        medicine.getLocalizedFrequencyDisplay(nowDt.toLocalDate()).takeIf { it.isNotBlank() }
+                                    ).joinToString(" • ")
                                     Text(
-                                        text = "${medicine.getLocalizedDosageDisplay(dateTime = nowDt)} • ${medicine.getLocalizedFrequencyDisplay(nowDt.toLocalDate())}",
+                                        text = overviewSubtitle,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -768,7 +775,8 @@ private fun DoseHistoryLogCard(
     val displayDateTime = item.takenAt ?: item.scheduledDateTime
     val dateStr = TimeFormatUtils.formatStandardDate(displayDateTime.toLocalDate(), activeLocale)
     val timeStr = TimeFormatUtils.formatTime(displayDateTime, timeFormat, activeLocale, context)
-    val doseStr = DosageFormatUtils.formatDosageDisplay(item.dosageAmount, summary.medicine.dosageUnit)
+    val doseStr = DosageFormatUtils.formatLocalizedDosageDisplay(item.dosageAmount, summary.medicine.dosageUnit)
+        .takeIf { it.isNotBlank() }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -818,16 +826,18 @@ private fun DoseHistoryLogCard(
                         )
                         val scheduledStr = TimeFormatUtils.formatTime(item.scheduledDateTime, timeFormat, activeLocale, context)
                         val detailLine = when {
-                            item.isPrn -> "$doseStr • ${stringResource(R.string.freq_as_needed)}"
+                            item.isPrn -> listOfNotNull(doseStr, stringResource(R.string.freq_as_needed)).joinToString(" • ")
                             item.takenAt != null && item.takenAt.toLocalTime() != item.scheduledDateTime.toLocalTime() ->
-                                "$doseStr • ${stringResource(R.string.history_scheduled_at, scheduledStr)}"
-                            else -> doseStr
+                                listOfNotNull(doseStr, stringResource(R.string.history_scheduled_at, scheduledStr)).joinToString(" • ")
+                            else -> doseStr.orEmpty()
                         }
-                        Text(
-                            text = detailLine,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (detailLine.isNotEmpty()) {
+                            Text(
+                                text = detailLine,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
 

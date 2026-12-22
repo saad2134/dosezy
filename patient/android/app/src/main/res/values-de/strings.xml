@@ -1199,4 +1199,5 @@ Möchten Sie fortfahren?</string>
     <string name="med_weekend_times_toggle">Abweichende Wochenendzeiten (%1$s)</string>
     <string name="med_weekend_times_subtitle">Andere Erinnerungszeiten an Wochenendtagen verwenden</string>
     <string name="med_weekend_time_add_btn">+ Wochenendzeit hinzufügen</string>
+    <string name="alarm_sound_custom_load_failed">Benutzerdefinierte Audiodatei konnte nicht geladen werden</string>
 </resources>

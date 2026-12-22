@@ -264,4 +264,28 @@ class BackupRestoreValidationTest {
         assertEquals(2, json.getInt("profileCount"))
         assertEquals(2, json.getJSONArray("profileIds").length())
     }
+
+    @Test
+    fun formStateSavers_booleanAndEnumSnapshotMaps_roundTripImportSelectionsAndStrategies() {
+        val boolMap = androidx.compose.runtime.mutableStateMapOf("u1" to false, "u2" to true)
+        val scope = androidx.compose.runtime.saveable.SaverScope { true }
+        val savedBool = with(com.example.dosezy.utils.FormStateSavers.StringBooleanSnapshotMapSaver) {
+            scope.save(boolMap)
+        }
+        val restoredBool = com.example.dosezy.utils.FormStateSavers.StringBooleanSnapshotMapSaver.restore(savedBool!!)
+        assertEquals(false, restoredBool?.get("u1"))
+        assertEquals(true, restoredBool?.get("u2"))
+
+        val strategySaver = com.example.dosezy.utils.FormStateSavers.enumSnapshotMapSaver(
+            com.example.dosezy.data.export.ConflictStrategy.CREATE_NEW
+        )
+        val strategyMap = androidx.compose.runtime.mutableStateMapOf(
+            "u1" to com.example.dosezy.data.export.ConflictStrategy.OVERWRITE,
+            "u2" to com.example.dosezy.data.export.ConflictStrategy.MERGE
+        )
+        val savedStrategies = with(strategySaver) { scope.save(strategyMap) }
+        val restoredStrategies = strategySaver.restore(savedStrategies!!)
+        assertEquals(com.example.dosezy.data.export.ConflictStrategy.OVERWRITE, restoredStrategies?.get("u1"))
+        assertEquals(com.example.dosezy.data.export.ConflictStrategy.MERGE, restoredStrategies?.get("u2"))
+    }
 }

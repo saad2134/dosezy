@@ -364,8 +364,8 @@ fun DosageInputSection(
                         val isSelected = dosage.trim() == value
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) Color(0xFF1193D4).copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = if (isSelected) BorderStroke(1.dp, Color(0xFF1193D4)) else dosezyStrongBorder(width = 1.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(36.dp)
@@ -383,7 +383,7 @@ fun DosageInputSection(
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         fontSize = 14.sp
                                     ),
-                                    color = if (isSelected) Color(0xFF1193D4) else MaterialTheme.colorScheme.onSurface
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }

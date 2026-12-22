@@ -1213,29 +1213,36 @@ class IntakeSafeguardManagerLifecycleTest {
         database.scheduleDao().insertScheduleEntry(entry)
 
         // Guard: Verify triggerReAlert posts notification with Medication Not Confirmed title and description prompt in bigText (#104)
-        MedicineAlarmReceiver.triggerReAlert(
-            context = context,
-            entryId = entry.entryId,
-            medicineName = testMedicine.medicationName,
-            entryIds = arrayListOf(entry.entryId),
-            medicineNames = arrayListOf(testMedicine.medicationName),
-            scheduledTime = "10:00 AM",
-            user = testUser
-        )
+        try {
+            MedicineAlarmReceiver.triggerReAlert(
+                context = context,
+                entryId = entry.entryId,
+                medicineName = testMedicine.medicationName,
+                entryIds = arrayListOf(entry.entryId),
+                medicineNames = arrayListOf(testMedicine.medicationName),
+                scheduledTime = "10:00 AM",
+                user = testUser
+            )
 
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val realertNotif = nm.activeNotifications.firstOrNull { it.id == entry.entryId.hashCode() }?.notification
-        assertNotNull("Re-alert notification must be posted", realertNotif)
+            assertTrue("triggerReAlert must track activeAudioEntryIds for heads-up dismissal", AlarmActivity.activeAudioEntryIds.contains(entry.entryId))
 
-        val title = realertNotif?.extras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
-        val expectedTitle = context.getString(com.example.dosezy.R.string.notif_intake_realert_title)
-        assertEquals("Title must be Medication Not Confirmed", expectedTitle, title)
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val realertNotif = nm.activeNotifications.firstOrNull { it.id == entry.entryId.hashCode() }?.notification
+            assertNotNull("Re-alert notification must be posted", realertNotif)
 
-        val bigText = realertNotif?.extras?.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString()
-        assertNotNull("BigText must be set on re-alert notification", bigText)
-        val expectedPrompt = context.getString(com.example.dosezy.R.string.notif_intake_realert_desc, testMedicine.medicationName)
-        assertTrue("BigText must contain unconfirmed intake prompt", bigText!!.contains(expectedPrompt))
-        assertTrue("BigText must include scheduled time info", bigText.contains("10:00 AM"))
+            val title = realertNotif?.extras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+            val expectedTitle = context.getString(com.example.dosezy.R.string.notif_intake_realert_title)
+            assertEquals("Title must be Medication Not Confirmed", expectedTitle, title)
+
+            val bigText = realertNotif?.extras?.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString()
+            assertNotNull("BigText must be set on re-alert notification", bigText)
+            val expectedPrompt = context.getString(com.example.dosezy.R.string.notif_intake_realert_desc, testMedicine.medicationName)
+            assertTrue("BigText must contain unconfirmed intake prompt", bigText!!.contains(expectedPrompt))
+            assertTrue("BigText must include scheduled time info", bigText.contains("10:00 AM"))
+        } finally {
+            AlarmAudioPlayer.stop()
+            AlarmActivity.activeAudioEntryIds = emptySet()
+        }
     }
 
     @Test

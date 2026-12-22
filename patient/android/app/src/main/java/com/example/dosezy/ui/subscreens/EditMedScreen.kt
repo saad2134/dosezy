@@ -321,12 +321,14 @@ fun EditMedScreen(
     val multiPhaseValidation = if (isMultiPhase) validateMultiPhaseForm(medicationName, phases, selectedDosageUnit = selectedDosageUnit) else null
     // Guard: Validate stages individually to prevent invalid stage skipping and auto-route on submit (#145, #132); allow blank dosage when DosageUnit.NONE is selected (#189)
     val isStep1Valid = validation.isNameValid && (selectedDosageUnit == DosageUnit.NONE || dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true)
-    val hasSlotErrors = hasDifferentDosages && scheduledTimesList.size > 1 && validation.invalidTimeSlotKeys.isNotEmpty()
+    // Guard: Include distinct weekend times in slot count so 1 weekday + 1 custom weekend slot still enforces per-time validation (#BUG-WEEKEND-SLOT-VALIDATION)
+    val allDistinctTimes = (scheduledTimesList + weekendScheduledTimesList).distinct()
+    val hasSlotErrors = hasDifferentDosages && allDistinctTimes.size > 1 && validation.invalidTimeSlotKeys.isNotEmpty()
     val hasDayErrors = hasDayOfWeekDosages && validation.invalidDayKeys.isNotEmpty()
     val isStep2Valid = if (isMultiPhase) {
         multiPhaseValidation?.isAllValid == true
     } else {
-        validation.isFrequencyValid && validation.isFiniteDurationValid && !hasSlotErrors && !hasDayErrors
+        validation.isDosageValid && validation.isFrequencyValid && validation.isFiniteDurationValid && !hasSlotErrors && !hasDayErrors
     }
     val isFormValid = isStep1Valid && isStep2Valid
 
@@ -875,12 +877,14 @@ fun EditMedScreen(
                     val idx = selectedPhaseIndex.coerceIn(0, phases.lastIndex)
                     val targetPhase = phases[idx]
                     val targetList = if (isEditingWeekendTime) targetPhase.weekendScheduledTimesList else targetPhase.scheduledTimesList
+                    val otherList = if (isEditingWeekendTime) targetPhase.scheduledTimesList else targetPhase.weekendScheduledTimesList
                     val (nextTimes, nextDosages) = applyPickedTimeToSchedule(
                         cleanTime = cleanTime,
                         editingTimeIndex = editingTimeIndex,
                         scheduledTimesList = targetList,
                         perTimeDosages = targetPhase.perTimeDosages,
-                        dosageText = targetPhase.dosage
+                        dosageText = targetPhase.dosage,
+                        otherScheduleTimes = otherList
                     )
                     val mutable = phases.toMutableList()
                     mutable[idx] = if (isEditingWeekendTime) {
@@ -895,12 +899,14 @@ fun EditMedScreen(
                     phases = mutable
                 } else {
                     val targetList = if (isEditingWeekendTime) weekendScheduledTimesList else scheduledTimesList
+                    val otherList = if (isEditingWeekendTime) scheduledTimesList else weekendScheduledTimesList
                     val (nextTimes, nextDosages) = applyPickedTimeToSchedule(
                         cleanTime = cleanTime,
                         editingTimeIndex = editingTimeIndex,
                         scheduledTimesList = targetList,
                         perTimeDosages = perTimeDosages,
-                        dosageText = dosage
+                        dosageText = dosage,
+                        otherScheduleTimes = otherList
                     )
                     if (isEditingWeekendTime) {
                         weekendScheduledTimesList = nextTimes

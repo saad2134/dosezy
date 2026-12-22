@@ -1215,4 +1215,5 @@
     <string name="med_weekend_times_toggle">सप्ताहांत के वैकल्पिक समय (%1$s)</string>
     <string name="med_weekend_times_subtitle">सप्ताहांत के दिनों में अलग रिमाइंडर समय का उपयोग करें</string>
     <string name="med_weekend_time_add_btn">+ सप्ताहांत समय जोड़ें</string>
+    <string name="alarm_sound_custom_load_failed">कस्टम ऑडियो फ़ाइल लोड करने में विफल</string>
 </resources>

@@ -70,16 +70,23 @@ fun ProfileImportDialog(
     val textPrimary = MaterialTheme.colorScheme.onSurface
     val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
 
-    val selections = remember {
+    // Guard: Persist import checkbox selections and conflict strategies across unhandled Activity recreations (#BUG-IMPORT-DIALOG-STATELOSS)
+    val selections = androidx.compose.runtime.saveable.rememberSaveable(
+        inspectionResult.profiles.map { it.originalUserId },
+        saver = com.example.dosezy.utils.FormStateSavers.StringBooleanSnapshotMapSaver
+    ) {
         mutableStateMapOf<String, Boolean>().apply {
             inspectionResult.profiles.forEach { put(it.originalUserId, true) }
         }
     }
 
-    val strategies = remember {
+    val strategies = androidx.compose.runtime.saveable.rememberSaveable(
+        inspectionResult.profiles.map { it.originalUserId },
+        saver = com.example.dosezy.utils.FormStateSavers.enumSnapshotMapSaver(ConflictStrategy.CREATE_NEW)
+    ) {
         mutableStateMapOf<String, ConflictStrategy>().apply {
-            inspectionResult.profiles.forEach { 
-                put(it.originalUserId, if (it.isConflict) ConflictStrategy.CREATE_NEW else ConflictStrategy.CREATE_NEW) 
+            inspectionResult.profiles.forEach {
+                put(it.originalUserId, ConflictStrategy.CREATE_NEW)
             }
         }
     }

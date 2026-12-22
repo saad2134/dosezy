@@ -106,11 +106,17 @@ fun AlarmSoundSelectionDialog(
     var ringtone by remember { mutableStateOf<Ringtone?>(null) }
 
     fun stopAudio() {
-        try {
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-        } catch (_: Exception) {}
+        // Guard: Isolate stop() and release() so an IllegalStateException in stop() never skips releasing native MediaPlayer resources
+        val activePlayer = mediaPlayer
         mediaPlayer = null
+        if (activePlayer != null) {
+            try {
+                activePlayer.stop()
+            } catch (_: Exception) {}
+            try {
+                activePlayer.release()
+            } catch (_: Exception) {}
+        }
 
         try {
             ringtone?.stop()
@@ -242,6 +248,12 @@ fun AlarmSoundSelectionDialog(
                     currentCustomTitle = fileName
                     onSoundSelected(AlarmSound.CUSTOM, savedFile.absolutePath, fileName)
                     playPreview(AlarmSound.CUSTOM, savedFile.absolutePath)
+                } else {
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(R.string.alarm_sound_custom_load_failed),
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }

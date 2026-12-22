@@ -1269,7 +1269,7 @@ internal fun SwatchColorPaletteGrid(
 ) {
     val context = LocalContext.current
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    var showCustomColorPicker by remember { mutableStateOf(false) }
+    var showCustomColorPicker by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var lastCustomColorHex by remember { mutableStateOf(loadLastCustomPillColor(context)) }
     val isCustomSelected = !isPresetPillColor(selectedColorHex)
     val customButtonCd = stringResource(com.example.dosezy.R.string.med_color_custom)
@@ -1500,11 +1500,12 @@ fun CustomPillColorDialog(
 ) {
     val initialColor = remember(initialHex) { parseHexColor(initialHex) }
     val initialHsv = remember(initialColor) { rgbToHsv(initialColor) }
-    var hue by remember(initialHex) { mutableFloatStateOf(initialHsv.first) }
-    var saturation by remember(initialHex) { mutableFloatStateOf(initialHsv.second) }
-    var brightness by remember(initialHex) { mutableFloatStateOf(initialHsv.third) }
-    var hexInput by remember(initialHex) { mutableStateOf(normalizeHexColorInput(initialHex) ?: "#1193D4") }
-    var isHexError by remember { mutableStateOf(false) }
+    // Guard: Persist active HSV/hex editor state across Activity recreations (#BUG-COLOR-PICKER-STATELOSS)
+    var hue by androidx.compose.runtime.saveable.rememberSaveable(initialHex) { mutableStateOf(initialHsv.first) }
+    var saturation by androidx.compose.runtime.saveable.rememberSaveable(initialHex) { mutableStateOf(initialHsv.second) }
+    var brightness by androidx.compose.runtime.saveable.rememberSaveable(initialHex) { mutableStateOf(initialHsv.third) }
+    var hexInput by androidx.compose.runtime.saveable.rememberSaveable(initialHex) { mutableStateOf(normalizeHexColorInput(initialHex) ?: "#1193D4") }
+    var isHexError by androidx.compose.runtime.saveable.rememberSaveable(initialHex) { mutableStateOf(false) }
 
     val currentHex = remember(hue, saturation, brightness) { hsvToHex(hue, saturation, brightness) }
     val currentColor = remember(currentHex) { parseHexColor(currentHex) }

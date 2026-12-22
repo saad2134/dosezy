@@ -19,12 +19,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.Language
 import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.utils.LocaleHelper
 import com.example.dosezy.utils.TimeFormatUtils
 import java.time.LocalTime
@@ -57,7 +58,6 @@ import java.time.LocalTime
  * - Quick-select minute chips (00, 15, 30, 45) plus fine slider adjustment
  * - Fully styled for Material 3 light/dark mode
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GridTimePickerDialog(
     initialTime: LocalTime,
@@ -106,33 +106,59 @@ fun GridTimePickerDialog(
                 )
 
                 if (is12Hour) {
-                    // AM / PM Toggle chips
+                    // Large, high-visibility squircle AM / PM toggle buttons supporting both borderless and Strong Borders modes
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
+                            .padding(bottom = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FilterChip(
-                            selected = isAm,
+                        Surface(
                             onClick = {
                                 if (!isAm) {
                                     selectedTimeState = selectedTimeState.minusHours(12)
                                 }
                             },
-                            label = { Text(amLabel, fontWeight = FontWeight.Bold) },
-                            modifier = Modifier.padding(end = 8.dp)
-                        )
-                        FilterChip(
-                            selected = !isAm,
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isAm) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            border = if (isAm) null else dosezyStrongBorder(width = 1.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = amLabel,
+                                    color = if (isAm) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            }
+                        }
+
+                        Surface(
                             onClick = {
                                 if (isAm) {
                                     selectedTimeState = selectedTimeState.plusHours(12)
                                 }
                             },
-                            label = { Text(pmLabel, fontWeight = FontWeight.Bold) }
-                        )
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (!isAm) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            border = if (!isAm) null else dosezyStrongBorder(width = 1.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = pmLabel,
+                                    color = if (!isAm) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            }
+                        }
                     }
 
                     Text(
@@ -237,26 +263,36 @@ fun GridTimePickerDialog(
                     fontWeight = FontWeight.SemiBold
                 )
 
-                // Quick Minute Chips
+                // Quick Minute Squircle Buttons supporting borderless mode
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(0, 15, 30, 45).forEach { min ->
                         val isSelected = selectedTimeState.minute == min
-                        FilterChip(
-                            selected = isSelected,
+                        Surface(
                             onClick = { selectedTimeState = selectedTimeState.withMinute(min) },
-                            // Guard: Zero-pad minute notation (:00 instead of :0) using activeLocale under LTR direction so RTL does not flip colon position
-                            label = {
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                // Guard: Zero-pad minute notation (:00 instead of :0) using activeLocale under LTR direction so RTL does not flip colon position
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                    Text(String.format(activeLocale, ":%02d", min), fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = String.format(activeLocale, ":%02d", min),
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    )
                                 }
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
+                            }
+                        }
                     }
                 }
 
@@ -270,17 +306,37 @@ fun GridTimePickerDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = { onTimeSelected(selectedTimeState) }
+            Button(
+                onClick = { onTimeSelected(selectedTimeState) },
+                shape = RoundedCornerShape(12.dp),
+                border = dosezyStrongBorder(
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    width = 1.dp,
+                    alpha = 0.25f
+                ),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
-                Text(stringResource(R.string.ok))
+                Text(stringResource(R.string.ok), fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
-            TextButton(
-                onClick = onDismiss
+            Surface(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                tonalElevation = 0.dp,
+                border = dosezyStrongBorder(width = 1.dp)
             ) {
-                Text(stringResource(R.string.cancel))
+                Text(
+                    text = stringResource(R.string.cancel),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                )
             }
         }
     )

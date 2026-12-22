@@ -1199,4 +1199,5 @@ Voulez-vous continuer ?</string>
     <string name="med_weekend_times_toggle">Horaires alternatifs le week-end (%1$s)</string>
     <string name="med_weekend_times_subtitle">Utiliser d\'autres heures de rappel les jours de week-end</string>
     <string name="med_weekend_time_add_btn">+ Ajouter un horaire week-end</string>
+    <string name="alarm_sound_custom_load_failed">Impossible de charger le fichier audio personnalisé</string>
 </resources>

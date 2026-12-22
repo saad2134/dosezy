@@ -737,16 +737,17 @@ fun PharmacyOrderScreen(
                                                 // Guard: Allow dosage suffix space so long medicine names ellipsize instead of clipping dosage off-screen
                                                 modifier = Modifier.weight(1f, fill = false)
                                             )
-                                            if (includeDosageInOrder && med.dosage > 0 && med.dosageUnit != com.example.dosezy.data.model.DosageUnit.NONE) {
-                                                val dStr = if (med.dosage % 1.0 == 0.0) "${med.dosage.toInt()}" else "${med.dosage}"
-                                                // Guard: Pluralize dosage unit only strictly above 1.0 (e.g. "0.5 spray") to match export formatting
-                                                Text(
-                                                    text = " ($dStr ${med.dosageUnit.getLocalizedName(isPlural = med.dosage > 1.0)})",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
+                                            if (includeDosageInOrder) {
+                                                val metaLabel = com.example.dosezy.utils.DosageFormatUtils.formatLocalizedPharmacyItemMeta(context, med)
+                                                if (metaLabel.isNotBlank()) {
+                                                    Text(
+                                                        text = " ($metaLabel)",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
                                             }
                                         }
                                         if (includeStockInOrder && med.currentStock != null) {

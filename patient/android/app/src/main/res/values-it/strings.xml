@@ -1199,4 +1199,5 @@ Vuoi continuare?</string>
     <string name="med_weekend_times_toggle">Orari alternativi nel fine settimana (%1$s)</string>
     <string name="med_weekend_times_subtitle">Usa orari di promemoria diversi nei giorni del fine settimana</string>
     <string name="med_weekend_time_add_btn">+ Aggiungi orario fine settimana</string>
+    <string name="alarm_sound_custom_load_failed">Impossibile caricare il file audio personalizzato</string>
 </resources>

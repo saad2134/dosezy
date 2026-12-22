@@ -1199,4 +1199,5 @@
     <string name="med_weekend_times_toggle">Другое время в выходные (%1$s)</string>
     <string name="med_weekend_times_subtitle">Использовать другое время напоминаний в выходные дни</string>
     <string name="med_weekend_time_add_btn">+ Добавить время для выходных</string>
+    <string name="alarm_sound_custom_load_failed">Не удалось загрузить пользовательский аудиофайл</string>
 </resources>

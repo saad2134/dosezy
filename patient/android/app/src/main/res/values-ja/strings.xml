@@ -1199,4 +1199,5 @@
     <string name="med_weekend_times_toggle">週末の別スケジュール時刻 (%1$s)</string>
     <string name="med_weekend_times_subtitle">週末に異なるリマインダー時刻を使用する</string>
     <string name="med_weekend_time_add_btn">+ 週末の時刻を追加</string>
+    <string name="alarm_sound_custom_load_failed">カスタム音声ファイルを読み込めませんでした</string>
 </resources>

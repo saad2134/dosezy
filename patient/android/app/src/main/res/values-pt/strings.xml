@@ -1198,4 +1198,5 @@ Deseja continuar?</string>
     <string name="med_weekend_times_toggle">Horários alternativos no fim de semana (%1$s)</string>
     <string name="med_weekend_times_subtitle">Usar horários de lembrete diferentes nos fins de semana</string>
     <string name="med_weekend_time_add_btn">+ Adicionar horário de fim de semana</string>
+    <string name="alarm_sound_custom_load_failed">Falha ao carregar o arquivo de áudio personalizado</string>
 </resources>

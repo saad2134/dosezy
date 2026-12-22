@@ -810,4 +810,50 @@ class MedicineFormValidationTest {
         assertEquals(2.0, everyXHoursSnapshot.dosage, 0.001)
         org.junit.Assert.assertFalse(everyXHoursSnapshot.customDosages?.containsKey("20:00") == true)
     }
+
+    @Test
+    fun validateMedicineForm_weekendSplitSecondSlot_detectsInvalidPerTimeDosage() {
+        val weekdayTimes = listOf(LocalTime.of(8, 0))
+        val weekendTimes = listOf(LocalTime.of(20, 0))
+        val allDistinctTimes = (weekdayTimes + weekendTimes).distinct()
+
+        val result = com.example.dosezy.ui.components.validateMedicineForm(
+            medicationName = "Vitamin D",
+            dosage = "1",
+            hasDifferentDosages = true,
+            scheduledTimesList = allDistinctTimes,
+            perTimeDosages = mapOf("08:00" to "1", "20:00" to "0"),
+            selectedFrequency = FrequencyPattern.DAILY,
+            selectedDaysOfWeek = emptyList(),
+            selectedDaysOfMonth = emptyList(),
+            intervalWeeksText = "1",
+            selectedDosageUnit = DosageUnit.TABLET
+        )
+
+        assertTrue(allDistinctTimes.size > 1)
+        assertFalse(result.isDosageValid)
+        assertTrue(result.invalidTimeSlotKeys.contains("20:00"))
+    }
+
+    @Test
+    fun applyPickedTimeToSchedule_editingSharedWeekendSlot_preservesWeekdayPerTimeDosage() {
+        val weekday = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0))
+        val weekend = listOf(LocalTime.of(8, 0))
+        val initialDosages = mapOf("08:00" to "2", "20:00" to "1")
+
+        // Edit shared weekend slot 08:00 -> 10:00 while weekday still uses 08:00
+        val (nextWeekend, nextDosages) = com.example.dosezy.ui.components.form.applyPickedTimeToSchedule(
+            cleanTime = LocalTime.of(10, 0),
+            editingTimeIndex = 0,
+            scheduledTimesList = weekend,
+            perTimeDosages = initialDosages,
+            dosageText = "1",
+            otherScheduleTimes = weekday
+        )
+
+        assertEquals(listOf(LocalTime.of(10, 0)), nextWeekend)
+        assertEquals("Weekday shared 08:00 dosage must be preserved", "2", nextDosages["08:00"])
+        assertEquals("Moved weekend 10:00 dosage must inherit 08:00 amount", "2", nextDosages["10:00"])
+        assertEquals("1", nextDosages["20:00"])
+    }
 }

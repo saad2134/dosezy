@@ -3,7 +3,11 @@
     android:height="32dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <!-- Squircle emerald frame replacing circular badge (Rule 12) -->
+    <path
+        android:fillColor="#2610B981"
+        android:pathData="M6,2 H18 C20.21,2 22,3.79 22,6 V18 C22,20.21 20.21,22 18,22 H6 C3.79,22 2,20.21 2,18 V6 C2,3.79 3.79,2 6,2 Z"/>
     <path
         android:fillColor="#10B981"
-        android:pathData="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2z M10,17l-5,-5 1.41,-1.41L10,14.17l7.59,-7.59L19,8l-9,9z"/>
+        android:pathData="M10.2,16.4 L6.4,12.6 L7.8,11.2 L10.2,13.6 L16.2,7.6 L17.6,9.0 Z"/>
 </vector>

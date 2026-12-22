@@ -125,9 +125,14 @@ data class Medicine(
             phases?.any { !it.weekendScheduledTimes.isNullOrEmpty() } == true
     }
 
-    // Guard: Evaluate active phase on date so Phase-2+ PRN regimens surface when active and Phase-1 PRN hides after Phase 1 ends
+    // Guard: Evaluate active phase on date and enforce single-phase start/end course bounds so inactive PRN meds hide on Home (#BUG-PRN-DATE-BOUNDS)
     fun isAsNeededOnDate(date: LocalDate = LocalDate.now()): Boolean {
-        if (phases.isNullOrEmpty()) return frequency.pattern == FrequencyPattern.AS_NEEDED
+        if (phases.isNullOrEmpty()) {
+            if (frequency.pattern != FrequencyPattern.AS_NEEDED) return false
+            if (startDate != null && date.isBefore(startDate)) return false
+            if (endDate != null && date.isAfter(endDate)) return false
+            return true
+        }
         return resolvePhaseForDate(date)?.frequency?.pattern == FrequencyPattern.AS_NEEDED
     }
 
@@ -236,11 +241,11 @@ data class Medicine(
             FrequencyPattern.EVERY_X_HOURS -> "Every ${targetFreq.formatIntervalHoursDisplay()} Hours"
             FrequencyPattern.EVERY_X_DAYS -> "Every ${targetFreq.intervalDays ?: 2} Days"
             FrequencyPattern.WEEKLY -> {
-                val days = targetFreq.daysPerWeek ?: 7
+                val days = targetFreq.selectedDaysOfWeek?.takeIf { it.isNotEmpty() }?.size ?: targetFreq.daysPerWeek ?: 7
                 "$days times per week"
             }
             FrequencyPattern.MONTHLY -> {
-                val days = targetFreq.daysPerMonth ?: 30
+                val days = targetFreq.selectedDaysOfMonth?.takeIf { it.isNotEmpty() }?.size ?: targetFreq.daysPerMonth ?: 30
                 "$days times per month"
             }
             FrequencyPattern.CUSTOM -> {
@@ -322,8 +327,8 @@ data class Medicine(
         weekendDays: Set<java.time.DayOfWeek> = com.example.dosezy.utils.TimeFormatUtils.DEFAULT_WEEKEND_DAYS
     ): Int {
         val days = supplyDays.coerceAtLeast(1)
-        // Guard: Exclude nasal/oral sprays from bottle drop defaults even when PillShape.DROPS is selected
-        val isDrop = dosageUnit == DosageUnit.DROP || (dosageUnit != DosageUnit.SPRAY && pillShape == PillShape.DROPS)
+        // Guard: Restrict 100-drops-per-bottle conversion to DROP or NONE+DROPS so chemical strength (MG, IU, G) or ML values are never divided as drop counts (#BUG-REFILL-DROPS-STRENGTH)
+        val isDrop = dosageUnit == DosageUnit.DROP || (dosageUnit == DosageUnit.NONE && pillShape == PillShape.DROPS)
 
         // Guard: Anchor multi-phase supply refills at max(today, earliest phase start) so historical phases never skew remaining supply
         if (!phases.isNullOrEmpty()) {

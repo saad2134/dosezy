@@ -374,4 +374,38 @@ class AlarmAudioAndLifecycleRegressionTest {
         assertEquals(barePath, cleanCustomPath)
         assertTrue("Cleansed path must successfully verify file existence on disk", java.io.File(cleanCustomPath).exists())
     }
+
+    @Test
+    fun play_nullDefaultRingtone_armsWatchdogAndTracksHapticUpgradeCleanly() {
+        try {
+            // Robolectric has null default alarm URI by default: continuous play must not misreport isPlaying() and must arm bounded watchdog
+            AlarmAudioPlayer.play(context, AlarmSound.SYSTEM_DEFAULT, autoSilenceSeconds = 0)
+            assertFalse("isPlaying() must be false when no MediaPlayer/Ringtone started", AlarmAudioPlayer.isPlaying())
+
+            val jobField = AlarmAudioPlayer::class.java.getDeclaredField("autoSilenceJob")
+            jobField.isAccessible = true
+            assertTrue("Bounded watchdog job must be armed when ringtone URI is null", jobField.get(AlarmAudioPlayer) != null)
+
+            // Verify single-play session upgraded to continuous mode enables repeating haptics
+            val mpField = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer")
+            mpField.isAccessible = true
+            val mockPlayer = io.mockk.mockk<android.media.MediaPlayer>(relaxed = true)
+            io.mockk.every { mockPlayer.isPlaying } returns true
+            io.mockk.every { mockPlayer.isLooping } returns false
+            mpField.set(AlarmAudioPlayer, mockPlayer)
+
+            val soundField = AlarmAudioPlayer::class.java.getDeclaredField("activeSound")
+            soundField.isAccessible = true
+            soundField.set(AlarmAudioPlayer, AlarmSound.SYSTEM_DEFAULT)
+
+            val hapticField = AlarmAudioPlayer::class.java.getDeclaredField("isHapticLoopActive")
+            hapticField.isAccessible = true
+            hapticField.setBoolean(AlarmAudioPlayer, false)
+
+            AlarmAudioPlayer.play(context, AlarmSound.SYSTEM_DEFAULT, autoSilenceSeconds = 0)
+            assertTrue("Upgrading active single-play alarm to looping must activate repeating vibration", hapticField.getBoolean(AlarmAudioPlayer))
+        } finally {
+            AlarmAudioPlayer.stop()
+        }
+    }
 }

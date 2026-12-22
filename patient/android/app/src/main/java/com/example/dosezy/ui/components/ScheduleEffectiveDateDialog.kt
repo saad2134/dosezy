@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.ScheduleEffectiveDate
+import com.example.dosezy.ui.theme.LocalStrongBorders
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 /**
  * Dialog prompting the patient to choose whether updated medication schedule
@@ -62,19 +63,24 @@ fun ScheduleEffectiveDateDialog(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 // Header icon (Squircle frame)
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    border = dosezyStrongBorder(
+                        color = MaterialTheme.colorScheme.primary,
+                        width = 1.dp,
+                        alpha = 0.35f
+                    ),
+                    modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.EventRepeat,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.EventRepeat,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
@@ -127,7 +133,15 @@ fun ScheduleEffectiveDateDialog(
             Button(
                 onClick = { onConfirm(selectedChoice) },
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                border = dosezyStrongBorder(
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    width = 1.dp,
+                    alpha = 0.25f
+                ),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
                 Text(
                     text = stringResource(R.string.form_save_changes),
@@ -136,11 +150,20 @@ fun ScheduleEffectiveDateDialog(
             }
         },
         dismissButton = {
-            TextButton(
+            Surface(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                tonalElevation = 0.dp,
+                border = dosezyStrongBorder(width = 1.dp)
             ) {
-                Text(stringResource(android.R.string.cancel))
+                Text(
+                    text = stringResource(android.R.string.cancel),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                )
             }
         }
     )
@@ -153,21 +176,20 @@ private fun EffectiveDateOptionCard(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val strongBorders = LocalStrongBorders.current
     Surface(
+        onClick = onClick,
         shape = RoundedCornerShape(14.dp),
         color = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (strongBorders) 0.45f else 0.75f)
         } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
         },
-        border = if (isSelected) {
-            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            com.example.dosezy.ui.theme.dosezyStrongBorder(width = 1.dp)
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
+        border = if (strongBorders) {
+            if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+            else dosezyStrongBorder(width = 1.dp)
+        } else null,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier

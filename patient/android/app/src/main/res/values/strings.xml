@@ -1236,4 +1236,5 @@ Do you want to continue?</string>
     <string name="med_weekend_times_toggle">Alternate weekend times (%1$s)</string>
     <string name="med_weekend_times_subtitle">Use different reminder times on weekend days</string>
     <string name="med_weekend_time_add_btn">+ Add Weekend Time</string>
+    <string name="alarm_sound_custom_load_failed">Failed to load custom audio file</string>
 </resources>

@@ -87,15 +87,15 @@ fun ProfilePicturePicker(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    var showImageSourceDialog by remember { mutableStateOf(false) }
-    var showAvatarDialog by remember { mutableStateOf(false) }
+    var showImageSourceDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showAvatarDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Guard: Persist camera capture URIs/paths across Activity recreation or low-memory process death (#BUG-CAMERA-STATE-LOSS)
     var tempUriStr by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var tempFilePath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var tempUri by remember { mutableStateOf<Uri?>(null) }
     var tempFile by remember { mutableStateOf<File?>(null) }
-    var showError by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf("") }
+    var showError by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var errorMessage by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
     var uncommittedDraftPath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -589,15 +589,15 @@ fun MedicinePhotoVisualPicker(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    var showImageSourceDialog by remember { mutableStateOf(false) }
-    var showPillVisualDialog by remember { mutableStateOf(false) }
+    var showImageSourceDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showPillVisualDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Guard: Persist camera capture URIs/paths across Activity recreation or low-memory process death (#BUG-CAMERA-STATE-LOSS)
     var tempUriStr by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var tempFilePath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var tempUri by remember { mutableStateOf<Uri?>(null) }
     var tempFile by remember { mutableStateOf<File?>(null) }
-    var showError by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf("") }
+    var showError by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var errorMessage by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
     var uncommittedDraftPath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
 

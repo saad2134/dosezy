@@ -92,11 +92,12 @@ fun ScheduledTimesSection(
                     val isSelected = selectedDosePreset == label
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                         border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable {
                                 onDosePresetChange(label)
                                 onScheduledTimesChange(times)
@@ -105,7 +106,7 @@ fun ScheduledTimesSection(
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = label,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
                             )
@@ -140,7 +141,7 @@ fun ScheduledTimesSection(
                             .clickable {
                                 onOpenTimePicker(itemIndex, time)
                             },
-                        color = MaterialTheme.colorScheme.surface,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                         border = dosezyStrongBorder(width = 1.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
@@ -176,10 +177,13 @@ fun ScheduledTimesSection(
                                         .clickable {
                                             val newList = scheduledTimesList - time
                                             onScheduledTimesChange(newList)
-                                            val removedKey = String.format(Locale.US, "%02d:%02d", time.hour, time.minute)
-                                            val updated = perTimeDosages.toMutableMap()
-                                            updated.remove(removedKey)
-                                            onPerTimeDosagesChange(updated)
+                                            // Guard: Keep perTimeDosages entry if the weekend schedule still contains this time slot (#BUG-SHARED-SLOT-DOSAGE)
+                                            if (time !in weekendScheduledTimesList) {
+                                                val removedKey = String.format(Locale.US, "%02d:%02d", time.hour, time.minute)
+                                                val updated = perTimeDosages.toMutableMap()
+                                                updated.remove(removedKey)
+                                                onPerTimeDosagesChange(updated)
+                                            }
                                             onDosePresetChange("Custom")
                                         },
                                     contentAlignment = Alignment.Center
@@ -309,7 +313,7 @@ fun ScheduledTimesSection(
                                     .clickable {
                                         onOpenWeekendTimePicker(itemIndex, time)
                                     },
-                                color = MaterialTheme.colorScheme.surface,
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                                 border = dosezyStrongBorder(width = 1.dp),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
@@ -343,6 +347,12 @@ fun ScheduledTimesSection(
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .clickable {
                                                     onWeekendScheduledTimesChange(weekendScheduledTimesList - time)
+                                                    if (time !in scheduledTimesList) {
+                                                        val removedKey = String.format(Locale.US, "%02d:%02d", time.hour, time.minute)
+                                                        val updated = perTimeDosages.toMutableMap()
+                                                        updated.remove(removedKey)
+                                                        onPerTimeDosagesChange(updated)
+                                                    }
                                                 },
                                             contentAlignment = Alignment.Center
                                         ) {

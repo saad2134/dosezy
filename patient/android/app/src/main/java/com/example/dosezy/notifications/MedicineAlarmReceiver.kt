@@ -24,6 +24,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 class MedicineAlarmReceiver : BroadcastReceiver() {
@@ -54,14 +56,20 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_IS_SNOOZE_ALARM = "is_snooze_alarm"
         const val EXTRA_USER_ID = "user_id"
 
-        internal suspend fun rescheduleAllAlarmsGlobal(context: Context) {
-            val database = DosezyDatabase.getInstance(context)
-            val userRepository = UserRepository(database)
-            val scheduleRepository = ScheduleRepository(database)
+        // Guard: Serialize global multi-profile reschedules so concurrent Application.onCreate and boot receivers cannot interleave slot budgets
+        internal val globalRescheduleMutex = Mutex()
 
-            try {
+        // Guard: Shared global 300-slot UID alarm budget allocator used by Application startup, boot recovery, and sub-hour replenishment (#BUG-UID-BUDGET)
+        internal suspend fun rescheduleAllUsersDoseSlotsWithBudget(
+            context: Context,
+            userRepository: UserRepository,
+            scheduleRepository: ScheduleRepository
+        ) {
+            val precheckUsers = userRepository.getAllUsersList()
+            if (precheckUsers.isEmpty()) return
+            globalRescheduleMutex.withLock {
                 val allUsers = userRepository.getAllUsersList()
-                // Guard: Share global 300-slot alarm budget across profiles (reserving minShare per remaining profile) so dense sub-hour schedules never starve other profiles or hit 500-UID limit
+                if (allUsers.isEmpty()) return@withLock
                 var remainingBudget = ScheduleRepository.MAX_SCHEDULED_DOSE_SLOTS_PER_UID
                 val minSharePerUser = if (allUsers.isNotEmpty()) {
                     minOf(20, (ScheduleRepository.MAX_SCHEDULED_DOSE_SLOTS_PER_UID / allUsers.size).coerceAtLeast(1))
@@ -73,14 +81,70 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     val usedSlots = scheduleRepository.rescheduleAllAlarmsCountingSlots(user.userId, context, budgetForUser)
                     remainingBudget = (remainingBudget - usedSlots).coerceAtLeast(0)
                 }
-                // Guard: Re-arm active persisted snooze and nagging alarms after reboot or MY_PACKAGE_REPLACED (#BUG-BOOT-SNOOZE-NAGGING)
+            }
+        }
+
+        internal suspend fun rescheduleAllAlarmsGlobal(context: Context) {
+            val database = DosezyDatabase.getInstance(context)
+            val userRepository = UserRepository(database)
+            val scheduleRepository = ScheduleRepository(database)
+
+            try {
+                rescheduleAllUsersDoseSlotsWithBudget(context, userRepository, scheduleRepository)
+                // Guard: Re-arm active persisted snooze, nagging, and PRN eligible alarms after reboot, app update, or timezone change (#BUG-BOOT-SNOOZE-NAGGING)
                 restorePersistedSnoozeAndNaggingAlarms(context, database)
-                Log.d(TAG, "Successfully rescheduled alarms for ${allUsers.size} users after boot/timezone/update change")
+                restorePersistedPrnEligibleAlarms(context, database)
+                Log.d(TAG, "Successfully rescheduled alarms globally after boot/timezone/update/replenish")
                 // Guard: Force expired safeguard evaluation on boot/package-replace/time change because AlarmManager alarms may have been wiped
                 IntakeSafeguardManager.initialize(context, forceExpiredExecution = true)
                 com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgetsImmediate(context)
             } catch (e: Exception) {
                 Log.e(TAG, "Error rescheduling alarms after boot/timezone change", e)
+            }
+        }
+
+        // Guard: Re-arm pending PRN next-eligible alerts across reboot/app update/exact-alarm permission grants so intervals are never lost (#BUG-PRN-REBOOT-RECOVERY)
+        internal suspend fun restorePersistedPrnEligibleAlarms(context: Context, database: DosezyDatabase) {
+            try {
+                val nowMillis = System.currentTimeMillis()
+                val today = java.time.LocalDate.now()
+                val alarmScheduler = AlarmScheduler(context)
+                val allUsers = database.userDao().getAllUsersDirect()
+
+                allUsers.forEach { user ->
+                    val activeMeds = database.medicineDao().getActiveMedicinesByUserDirect(user.userId)
+                    activeMeds.forEach { med ->
+                        val activeFreq = med.effectiveFrequency(today)
+                        val intervalHours = activeFreq.asNeededIntervalHours
+                        if (activeFreq.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED &&
+                            activeFreq.asNeededNotifyEligible &&
+                            intervalHours != null &&
+                            intervalHours > 0
+                        ) {
+                            val prnEntries = database.scheduleDao().getScheduleEntriesByMedicine(med.medicineId)
+                                .filter { it.entryId.startsWith("PRN_") }
+                            val latestPrn = prnEntries.maxByOrNull { it.takenAt ?: it.scheduledDateTime }
+                            if (latestPrn != null) {
+                                val baseDt = latestPrn.takenAt ?: latestPrn.scheduledDateTime
+                                val triggerEpochMillis = baseDt.plusHours(intervalHours.toLong())
+                                    .atZone(java.time.ZoneId.systemDefault())
+                                    .toInstant()
+                                    .toEpochMilli()
+                                if (triggerEpochMillis > nowMillis) {
+                                    alarmScheduler.schedulePrnEligibleNotification(
+                                        medicineId = med.medicineId,
+                                        medicineName = med.medicationName,
+                                        triggerEpochMillis = triggerEpochMillis,
+                                        intervalHours = intervalHours,
+                                        userId = user.userId
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error restoring persisted PRN eligible alarms", e)
             }
         }
 
@@ -495,6 +559,8 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                 val customPath = user?.customAlarmSoundPath
                 val duration = user?.alarmDurationSeconds ?: 0
 
+                // Guard: Register active re-alert cohort IDs before playback so heads-up notification dismissal can silence audio
+                AlarmActivity.activeAudioEntryIds = (entryIds ?: arrayListOf(entryId)).toSet()
                 AlarmAudioPlayer.play(
                     context = context,
                     sound = sound,
@@ -811,7 +877,12 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                             } == true
                     }
                     if (hasSubHourRegimen) {
-                        ScheduleRepository(database).rescheduleAllAlarms(primaryEntry.userId, context)
+                        // Guard: Replenish sub-hour dose slots via shared global UID budget helper so sibling profiles never exceed 300 slots
+                        rescheduleAllUsersDoseSlotsWithBudget(
+                            context = context,
+                            userRepository = UserRepository(database),
+                            scheduleRepository = ScheduleRepository(database)
+                        )
                     }
                 } catch (ex: Exception) {
                     Log.e(TAG, "Error processing alarm in background", ex)
@@ -827,6 +898,8 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
 
                         val isAlarm = fallbackUser?.reminderType != com.example.dosezy.data.model.ReminderType.NOTIFICATION
                         if (isAlarm) {
+                            // Guard: Track fallback alarm cohort entry IDs so heads-up action buttons/swipe can stop playback
+                            AlarmActivity.activeAudioEntryIds = (entryIds ?: arrayListOf(entryId)).toSet()
                             AlarmAudioPlayer.play(
                                 context = context,
                                 sound = com.example.dosezy.data.model.AlarmSound.SYSTEM_DEFAULT,
@@ -1073,26 +1146,41 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             creatorOptionsBundle
         )
 
-        // Guard: Launch AlarmActivity directly only on full alarms, never during silent shade updates or notification-only reminders (#111)
+        // Guard: Interrupt unlocked screens (e.g. home screen) via full-screen AlarmActivity whenever Display Over Other Apps permission is granted; fall back to heads-up notification when permission is absent (#BUG-HOMESCREEN-FULLSCREEN-ALARM)
         if (!isUpdateOnly && isAlarmMode) {
-            try {
-                context.startActivity(alarmIntent)
-            } catch (e: Exception) {
-                Log.w(TAG, "Direct startActivity blocked or failed; attempting PendingIntent fallback", e)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && com.example.dosezy.utils.NotificationUtils.canDrawOverlays(context)) {
+            val canOverlay = com.example.dosezy.utils.NotificationUtils.canDrawOverlays(context)
+            if (canOverlay && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                try {
+                    val senderMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                        android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+                    } else {
+                        @Suppress("DEPRECATION")
+                        android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    }
+                    val senderOptions = android.app.ActivityOptions.makeBasic().apply {
+                        setPendingIntentBackgroundActivityStartMode(senderMode)
+                    }.toBundle()
+                    // Guard: On Android 14-16 bare startActivity() is silently dropped by BAL without throwing; explicitly opt in via fullScreenPendingIntent.send() when overlay permission is granted
+                    fullScreenPendingIntent.send(context, 0, null, null, null, null, senderOptions)
+                } catch (sendEx: Exception) {
+                    Log.w(TAG, "fullScreenPendingIntent.send failed; falling back to startActivity", sendEx)
                     try {
-                        val senderMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-                            android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
-                        } else {
-                            @Suppress("DEPRECATION")
-                            android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                        context.startActivity(alarmIntent)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Direct startActivity blocked or failed", e)
+                    }
+                }
+            } else if (canOverlay || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                try {
+                    context.startActivity(alarmIntent)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Direct startActivity blocked or failed; attempting PendingIntent fallback", e)
+                    if (canOverlay) {
+                        try {
+                            fullScreenPendingIntent.send()
+                        } catch (sendEx: Exception) {
+                            Log.e(TAG, "Could not start AlarmActivity via fullScreenPendingIntent fallback", sendEx)
                         }
-                        val senderOptions = android.app.ActivityOptions.makeBasic().apply {
-                            setPendingIntentBackgroundActivityStartMode(senderMode)
-                        }.toBundle()
-                        fullScreenPendingIntent.send(context, 0, null, null, null, null, senderOptions)
-                    } catch (sendEx: Exception) {
-                        Log.e(TAG, "Could not start AlarmActivity via fullScreenPendingIntent fallback", sendEx)
                     }
                 }
             }

@@ -30,6 +30,7 @@ object AlarmAudioPlayer {
     private var audioFocusRequest: android.media.AudioFocusRequest? = null
     private var activeSound: AlarmSound? = null
     private var activeCustomPath: String? = null
+    private var isHapticLoopActive: Boolean = false
     // Guard: Monotonic playback generation prevents stale Main-thread autoSilenceJob or OnCompletionListener callbacks from stopping a newly started session
     @Volatile
     private var playbackGeneration: Long = 0L
@@ -84,6 +85,10 @@ object AlarmAudioPlayer {
                         }
                     } catch (_: Exception) {}
                 }
+                if (!isHapticLoopActive) {
+                    // Guard: Upgrade non-repeating haptic pulse from an active single-play session to looping vibration (#BUG-HAPTIC-UPGRADE)
+                    startVibration(context, repeat = true)
+                }
                 autoSilenceJob?.cancel()
                 autoSilenceJob = scope.launch {
                     delay(autoSilenceSeconds * 1000L)
@@ -122,7 +127,14 @@ object AlarmAudioPlayer {
                         }
                     } catch (_: Exception) {}
                 }
+                if (!isHapticLoopActive) {
+                    // Guard: Upgrade single-play vibration to repeating haptics when continuous alarm arrives mid-playback (#BUG-HAPTIC-UPGRADE)
+                    startVibration(context, repeat = true)
+                }
             } else if (autoSilenceSeconds == -1) {
+                if (isHapticLoopActive) {
+                    startVibration(context, repeat = false)
+                }
                 // Guard: Configure single-play mode on active players if incoming alarm specifies single play (-1)
                 try {
                     mediaPlayer?.let { player ->
@@ -142,6 +154,10 @@ object AlarmAudioPlayer {
                     } catch (_: Exception) {}
                 }
                 // Guard: Refresh single-play timeout watchdog if incoming alarm specifies single play
+                if (!isHapticLoopActive) {
+                    // Guard: Upgrade non-repeating haptic pulse from an active single-play session to looping vibration (#BUG-HAPTIC-UPGRADE)
+                    startVibration(context, repeat = true)
+                }
                 autoSilenceJob?.cancel()
                 autoSilenceJob = scope.launch {
                     var elapsed = 0L
@@ -335,6 +351,14 @@ object AlarmAudioPlayer {
         if (autoSilenceSeconds == -1) {
             autoSilenceJob?.cancel()
             autoSilenceJob = scope.launch {
+                if (!isPlaying()) {
+                    // Guard: Allow 1s single-play vibration to finish then clean up WakeLock, vibration, and audio focus if no audio player started
+                    delay(1_000L)
+                    if (isActive) {
+                        stopIfGenerationMatches(sessionGeneration)
+                    }
+                    return@launch
+                }
                 var elapsed = 0L
                 while (isActive && isPlaying() && elapsed < 30_000L) {
                     delay(500L)
@@ -356,11 +380,21 @@ object AlarmAudioPlayer {
                     stopIfGenerationMatches(sessionGeneration)
                 }
             }
+        } else if (!isPlaying()) {
+            // Guard: Cap haptic-only fallback at 60s when system default alarm URI is null so vibration and WakeLock never leak infinitely (#BUG-NULL-RINGTONE-LEAK)
+            autoSilenceJob?.cancel()
+            autoSilenceJob = scope.launch {
+                delay(60_000L)
+                if (isActive) {
+                    stopIfGenerationMatches(sessionGeneration)
+                }
+            }
         }
     }
 
     @Synchronized
     fun startVibration(context: Context, repeat: Boolean = true) {
+        isHapticLoopActive = repeat
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
@@ -403,6 +437,7 @@ object AlarmAudioPlayer {
         autoSilenceJob = null
         activeSound = null
         activeCustomPath = null
+        isHapticLoopActive = false
 
         // Guard: Catch and release MediaPlayer independently so an IllegalStateException during isPlaying or stop does not leak native mediaserver decoders
         mediaPlayer?.let { player ->
@@ -433,7 +468,11 @@ object AlarmAudioPlayer {
         } catch (_: Exception) {}
         wakeLock = null
 
-        // Guard: Abandon audio focus on stop so external media players can resume playback
+        abandonAudioFocus()
+    }
+
+    private fun abandonAudioFocus() {
+        // Guard: Abandon audio focus so external media players can resume playback
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 audioFocusRequest?.let { focusReq ->

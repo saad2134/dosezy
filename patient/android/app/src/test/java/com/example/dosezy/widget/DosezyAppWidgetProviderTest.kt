@@ -576,6 +576,9 @@ class DosezyAppWidgetProviderTest {
         val drawable = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.widget_preview)
         assertNotNull("Launcher preview drawable widget_preview must resolve cleanly", drawable)
 
+        val checkSquircle = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.ic_widget_check_circle)
+        assertNotNull("Widget taken checkmark squircle drawable ic_widget_check_circle must resolve cleanly", checkSquircle)
+
         val previewView = android.view.LayoutInflater.from(context).inflate(
             com.example.dosezy.R.layout.widget_dosezy_preview,
             android.widget.FrameLayout(context),

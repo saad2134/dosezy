@@ -1216,4 +1216,5 @@
     <string name="med_weekend_times_toggle">Horarios alternos en fin de semana (%1$s)</string>
     <string name="med_weekend_times_subtitle">Usar horas de recordatorio distintas los fines de semana</string>
     <string name="med_weekend_time_add_btn">+ Añadir hora de fin de semana</string>
+    <string name="alarm_sound_custom_load_failed">No se pudo cargar el archivo de audio personalizado</string>
 </resources>

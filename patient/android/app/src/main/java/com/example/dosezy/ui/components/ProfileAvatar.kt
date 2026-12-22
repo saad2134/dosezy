@@ -231,15 +231,16 @@ fun ProfileAvatarDialog(
     onAvatarConfirmed: (String?, String?) -> Unit
 ) {
     val strongBorders = LocalStrongBorders.current
-    var selectedIcon by remember(initialIcon) {
+    // Guard: Persist in-progress avatar/color/emoji edits across Activity recreations (#BUG-AVATAR-DIALOG-STATELOSS)
+    var selectedIcon by androidx.compose.runtime.saveable.rememberSaveable(initialIcon) {
         mutableStateOf(
             initialIcon?.takeIf { it.isNotBlank() } ?: ProfileAvatarPresets.CATEGORIES.first().glyphs.first()
         )
     }
-    var selectedColorHex by remember(initialColor) {
+    var selectedColorHex by androidx.compose.runtime.saveable.rememberSaveable(initialColor) {
         mutableStateOf(initialColor?.let(::normalizeHexColorInput) ?: ProfileAvatarPresets.DEFAULT_AVATAR_COLOR)
     }
-    var customEmojiInput by remember(initialIcon) {
+    var customEmojiInput by androidx.compose.runtime.saveable.rememberSaveable(initialIcon) {
         val isCustom = !initialIcon.isNullOrBlank() &&
             initialIcon != ProfileAvatarPresets.AVATAR_INITIALS_TOKEN &&
             ProfileAvatarPresets.CATEGORIES.none { cat -> initialIcon in cat.glyphs }

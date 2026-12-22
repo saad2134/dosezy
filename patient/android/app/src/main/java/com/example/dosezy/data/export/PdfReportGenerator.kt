@@ -439,8 +439,8 @@ class PdfReportGenerator(private val context: Context) {
             // Guard: Truncate lengthy medication names to prevent overlapping adjacent Dosage column at 220f
             val displayMed = truncateTextToWidth(med.medicationName, textPaint, 170f)
             canvas.drawText(displayMed, 40f, y, textPaint)
-            // Guard: Render standard pharmaceutical dosage format and clamp column widths to prevent adjacent column collisions or right-edge clipping
-            canvas.drawText(truncateTextToWidth(med.getDosageDisplay(), textPaint, 130f), 220f, y, textPaint)
+            // Guard: Render standard pharmaceutical dosage format with hyphen fallback for DosageUnit.NONE and clamp column widths to prevent overlaps
+            canvas.drawText(truncateTextToWidth(med.getDosageDisplay().ifBlank { "-" }, textPaint, 130f), 220f, y, textPaint)
             val freqLabel = truncateTextToWidth(med.getFrequencyDisplay(), textPaint, 195f)
             canvas.drawText(freqLabel, 360f, y, textPaint)
             y += 16f
@@ -481,8 +481,8 @@ class PdfReportGenerator(private val context: Context) {
                 // Guard: Truncate lengthy medication names to prevent overlapping adjacent Dosage column at 220f
                 val displayMed = truncateTextToWidth(med.medicationName, textPaint, 170f)
                 canvas.drawText(displayMed, 40f, y, textPaint)
-                // Guard: Render standard pharmaceutical dosage format and clamp width to prevent collision with Status column at 360f
-                canvas.drawText(truncateTextToWidth(med.getDosageDisplay(), textPaint, 130f), 220f, y, textPaint)
+                // Guard: Render standard pharmaceutical dosage format with hyphen fallback for DosageUnit.NONE and clamp width to prevent Status collision
+                canvas.drawText(truncateTextToWidth(med.getDosageDisplay().ifBlank { "-" }, textPaint, 130f), 220f, y, textPaint)
                 canvas.drawText("Discontinued", 360f, y, textPaint)
                 y += 16f
                 drawMultiPhaseRows(med, drawArchivedMedHeaders)

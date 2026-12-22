@@ -1199,4 +1199,5 @@
     <string name="med_weekend_times_toggle">أوقات بديلة في عطلة نهاية الأسبوع (%1$s)</string>
     <string name="med_weekend_times_subtitle">استخدام أوقات تذكير مختلفة في أيام العطلة</string>
     <string name="med_weekend_time_add_btn">+ إضافة وقت للعطلة</string>
+    <string name="alarm_sound_custom_load_failed">فشل تحميل ملف الصوت المخصص</string>
 </resources>
