@@ -2076,6 +2076,118 @@ class EmergencyDialAndEditMedScreenTest {
             controller.destroy()
         }
     }
+
+    @Test
+    fun stepProgressAndConsumptionSummaryCard_composeWithoutStopDotOrPillBadgeFailure() {
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            val sampleMed = Medicine(
+                medicineId = "med_hist_1",
+                userId = "u1",
+                medicationName = "Vitamin D3",
+                dosage = 1.0,
+                dosageUnit = DosageUnit.TABLET,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                timesPerDay = 1,
+                scheduledTimes = listOf(LocalTime.of(8, 0)),
+                startDate = LocalDate.now().minusDays(5)
+            )
+            val summary = com.example.dosezy.domain.MedicineConsumptionSummary(
+                medicine = sampleMed,
+                firstTakenDate = LocalDate.now().minusDays(5),
+                lastTakenDate = LocalDate.now(),
+                effectiveSinceDate = LocalDate.now().minusDays(5),
+                effectiveEndDate = LocalDate.now(),
+                durationSpan = com.example.dosezy.domain.ConsumptionDurationSpan(years = 0, months = 0, days = 5, totalDays = 5),
+                takenCount = 5,
+                takenOnTimeCount = 5,
+                takenLateCount = 0,
+                missedCount = 0,
+                skippedCount = 0,
+                decidedScheduledCount = 5,
+                adherenceRate = 100,
+                totalConsumedUnits = 5.0,
+                logEntries = emptyList()
+            )
+            activity.setContent {
+                com.example.dosezy.ui.theme.DosezyTheme(darkTheme = false) {
+                    androidx.compose.foundation.layout.Column {
+                        com.example.dosezy.ui.components.form.MedicineFormStepProgress(
+                            currentStep = 1,
+                            onStepClick = {}
+                        )
+                        com.example.dosezy.ui.subscreens.MedicineConsumptionSummaryCard(
+                            summary = summary,
+                            activeLocale = java.util.Locale.ENGLISH,
+                            onClick = {}
+                        )
+                    }
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            val decorView = activity.window.decorView
+            decorView.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY)
+            )
+            decorView.layout(0, 0, 1080, 2400)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            assertTrue("Step progress and summary card must measure and lay out cleanly", decorView.measuredHeight > 0)
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun systemNavigationBarAppearance_disablesContrastScrimForBothDarkAndLightThemes() {
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            val window = activity.window
+            val decorView = window.decorView
+
+            // Dark theme: white navigation icons and zero contrast scrim over surface (#1E1E1E)
+            com.example.dosezy.ui.theme.applyEdgeToEdgeSystemBarAppearance(
+                window = window,
+                decorView = decorView,
+                darkTheme = true,
+                navigationSurfaceColor = 0xFF1E1E1E.toInt()
+            )
+            val darkInsets = androidx.core.view.WindowCompat.getInsetsController(window, decorView)
+            assertFalse("Dark theme must keep light (white) navigation bar icons", darkInsets.isAppearanceLightNavigationBars)
+            assertFalse("Dark theme must keep light (white) status bar icons", darkInsets.isAppearanceLightStatusBars)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                assertFalse("Dark theme must disable 3-button navigation contrast scrim", window.isNavigationBarContrastEnforced)
+            }
+            if (android.os.Build.VERSION.SDK_INT in android.os.Build.VERSION_CODES.O..android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                @Suppress("DEPRECATION")
+                assertEquals(android.graphics.Color.TRANSPARENT, window.navigationBarColor)
+            }
+
+            // Light theme: dark navigation icons and zero contrast scrim over surface (#FFFFFF)
+            com.example.dosezy.ui.theme.applyEdgeToEdgeSystemBarAppearance(
+                window = window,
+                decorView = decorView,
+                darkTheme = false,
+                navigationSurfaceColor = 0xFFFFFFFF.toInt()
+            )
+            val lightInsets = androidx.core.view.WindowCompat.getInsetsController(window, decorView)
+            assertTrue("Light theme must enable dark navigation bar icons", lightInsets.isAppearanceLightNavigationBars)
+            assertTrue("Light theme must enable dark status bar icons", lightInsets.isAppearanceLightStatusBars)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                assertFalse("Light theme must disable 3-button navigation contrast scrim", window.isNavigationBarContrastEnforced)
+            }
+            if (android.os.Build.VERSION.SDK_INT in android.os.Build.VERSION_CODES.O..android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                @Suppress("DEPRECATION")
+                assertEquals(android.graphics.Color.TRANSPARENT, window.navigationBarColor)
+            }
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller.destroy()
+        }
+    }
 }
 
 

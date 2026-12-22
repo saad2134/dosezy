@@ -153,7 +153,28 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        val launchPrefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
+        val systemInDarkOnLaunch = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val isDarkOnLaunch = when (launchPrefs.getString("theme", "system")) {
+            "dark" -> true
+            "light" -> false
+            else -> systemInDarkOnLaunch
+        }
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.auto(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            ) { isDarkOnLaunch },
+            navigationBarStyle = if (isDarkOnLaunch) {
+                androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            } else {
+                androidx.activity.SystemBarStyle.light(
+                    android.graphics.Color.TRANSPARENT,
+                    android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+                )
+            }
+        )
         super.onCreate(savedInstanceState)
         // Guard: Do not programmatically lock portrait orientation so tablets, foldables, and desktop displays resize cleanly (#120)
 

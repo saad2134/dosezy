@@ -58,7 +58,7 @@ enum class PreferenceSection(
         titleRes = R.string.pref_section_general,
         descRes = R.string.pref_section_general_desc,
         icon = Icons.Default.Language,
-        settingsCount = 2
+        settingsCount = 3
     ),
     APPEARANCE(
         titleRes = R.string.pref_section_appearance,

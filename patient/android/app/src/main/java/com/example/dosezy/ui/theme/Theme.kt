@@ -1,6 +1,9 @@
 package com.example.dosezy.ui.theme
 
 import android.app.Activity
+import android.os.Build
+import android.view.View
+import android.view.Window
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -97,12 +100,16 @@ fun DosezyTheme(
 
     val view = LocalView.current
     if (!view.isInEditMode) {
+        val navSurfaceArgb = colorScheme.surface.toArgb()
         SideEffect {
             val window = (view.context as? Activity)?.window
             window?.let {
-                val insetsController = WindowCompat.getInsetsController(it, view)
-                insetsController.isAppearanceLightStatusBars = !darkTheme
-                insetsController.isAppearanceLightNavigationBars = !darkTheme
+                applyEdgeToEdgeSystemBarAppearance(
+                    window = it,
+                    decorView = view,
+                    darkTheme = darkTheme,
+                    navigationSurfaceColor = navSurfaceArgb
+                )
             }
         }
     }
@@ -116,5 +123,38 @@ fun DosezyTheme(
             typography = Typography,
             content = content
         )
+    }
+}
+
+/**
+ * Configures system status and navigation bar appearance so edge-to-edge bottom bars
+ * render without an OS contrast scrim over the 3-button Android navigation area across API 24-36.
+ */
+internal fun applyEdgeToEdgeSystemBarAppearance(
+    window: Window,
+    decorView: View,
+    darkTheme: Boolean,
+    navigationSurfaceColor: Int
+) {
+    val insetsController = WindowCompat.getInsetsController(window, decorView)
+    insetsController.isAppearanceLightStatusBars = !darkTheme
+    insetsController.isAppearanceLightNavigationBars = !darkTheme
+
+    // Guard: Disable Android 10+ (API 29+) 3-button navigation contrast scrim so CustomNavigationBar surface color renders seamlessly in both light and dark themes
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        window.isNavigationBarContrastEnforced = false
+    }
+
+    // Guard: Keep navigation bar transparent on API 26-34 regardless of system vs in-app theme mismatch; on API 24-25 dark bar preserves white icon legibility
+    if (Build.VERSION.SDK_INT in Build.VERSION_CODES.O..Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+    } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = if (darkTheme) {
+            navigationSurfaceColor
+        } else {
+            android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+        }
     }
 }

@@ -237,8 +237,9 @@ fun MedicineConsumptionSummaryCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
+                    // Guard: Use 6dp radius on compact inline status badges so vertical ends stay visibly squircle rather than pill-shaped
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(6.dp),
                         color = if (medicine.isArchived) {
                             MaterialTheme.colorScheme.surfaceVariant
                         } else {
@@ -338,7 +339,7 @@ private fun HistoryMetricChip(
     contentColor: Color
 ) {
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(6.dp),
         color = containerColor
     ) {
         Text(
@@ -508,8 +509,9 @@ fun MedicineHistoryScreen(
                                             color = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
+                                        // Guard: Use 6dp radius on compact inline status badges so vertical ends stay visibly squircle rather than pill-shaped
                                         Surface(
-                                            shape = RoundedCornerShape(8.dp),
+                                            shape = RoundedCornerShape(6.dp),
                                             color = if (medicine.isArchived) {
                                                 MaterialTheme.colorScheme.surfaceVariant
                                             } else {
@@ -679,14 +681,15 @@ fun MedicineHistoryScreen(
                             filters.forEach { (filter, labelRes) ->
                                 val selected = selectedStatusFilter == filter
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = if (selected) {
                                         MaterialTheme.colorScheme.primary
                                     } else {
                                         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                                     },
+                                    border = if (selected) null else dosezyStrongBorder(),
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(8.dp))
                                         .clickable { selectedStatusFilter = filter }
                                 ) {
                                     Text(
@@ -828,8 +831,9 @@ private fun DoseHistoryLogCard(
                     }
                 }
 
+                // Guard: Use 6dp radius on compact inline status badges so vertical ends stay visibly squircle rather than pill-shaped
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(6.dp),
                     color = statusColor.copy(alpha = 0.14f)
                 ) {
                     Text(

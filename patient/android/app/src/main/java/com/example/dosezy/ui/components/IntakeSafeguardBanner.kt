@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -153,13 +154,17 @@ fun IntakeSafeguardBanner(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
+                // Guard: Material3 1.3+ LinearProgressIndicator draws a trailing stop-indicator dot unless drawStopIndicator is empty
                 LinearProgressIndicator(
-                    progress = progress,
+                    progress = { progress },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(6.dp),
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp)),
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                    gapSize = 0.dp,
+                    drawStopIndicator = {}
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))

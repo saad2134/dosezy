@@ -288,15 +288,17 @@ fun AnalyticsScreen(
                                         )
                                         filters.forEach { (filter, labelRes) ->
                                             val selected = scopeFilter == filter
+                                            // Guard: Keep filter badges crisp 8dp squircles with borderless/bordered parity (Rule 12)
                                             Surface(
-                                                shape = RoundedCornerShape(10.dp),
+                                                shape = RoundedCornerShape(8.dp),
                                                 color = if (selected) {
                                                     MaterialTheme.colorScheme.primary
                                                 } else {
                                                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                                                 },
+                                                border = if (selected) null else dosezyStrongBorder(),
                                                 modifier = Modifier
-                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clip(RoundedCornerShape(8.dp))
                                                     .clickable { scopeFilter = filter }
                                             ) {
                                                 Text(

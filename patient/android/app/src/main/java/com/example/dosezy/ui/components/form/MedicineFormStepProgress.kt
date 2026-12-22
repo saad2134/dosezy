@@ -111,14 +111,17 @@ fun MedicineFormStepProgress(
         Spacer(modifier = Modifier.height(8.dp))
 
         // Animated Smooth Progress Bar
+        // Guard: Material3 1.3+ LinearProgressIndicator draws a trailing stop-indicator dot unless drawStopIndicator is empty
         LinearProgressIndicator(
-            progress = animatedProgress,
+            progress = { animatedProgress },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(RoundedCornerShape(3.dp)),
             color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+            trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            gapSize = 0.dp,
+            drawStopIndicator = {}
         )
 
         Spacer(modifier = Modifier.height(10.dp))
