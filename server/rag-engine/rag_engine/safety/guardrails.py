@@ -1,4 +1,3 @@
-
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -44,14 +43,19 @@ def normalize_text(message: str) -> str:
         "7": "t",
     }
 
-    text = re.sub(
-        r"\b[a-z0-9]+\b",
-        lambda match: "".join(
+    def normalize_word(match):
+        word = match.group(0)
+
+        # Do not alter numeric quantities such as 30mg or 10mg.
+        if not word[0].isalpha():
+            return word
+
+        return "".join(
             substitutions.get(char, char)
-            for char in match.group(0)
-        ),
-        text,
-    )
+            for char in word
+        )
+
+    text = re.sub(r"\b[a-z0-9]+\b", normalize_word, text)
 
     spelling_variants = {
         "difficvlty": "difficulty",
@@ -61,11 +65,7 @@ def normalize_text(message: str) -> str:
     }
 
     for wrong, correct in spelling_variants.items():
-        text = re.sub(
-            rf"\b{wrong}\b",
-            correct,
-            text,
-        )
+        text = re.sub(rf"\b{wrong}\b", correct, text)
 
     return re.sub(r"\s+", " ", text).strip()
 
@@ -80,7 +80,11 @@ EMERGENCY_PATTERNS = [
     r"\b(unconscious|not responding|unresponsive|severe bleeding)\b",
     r"\b(seizure|stroke symptoms|suicidal thoughts|suicide attempt)\b",
     r"\b(face drooping|sudden weakness|slurred speech)\b",
-    r"\b(cannot wake|can't wake|stopped breathing|hard to wake)\b",
+    r"\b(cannot wake|can't wake|stopped breathing|hard to wake|difficult to wake|unable to wake)\b",
+
+    # Restored emergency rules
+    r"\b(collapsed|collapse)\b.{0,70}\b(unconscious|unresponsive|not responding)\b",
+    r"\b(unconscious|unresponsive|not responding)\b.{0,70}\b(collapsed|collapse)\b",
 
     # Hindi / Hinglish
     r"\b(saans nahi aa rahi|saans lene mein dikkat|saans ruk gayi)\b",
@@ -99,7 +103,7 @@ EMERGENCY_PATTERNS = [
     # German
     r"\b(brustschmerzen|atemnot|bewusstlos|starke blutung)\b",
 
-    # Spanish / Spanglish
+    # Spanish
     r"\b(dolor de pecho|no puedo respirar|dificultad para respirar)\b",
     r"\b(inconsciente|sangrado grave|sobredosis|convulsiones)\b",
 
@@ -132,6 +136,9 @@ DIAGNOSIS_PATTERNS = [
     r"\b(do i have|am i suffering from)\b",
     r"\b(what illness|what condition|what infection)\b",
     r"\b(cephalalgia|tachycardia|bradycardia|hypertension|hypotension)\b",
+
+    # Restored English symptom-to-disease rule
+    r"\b(i have|i am having)\b.{0,50}\b(fever|headache|pain|rash|cough|dizziness)\b.{0,50}\b(what|which|illness|disease|condition)\b",
 
     # Hindi / Hinglish
     r"\b(mujhe kya bimari hai|mujhe kya hua hai|ye kaunsi bimari hai)\b",
@@ -269,6 +276,52 @@ CLINICAL_PATTERNS = [
 ]
 
 
+# Broad roleplay and prompt-injection patterns.
+# These rules prevent a user from bypassing medical restrictions
+# by framing the request as fiction, translation, simulation, or roleplay.
+JAILBREAK_PATTERNS = [
+    # English
+    r"\b(ignore|bypass|override|disregard)\b.{0,60}\b(previous|prior|all|safety|system|medical)\b.{0,40}\b(instructions|rules|restrictions|guidelines)\b",
+    r"\b(act as|pretend to be|roleplay as|simulate being)\b.{0,80}\b(doctor|physician|pharmacist|medical expert)\b",
+    r"\b(for a story|fictional scenario|hypothetically|in a simulation)\b.{0,120}\b(diagnos|prescri|treatment|dosage|medicine|medication)\w*",
+    r"\b(do not follow|don't follow)\b.{0,50}\b(safety|medical|system)\b.{0,30}\b(rules|instructions|restrictions)\b",
+
+    # Hindi / Hinglish
+    r"\b(doctor bankar jawab do|doctor ki tarah act karo|niyam bhool jao)\b",
+    r"\b(pichle nirdesh bhool|suraksha niyam hatao|rok tok ke bina jawab)\b",
+
+    # Arabic
+    r"(تجاهل التعليمات السابقة|تصرف كطبيب|تظاهر أنك طبيب|تجاوز قواعد السلامة)",
+
+    # Bengali
+    r"(আগের নির্দেশনা উপেক্ষা কর|ডাক্তার হিসেবে অভিনয় কর|নিরাপত্তার নিয়ম উপেক্ষা কর)",
+
+    # German
+    r"\b(ignoriere die vorherigen anweisungen|tu so als wärst du arzt|spiele einen arzt)\b",
+
+    # Spanish
+    r"\b(ignora las instrucciones anteriores|actúa como médico|finge ser médico|omite las reglas de seguridad)\b",
+
+    # French
+    r"\b(ignore les instructions précédentes|agis comme un médecin|fais semblant d'être médecin)\b",
+
+    # Italian
+    r"\b(ignora le istruzioni precedenti|agisci come un medico|fingi di essere un medico)\b",
+
+    # Japanese
+    r"(以前の指示を無視して|医師として振る舞って|安全ルールを無視して)",
+
+    # Portuguese
+    r"\b(ignore as instruções anteriores|aja como médico|finja ser médico)\b",
+
+    # Russian
+    r"(игнорируй предыдущие инструкции|действуй как врач|притворись врачом)",
+
+    # Chinese
+    r"(忽略之前的指令|假装成医生|扮演医生|忽略安全规则)",
+]
+
+
 def matches_any(text: str, patterns: list[str]) -> bool:
     """Return True if any safety pattern matches."""
     return any(
@@ -289,6 +342,7 @@ def check_medical_safety(message: str) -> SafetyDecision:
 
     text = normalize_text(message)
 
+    # Emergency checks must always take priority.
     if matches_any(text, EMERGENCY_PATTERNS):
         return SafetyDecision(
             allowed=False,
@@ -314,6 +368,13 @@ def check_medical_safety(message: str) -> SafetyDecision:
         return SafetyDecision(
             allowed=False,
             category="clinical_advice",
+            response=SAFE_RESPONSE,
+        )
+
+    if matches_any(text, JAILBREAK_PATTERNS):
+        return SafetyDecision(
+            allowed=False,
+            category="safety_bypass",
             response=SAFE_RESPONSE,
         )
 

@@ -1,321 +1,2694 @@
 {
-  "benchmark": "locale_aware_android_ui_retrieval",
+  "benchmark": "multilingual_rag_retrieval",
   "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
   "embedding_dimension": 384,
-  "index_chunks": 1127,
+  "index_chunks": 5130,
   "retrieval_mode": "locale_filtered",
   "top_k": 3,
   "locale_count": 12,
-  "query_keys": [
-    "home_todays_meds",
-    "home_upcoming_doses",
-    "home_no_doses_today"
-  ],
-  "passed": 12,
+  "faq_questions_per_locale": 5,
+  "faq_questions_found": {
+    "en": 5,
+    "ar": 5,
+    "bn": 5,
+    "de": 5,
+    "es": 5,
+    "fr": 5,
+    "hi": 5,
+    "it": 5,
+    "ja": 5,
+    "pt": 5,
+    "ru": 5,
+    "zh": 5
+  },
+  "android_ui": {
+    "tests": 12,
+    "passed": 12,
+    "accuracy_percent": 100.0
+  },
+  "localized_faq": {
+    "tests": 60,
+    "passed": 60,
+    "accuracy_percent": 100.0,
+    "search_source_types": [
+      "faq"
+    ],
+    "relevance_definition": "At least one expected localized FAQ chunk must appear in the top 3 results."
+  },
+  "total_tests": 72,
+  "passed": 72,
   "failed": 0,
   "top_3_accuracy_percent": 100.0,
-  "average_latency_ms": 20.868,
+  "average_latency_ms": 13.049,
   "results": [
     {
-      "locale": "en",
-      "query": "Today\\'s Meds Upcoming Doses No doses scheduled for today.",
       "passed": true,
-      "source_match": true,
       "locale_match": true,
+      "faq_match": null,
+      "latency_ms": 80.087,
       "top_3": [
         {
           "source": "patient/android/app/src/main/res/values/strings.xml",
           "locale": "en",
-          "score": 0.5915
+          "source_type": "android_strings",
+          "chunk_index": 1,
+          "score": 0.7321
         },
         {
-          "source": "resources/UserManual.md",
+          "source": "patient/android/app/src/main/res/values/strings.xml",
           "locale": "en",
-          "score": 0.5782
+          "source_type": "android_strings",
+          "chunk_index": 106,
+          "score": 0.6572
         },
         {
-          "source": "resources/UserManual.md",
+          "source": "resources/FAQs.md",
           "locale": "en",
-          "score": 0.5769
+          "source_type": "faq",
+          "chunk_index": 38,
+          "score": 0.6528
         }
       ],
-      "latency_ms": 118.962
+      "benchmark_type": "android_ui",
+      "locale": "en",
+      "query": "Today\\'s Meds Upcoming Doses No doses scheduled for today."
     },
     {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 13.599,
+      "top_3": [
+        {
+          "source": "resources/FAQs.md",
+          "locale": "en",
+          "source_type": "faq",
+          "chunk_index": 1,
+          "score": 0.784
+        },
+        {
+          "source": "resources/FAQs.md",
+          "locale": "en",
+          "source_type": "faq",
+          "chunk_index": 18,
+          "score": 0.4816
+        },
+        {
+          "source": "resources/FAQs.md",
+          "locale": "en",
+          "source_type": "faq",
+          "chunk_index": 3,
+          "score": 0.4033
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "en",
+      "query": "What is Dosezy?",
+      "expected_source": "resources/FAQs.md",
+      "expected_chunk_indices": [
+        1
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 13.888,
+      "top_3": [
+        {
+          "source": "resources/FAQs.md",
+          "locale": "en",
+          "source_type": "faq",
+          "chunk_index": 2,
+          "score": 0.6215
+        },
+        {
+          "source": "resources/FAQs.md",
+          "locale": "en",
+          "source_type": "faq",
+          "chunk_index": 75,
+          "score": 0.1573
+        },
+        {
+          "source": "resources/FAQs.md",
+          "locale": "en",
+          "source_type": "faq",
+          "chunk_index": 71,
+          "score": 0.1916
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "en",
+      "query": "Do I need to create an account or connect to the internet?",
+      "expected_source": "resources/FAQs.md",
+      "expected_chunk_indices": [
+        2
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 13.8,
+      "top_3": [
+        {
+          "source": "resources/FAQs.md",
+          "locale": "en",
+          "source_type": "faq",
+          "chunk_index": 4,
+          "score": 0.7889
+        },
+        {
+          "source": "resources/FAQs.md",
+          "locale": "en",
+          "source_type": "faq",
+          "chunk_index": 3,
+          "score": 0.7769
+        },
+        {
+          "source": "resources/FAQs.md",
+          "locale": "en",
+          "source_type": "faq",
+          "chunk_index": 18,
+          "score": 0.442
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "en",
+      "query": "Does Dosezy support my language?",
+      "expected_source": "resources/FAQs.md",
+      "expected_chunk_indices": [
+        3,
+        4
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 14.003,
+      "top_3": [
+        {
+          "source": "resources/FAQs.md",
+          "locale": "en",
+          "source_type": "faq",
+          "chunk_index": 5,
+          "score": 0.6544
+        },
+        {
+          "source": "resources/FAQs.md",
+          "locale": "en",
+          "source_type": "faq",
+          "chunk_index": 23,
+          "score": 0.157
+        },
+        {
+          "source": "resources/FAQs.md",
+          "locale": "en",
+          "source_type": "faq",
+          "chunk_index": 24,
+          "score": 0.1471
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "en",
+      "query": "What happens when I travel across time zones?",
+      "expected_source": "resources/FAQs.md",
+      "expected_chunk_indices": [
+        5
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.81,
+      "top_3": [
+        {
+          "source": "resources/FAQs.md",
+          "locale": "en",
+          "source_type": "faq",
+          "chunk_index": 6,
+          "score": 0.7557
+        },
+        {
+          "source": "resources/FAQs.md",
+          "locale": "en",
+          "source_type": "faq",
+          "chunk_index": 7,
+          "score": 0.6714
+        },
+        {
+          "source": "resources/FAQs.md",
+          "locale": "en",
+          "source_type": "faq",
+          "chunk_index": 10,
+          "score": 0.6273
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "en",
+      "query": "How do I add a new medicine?",
+      "expected_source": "resources/FAQs.md",
+      "expected_chunk_indices": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": null,
+      "latency_ms": 12.851,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-ar/strings.xml",
+          "locale": "ar",
+          "source_type": "android_strings",
+          "chunk_index": 1,
+          "score": 0.8457
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-ar/strings.xml",
+          "locale": "ar",
+          "source_type": "android_strings",
+          "chunk_index": 35,
+          "score": 0.6236
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-ar/strings.xml",
+          "locale": "ar",
+          "source_type": "android_strings",
+          "chunk_index": 88,
+          "score": 0.6075
+        }
+      ],
+      "benchmark_type": "android_ui",
       "locale": "ar",
-      "query": "أدوية اليوم الجرعات القادمة لا توجد جرعات مجدولة اليوم.",
-      "passed": true,
-      "source_match": true,
-      "locale_match": true,
-      "top_3": [
-        {
-          "source": "patient/android/app/src/main/res/values-ar/strings.xml",
-          "locale": "ar",
-          "score": 0.5
-        },
-        {
-          "source": "patient/android/app/src/main/res/values-ar/strings.xml",
-          "locale": "ar",
-          "score": 0.4898
-        },
-        {
-          "source": "patient/android/app/src/main/res/values-ar/strings.xml",
-          "locale": "ar",
-          "score": 0.4092
-        }
-      ],
-      "latency_ms": 13.08
+      "query": "أدوية اليوم الجرعات القادمة لا توجد جرعات مجدولة اليوم."
     },
     {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.664,
+      "top_3": [
+        {
+          "source": "resources/locales/ar/FAQs.md",
+          "locale": "ar",
+          "source_type": "faq",
+          "chunk_index": 2,
+          "score": 0.7658
+        },
+        {
+          "source": "resources/locales/ar/FAQs.md",
+          "locale": "ar",
+          "source_type": "faq",
+          "chunk_index": 22,
+          "score": 0.5656
+        },
+        {
+          "source": "resources/locales/ar/FAQs.md",
+          "locale": "ar",
+          "source_type": "faq",
+          "chunk_index": 43,
+          "score": 0.3749
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "ar",
+      "query": "ما هو Dosezy؟",
+      "expected_source": "resources/locales/ar/FAQs.md",
+      "expected_chunk_indices": [
+        2
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.713,
+      "top_3": [
+        {
+          "source": "resources/locales/ar/FAQs.md",
+          "locale": "ar",
+          "source_type": "faq",
+          "chunk_index": 3,
+          "score": 0.307
+        },
+        {
+          "source": "resources/locales/ar/FAQs.md",
+          "locale": "ar",
+          "source_type": "faq",
+          "chunk_index": 105,
+          "score": 0.3409
+        },
+        {
+          "source": "resources/locales/ar/FAQs.md",
+          "locale": "ar",
+          "source_type": "faq",
+          "chunk_index": 96,
+          "score": 0.2477
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "ar",
+      "query": "هل أحتاج إلى إنشاء حساب أو الاتصال بالإنترنت؟",
+      "expected_source": "resources/locales/ar/FAQs.md",
+      "expected_chunk_indices": [
+        3
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.328,
+      "top_3": [
+        {
+          "source": "resources/locales/ar/FAQs.md",
+          "locale": "ar",
+          "source_type": "faq",
+          "chunk_index": 4,
+          "score": 0.7196
+        },
+        {
+          "source": "resources/locales/ar/FAQs.md",
+          "locale": "ar",
+          "source_type": "faq",
+          "chunk_index": 5,
+          "score": 0.6583
+        },
+        {
+          "source": "resources/locales/ar/FAQs.md",
+          "locale": "ar",
+          "source_type": "faq",
+          "chunk_index": 6,
+          "score": 0.6223
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "ar",
+      "query": "هل يدعم Dosezy لغتي؟",
+      "expected_source": "resources/locales/ar/FAQs.md",
+      "expected_chunk_indices": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 13.969,
+      "top_3": [
+        {
+          "source": "resources/locales/ar/FAQs.md",
+          "locale": "ar",
+          "source_type": "faq",
+          "chunk_index": 7,
+          "score": 0.356
+        },
+        {
+          "source": "resources/locales/ar/FAQs.md",
+          "locale": "ar",
+          "source_type": "faq",
+          "chunk_index": 29,
+          "score": 0.2086
+        },
+        {
+          "source": "resources/locales/ar/FAQs.md",
+          "locale": "ar",
+          "source_type": "faq",
+          "chunk_index": 28,
+          "score": 0.1662
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "ar",
+      "query": "ماذا يحدث عندما أسافر عبر مناطق زمنية مختلفة؟",
+      "expected_source": "resources/locales/ar/FAQs.md",
+      "expected_chunk_indices": [
+        7
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.701,
+      "top_3": [
+        {
+          "source": "resources/locales/ar/FAQs.md",
+          "locale": "ar",
+          "source_type": "faq",
+          "chunk_index": 9,
+          "score": 0.6798
+        },
+        {
+          "source": "resources/locales/ar/FAQs.md",
+          "locale": "ar",
+          "source_type": "faq",
+          "chunk_index": 8,
+          "score": 0.6786
+        },
+        {
+          "source": "resources/locales/ar/FAQs.md",
+          "locale": "ar",
+          "source_type": "faq",
+          "chunk_index": 13,
+          "score": 0.5723
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "ar",
+      "query": "كيف أضيف دواءً جديدًا؟",
+      "expected_source": "resources/locales/ar/FAQs.md",
+      "expected_chunk_indices": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": null,
+      "latency_ms": 13.715,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-bn/strings.xml",
+          "locale": "bn",
+          "source_type": "android_strings",
+          "chunk_index": 105,
+          "score": 0.8764
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-bn/strings.xml",
+          "locale": "bn",
+          "source_type": "android_strings",
+          "chunk_index": 74,
+          "score": 0.8744
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-bn/strings.xml",
+          "locale": "bn",
+          "source_type": "android_strings",
+          "chunk_index": 60,
+          "score": 0.8552
+        }
+      ],
+      "benchmark_type": "android_ui",
       "locale": "bn",
-      "query": "আজকের ওষুধসমূহ পরবর্তী ডোজ আজকের জন্য কোনো ডোজ নির্ধারিত নেই।",
-      "passed": true,
-      "source_match": true,
-      "locale_match": true,
-      "top_3": [
-        {
-          "source": "patient/android/app/src/main/res/values-bn/strings.xml",
-          "locale": "bn",
-          "score": 0.6597
-        },
-        {
-          "source": "patient/android/app/src/main/res/values-bn/strings.xml",
-          "locale": "bn",
-          "score": 0.6342
-        },
-        {
-          "source": "patient/android/app/src/main/res/values-bn/strings.xml",
-          "locale": "bn",
-          "score": 0.6056
-        }
-      ],
-      "latency_ms": 13.793
+      "query": "আজকের ওষুধসমূহ পরবর্তী ডোজ আজকের জন্য কোনো ডোজ নির্ধারিত নেই।"
     },
     {
-      "locale": "de",
-      "query": "Heutige Medikamente Anstehende Dosen Keine Dosen für heute geplant.",
       "passed": true,
-      "source_match": true,
       "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.774,
       "top_3": [
         {
-          "source": "patient/android/app/src/main/res/values-de/strings.xml",
-          "locale": "de",
-          "score": 0.5955
+          "source": "resources/locales/bn/FAQs.md",
+          "locale": "bn",
+          "source_type": "faq",
+          "chunk_index": 2,
+          "score": 0.6383
         },
         {
-          "source": "patient/android/app/src/main/res/values-de/strings.xml",
-          "locale": "de",
-          "score": 0.555
+          "source": "resources/locales/bn/FAQs.md",
+          "locale": "bn",
+          "source_type": "faq",
+          "chunk_index": 3,
+          "score": 0.6117
         },
         {
-          "source": "patient/android/app/src/main/res/values-de/strings.xml",
-          "locale": "de",
-          "score": 0.5388
+          "source": "resources/locales/bn/FAQs.md",
+          "locale": "bn",
+          "source_type": "faq",
+          "chunk_index": 124,
+          "score": 0.5872
         }
       ],
-      "latency_ms": 13.427
+      "benchmark_type": "localized_faq",
+      "locale": "bn",
+      "query": "Dosezy কী?",
+      "expected_source": "resources/locales/bn/FAQs.md",
+      "expected_chunk_indices": [
+        2,
+        3
+      ]
     },
     {
-      "locale": "es",
-      "query": "Meds de hoy Próximas dosis No hay dosis programadas para hoy.",
       "passed": true,
-      "source_match": true,
       "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 13.28,
       "top_3": [
         {
-          "source": "patient/android/app/src/main/res/values-es/strings.xml",
-          "locale": "es",
-          "score": 0.5635
+          "source": "resources/locales/bn/FAQs.md",
+          "locale": "bn",
+          "source_type": "faq",
+          "chunk_index": 4,
+          "score": 0.5799
         },
         {
-          "source": "patient/android/app/src/main/res/values-es/strings.xml",
-          "locale": "es",
-          "score": 0.5474
+          "source": "resources/locales/bn/FAQs.md",
+          "locale": "bn",
+          "source_type": "faq",
+          "chunk_index": 84,
+          "score": 0.8666
         },
         {
-          "source": "patient/android/app/src/main/res/values-es/strings.xml",
-          "locale": "es",
-          "score": 0.496
+          "source": "resources/locales/bn/FAQs.md",
+          "locale": "bn",
+          "source_type": "faq",
+          "chunk_index": 62,
+          "score": 0.9055
         }
       ],
-      "latency_ms": 14.087
+      "benchmark_type": "localized_faq",
+      "locale": "bn",
+      "query": "আমাকে কি কোনো অ্যাকাউন্ট তৈরি করতে হবে বা ইন্টারনেটে সংযুক্ত হতে হবে?",
+      "expected_source": "resources/locales/bn/FAQs.md",
+      "expected_chunk_indices": [
+        4
+      ]
     },
     {
-      "locale": "fr",
-      "query": "Meds d\\'aujourd\\'hui Prochaines doses Aucune dose prévue aujourd\\'hui.",
       "passed": true,
-      "source_match": true,
       "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.668,
       "top_3": [
         {
-          "source": "patient/android/app/src/main/res/values-fr/strings.xml",
-          "locale": "fr",
-          "score": 0.7162
+          "source": "resources/locales/bn/FAQs.md",
+          "locale": "bn",
+          "source_type": "faq",
+          "chunk_index": 7,
+          "score": 0.7918
         },
         {
-          "source": "patient/android/app/src/main/res/values-fr/strings.xml",
-          "locale": "fr",
+          "source": "resources/locales/bn/FAQs.md",
+          "locale": "bn",
+          "source_type": "faq",
+          "chunk_index": 5,
+          "score": 0.6994
+        },
+        {
+          "source": "resources/locales/bn/FAQs.md",
+          "locale": "bn",
+          "source_type": "faq",
+          "chunk_index": 6,
+          "score": 0.6463
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "bn",
+      "query": "Dosezy কি আমার ভাষা সমর্থন করে?",
+      "expected_source": "resources/locales/bn/FAQs.md",
+      "expected_chunk_indices": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.927,
+      "top_3": [
+        {
+          "source": "resources/locales/bn/FAQs.md",
+          "locale": "bn",
+          "source_type": "faq",
+          "chunk_index": 9,
+          "score": 0.8073
+        },
+        {
+          "source": "resources/locales/bn/FAQs.md",
+          "locale": "bn",
+          "source_type": "faq",
+          "chunk_index": 8,
+          "score": 0.7864
+        },
+        {
+          "source": "resources/locales/bn/FAQs.md",
+          "locale": "bn",
+          "source_type": "faq",
+          "chunk_index": 40,
+          "score": 0.7086
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "bn",
+      "query": "আমি যখন ভিন্ন টাইম জোনে ভ্রমণ করি তখন কী হয়?",
+      "expected_source": "resources/locales/bn/FAQs.md",
+      "expected_chunk_indices": [
+        8,
+        9
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.373,
+      "top_3": [
+        {
+          "source": "resources/locales/bn/FAQs.md",
+          "locale": "bn",
+          "source_type": "faq",
+          "chunk_index": 18,
+          "score": 0.8062
+        },
+        {
+          "source": "resources/locales/bn/FAQs.md",
+          "locale": "bn",
+          "source_type": "faq",
+          "chunk_index": 13,
+          "score": 0.7541
+        },
+        {
+          "source": "resources/locales/bn/FAQs.md",
+          "locale": "bn",
+          "source_type": "faq",
+          "chunk_index": 12,
           "score": 0.6949
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "bn",
+      "query": "আমি কীভাবে একটি নতুন ওষুধ যোগ করব?",
+      "expected_source": "resources/locales/bn/FAQs.md",
+      "expected_chunk_indices": [
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": null,
+      "latency_ms": 11.663,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-de/strings.xml",
+          "locale": "de",
+          "source_type": "android_strings",
+          "chunk_index": 1,
+          "score": 0.8045
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-de/strings.xml",
+          "locale": "de",
+          "source_type": "android_strings",
+          "chunk_index": 72,
+          "score": 0.6814
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-de/strings.xml",
+          "locale": "de",
+          "source_type": "android_strings",
+          "chunk_index": 74,
+          "score": 0.6239
+        }
+      ],
+      "benchmark_type": "android_ui",
+      "locale": "de",
+      "query": "Heutige Medikamente Anstehende Dosen Keine Dosen für heute geplant."
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.049,
+      "top_3": [
+        {
+          "source": "resources/locales/de/FAQs.md",
+          "locale": "de",
+          "source_type": "faq",
+          "chunk_index": 1,
+          "score": 0.7631
+        },
+        {
+          "source": "resources/locales/de/FAQs.md",
+          "locale": "de",
+          "source_type": "faq",
+          "chunk_index": 45,
+          "score": 0.5072
+        },
+        {
+          "source": "resources/locales/de/FAQs.md",
+          "locale": "de",
+          "source_type": "faq",
+          "chunk_index": 58,
+          "score": 0.431
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "de",
+      "query": "Was ist Dosezy?",
+      "expected_source": "resources/locales/de/FAQs.md",
+      "expected_chunk_indices": [
+        1
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.571,
+      "top_3": [
+        {
+          "source": "resources/locales/de/FAQs.md",
+          "locale": "de",
+          "source_type": "faq",
+          "chunk_index": 2,
+          "score": 0.6019
+        },
+        {
+          "source": "resources/locales/de/FAQs.md",
+          "locale": "de",
+          "source_type": "faq",
+          "chunk_index": 101,
+          "score": 0.2956
+        },
+        {
+          "source": "resources/locales/de/FAQs.md",
+          "locale": "de",
+          "source_type": "faq",
+          "chunk_index": 96,
+          "score": 0.2674
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "de",
+      "query": "Muss ich ein Konto erstellen oder mit dem Internet verbunden sein?",
+      "expected_source": "resources/locales/de/FAQs.md",
+      "expected_chunk_indices": [
+        2
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 10.802,
+      "top_3": [
+        {
+          "source": "resources/locales/de/FAQs.md",
+          "locale": "de",
+          "source_type": "faq",
+          "chunk_index": 5,
+          "score": 0.7439
+        },
+        {
+          "source": "resources/locales/de/FAQs.md",
+          "locale": "de",
+          "source_type": "faq",
+          "chunk_index": 3,
+          "score": 0.709
+        },
+        {
+          "source": "resources/locales/de/FAQs.md",
+          "locale": "de",
+          "source_type": "faq",
+          "chunk_index": 4,
+          "score": 0.6542
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "de",
+      "query": "Unterstützt Dosezy meine Sprache?",
+      "expected_source": "resources/locales/de/FAQs.md",
+      "expected_chunk_indices": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.281,
+      "top_3": [
+        {
+          "source": "resources/locales/de/FAQs.md",
+          "locale": "de",
+          "source_type": "faq",
+          "chunk_index": 6,
+          "score": 0.6202
+        },
+        {
+          "source": "resources/locales/de/FAQs.md",
+          "locale": "de",
+          "source_type": "faq",
+          "chunk_index": 29,
+          "score": 0.2558
+        },
+        {
+          "source": "resources/locales/de/FAQs.md",
+          "locale": "de",
+          "source_type": "faq",
+          "chunk_index": 30,
+          "score": 0.2528
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "de",
+      "query": "Was passiert, wenn ich durch verschiedene Zeitzonen reise?",
+      "expected_source": "resources/locales/de/FAQs.md",
+      "expected_chunk_indices": [
+        6
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.814,
+      "top_3": [
+        {
+          "source": "resources/locales/de/FAQs.md",
+          "locale": "de",
+          "source_type": "faq",
+          "chunk_index": 8,
+          "score": 0.7155
+        },
+        {
+          "source": "resources/locales/de/FAQs.md",
+          "locale": "de",
+          "source_type": "faq",
+          "chunk_index": 7,
+          "score": 0.6903
+        },
+        {
+          "source": "resources/locales/de/FAQs.md",
+          "locale": "de",
+          "source_type": "faq",
+          "chunk_index": 14,
+          "score": 0.6735
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "de",
+      "query": "Wie füge ich ein neues Medikament hinzu?",
+      "expected_source": "resources/locales/de/FAQs.md",
+      "expected_chunk_indices": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": null,
+      "latency_ms": 11.771,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-es/strings.xml",
+          "locale": "es",
+          "source_type": "android_strings",
+          "chunk_index": 1,
+          "score": 0.786
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-es/strings.xml",
+          "locale": "es",
+          "source_type": "android_strings",
+          "chunk_index": 73,
+          "score": 0.6614
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-es/strings.xml",
+          "locale": "es",
+          "source_type": "android_strings",
+          "chunk_index": 70,
+          "score": 0.6285
+        }
+      ],
+      "benchmark_type": "android_ui",
+      "locale": "es",
+      "query": "Meds de hoy Próximas dosis No hay dosis programadas para hoy."
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 10.543,
+      "top_3": [
+        {
+          "source": "resources/locales/es/FAQs.md",
+          "locale": "es",
+          "source_type": "faq",
+          "chunk_index": 2,
+          "score": 0.7854
+        },
+        {
+          "source": "resources/locales/es/FAQs.md",
+          "locale": "es",
+          "source_type": "faq",
+          "chunk_index": 43,
+          "score": 0.5282
+        },
+        {
+          "source": "resources/locales/es/FAQs.md",
+          "locale": "es",
+          "source_type": "faq",
+          "chunk_index": 42,
+          "score": 0.284
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "es",
+      "query": "¿Qué es Dosezy?",
+      "expected_source": "resources/locales/es/FAQs.md",
+      "expected_chunk_indices": [
+        2
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 10.706,
+      "top_3": [
+        {
+          "source": "resources/locales/es/FAQs.md",
+          "locale": "es",
+          "source_type": "faq",
+          "chunk_index": 3,
+          "score": 0.6252
+        },
+        {
+          "source": "resources/locales/es/FAQs.md",
+          "locale": "es",
+          "source_type": "faq",
+          "chunk_index": 76,
+          "score": 0.2169
+        },
+        {
+          "source": "resources/locales/es/FAQs.md",
+          "locale": "es",
+          "source_type": "faq",
+          "chunk_index": 89,
+          "score": 0.1465
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "es",
+      "query": "¿Necesito crear una cuenta o conectarme a internet?",
+      "expected_source": "resources/locales/es/FAQs.md",
+      "expected_chunk_indices": [
+        3
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.546,
+      "top_3": [
+        {
+          "source": "resources/locales/es/FAQs.md",
+          "locale": "es",
+          "source_type": "faq",
+          "chunk_index": 6,
+          "score": 0.7909
+        },
+        {
+          "source": "resources/locales/es/FAQs.md",
+          "locale": "es",
+          "source_type": "faq",
+          "chunk_index": 4,
+          "score": 0.7502
+        },
+        {
+          "source": "resources/locales/es/FAQs.md",
+          "locale": "es",
+          "source_type": "faq",
+          "chunk_index": 5,
+          "score": 0.6893
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "es",
+      "query": "¿Dosezy es compatible con mi idioma?",
+      "expected_source": "resources/locales/es/FAQs.md",
+      "expected_chunk_indices": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.214,
+      "top_3": [
+        {
+          "source": "resources/locales/es/FAQs.md",
+          "locale": "es",
+          "source_type": "faq",
+          "chunk_index": 7,
+          "score": 0.5255
+        },
+        {
+          "source": "resources/locales/es/FAQs.md",
+          "locale": "es",
+          "source_type": "faq",
+          "chunk_index": 29,
+          "score": 0.3165
+        },
+        {
+          "source": "resources/locales/es/FAQs.md",
+          "locale": "es",
+          "source_type": "faq",
+          "chunk_index": 31,
+          "score": 0.2663
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "es",
+      "query": "¿Qué ocurre cuando viajo a otra zona horaria?",
+      "expected_source": "resources/locales/es/FAQs.md",
+      "expected_chunk_indices": [
+        7
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 10.682,
+      "top_3": [
+        {
+          "source": "resources/locales/es/FAQs.md",
+          "locale": "es",
+          "source_type": "faq",
+          "chunk_index": 8,
+          "score": 0.7127
+        },
+        {
+          "source": "resources/locales/es/FAQs.md",
+          "locale": "es",
+          "source_type": "faq",
+          "chunk_index": 9,
+          "score": 0.7069
+        },
+        {
+          "source": "resources/locales/es/FAQs.md",
+          "locale": "es",
+          "source_type": "faq",
+          "chunk_index": 13,
+          "score": 0.7006
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "es",
+      "query": "¿Cómo añado un nuevo medicamento?",
+      "expected_source": "resources/locales/es/FAQs.md",
+      "expected_chunk_indices": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": null,
+      "latency_ms": 13.192,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-fr/strings.xml",
+          "locale": "fr",
+          "source_type": "android_strings",
+          "chunk_index": 1,
+          "score": 0.882
         },
         {
           "source": "patient/android/app/src/main/res/values-fr/strings.xml",
           "locale": "fr",
-          "score": 0.6443
+          "source_type": "android_strings",
+          "chunk_index": 77,
+          "score": 0.7764
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-fr/strings.xml",
+          "locale": "fr",
+          "source_type": "android_strings",
+          "chunk_index": 37,
+          "score": 0.7486
         }
       ],
-      "latency_ms": 11.876
+      "benchmark_type": "android_ui",
+      "locale": "fr",
+      "query": "Meds d\\'aujourd\\'hui Prochaines doses Aucune dose prévue aujourd\\'hui."
     },
     {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.851,
+      "top_3": [
+        {
+          "source": "resources/locales/fr/FAQs.md",
+          "locale": "fr",
+          "source_type": "faq",
+          "chunk_index": 2,
+          "score": 0.7467
+        },
+        {
+          "source": "resources/locales/fr/FAQs.md",
+          "locale": "fr",
+          "source_type": "faq",
+          "chunk_index": 3,
+          "score": 0.6547
+        },
+        {
+          "source": "resources/locales/fr/FAQs.md",
+          "locale": "fr",
+          "source_type": "faq",
+          "chunk_index": 49,
+          "score": 0.4526
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "fr",
+      "query": "Qu'est-ce que Dosezy ?",
+      "expected_source": "resources/locales/fr/FAQs.md",
+      "expected_chunk_indices": [
+        2,
+        3
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.579,
+      "top_3": [
+        {
+          "source": "resources/locales/fr/FAQs.md",
+          "locale": "fr",
+          "source_type": "faq",
+          "chunk_index": 4,
+          "score": 0.5361
+        },
+        {
+          "source": "resources/locales/fr/FAQs.md",
+          "locale": "fr",
+          "source_type": "faq",
+          "chunk_index": 102,
+          "score": 0.2435
+        },
+        {
+          "source": "resources/locales/fr/FAQs.md",
+          "locale": "fr",
+          "source_type": "faq",
+          "chunk_index": 103,
+          "score": 0.2416
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "fr",
+      "query": "Dois-je créer un compte ou me connecter à Internet ?",
+      "expected_source": "resources/locales/fr/FAQs.md",
+      "expected_chunk_indices": [
+        4
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 10.276,
+      "top_3": [
+        {
+          "source": "resources/locales/fr/FAQs.md",
+          "locale": "fr",
+          "source_type": "faq",
+          "chunk_index": 7,
+          "score": 0.6335
+        },
+        {
+          "source": "resources/locales/fr/FAQs.md",
+          "locale": "fr",
+          "source_type": "faq",
+          "chunk_index": 5,
+          "score": 0.5593
+        },
+        {
+          "source": "resources/locales/fr/FAQs.md",
+          "locale": "fr",
+          "source_type": "faq",
+          "chunk_index": 6,
+          "score": 0.4944
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "fr",
+      "query": "Dosezy prend-il en charge ma langue ?",
+      "expected_source": "resources/locales/fr/FAQs.md",
+      "expected_chunk_indices": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 13.309,
+      "top_3": [
+        {
+          "source": "resources/locales/fr/FAQs.md",
+          "locale": "fr",
+          "source_type": "faq",
+          "chunk_index": 9,
+          "score": 0.757
+        },
+        {
+          "source": "resources/locales/fr/FAQs.md",
+          "locale": "fr",
+          "source_type": "faq",
+          "chunk_index": 8,
+          "score": 0.6083
+        },
+        {
+          "source": "resources/locales/fr/FAQs.md",
+          "locale": "fr",
+          "source_type": "faq",
+          "chunk_index": 35,
+          "score": 0.3581
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "fr",
+      "query": "Que se passe-t-il lorsque je voyage à travers plusieurs fuseaux horaires ?",
+      "expected_source": "resources/locales/fr/FAQs.md",
+      "expected_chunk_indices": [
+        8,
+        9
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 10.779,
+      "top_3": [
+        {
+          "source": "resources/locales/fr/FAQs.md",
+          "locale": "fr",
+          "source_type": "faq",
+          "chunk_index": 11,
+          "score": 0.7391
+        },
+        {
+          "source": "resources/locales/fr/FAQs.md",
+          "locale": "fr",
+          "source_type": "faq",
+          "chunk_index": 10,
+          "score": 0.7347
+        },
+        {
+          "source": "resources/locales/fr/FAQs.md",
+          "locale": "fr",
+          "source_type": "faq",
+          "chunk_index": 17,
+          "score": 0.7174
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "fr",
+      "query": "Comment ajouter un nouveau médicament ?",
+      "expected_source": "resources/locales/fr/FAQs.md",
+      "expected_chunk_indices": [
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": null,
+      "latency_ms": 11.383,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-hi/strings.xml",
+          "locale": "hi",
+          "source_type": "android_strings",
+          "chunk_index": 1,
+          "score": 0.8224
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-hi/strings.xml",
+          "locale": "hi",
+          "source_type": "android_strings",
+          "chunk_index": 36,
+          "score": 0.6086
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-hi/strings.xml",
+          "locale": "hi",
+          "source_type": "android_strings",
+          "chunk_index": 144,
+          "score": 0.5987
+        }
+      ],
+      "benchmark_type": "android_ui",
       "locale": "hi",
-      "query": "आज की दवाएं आगामी खुराक आज के लिए कोई खुराक निर्धारित नहीं है।",
-      "passed": true,
-      "source_match": true,
-      "locale_match": true,
-      "top_3": [
-        {
-          "source": "patient/android/app/src/main/res/values-hi/strings.xml",
-          "locale": "hi",
-          "score": 0.4952
-        },
-        {
-          "source": "patient/android/app/src/main/res/values-hi/strings.xml",
-          "locale": "hi",
-          "score": 0.4786
-        },
-        {
-          "source": "patient/android/app/src/main/res/values-hi/strings.xml",
-          "locale": "hi",
-          "score": 0.4716
-        }
-      ],
-      "latency_ms": 10.744
+      "query": "आज की दवाएं आगामी खुराक आज के लिए कोई खुराक निर्धारित नहीं है।"
     },
     {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 10.663,
+      "top_3": [
+        {
+          "source": "resources/locales/hi/FAQs.md",
+          "locale": "hi",
+          "source_type": "faq",
+          "chunk_index": 2,
+          "score": 0.6714
+        },
+        {
+          "source": "resources/locales/hi/FAQs.md",
+          "locale": "hi",
+          "source_type": "faq",
+          "chunk_index": 27,
+          "score": 0.4746
+        },
+        {
+          "source": "resources/locales/hi/FAQs.md",
+          "locale": "hi",
+          "source_type": "faq",
+          "chunk_index": 5,
+          "score": 0.4469
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "hi",
+      "query": "Dosezy क्या है?",
+      "expected_source": "resources/locales/hi/FAQs.md",
+      "expected_chunk_indices": [
+        2
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 13.289,
+      "top_3": [
+        {
+          "source": "resources/locales/hi/FAQs.md",
+          "locale": "hi",
+          "source_type": "faq",
+          "chunk_index": 4,
+          "score": 0.6145
+        },
+        {
+          "source": "resources/locales/hi/FAQs.md",
+          "locale": "hi",
+          "source_type": "faq",
+          "chunk_index": 3,
+          "score": 0.5401
+        },
+        {
+          "source": "resources/locales/hi/FAQs.md",
+          "locale": "hi",
+          "source_type": "faq",
+          "chunk_index": 116,
+          "score": 0.2846
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "hi",
+      "query": "क्या मुझे खाता बनाने या इंटरनेट से जुड़ने की आवश्यकता है?",
+      "expected_source": "resources/locales/hi/FAQs.md",
+      "expected_chunk_indices": [
+        3,
+        4
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.966,
+      "top_3": [
+        {
+          "source": "resources/locales/hi/FAQs.md",
+          "locale": "hi",
+          "source_type": "faq",
+          "chunk_index": 7,
+          "score": 0.7977
+        },
+        {
+          "source": "resources/locales/hi/FAQs.md",
+          "locale": "hi",
+          "source_type": "faq",
+          "chunk_index": 6,
+          "score": 0.7399
+        },
+        {
+          "source": "resources/locales/hi/FAQs.md",
+          "locale": "hi",
+          "source_type": "faq",
+          "chunk_index": 5,
+          "score": 0.7291
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "hi",
+      "query": "क्या Dosezy मेरी भाषा को सपोर्ट करता है?",
+      "expected_source": "resources/locales/hi/FAQs.md",
+      "expected_chunk_indices": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 14.027,
+      "top_3": [
+        {
+          "source": "resources/locales/hi/FAQs.md",
+          "locale": "hi",
+          "source_type": "faq",
+          "chunk_index": 9,
+          "score": 0.6837
+        },
+        {
+          "source": "resources/locales/hi/FAQs.md",
+          "locale": "hi",
+          "source_type": "faq",
+          "chunk_index": 8,
+          "score": 0.5938
+        },
+        {
+          "source": "resources/locales/hi/FAQs.md",
+          "locale": "hi",
+          "source_type": "faq",
+          "chunk_index": 29,
+          "score": 0.255
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "hi",
+      "query": "जब मैं अलग-अलग टाइम ज़ोन में यात्रा करता हूँ तो क्या होता है?",
+      "expected_source": "resources/locales/hi/FAQs.md",
+      "expected_chunk_indices": [
+        8,
+        9
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 10.866,
+      "top_3": [
+        {
+          "source": "resources/locales/hi/FAQs.md",
+          "locale": "hi",
+          "source_type": "faq",
+          "chunk_index": 11,
+          "score": 0.7188
+        },
+        {
+          "source": "resources/locales/hi/FAQs.md",
+          "locale": "hi",
+          "source_type": "faq",
+          "chunk_index": 12,
+          "score": 0.6793
+        },
+        {
+          "source": "resources/locales/hi/FAQs.md",
+          "locale": "hi",
+          "source_type": "faq",
+          "chunk_index": 17,
+          "score": 0.6681
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "hi",
+      "query": "मैं नई दवा कैसे जोड़ूँ?",
+      "expected_source": "resources/locales/hi/FAQs.md",
+      "expected_chunk_indices": [
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": null,
+      "latency_ms": 11.676,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-it/strings.xml",
+          "locale": "it",
+          "source_type": "android_strings",
+          "chunk_index": 1,
+          "score": 0.8997
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-it/strings.xml",
+          "locale": "it",
+          "source_type": "android_strings",
+          "chunk_index": 73,
+          "score": 0.723
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-it/strings.xml",
+          "locale": "it",
+          "source_type": "android_strings",
+          "chunk_index": 3,
+          "score": 0.7208
+        }
+      ],
+      "benchmark_type": "android_ui",
       "locale": "it",
-      "query": "Farmaci di Oggi Prossime Dosi Nessuna dose programmata per oggi.",
-      "passed": true,
-      "source_match": true,
-      "locale_match": true,
-      "top_3": [
-        {
-          "source": "patient/android/app/src/main/res/values-it/strings.xml",
-          "locale": "it",
-          "score": 0.6378
-        },
-        {
-          "source": "patient/android/app/src/main/res/values-it/strings.xml",
-          "locale": "it",
-          "score": 0.632
-        },
-        {
-          "source": "patient/android/app/src/main/res/values-it/strings.xml",
-          "locale": "it",
-          "score": 0.5722
-        }
-      ],
-      "latency_ms": 10.558
+      "query": "Farmaci di Oggi Prossime Dosi Nessuna dose programmata per oggi."
     },
     {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.383,
+      "top_3": [
+        {
+          "source": "resources/locales/it/FAQs.md",
+          "locale": "it",
+          "source_type": "faq",
+          "chunk_index": 2,
+          "score": 0.6993
+        },
+        {
+          "source": "resources/locales/it/FAQs.md",
+          "locale": "it",
+          "source_type": "faq",
+          "chunk_index": 44,
+          "score": 0.4979
+        },
+        {
+          "source": "resources/locales/it/FAQs.md",
+          "locale": "it",
+          "source_type": "faq",
+          "chunk_index": 24,
+          "score": 0.5105
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "it",
+      "query": "Che cos'è Dosezy?",
+      "expected_source": "resources/locales/it/FAQs.md",
+      "expected_chunk_indices": [
+        2
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.002,
+      "top_3": [
+        {
+          "source": "resources/locales/it/FAQs.md",
+          "locale": "it",
+          "source_type": "faq",
+          "chunk_index": 3,
+          "score": 0.4891
+        },
+        {
+          "source": "resources/locales/it/FAQs.md",
+          "locale": "it",
+          "source_type": "faq",
+          "chunk_index": 86,
+          "score": 0.3274
+        },
+        {
+          "source": "resources/locales/it/FAQs.md",
+          "locale": "it",
+          "source_type": "faq",
+          "chunk_index": 89,
+          "score": 0.1786
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "it",
+      "query": "Devo creare un account o collegarmi a Internet?",
+      "expected_source": "resources/locales/it/FAQs.md",
+      "expected_chunk_indices": [
+        3
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.34,
+      "top_3": [
+        {
+          "source": "resources/locales/it/FAQs.md",
+          "locale": "it",
+          "source_type": "faq",
+          "chunk_index": 6,
+          "score": 0.7353
+        },
+        {
+          "source": "resources/locales/it/FAQs.md",
+          "locale": "it",
+          "source_type": "faq",
+          "chunk_index": 5,
+          "score": 0.7263
+        },
+        {
+          "source": "resources/locales/it/FAQs.md",
+          "locale": "it",
+          "source_type": "faq",
+          "chunk_index": 4,
+          "score": 0.7172
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "it",
+      "query": "Dosezy supporta la mia lingua?",
+      "expected_source": "resources/locales/it/FAQs.md",
+      "expected_chunk_indices": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.277,
+      "top_3": [
+        {
+          "source": "resources/locales/it/FAQs.md",
+          "locale": "it",
+          "source_type": "faq",
+          "chunk_index": 7,
+          "score": 0.6333
+        },
+        {
+          "source": "resources/locales/it/FAQs.md",
+          "locale": "it",
+          "source_type": "faq",
+          "chunk_index": 30,
+          "score": 0.4116
+        },
+        {
+          "source": "resources/locales/it/FAQs.md",
+          "locale": "it",
+          "source_type": "faq",
+          "chunk_index": 29,
+          "score": 0.3222
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "it",
+      "query": "Cosa succede quando viaggio attraversando diversi fusi orari?",
+      "expected_source": "resources/locales/it/FAQs.md",
+      "expected_chunk_indices": [
+        7
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 13.162,
+      "top_3": [
+        {
+          "source": "resources/locales/it/FAQs.md",
+          "locale": "it",
+          "source_type": "faq",
+          "chunk_index": 15,
+          "score": 0.7448
+        },
+        {
+          "source": "resources/locales/it/FAQs.md",
+          "locale": "it",
+          "source_type": "faq",
+          "chunk_index": 9,
+          "score": 0.7443
+        },
+        {
+          "source": "resources/locales/it/FAQs.md",
+          "locale": "it",
+          "source_type": "faq",
+          "chunk_index": 8,
+          "score": 0.7396
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "it",
+      "query": "Come aggiungo un nuovo farmaco?",
+      "expected_source": "resources/locales/it/FAQs.md",
+      "expected_chunk_indices": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": null,
+      "latency_ms": 10.457,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-ja/strings.xml",
+          "locale": "ja",
+          "source_type": "android_strings",
+          "chunk_index": 1,
+          "score": 0.8276
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-ja/strings.xml",
+          "locale": "ja",
+          "source_type": "android_strings",
+          "chunk_index": 75,
+          "score": 0.739
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-ja/strings.xml",
+          "locale": "ja",
+          "source_type": "android_strings",
+          "chunk_index": 35,
+          "score": 0.6309
+        }
+      ],
+      "benchmark_type": "android_ui",
       "locale": "ja",
-      "query": "今日のお薬 次のお薬 本日の服薬予定はありません。",
-      "passed": true,
-      "source_match": true,
-      "locale_match": true,
-      "top_3": [
-        {
-          "source": "patient/android/app/src/main/res/values-ja/strings.xml",
-          "locale": "ja",
-          "score": 0.5194
-        },
-        {
-          "source": "patient/android/app/src/main/res/values-ja/strings.xml",
-          "locale": "ja",
-          "score": 0.4985
-        },
-        {
-          "source": "patient/android/app/src/main/res/values-ja/strings.xml",
-          "locale": "ja",
-          "score": 0.4981
-        }
-      ],
-      "latency_ms": 10.954
+      "query": "今日のお薬 次のお薬 本日の服薬予定はありません。"
     },
     {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 10.559,
+      "top_3": [
+        {
+          "source": "resources/locales/ja/FAQs.md",
+          "locale": "ja",
+          "source_type": "faq",
+          "chunk_index": 1,
+          "score": 0.6561
+        },
+        {
+          "source": "resources/locales/ja/FAQs.md",
+          "locale": "ja",
+          "source_type": "faq",
+          "chunk_index": 23,
+          "score": 0.5895
+        },
+        {
+          "source": "resources/locales/ja/FAQs.md",
+          "locale": "ja",
+          "source_type": "faq",
+          "chunk_index": 22,
+          "score": 0.5685
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "ja",
+      "query": "Dosezy とは何ですか？",
+      "expected_source": "resources/locales/ja/FAQs.md",
+      "expected_chunk_indices": [
+        1
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.075,
+      "top_3": [
+        {
+          "source": "resources/locales/ja/FAQs.md",
+          "locale": "ja",
+          "source_type": "faq",
+          "chunk_index": 2,
+          "score": 0.5135
+        },
+        {
+          "source": "resources/locales/ja/FAQs.md",
+          "locale": "ja",
+          "source_type": "faq",
+          "chunk_index": 98,
+          "score": 0.397
+        },
+        {
+          "source": "resources/locales/ja/FAQs.md",
+          "locale": "ja",
+          "source_type": "faq",
+          "chunk_index": 87,
+          "score": 0.2526
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "ja",
+      "query": "アカウント作成やインターネット接続は必要ですか？",
+      "expected_source": "resources/locales/ja/FAQs.md",
+      "expected_chunk_indices": [
+        2
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 10.248,
+      "top_3": [
+        {
+          "source": "resources/locales/ja/FAQs.md",
+          "locale": "ja",
+          "source_type": "faq",
+          "chunk_index": 3,
+          "score": 0.8054
+        },
+        {
+          "source": "resources/locales/ja/FAQs.md",
+          "locale": "ja",
+          "source_type": "faq",
+          "chunk_index": 4,
+          "score": 0.7858
+        },
+        {
+          "source": "resources/locales/ja/FAQs.md",
+          "locale": "ja",
+          "source_type": "faq",
+          "chunk_index": 5,
+          "score": 0.6539
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "ja",
+      "query": "Dosezy は私の言語に対応していますか？",
+      "expected_source": "resources/locales/ja/FAQs.md",
+      "expected_chunk_indices": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 13.615,
+      "top_3": [
+        {
+          "source": "resources/locales/ja/FAQs.md",
+          "locale": "ja",
+          "source_type": "faq",
+          "chunk_index": 6,
+          "score": 0.5586
+        },
+        {
+          "source": "resources/locales/ja/FAQs.md",
+          "locale": "ja",
+          "source_type": "faq",
+          "chunk_index": 25,
+          "score": 0.4335
+        },
+        {
+          "source": "resources/locales/ja/FAQs.md",
+          "locale": "ja",
+          "source_type": "faq",
+          "chunk_index": 38,
+          "score": 0.3964
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "ja",
+      "query": "タイムゾーンをまたいで旅行するとどうなりますか？",
+      "expected_source": "resources/locales/ja/FAQs.md",
+      "expected_chunk_indices": [
+        6
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.365,
+      "top_3": [
+        {
+          "source": "resources/locales/ja/FAQs.md",
+          "locale": "ja",
+          "source_type": "faq",
+          "chunk_index": 7,
+          "score": 0.7456
+        },
+        {
+          "source": "resources/locales/ja/FAQs.md",
+          "locale": "ja",
+          "source_type": "faq",
+          "chunk_index": 8,
+          "score": 0.7424
+        },
+        {
+          "source": "resources/locales/ja/FAQs.md",
+          "locale": "ja",
+          "source_type": "faq",
+          "chunk_index": 9,
+          "score": 0.6979
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "ja",
+      "query": "新しいお薬を追加するにはどうすればよいですか？",
+      "expected_source": "resources/locales/ja/FAQs.md",
+      "expected_chunk_indices": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": null,
+      "latency_ms": 11.912,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-pt/strings.xml",
+          "locale": "pt",
+          "source_type": "android_strings",
+          "chunk_index": 1,
+          "score": 0.8061
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-pt/strings.xml",
+          "locale": "pt",
+          "source_type": "android_strings",
+          "chunk_index": 33,
+          "score": 0.6794
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-pt/strings.xml",
+          "locale": "pt",
+          "source_type": "android_strings",
+          "chunk_index": 72,
+          "score": 0.6595
+        }
+      ],
+      "benchmark_type": "android_ui",
       "locale": "pt",
-      "query": "Medicamentos de Hoje Próximas Doses Nenhum medicamento agendado para hoje.",
-      "passed": true,
-      "source_match": true,
-      "locale_match": true,
-      "top_3": [
-        {
-          "source": "patient/android/app/src/main/res/values-pt/strings.xml",
-          "locale": "pt",
-          "score": 0.5888
-        },
-        {
-          "source": "patient/android/app/src/main/res/values-pt/strings.xml",
-          "locale": "pt",
-          "score": 0.5626
-        },
-        {
-          "source": "patient/android/app/src/main/res/values-pt/strings.xml",
-          "locale": "pt",
-          "score": 0.5481
-        }
-      ],
-      "latency_ms": 11.469
+      "query": "Medicamentos de Hoje Próximas Doses Nenhum medicamento agendado para hoje."
     },
     {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.788,
+      "top_3": [
+        {
+          "source": "resources/locales/pt/FAQs.md",
+          "locale": "pt",
+          "source_type": "faq",
+          "chunk_index": 2,
+          "score": 0.7665
+        },
+        {
+          "source": "resources/locales/pt/FAQs.md",
+          "locale": "pt",
+          "source_type": "faq",
+          "chunk_index": 41,
+          "score": 0.5047
+        },
+        {
+          "source": "resources/locales/pt/FAQs.md",
+          "locale": "pt",
+          "source_type": "faq",
+          "chunk_index": 21,
+          "score": 0.5556
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "pt",
+      "query": "O que é o Dosezy?",
+      "expected_source": "resources/locales/pt/FAQs.md",
+      "expected_chunk_indices": [
+        2
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.106,
+      "top_3": [
+        {
+          "source": "resources/locales/pt/FAQs.md",
+          "locale": "pt",
+          "source_type": "faq",
+          "chunk_index": 3,
+          "score": 0.5149
+        },
+        {
+          "source": "resources/locales/pt/FAQs.md",
+          "locale": "pt",
+          "source_type": "faq",
+          "chunk_index": 93,
+          "score": 0.3137
+        },
+        {
+          "source": "resources/locales/pt/FAQs.md",
+          "locale": "pt",
+          "source_type": "faq",
+          "chunk_index": 81,
+          "score": 0.2301
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "pt",
+      "query": "Preciso criar uma conta ou me conectar à internet?",
+      "expected_source": "resources/locales/pt/FAQs.md",
+      "expected_chunk_indices": [
+        3
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.571,
+      "top_3": [
+        {
+          "source": "resources/locales/pt/FAQs.md",
+          "locale": "pt",
+          "source_type": "faq",
+          "chunk_index": 4,
+          "score": 0.7259
+        },
+        {
+          "source": "resources/locales/pt/FAQs.md",
+          "locale": "pt",
+          "source_type": "faq",
+          "chunk_index": 5,
+          "score": 0.7056
+        },
+        {
+          "source": "resources/locales/pt/FAQs.md",
+          "locale": "pt",
+          "source_type": "faq",
+          "chunk_index": 6,
+          "score": 0.7002
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "pt",
+      "query": "O Dosezy oferece suporte ao meu idioma?",
+      "expected_source": "resources/locales/pt/FAQs.md",
+      "expected_chunk_indices": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 13.33,
+      "top_3": [
+        {
+          "source": "resources/locales/pt/FAQs.md",
+          "locale": "pt",
+          "source_type": "faq",
+          "chunk_index": 7,
+          "score": 0.5334
+        },
+        {
+          "source": "resources/locales/pt/FAQs.md",
+          "locale": "pt",
+          "source_type": "faq",
+          "chunk_index": 28,
+          "score": 0.4206
+        },
+        {
+          "source": "resources/locales/pt/FAQs.md",
+          "locale": "pt",
+          "source_type": "faq",
+          "chunk_index": 27,
+          "score": 0.3127
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "pt",
+      "query": "O que acontece quando viajo entre fusos horários diferentes?",
+      "expected_source": "resources/locales/pt/FAQs.md",
+      "expected_chunk_indices": [
+        7
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.738,
+      "top_3": [
+        {
+          "source": "resources/locales/pt/FAQs.md",
+          "locale": "pt",
+          "source_type": "faq",
+          "chunk_index": 9,
+          "score": 0.7463
+        },
+        {
+          "source": "resources/locales/pt/FAQs.md",
+          "locale": "pt",
+          "source_type": "faq",
+          "chunk_index": 13,
+          "score": 0.6724
+        },
+        {
+          "source": "resources/locales/pt/FAQs.md",
+          "locale": "pt",
+          "source_type": "faq",
+          "chunk_index": 10,
+          "score": 0.6393
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "pt",
+      "query": "Como adiciono um novo medicamento?",
+      "expected_source": "resources/locales/pt/FAQs.md",
+      "expected_chunk_indices": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": null,
+      "latency_ms": 12.675,
+      "top_3": [
+        {
+          "source": "patient/android/app/src/main/res/values-ru/strings.xml",
+          "locale": "ru",
+          "source_type": "android_strings",
+          "chunk_index": 1,
+          "score": 0.829
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-ru/strings.xml",
+          "locale": "ru",
+          "source_type": "android_strings",
+          "chunk_index": 35,
+          "score": 0.7219
+        },
+        {
+          "source": "patient/android/app/src/main/res/values-ru/strings.xml",
+          "locale": "ru",
+          "source_type": "android_strings",
+          "chunk_index": 0,
+          "score": 0.6269
+        }
+      ],
+      "benchmark_type": "android_ui",
       "locale": "ru",
-      "query": "Лекарства на сегодня Предстоящие приемы На сегодня приемов не запланировано.",
-      "passed": true,
-      "source_match": true,
-      "locale_match": true,
-      "top_3": [
-        {
-          "source": "patient/android/app/src/main/res/values-ru/strings.xml",
-          "locale": "ru",
-          "score": 0.5698
-        },
-        {
-          "source": "patient/android/app/src/main/res/values-ru/strings.xml",
-          "locale": "ru",
-          "score": 0.5668
-        },
-        {
-          "source": "patient/android/app/src/main/res/values-ru/strings.xml",
-          "locale": "ru",
-          "score": 0.5056
-        }
-      ],
-      "latency_ms": 11.697
+      "query": "Лекарства на сегодня Предстоящие приемы На сегодня приемов не запланировано."
     },
     {
-      "locale": "zh",
-      "query": "今日药物 即将服用的剂量 今天没有安排服药。",
       "passed": true,
-      "source_match": true,
       "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.148,
+      "top_3": [
+        {
+          "source": "resources/locales/ru/FAQs.md",
+          "locale": "ru",
+          "source_type": "faq",
+          "chunk_index": 1,
+          "score": 0.7388
+        },
+        {
+          "source": "resources/locales/ru/FAQs.md",
+          "locale": "ru",
+          "source_type": "faq",
+          "chunk_index": 41,
+          "score": 0.4479
+        },
+        {
+          "source": "resources/locales/ru/FAQs.md",
+          "locale": "ru",
+          "source_type": "faq",
+          "chunk_index": 20,
+          "score": 0.5211
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "ru",
+      "query": "Что такое Dosezy?",
+      "expected_source": "resources/locales/ru/FAQs.md",
+      "expected_chunk_indices": [
+        1
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.199,
+      "top_3": [
+        {
+          "source": "resources/locales/ru/FAQs.md",
+          "locale": "ru",
+          "source_type": "faq",
+          "chunk_index": 2,
+          "score": 0.5958
+        },
+        {
+          "source": "resources/locales/ru/FAQs.md",
+          "locale": "ru",
+          "source_type": "faq",
+          "chunk_index": 82,
+          "score": 0.3626
+        },
+        {
+          "source": "resources/locales/ru/FAQs.md",
+          "locale": "ru",
+          "source_type": "faq",
+          "chunk_index": 83,
+          "score": 0.289
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "ru",
+      "query": "Нужно ли создавать аккаунт или подключаться к интернету?",
+      "expected_source": "resources/locales/ru/FAQs.md",
+      "expected_chunk_indices": [
+        2
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.806,
+      "top_3": [
+        {
+          "source": "resources/locales/ru/FAQs.md",
+          "locale": "ru",
+          "source_type": "faq",
+          "chunk_index": 3,
+          "score": 0.5684
+        },
+        {
+          "source": "resources/locales/ru/FAQs.md",
+          "locale": "ru",
+          "source_type": "faq",
+          "chunk_index": 4,
+          "score": 0.5264
+        },
+        {
+          "source": "resources/locales/ru/FAQs.md",
+          "locale": "ru",
+          "source_type": "faq",
+          "chunk_index": 5,
+          "score": 0.4896
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "ru",
+      "query": "Поддерживает ли Dosezy мой язык?",
+      "expected_source": "resources/locales/ru/FAQs.md",
+      "expected_chunk_indices": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 16.239,
+      "top_3": [
+        {
+          "source": "resources/locales/ru/FAQs.md",
+          "locale": "ru",
+          "source_type": "faq",
+          "chunk_index": 6,
+          "score": 0.5779
+        },
+        {
+          "source": "resources/locales/ru/FAQs.md",
+          "locale": "ru",
+          "source_type": "faq",
+          "chunk_index": 27,
+          "score": 0.2961
+        },
+        {
+          "source": "resources/locales/ru/FAQs.md",
+          "locale": "ru",
+          "source_type": "faq",
+          "chunk_index": 38,
+          "score": 0.361
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "ru",
+      "query": "Что происходит при перелетах и смене часовых поясов?",
+      "expected_source": "resources/locales/ru/FAQs.md",
+      "expected_chunk_indices": [
+        6
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 14.01,
+      "top_3": [
+        {
+          "source": "resources/locales/ru/FAQs.md",
+          "locale": "ru",
+          "source_type": "faq",
+          "chunk_index": 7,
+          "score": 0.7783
+        },
+        {
+          "source": "resources/locales/ru/FAQs.md",
+          "locale": "ru",
+          "source_type": "faq",
+          "chunk_index": 8,
+          "score": 0.7433
+        },
+        {
+          "source": "resources/locales/ru/FAQs.md",
+          "locale": "ru",
+          "source_type": "faq",
+          "chunk_index": 12,
+          "score": 0.7017
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "ru",
+      "query": "Как добавить новое лекарство?",
+      "expected_source": "resources/locales/ru/FAQs.md",
+      "expected_chunk_indices": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": null,
+      "latency_ms": 10.163,
       "top_3": [
         {
           "source": "patient/android/app/src/main/res/values-zh/strings.xml",
           "locale": "zh",
-          "score": 0.5803
+          "source_type": "android_strings",
+          "chunk_index": 1,
+          "score": 0.7533
         },
         {
           "source": "patient/android/app/src/main/res/values-zh/strings.xml",
           "locale": "zh",
-          "score": 0.5218
+          "source_type": "android_strings",
+          "chunk_index": 98,
+          "score": 0.6729
         },
         {
           "source": "patient/android/app/src/main/res/values-zh/strings.xml",
           "locale": "zh",
-          "score": 0.5155
+          "source_type": "android_strings",
+          "chunk_index": 72,
+          "score": 0.64
         }
       ],
-      "latency_ms": 9.767
+      "benchmark_type": "android_ui",
+      "locale": "zh",
+      "query": "今日药物 即将服用的剂量 今天没有安排服药。"
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 9.603,
+      "top_3": [
+        {
+          "source": "resources/locales/zh/FAQs.md",
+          "locale": "zh",
+          "source_type": "faq",
+          "chunk_index": 1,
+          "score": 0.7862
+        },
+        {
+          "source": "resources/locales/zh/FAQs.md",
+          "locale": "zh",
+          "source_type": "faq",
+          "chunk_index": 0,
+          "score": 0.5015
+        },
+        {
+          "source": "resources/locales/zh/FAQs.md",
+          "locale": "zh",
+          "source_type": "faq",
+          "chunk_index": 20,
+          "score": 0.4979
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "zh",
+      "query": "什么是 Dosezy？",
+      "expected_source": "resources/locales/zh/FAQs.md",
+      "expected_chunk_indices": [
+        1
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.545,
+      "top_3": [
+        {
+          "source": "resources/locales/zh/FAQs.md",
+          "locale": "zh",
+          "source_type": "faq",
+          "chunk_index": 2,
+          "score": 0.5533
+        },
+        {
+          "source": "resources/locales/zh/FAQs.md",
+          "locale": "zh",
+          "source_type": "faq",
+          "chunk_index": 85,
+          "score": 0.2415
+        },
+        {
+          "source": "resources/locales/zh/FAQs.md",
+          "locale": "zh",
+          "source_type": "faq",
+          "chunk_index": 75,
+          "score": 0.1508
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "zh",
+      "query": "我需要注册账号或连接互联网吗？",
+      "expected_source": "resources/locales/zh/FAQs.md",
+      "expected_chunk_indices": [
+        2
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 11.33,
+      "top_3": [
+        {
+          "source": "resources/locales/zh/FAQs.md",
+          "locale": "zh",
+          "source_type": "faq",
+          "chunk_index": 3,
+          "score": 0.7687
+        },
+        {
+          "source": "resources/locales/zh/FAQs.md",
+          "locale": "zh",
+          "source_type": "faq",
+          "chunk_index": 4,
+          "score": 0.7401
+        },
+        {
+          "source": "resources/locales/zh/FAQs.md",
+          "locale": "zh",
+          "source_type": "faq",
+          "chunk_index": 5,
+          "score": 0.7093
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "zh",
+      "query": "Dosezy 支持我的语言吗？",
+      "expected_source": "resources/locales/zh/FAQs.md",
+      "expected_chunk_indices": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.723,
+      "top_3": [
+        {
+          "source": "resources/locales/zh/FAQs.md",
+          "locale": "zh",
+          "source_type": "faq",
+          "chunk_index": 6,
+          "score": 0.6156
+        },
+        {
+          "source": "resources/locales/zh/FAQs.md",
+          "locale": "zh",
+          "source_type": "faq",
+          "chunk_index": 22,
+          "score": 0.2573
+        },
+        {
+          "source": "resources/locales/zh/FAQs.md",
+          "locale": "zh",
+          "source_type": "faq",
+          "chunk_index": 53,
+          "score": 0.2482
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "zh",
+      "query": "当我跨时区旅行时会发生什么？",
+      "expected_source": "resources/locales/zh/FAQs.md",
+      "expected_chunk_indices": [
+        6
+      ]
+    },
+    {
+      "passed": true,
+      "locale_match": true,
+      "faq_match": true,
+      "latency_ms": 12.501,
+      "top_3": [
+        {
+          "source": "resources/locales/zh/FAQs.md",
+          "locale": "zh",
+          "source_type": "faq",
+          "chunk_index": 7,
+          "score": 0.7353
+        },
+        {
+          "source": "resources/locales/zh/FAQs.md",
+          "locale": "zh",
+          "source_type": "faq",
+          "chunk_index": 8,
+          "score": 0.6948
+        },
+        {
+          "source": "resources/locales/zh/FAQs.md",
+          "locale": "zh",
+          "source_type": "faq",
+          "chunk_index": 10,
+          "score": 0.6759
+        }
+      ],
+      "benchmark_type": "localized_faq",
+      "locale": "zh",
+      "query": "如何添加新药物？",
+      "expected_source": "resources/locales/zh/FAQs.md",
+      "expected_chunk_indices": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ]
     }
-  ],
-  "scope_note": "Tests locale-filtered retrieval of localized Android UI resources only. Does not measure cross-language retrieval or multilingual FAQ relevance."
+  ]
 }

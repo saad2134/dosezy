@@ -1,4 +1,3 @@
-
 import json
 import statistics
 import time
@@ -29,9 +28,40 @@ QUERY_KEYS = (
     "home_no_doses_today",
 )
 
+FAQ_QUESTIONS_PER_LOCALE = 5
+
+QUESTION_ENDINGS = ("?", "\uFF1F", "\u061F")
+
+FAQ_SOURCE_TYPES = {"faq"}
+
+TRAVEL_QUESTION_MARKERS = {
+    "en": "time zones",
+    "ar": "مناطق زمنية",
+    "bn": "টাইম জোন",
+    "de": "zeitzonen",
+    "es": "zona horaria",
+    "fr": "fuseaux horaires",
+    "hi": "टाइम ज़ोन",
+    "it": "fusi orari",
+    "ja": "タイムゾーン",
+    "pt": "fusos horários",
+    "ru": "часовых поясов",
+    "zh": "时区",
+}
+
+VERIFIED_MANUAL_REFERENCES = {
+    "ar": {29, 30},
+    "de": {40, 41},
+    "fr": {42, 43},
+    "hi": {43, 44},
+    "ja": {36, 37},
+    "pt": {41},
+    "ru": {40},
+}
+
 
 def load_locale_query(locale):
-    """Load exact translated phrases from Android strings.xml."""
+    """Load translated Android UI phrases."""
 
     folder = "values" if locale == "en" else f"values-{locale}"
     path = ANDROID_RESOURCES / folder / "strings.xml"
@@ -57,19 +87,141 @@ def load_locale_query(locale):
             f"{locale}: missing translations: {sorted(missing)}"
         )
 
-    return " ".join(
-        translations[key] for key in QUERY_KEYS
+    return " ".join(translations[key] for key in QUERY_KEYS)
+
+
+def load_faq_questions(chunks, locale):
+    """Group all chunks belonging to each localized FAQ question."""
+
+    questions = {}
+
+    faq_chunks = sorted(
+        (
+            chunk for chunk in chunks
+            if chunk.metadata.get("source_type") == "faq"
+            and chunk.metadata.get("locale") == locale
+        ),
+        key=lambda chunk: (chunk.source, chunk.chunk_index),
     )
+
+    for chunk in faq_chunks:
+        heading = next(
+            (
+                line[4:].strip()
+                for line in chunk.content.splitlines()
+                if line.startswith("### ")
+            ),
+            None,
+        )
+
+        if not heading:
+            continue
+
+        ending_positions = [
+            heading.find(mark)
+            for mark in QUESTION_ENDINGS
+            if heading.find(mark) >= 0
+        ]
+
+        if not ending_positions:
+            continue
+
+        end = min(ending_positions)
+        question = heading[:end + 1].strip()
+
+        if len(question) < 8:
+            continue
+
+        key = (chunk.source, question)
+        expected_chunks = questions.setdefault(key, [])
+
+        if not expected_chunks or (
+            expected_chunks[-1].chunk_index != chunk.chunk_index
+        ):
+            expected_chunks.append(chunk)
+
+    return [
+        (question, expected_chunks)
+        for (_, question), expected_chunks in list(questions.items())[
+            :FAQ_QUESTIONS_PER_LOCALE
+        ]
+    ]
+
+
+def evaluate_retrieval(
+    retriever,
+    query,
+    locale,
+    expected_chunks=None,
+    source_types=None,
+):
+    """Run retrieval and evaluate locale and FAQ relevance."""
+
+    start = time.perf_counter()
+
+    response = retriever.retrieve(
+        query,
+        top_k=3,
+        locale=locale,
+        source_types=source_types,
+    )
+
+    elapsed = (time.perf_counter() - start) * 1000
+
+    locale_match = (
+        bool(response.results)
+        and all(
+            result.chunk.metadata.get("locale") == locale
+            for result in response.results
+        )
+    )
+
+    faq_match = None
+
+    if expected_chunks is not None:
+        expected_ids = {
+            (chunk.source, chunk.chunk_index)
+            for chunk in expected_chunks
+        }
+
+        faq_match = any(
+            result.chunk.metadata.get("locale") == locale
+            and result.chunk.metadata.get("source_type") == "faq"
+            and (
+                result.chunk.source,
+                result.chunk.chunk_index,
+            ) in expected_ids
+            for result in response.results
+        )
+
+    passed = locale_match and (
+        faq_match if faq_match is not None else bool(response.results)
+    )
+
+    return {
+        "passed": passed,
+        "locale_match": locale_match,
+        "faq_match": faq_match,
+        "latency_ms": round(elapsed, 3),
+        "top_3": [
+            {
+                "source": result.chunk.source,
+                "locale": result.chunk.metadata.get("locale"),
+                "source_type": result.chunk.metadata.get("source_type"),
+                "chunk_index": result.chunk.chunk_index,
+                "score": round(float(result.score), 4),
+            }
+            for result in response.results
+        ],
+    }
 
 
 def main():
-    print("Multilingual Locale-Aware Retrieval Benchmark")
+    print("Multilingual RAG Retrieval Benchmark")
     print("=" * 60)
 
     if not INDEX_DIR.is_dir():
-        raise FileNotFoundError(
-            f"RAG index not found: {INDEX_DIR}"
-        )
+        raise FileNotFoundError(f"RAG index not found: {INDEX_DIR}")
 
     store = load_index(INDEX_DIR)
     embedding_engine = EmbeddingEngine()
@@ -81,76 +233,94 @@ def main():
 
     results = []
     timings = []
+    faq_counts = {}
 
     for locale in LOCALES:
-        query = load_locale_query(locale)
+        print(f"\n--- {locale} ---")
 
-        start = time.perf_counter()
+        ui_query = load_locale_query(locale)
 
-        response = retriever.retrieve(
-            query,
-            top_k=3,
-            locale=locale,
+        ui_result = evaluate_retrieval(
+            retriever,
+            ui_query,
+            locale,
         )
 
-        elapsed = (time.perf_counter() - start) * 1000
-        timings.append(elapsed)
-
-        folder = (
-            "values" if locale == "en"
-            else f"values-{locale}"
-        )
-
-        expected_source = (
-            f"patient/android/app/src/main/res/"
-            f"{folder}/strings.xml"
-        )
-
-        source_match = any(
-            result.chunk.source == expected_source
-            for result in response.results
-        )
-
-        locale_match = (
-            bool(response.results)
-            and all(
-                result.chunk.metadata.get("locale") == locale
-                for result in response.results
-            )
-        )
-
-        passed = source_match and locale_match
-
-        results.append({
+        ui_result.update({
+            "benchmark_type": "android_ui",
             "locale": locale,
-            "query": query,
-            "passed": passed,
-            "source_match": source_match,
-            "locale_match": locale_match,
-            "top_3": [
-                {
-                    "source": result.chunk.source,
-                    "locale": result.chunk.metadata.get("locale"),
-                    "score": round(float(result.score), 4),
-                }
-                for result in response.results
-            ],
-            "latency_ms": round(elapsed, 3),
+            "query": ui_query,
         })
 
+        results.append(ui_result)
+        timings.append(ui_result["latency_ms"])
+
         print(
-            f"{locale}: {'PASS' if passed else 'FAIL'} "
-            f"| {elapsed:.2f} ms"
+            f"Android UI: "
+            f"{'PASS' if ui_result['passed'] else 'FAIL'}"
         )
 
-    passed_count = sum(
-        item["passed"] for item in results
-    )
+        faq_questions = load_faq_questions(
+            store.chunks,
+            locale,
+        )
 
-    accuracy = passed_count / len(LOCALES) * 100
+        faq_counts[locale] = len(faq_questions)
+
+        if len(faq_questions) < FAQ_QUESTIONS_PER_LOCALE:
+            raise ValueError(
+                f"{locale}: only {len(faq_questions)} "
+                f"complete FAQ questions found"
+            )
+
+        for question, expected_chunks in faq_questions:
+            faq_result = evaluate_retrieval(
+                retriever,
+                question,
+                locale,
+                expected_chunks,
+                source_types=FAQ_SOURCE_TYPES,
+            )
+
+            faq_result.update({
+                "benchmark_type": "localized_faq",
+                "locale": locale,
+                "query": question,
+                "expected_source": expected_chunks[0].source,
+                "expected_chunk_indices": [
+                    chunk.chunk_index
+                    for chunk in expected_chunks
+                ],
+            })
+
+            results.append(faq_result)
+            timings.append(faq_result["latency_ms"])
+
+            print(
+                f"FAQ: {'PASS' if faq_result['passed'] else 'FAIL'} "
+                f"| {question[:65]}"
+            )
+
+    ui_results = [
+        item for item in results
+        if item["benchmark_type"] == "android_ui"
+    ]
+
+    faq_results = [
+        item for item in results
+        if item["benchmark_type"] == "localized_faq"
+    ]
+
+    passed_count = sum(item["passed"] for item in results)
+    ui_passed = sum(item["passed"] for item in ui_results)
+    faq_passed = sum(item["passed"] for item in faq_results)
+
+    accuracy = passed_count / len(results) * 100
+    faq_accuracy = faq_passed / len(faq_results) * 100
+    ui_accuracy = ui_passed / len(ui_results) * 100
 
     report = {
-        "benchmark": "locale_aware_android_ui_retrieval",
+        "benchmark": "multilingual_rag_retrieval",
         "embedding_model": (
             "sentence-transformers/"
             "paraphrase-multilingual-MiniLM-L12-v2"
@@ -160,23 +330,37 @@ def main():
         "retrieval_mode": "locale_filtered",
         "top_k": 3,
         "locale_count": len(LOCALES),
-        "query_keys": list(QUERY_KEYS),
+        "faq_questions_per_locale": FAQ_QUESTIONS_PER_LOCALE,
+        "faq_questions_found": faq_counts,
+        "android_ui": {
+            "tests": len(ui_results),
+            "passed": ui_passed,
+            "accuracy_percent": round(ui_accuracy, 2),
+        },
+        "localized_faq": {
+            "tests": len(faq_results),
+            "passed": faq_passed,
+            "accuracy_percent": round(faq_accuracy, 2),
+            "search_source_types": sorted(FAQ_SOURCE_TYPES),
+            "relevance_definition": (
+                "At least one expected localized FAQ chunk "
+                "must appear in the top 3 results."
+            ),
+        },
+        "total_tests": len(results),
         "passed": passed_count,
-        "failed": len(LOCALES) - passed_count,
+        "failed": len(results) - passed_count,
         "top_3_accuracy_percent": round(accuracy, 2),
         "average_latency_ms": round(
-            statistics.mean(timings), 3
+            statistics.mean(timings),
+            3,
         ),
         "results": results,
-        "scope_note": (
-            "Tests locale-filtered retrieval of localized Android "
-            "UI resources only. Does not measure cross-language "
-            "retrieval or multilingual FAQ relevance."
-        ),
     }
 
     output_path = (
-        SERVICE_ROOT / "benchmarks"
+        SERVICE_ROOT
+        / "benchmarks"
         / "retrieval_benchmark_results.json"
     )
 
@@ -185,21 +369,21 @@ def main():
         encoding="utf-8",
     )
 
-    print("=" * 60)
-    print(f"Passed: {passed_count}/{len(LOCALES)}")
+    print("\n" + "=" * 60)
+    print(f"Android UI: {ui_passed}/{len(ui_results)}")
+    print(f"Localized FAQ: {faq_passed}/{len(faq_results)}")
+    print(f"Total: {passed_count}/{len(results)}")
     print(f"Top-3 accuracy: {accuracy:.2f}%")
-    print(
-        f"Average latency: "
-        f"{statistics.mean(timings):.2f} ms"
-    )
+    print(f"FAQ accuracy: {faq_accuracy:.2f}%")
+    print(f"Average latency: {statistics.mean(timings):.2f} ms")
     print(f"Report saved: {output_path}")
 
-    if passed_count != len(LOCALES):
+    if passed_count != len(results):
         raise SystemExit(
-            "FAIL: One or more locale retrieval checks failed."
+            "FAIL: One or more retrieval checks failed."
         )
 
-    print("\nPASS: All locale retrieval checks passed.")
+    print("\nPASS: All multilingual retrieval checks passed.")
 
 
 if __name__ == "__main__":

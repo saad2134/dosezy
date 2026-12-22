@@ -17,24 +17,29 @@ class FakeCache:
         self.cached_result = cached_result
         self.lookup_called = False
         self.saved = None
+        self.requested_locale = None
 
-    def get_similar(self, embedding):
+    def get_similar(self, embedding, locale=None):
         self.lookup_called = True
+        self.requested_locale = locale
         return self.cached_result
 
-    def set(self, embedding, payload):
+    def set(self, embedding, payload, locale=None):
         self.saved = payload
+        self.saved_locale = locale
 
 
 class FakeRetriever:
     def __init__(self, results=None):
         self.called = False
         self.requested_top_k = None
+        self.requested_locale = None
         self.results = results
 
-    def retrieve(self, query, top_k=3):
+    def retrieve(self, query, top_k=3, locale=None):
         self.called = True
         self.requested_top_k = top_k
+        self.requested_locale = locale
 
         if self.results is not None:
             return SimpleNamespace(
@@ -47,7 +52,7 @@ class FakeRetriever:
             source="resources/FAQs.md",
             chunk_index=2,
             token_count=12,
-            metadata={"section": "Reminders"},
+            metadata={"section": "Reminders", "locale": locale},
         )
 
         result = SimpleNamespace(
@@ -127,7 +132,30 @@ def test_app_support_query_retrieves_documentation():
     assert result["cached"] is False
     assert retriever.called is True
     assert retriever.requested_top_k == 3
+    assert retriever.requested_locale == "en"
+    assert cache.requested_locale == "en"
+    assert cache.saved_locale == "en"
     assert cache.saved is not None
+
+
+def test_none_locale_defaults_to_english():
+    service, cache, retriever = create_service()
+
+    service.answer("How do I configure reminders?", locale=None)
+
+    assert cache.requested_locale == "en"
+    assert retriever.requested_locale == "en"
+    assert cache.saved_locale == "en"
+
+
+def test_explicit_locale_is_preserved():
+    service, cache, retriever = create_service()
+
+    service.answer("¿Cómo configuro los recordatorios?", locale="es")
+
+    assert cache.requested_locale == "es"
+    assert retriever.requested_locale == "es"
+    assert cache.saved_locale == "es"
 
 
 def test_cached_response_skips_document_retrieval():
@@ -147,6 +175,7 @@ def test_cached_response_skips_document_retrieval():
     assert result["cached"] is True
     assert result["answer"] == "Cached documentation result."
     assert retriever.called is False
+    assert cache.requested_locale == "en"
     assert cached_payload["cached"] is False
 
 
@@ -156,6 +185,7 @@ def test_custom_top_k_is_passed_to_retriever():
     service.answer("Where can I find the privacy policy?", top_k=2)
 
     assert retriever.requested_top_k == 2
+    assert retriever.requested_locale == "en"
 
 
 def test_answer_is_grounded_in_retrieved_documentation():

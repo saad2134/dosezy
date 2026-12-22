@@ -31,7 +31,7 @@ class DosezyQueryService:
         self,
         query: str,
         top_k: int = 3,
-        locale: str | None = None,
+        locale: str | None = "en",
     ) -> dict:
         if not isinstance(query, str) or not query.strip():
             raise ValueError("Query must not be empty.")
@@ -41,16 +41,17 @@ class DosezyQueryService:
 
         query = query.strip()
 
-        if locale is not None:
-            if not isinstance(locale, str) or not locale.strip():
-                raise ValueError("Locale must be a non-empty string.")
+        # Default to English when no locale is supplied.
+        if locale is None:
+            locale = "en"
 
-            locale = locale.strip().lower()
+        if not isinstance(locale, str) or not locale.strip():
+            raise ValueError("Locale must be a non-empty string.")
 
-            if locale not in SUPPORTED_LOCALES:
-                raise ValueError(
-                    f"Unsupported locale: {locale}"
-                )
+        locale = locale.strip().lower()
+
+        if locale not in SUPPORTED_LOCALES:
+            raise ValueError(f"Unsupported locale: {locale}")
 
         # Safety must run before cache lookup or retrieval.
         decision = check_medical_safety(query)
@@ -67,13 +68,10 @@ class DosezyQueryService:
 
         query_embedding = self.embedding_engine.encode([query])[0]
 
-        if locale is None:
-            cached_result = self.cache.get_similar(query_embedding)
-        else:
-            cached_result = self.cache.get_similar(
-                query_embedding,
-                locale=locale,
-            )
+        cached_result = self.cache.get_similar(
+            query_embedding,
+            locale=locale,
+        )
 
         if self.metrics is not None:
             self.metrics.record_cache_lookup(
@@ -85,17 +83,11 @@ class DosezyQueryService:
             result["cached"] = True
             return result
 
-        if locale is None:
-            retrieval = self.retriever.retrieve(
-                query,
-                top_k=top_k,
-            )
-        else:
-            retrieval = self.retriever.retrieve(
-                query,
-                top_k=top_k,
-                locale=locale,
-            )
+        retrieval = self.retriever.retrieve(
+            query,
+            top_k=top_k,
+            locale=locale,
+        )
 
         context = []
         citations = []
@@ -147,13 +139,10 @@ class DosezyQueryService:
             "cached": False,
         }
 
-        if locale is None:
-            self.cache.set(query_embedding, response)
-        else:
-            self.cache.set(
-                query_embedding,
-                response,
-                locale=locale,
-            )
+        self.cache.set(
+            query_embedding,
+            response,
+            locale=locale,
+        )
 
         return response

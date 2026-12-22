@@ -12,7 +12,7 @@ class RetrievalResponse:
 
 
 class Retriever:
-    """Retrieve documentation using locale-aware semantic similarity."""
+    """Retrieve documentation using locale and optional source filtering."""
 
     def __init__(
         self,
@@ -27,6 +27,7 @@ class Retriever:
         query: str,
         top_k: int = 3,
         locale: str | None = None,
+        source_types: set[str] | None = None,
     ) -> RetrievalResponse:
 
         if not isinstance(query, str) or not query.strip():
@@ -41,14 +42,33 @@ class Retriever:
 
             locale = locale.strip().lower()
 
-        query = query.strip()
+        if source_types is not None:
+            if (
+                not isinstance(source_types, set)
+                or not source_types
+                or not all(
+                    isinstance(source_type, str) and source_type.strip()
+                    for source_type in source_types
+                )
+            ):
+                raise ValueError(
+                    "source_types must be a non-empty set of strings."
+                )
 
+            source_types = {
+                source_type.strip().lower()
+                for source_type in source_types
+            }
+
+        query = query.strip()
         query_embedding = self.embedding_engine.encode([query])[0]
 
         results = self.store.search(
             query_embedding=query_embedding,
             top_k=top_k,
             locale=locale,
+            source_types=source_types,
+            query_text=query,
         )
 
         return RetrievalResponse(

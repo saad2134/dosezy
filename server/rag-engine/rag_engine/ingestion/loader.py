@@ -8,6 +8,7 @@ from typing import Any
 
 from rag_engine.ingestion.chunker import (
     DocumentChunk,
+    chunk_faq_sections,
     chunk_lines,
     chunk_text,
     load_tokenizer,
@@ -305,7 +306,13 @@ def ingest_sources(
     all_chunks = []
 
     for document in documents:
-        if document.source_type == "android_strings":
+        if document.source_type == "faq":
+            chunks = chunk_faq_sections(
+                text=document.content,
+                source_path=document.path,
+                tokenizer=tokenizer,
+            )
+        elif document.source_type == "android_strings":
             chunks = chunk_lines(
                 text=document.content,
                 source_path=document.path,

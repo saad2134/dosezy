@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass
 
 import numpy as np
@@ -14,7 +13,7 @@ class SearchResult:
 
 
 class VectorStore:
-    """In-memory cosine similarity vector index with locale filtering."""
+    """In-memory cosine similarity index with metadata filtering."""
 
     def __init__(self):
         self.chunks: list[DocumentChunk] = []
@@ -57,13 +56,51 @@ class VectorStore:
         self.chunks.extend(chunks)
         self.vectors = np.vstack([self.vectors, normalized])
 
+    @staticmethod
+    def _tokens(text: str) -> set[str]:
+        """Extract multilingual tokens while preserving combining marks."""
+        punctuation = ".,!?;:()[]{}\"'।॥؟،؛「」『』（）*`"
+
+        return {
+            token.casefold().strip(punctuation)
+            for token in text.split()
+            if token.casefold().strip(punctuation)
+        }
+
+    @classmethod
+    def _heading_match(
+        cls,
+        query_text: str,
+        chunk: DocumentChunk,
+    ) -> float:
+        """Measure query-token coverage in an FAQ heading."""
+
+        heading = next(
+            (
+                line[4:].strip()
+                for line in chunk.content.splitlines()
+                if line.startswith("### ")
+            ),
+            "",
+        )
+
+        query_tokens = cls._tokens(query_text)
+        heading_tokens = cls._tokens(heading)
+
+        if not query_tokens or not heading_tokens:
+            return 0.0
+
+        return len(query_tokens & heading_tokens) / len(query_tokens)
+
     def search(
         self,
         query_embedding: np.ndarray,
         top_k: int = 3,
         locale: str | None = None,
+        source_types: set[str] | None = None,
+        query_text: str | None = None,
     ) -> list[SearchResult]:
-        """Search globally or prioritize chunks matching a locale."""
+        """Search using cosine similarity and optional FAQ heading matching."""
 
         if top_k <= 0:
             raise ValueError("top_k must be greater than zero.")
@@ -89,28 +126,63 @@ class VectorStore:
         if not self.chunks:
             return []
 
-        # Find chunks matching the requested locale.
         candidate_indices = [
             index
             for index, chunk in enumerate(self.chunks)
-            if locale is not None
-            and chunk.metadata.get("locale") == locale
+            if (
+                locale is None
+                or chunk.metadata.get("locale") == locale
+            )
+            and (
+                source_types is None
+                or chunk.metadata.get("source_type") in source_types
+            )
         ]
 
-        # Fall back to global search if locale is missing
-        # or no chunks exist for the requested locale.
-        if not candidate_indices:
+        # Preserve global fallback for ordinary searches with unknown locales.
+        if (
+            not candidate_indices
+            and locale is not None
+            and source_types is None
+        ):
             candidate_indices = list(range(len(self.chunks)))
 
-        candidate_vectors = self.vectors[candidate_indices]
-        scores = candidate_vectors @ query
+        if not candidate_indices:
+            return []
 
-        ranked_positions = np.argsort(scores)[::-1][:top_k]
+        candidate_vectors = self.vectors[candidate_indices]
+        cosine_scores = candidate_vectors @ query
+
+        ranking_scores = cosine_scores.copy()
+
+        # Apply heading matching only to explicitly FAQ-filtered searches.
+        if (
+            query_text
+            and source_types is not None
+            and "faq" in source_types
+        ):
+            for position, index in enumerate(candidate_indices):
+                chunk = self.chunks[index]
+
+                if chunk.metadata.get("source_type") != "faq":
+                    continue
+
+                heading_score = self._heading_match(
+                    query_text,
+                    chunk,
+                )
+
+                ranking_scores[position] = (
+                    0.65 * cosine_scores[position]
+                    + 0.35 * heading_score
+                )
+
+        ranked_positions = np.argsort(ranking_scores)[::-1][:top_k]
 
         return [
             SearchResult(
                 chunk=self.chunks[candidate_indices[int(position)]],
-                score=float(scores[position]),
+                score=float(cosine_scores[position]),
             )
             for position in ranked_positions
         ]
