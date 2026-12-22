@@ -23,6 +23,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -2340,6 +2341,58 @@ class AlarmAndNotificationRegressionTest {
         val built = builder.build()
         assertEquals(com.example.dosezy.R.drawable.ic_medicine_notification, built.smallIcon.resId)
         assertEquals(0xFF0F172A.toInt(), built.color)
+    }
+
+    @Test
+    fun showNotification_alarmMode_preservesFullScreenIntentWithoutGroupAlertSuppression() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val shadowNm = org.robolectric.Shadows.shadowOf(notificationManager)
+        val receiver = MedicineAlarmReceiver()
+
+        receiver.showNotification(
+            context = context,
+            entryId = "entry_fsi_1",
+            entryIds = arrayListOf("entry_fsi_1"),
+            medicineName = "Metformin",
+            medicineNames = arrayListOf("Metformin"),
+            medicineDetails = listOf("Metformin" to "500 mg"),
+            scheduledTime = "8:00 AM",
+            isUpdateOnly = false,
+            isAlarmMode = true
+        )
+
+        val alarmNotif = shadowNm.getNotification("entry_fsi_1".hashCode())
+        assertNotNull("Active alarm notification must be posted", alarmNotif)
+        assertEquals(MedicineAlarmReceiver.CHANNEL_ID, alarmNotif.channelId)
+        assertEquals(android.app.Notification.CATEGORY_ALARM, alarmNotif.category)
+        assertNotNull("Active alarm notification must attach fullScreenIntent", alarmNotif.fullScreenIntent)
+        assertNotEquals(
+            "Active alarm notification must not set GROUP_ALERT_SUMMARY via setSilent(true), which suppresses FSI/HUN on Android 12-16",
+            android.app.Notification.GROUP_ALERT_SUMMARY,
+            alarmNotif.groupAlertBehavior
+        )
+
+        receiver.showNotification(
+            context = context,
+            entryId = "entry_fsi_update",
+            entryIds = arrayListOf("entry_fsi_update"),
+            medicineName = "Metformin",
+            medicineNames = arrayListOf("Metformin"),
+            medicineDetails = listOf("Metformin" to "500 mg"),
+            scheduledTime = "8:00 AM",
+            isUpdateOnly = true,
+            isAlarmMode = true
+        )
+
+        val updateNotif = shadowNm.getNotification("entry_fsi_update".hashCode())
+        assertNotNull("Update-only notification must be posted", updateNotif)
+        assertNull("Update-only notification must not attach fullScreenIntent", updateNotif.fullScreenIntent)
+        assertEquals(
+            "Update-only notification must remain silent via GROUP_ALERT_SUMMARY",
+            android.app.Notification.GROUP_ALERT_SUMMARY,
+            updateNotif.groupAlertBehavior
+        )
     }
 }
 

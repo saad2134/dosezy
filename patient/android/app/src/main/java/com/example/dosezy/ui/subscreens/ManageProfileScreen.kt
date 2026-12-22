@@ -227,19 +227,6 @@ fun ManageProfileScreen(navController: NavController) {
                                 avatarColor = colorHex
                             }
                         )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Text(
-                            text = when {
-                                profilePicPath != null -> stringResource(R.string.profile_change_pic)
-                                avatarIcon != null -> stringResource(R.string.profile_change_avatar_caption)
-                                else -> stringResource(R.string.profile_upload_pic_or_avatar)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
                     }
 
                     Spacer(modifier = Modifier.height(32.dp))

@@ -842,7 +842,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun showNotification(
+    internal fun showNotification(
         context: Context,
         entryId: String,
         entryIds: ArrayList<String>?,
@@ -1026,14 +1026,17 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             userId?.let { putExtra(EXTRA_USER_ID, it) }
         }
 
-        // Android 14+ background activity start options for PendingIntent creation
-        // Guard: MODE_BACKGROUND_ACTIVITY_START_ALLOWED deprecated in API 35+ but required on Android 14 (API 34)
-        val optionsBundle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            @Suppress("DEPRECATION")
+        // Android 14+ background activity start options for PendingIntent creation and dispatch
+        // Guard: Use MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS on API 36+ (targetSdk 36) and _ALLOWED on API 34-35 so fullScreenIntent can launch AlarmActivity from background
+        val creatorOptionsBundle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val startMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+            } else {
+                @Suppress("DEPRECATION")
+                android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+            }
             android.app.ActivityOptions.makeBasic().apply {
-                setPendingIntentCreatorBackgroundActivityStartMode(
-                    android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                )
+                setPendingIntentCreatorBackgroundActivityStartMode(startMode)
             }.toBundle()
         } else {
             null
@@ -1044,7 +1047,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             "${entryId}_fullscreen".hashCode(),
             alarmIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            optionsBundle
+            creatorOptionsBundle
         )
 
         // Guard: Launch AlarmActivity directly only on full alarms, never during silent shade updates or notification-only reminders (#111)
@@ -1052,7 +1055,23 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             try {
                 context.startActivity(alarmIntent)
             } catch (e: Exception) {
-                Log.e(TAG, "Could not start AlarmActivity directly", e)
+                Log.w(TAG, "Direct startActivity blocked or failed; attempting PendingIntent fallback", e)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && com.example.dosezy.utils.NotificationUtils.canDrawOverlays(context)) {
+                    try {
+                        val senderMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                            android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+                        } else {
+                            @Suppress("DEPRECATION")
+                            android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                        }
+                        val senderOptions = android.app.ActivityOptions.makeBasic().apply {
+                            setPendingIntentBackgroundActivityStartMode(senderMode)
+                        }.toBundle()
+                        fullScreenPendingIntent.send(context, 0, null, null, null, null, senderOptions)
+                    } catch (sendEx: Exception) {
+                        Log.e(TAG, "Could not start AlarmActivity via fullScreenPendingIntent fallback", sendEx)
+                    }
+                }
             }
         }
 
@@ -1138,8 +1157,13 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                 }
             }
             .setOnlyAlertOnce(isUpdateOnly)
-            .setSilent(isAlarmMode || isUpdateOnly)
+            // Guard: Never call setSilent(true) on active alarms; NotificationCompatBuilder maps mSilent=true to GROUP_ALERT_SUMMARY, which suppresses Heads-Up and fullScreenIntent on Android 12-16
+            .setSilent(isUpdateOnly)
             .apply {
+                if (isAlarmMode && !isUpdateOnly) {
+                    setSound(null)
+                    setVibrate(null)
+                }
                 // Guard: Android 7.0/7.1 (API 24-25) lacks NotificationChannel; set DEFAULT_ALL for notification-mode reminders so sound and vibration fire
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && !isAlarmMode && !isUpdateOnly) {
                     setDefaults(NotificationCompat.DEFAULT_ALL)

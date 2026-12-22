@@ -59,6 +59,7 @@ fun AppPromptCoordinator(
 
     var showBatteryPrompt by remember { mutableStateOf(false) }
     var showOverlayPrompt by remember { mutableStateOf(false) }
+    var showFullScreenIntentPrompt by remember { mutableStateOf(false) }
     var showLowStorageDialog by remember { mutableStateOf(false) }
     var hasPromptedNotificationsSession by rememberSaveable { mutableStateOf(false) }
 
@@ -121,6 +122,18 @@ fun AppPromptCoordinator(
                 if (!isOverlayDismissed) {
                     delay(1200)
                     showOverlayPrompt = true
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                !NotificationUtils.canUseFullScreenIntent(context)
+            ) {
+                // Guard: Android 14+ disables USE_FULL_SCREEN_INTENT by default for sideloaded or non-pregranted installs; guide user once to Special App Access
+                val isFullScreenPromptDismissed = try {
+                    context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
+                        .getBoolean("fullscreen_prompt_dismissed", false)
+                } catch (_: Exception) { false }
+                if (!isFullScreenPromptDismissed) {
+                    delay(1200)
+                    showFullScreenIntentPrompt = true
                 }
             }
         }
@@ -218,6 +231,64 @@ fun AppPromptCoordinator(
                     onClick = {
                         coroutineScope.launch { prefsStore.setOverlayPromptDismissed(true) }
                         showOverlayPrompt = false
+                    }
+                ) {
+                    Text(stringResource(R.string.dialog_later))
+                }
+            },
+            shape = RoundedCornerShape(20.dp),
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    }
+
+    if (showFullScreenIntentPrompt) {
+        AlertDialog(
+            onDismissRequest = {
+                try {
+                    context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
+                        .edit().putBoolean("fullscreen_prompt_dismissed", true).apply()
+                } catch (_: Exception) {}
+                showFullScreenIntentPrompt = false
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.notif_fullscreen_title),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.notif_fullscreen_desc),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        try {
+                            context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
+                                .edit().putBoolean("fullscreen_prompt_dismissed", true).apply()
+                        } catch (_: Exception) {}
+                        showFullScreenIntentPrompt = false
+                        NotificationUtils.requestFullScreenIntentPermission(context)
+                    }
+                ) {
+                    Text(
+                        text = stringResource(R.string.dialog_enable),
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1193D4)
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        try {
+                            context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
+                                .edit().putBoolean("fullscreen_prompt_dismissed", true).apply()
+                        } catch (_: Exception) {}
+                        showFullScreenIntentPrompt = false
                     }
                 ) {
                     Text(stringResource(R.string.dialog_later))
