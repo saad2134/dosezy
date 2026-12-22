@@ -112,9 +112,9 @@ fun AddMedScreen(
             }
         }
     }
-    var showTimePicker by remember { mutableStateOf(false) }
-    var editingTimeIndex by remember { mutableStateOf<Int?>(null) }
-    var isEditingWeekendTime by remember { mutableStateOf(false) }
+    var showTimePicker by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var editingTimeIndex by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Int?>(null) }
+    var isEditingWeekendTime by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var selectedDaysOfWeek by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver) { mutableStateOf(listOf<Int>()) }
     var selectedDaysOfMonth by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver) { mutableStateOf(listOf<Int>()) }
 
@@ -458,7 +458,8 @@ fun AddMedScreen(
                                 val snapshot = buildMedicineScheduleSnapshot(
                                     isMultiPhase = isMultiPhase,
                                     phases = phases,
-                                    singlePhaseDraft = singlePhaseDraft
+                                    singlePhaseDraft = singlePhaseDraft,
+                                    dosageUnit = selectedDosageUnit
                                 )
 
                                 val newMedicine = Medicine(

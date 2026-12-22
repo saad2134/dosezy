@@ -398,6 +398,7 @@ fun AlarmSoundSelectionDialog(
                     stopAudio()
                     onDismiss()
                 },
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary

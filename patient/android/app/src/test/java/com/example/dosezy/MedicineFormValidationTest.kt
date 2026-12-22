@@ -773,4 +773,41 @@ class MedicineFormValidationTest {
         )
         assertFalse(mgBlankStillInvalid.isDosageValid)
     }
+
+    @Test
+    fun dosageUnitNone_clearsResidualOverrides_andEveryXHoursCapsToSingleAnchor() {
+        val draftWithOverrides = com.example.dosezy.ui.components.form.PhaseFormDraft(
+            phaseId = "p1",
+            dosage = "2",
+            selectedFrequency = FrequencyPattern.DAILY,
+            scheduledTimesList = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
+            hasDifferentDosages = true,
+            perTimeDosages = mapOf("08:00" to "2", "20:00" to "3"),
+            hasDayOfWeekDosages = true,
+            perDayDosages = mapOf("1" to "4")
+        )
+        val noneSnapshot = com.example.dosezy.ui.components.form.buildMedicineScheduleSnapshot(
+            isMultiPhase = false,
+            phases = emptyList(),
+            singlePhaseDraft = draftWithOverrides,
+            dosageUnit = DosageUnit.NONE
+        )
+        assertEquals(0.0, noneSnapshot.dosage, 0.001)
+        org.junit.Assert.assertNull(noneSnapshot.customDosages)
+
+        val everyXHoursDraft = draftWithOverrides.copy(
+            selectedFrequency = FrequencyPattern.EVERY_X_HOURS,
+            intervalHoursText = "0.5"
+        )
+        val everyXHoursSnapshot = com.example.dosezy.ui.components.form.buildMedicineScheduleSnapshot(
+            isMultiPhase = false,
+            phases = emptyList(),
+            singlePhaseDraft = everyXHoursDraft,
+            dosageUnit = DosageUnit.TABLET
+        )
+        assertEquals(1, everyXHoursSnapshot.scheduledTimes.size)
+        assertEquals(LocalTime.of(8, 0), everyXHoursSnapshot.scheduledTimes.first())
+        assertEquals(2.0, everyXHoursSnapshot.dosage, 0.001)
+        org.junit.Assert.assertFalse(everyXHoursSnapshot.customDosages?.containsKey("20:00") == true)
+    }
 }

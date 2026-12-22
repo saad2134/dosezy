@@ -1311,6 +1311,127 @@ class ScheduleStatusAndUserRepositoryDirectTest {
             db.close()
         }
     }
+
+    @Test
+    fun autoExtendSchedules_trailingRollingPhase1WithWashoutGapOver30Days_generatesPhase2() = runBlocking {
+        val db2 = Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            val today = LocalDate.now()
+            val userId = "u_gap_phase2"
+            db2.userDao().insertUser(sampleUser(userId))
+            val phase1End = today.minusDays(35)
+            val phase2Start = today.plusDays(3) // 38-day washout gap after Phase 1 (> 30 days)
+            val med = Medicine(
+                medicineId = "med_rolling_gap",
+                userId = userId,
+                medicationName = "GapRegimen",
+                dosage = 1.0,
+                dosageUnit = DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.EVERY_X_DAYS, intervalDays = 2, isRollingInterval = true),
+                scheduledTimes = listOf(LocalTime.of(8, 0)),
+                startDate = phase1End.minusDays(4),
+                phases = listOf(
+                    com.example.dosezy.data.model.MedicationPhase(
+                        phaseId = "p1_roll",
+                        phaseNumber = 1,
+                        startDate = phase1End.minusDays(4),
+                        endDate = phase1End,
+                        durationDays = 5,
+                        frequency = Frequency(FrequencyPattern.EVERY_X_DAYS, intervalDays = 2, isRollingInterval = true),
+                        scheduledTimes = listOf(LocalTime.of(8, 0)),
+                        timesPerDay = 1,
+                        dosage = 1.0
+                    ),
+                    com.example.dosezy.data.model.MedicationPhase(
+                        phaseId = "p2_fixed",
+                        phaseNumber = 2,
+                        startDate = phase2Start,
+                        endDate = null,
+                        frequency = Frequency(FrequencyPattern.DAILY),
+                        scheduledTimes = listOf(LocalTime.of(9, 0)),
+                        timesPerDay = 1,
+                        dosage = 2.0
+                    )
+                )
+            )
+            db2.medicineDao().insertMedicine(med)
+            db2.scheduleDao().insertScheduleEntry(
+                ScheduleEntry(
+                    entryId = "med_rolling_gap_p1_end",
+                    userId = userId,
+                    medicineId = med.medicineId,
+                    scheduledDateTime = phase1End.atTime(8, 0),
+                    status = MedicationStatus.TAKEN_ON_TIME,
+                    takenAt = phase1End.atTime(8, 0)
+                )
+            )
+
+            GenerateSchedulesUseCase(db2).autoExtendSchedules(userId)
+
+            val entries = db2.scheduleDao().getScheduleEntriesByMedicine(med.medicineId)
+            val phase2Entries = entries.filter { !it.scheduledDateTime.toLocalDate().isBefore(phase2Start) }
+            assertTrue("Phase 2 entries must be generated despite >30d washout gap after rolling Phase 1", phase2Entries.isNotEmpty())
+            assertTrue("Phase 2 first entry must land on $phase2Start", phase2Entries.any { it.scheduledDateTime.toLocalDate() == phase2Start })
+        } finally {
+            db2.close()
+        }
+    }
+
+    @Test
+    fun regenerateSchedulesForWeekendChange_preservesRollingTakenAtAnchor() = runBlocking {
+        val db2 = Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            val today = LocalDate.now()
+            val userId = "u_wknd_roll"
+            db2.userDao().insertUser(
+                sampleUser(userId).copy(weekendDays = com.example.dosezy.data.model.WeekendDays.FRI_SAT)
+            )
+            val med = Medicine(
+                medicineId = "med_wknd_roll",
+                userId = userId,
+                medicationName = "RollingWeekend",
+                dosage = 1.0,
+                dosageUnit = DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY, isRollingInterval = true),
+                scheduledTimes = listOf(LocalTime.of(8, 0)),
+                weekendScheduledTimes = listOf(LocalTime.of(9, 0)),
+                startDate = today.minusDays(1)
+            )
+            db2.medicineDao().insertMedicine(med)
+            // User actually took today's dose late at 10:30, shifting the rolling anchor to 10:30
+            db2.scheduleDao().insertScheduleEntry(
+                ScheduleEntry(
+                    entryId = "med_wknd_roll_taken",
+                    userId = userId,
+                    medicineId = med.medicineId,
+                    scheduledDateTime = today.atTime(8, 0),
+                    status = MedicationStatus.TAKEN_ON_TIME,
+                    takenAt = today.atTime(10, 30)
+                )
+            )
+
+            val medRepo = com.example.dosezy.data.repository.MedicineRepository(
+                db2,
+                ScheduleRepository(db2),
+                context
+            )
+            medRepo.regenerateSchedulesForWeekendChange(userId)
+
+            val futureEntries = db2.scheduleDao().getScheduleEntriesByMedicine(med.medicineId)
+                .filter { it.status == MedicationStatus.PENDING && it.scheduledDateTime.toLocalDate().isAfter(today) }
+                .sortedBy { it.scheduledDateTime }
+            assertTrue("Expected upcoming pending entries after weekend change", futureEntries.isNotEmpty())
+            assertEquals(
+                "Rolling takenAt anchor (10:30) must be preserved instead of resetting to 08:00",
+                LocalTime.of(10, 30),
+                futureEntries.first().scheduledDateTime.toLocalTime()
+            )
+        } finally {
+            db2.close()
+        }
+    }
 }
 
 

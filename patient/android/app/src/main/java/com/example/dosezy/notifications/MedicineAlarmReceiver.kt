@@ -61,9 +61,17 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
 
             try {
                 val allUsers = userRepository.getAllUsersList()
-                allUsers.forEach { user ->
-                    Log.d(TAG, "Rescheduling alarms for user: ${user.fullName} (${user.userId})")
-                    scheduleRepository.rescheduleAllAlarms(user.userId, context)
+                // Guard: Share global 300-slot alarm budget across profiles (reserving minShare per remaining profile) so dense sub-hour schedules never starve other profiles or hit 500-UID limit
+                var remainingBudget = ScheduleRepository.MAX_SCHEDULED_DOSE_SLOTS_PER_UID
+                val minSharePerUser = if (allUsers.isNotEmpty()) {
+                    minOf(20, (ScheduleRepository.MAX_SCHEDULED_DOSE_SLOTS_PER_UID / allUsers.size).coerceAtLeast(1))
+                } else 20
+                allUsers.forEachIndexed { index, user ->
+                    val remainingUsersAfterThis = allUsers.size - index - 1
+                    val budgetForUser = (remainingBudget - (remainingUsersAfterThis * minSharePerUser)).coerceAtLeast(1)
+                    Log.d(TAG, "Rescheduling alarms for user: ${user.fullName} (${user.userId}), budget=$budgetForUser")
+                    val usedSlots = scheduleRepository.rescheduleAllAlarmsCountingSlots(user.userId, context, budgetForUser)
+                    remainingBudget = (remainingBudget - usedSlots).coerceAtLeast(0)
                 }
                 // Guard: Re-arm active persisted snooze and nagging alarms after reboot or MY_PACKAGE_REPLACED (#BUG-BOOT-SNOOZE-NAGGING)
                 restorePersistedSnoozeAndNaggingAlarms(context, database)
@@ -723,6 +731,8 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     }
 
                     if (isAlarmMode) {
+                        // Track active entry IDs before starting audio so unrelated slot actions do not stop this alarm
+                        AlarmActivity.activeAudioEntryIds = activeEntryIds.toSet()
                         // Immediately trigger centralized alarm audio & vibration
                         val sound = user?.alarmSound ?: com.example.dosezy.data.model.AlarmSound.SYSTEM_DEFAULT
                         val customPath = user?.customAlarmSoundPath
@@ -789,6 +799,19 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                             scheduledTime = formattedScheduledTime,
                             userId = primaryEntry.userId
                         )
+                    }
+
+                    // Guard: Replenish rolling alarm horizon when a sub-hour dose fires so slot-capped dense schedules stay continuously armed beyond the initial budget window
+                    val hasSubHourRegimen = !isNagging && activeMedsCache.values.any { m ->
+                        (m.frequency.pattern == com.example.dosezy.data.model.FrequencyPattern.EVERY_X_HOURS &&
+                            m.frequency.effectiveIntervalMinutes() < 60) ||
+                            m.phases?.any { p ->
+                                p.frequency.pattern == com.example.dosezy.data.model.FrequencyPattern.EVERY_X_HOURS &&
+                                    p.frequency.effectiveIntervalMinutes() < 60
+                            } == true
+                    }
+                    if (hasSubHourRegimen) {
+                        ScheduleRepository(database).rescheduleAllAlarms(primaryEntry.userId, context)
                     }
                 } catch (ex: Exception) {
                     Log.e(TAG, "Error processing alarm in background", ex)

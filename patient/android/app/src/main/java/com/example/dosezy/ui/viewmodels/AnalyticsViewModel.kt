@@ -1,5 +1,6 @@
 package com.example.dosezy.ui.viewmodels
 
+import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.ViewModel
@@ -17,6 +18,7 @@ import com.example.dosezy.domain.MedicineConsumptionSummary
 import com.example.dosezy.utils.LocaleHelper
 import com.example.dosezy.utils.TimeCalculationUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -98,7 +101,8 @@ data class AnalyticsUiState(
 class AnalyticsViewModel @Inject constructor(
     private val scheduleRepository: ScheduleRepository,
     private val userRepository: UserRepository,
-    private val medicineRepository: MedicineRepository
+    private val medicineRepository: MedicineRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val _selectedRange = MutableStateFlow(AdherenceRange.TOTAL)
@@ -140,6 +144,15 @@ class AnalyticsViewModel @Inject constructor(
                             medicineRepository.getAllMedicinesByUser(user.userId)
                         ) { entries, medicines ->
                             calculateAnalytics(entries, medicines, user, _selectedRange.value)
+                        }.onStart {
+                            // Guard: Emit loading snapshot immediately on profile switch so stale prior profile metrics never flash while Room loads
+                            emit(
+                                AnalyticsUiState(
+                                    isLoading = true,
+                                    selectedRange = _selectedRange.value,
+                                    currentUser = user
+                                )
+                            )
                         }
                     }
                 }.flowOn(Dispatchers.Default)
@@ -168,7 +181,7 @@ class AnalyticsViewModel @Inject constructor(
         val today = LocalDate.now()
         val now = LocalDateTime.now()
         val missedAfterMinutes = user.missedAfterMinutes
-        val targetLocale = LocaleHelper.getLocale(user.language)
+        val targetLocale = LocaleHelper.getLocale(user.language, appContext)
 
         // Guard: Dynamic adherence evaluation for PENDING doses exceeding considerMissedAfter threshold
         fun isEntryMissed(entry: ScheduleEntry): Boolean =

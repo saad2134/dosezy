@@ -736,4 +736,54 @@ class DataExporterArchivedAndSanitizationTest {
         assertTrue("Expected active Phase-2 singular '(1 tablet)' in order title, got:\n$orderText", orderText.contains("(1 tablet)"))
         assertFalse("Must not render obsolete Phase-1 '(4 tablets)' when Phase 2 is active", orderText.contains("(4 tablets)"))
     }
+
+    @Test
+    fun generateConsolidatedPharmacyOrderText_usesProfileWeekendDaysForNon7DaySupply() {
+        val today = java.time.LocalDate.now()
+        // Pick supplyDays covering an asymmetric Friday vs Sunday weekend overlap on every day of the week
+        val supplyDays = when (today.dayOfWeek) {
+            java.time.DayOfWeek.FRIDAY, java.time.DayOfWeek.SUNDAY -> 1
+            java.time.DayOfWeek.SATURDAY -> 2
+            else -> java.time.DayOfWeek.FRIDAY.value - today.dayOfWeek.value + 1
+        }
+        val friSatUser = User(
+            userId = "u_frisat",
+            fullName = "Amira",
+            age = 30,
+            gender = Gender.FEMALE,
+            contactNumber = "",
+            weekendDays = com.example.dosezy.data.model.WeekendDays.FRI_SAT,
+            isCurrentUser = true
+        )
+        val med = Medicine(
+            medicineId = "med_wknd_asym",
+            userId = "u_frisat",
+            medicationName = "Omega",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.CAPSULE,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            weekendScheduledTimes = listOf(LocalTime.of(9, 0), LocalTime.of(21, 0)),
+            startDate = today
+        )
+        val expectedFriSatQty = med.calculateRefillQuantity(supplyDays, setOf(java.time.DayOfWeek.FRIDAY, java.time.DayOfWeek.SATURDAY))
+        val satSunQty = med.calculateRefillQuantity(supplyDays, setOf(java.time.DayOfWeek.SATURDAY, java.time.DayOfWeek.SUNDAY))
+        assertTrue("Test window must differentiate FRI_SAT vs SAT_SUN", expectedFriSatQty != satSunQty)
+
+        val exporter = DataExporter(
+            context = context,
+            userRepository = mockk(relaxed = true),
+            medicineRepository = mockk(relaxed = true),
+            scheduleRepository = mockk(relaxed = true)
+        )
+        val orderText = exporter.generateConsolidatedPharmacyOrderText(
+            profilesWithMedicines = listOf(friSatUser to listOf(med)),
+            supplyDays = supplyDays
+        )
+        assertTrue(
+            "Expected FRI_SAT calculated quantity $expectedFriSatQty in exported order text, got:\n$orderText",
+            orderText.contains("$expectedFriSatQty")
+        )
+    }
 }

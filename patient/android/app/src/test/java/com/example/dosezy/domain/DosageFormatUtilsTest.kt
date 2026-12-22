@@ -313,4 +313,11 @@ class DosageFormatUtilsTest {
         )
         assertEquals("08:42", sameDay)
     }
+
+    @Test
+    fun testDosageUnitNone_returnsEmptyEvenWithPositiveResidualDose() {
+        assertEquals("", DosageFormatUtils.formatDosageDisplay(2.0, DosageUnit.NONE))
+        val context = io.mockk.mockk<android.content.Context>(relaxed = true)
+        assertEquals("", DosageFormatUtils.formatLocalizedDosageDisplay(context, 2.0, DosageUnit.NONE))
+    }
 }

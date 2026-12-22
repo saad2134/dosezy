@@ -382,14 +382,20 @@ data class Medicine(
             }
         }
 
-        // Guard: When day-of-week dosing or alternate weekend timers are configured, sum exact day-by-day schedule over the supply window (#191)
+        // Guard: When day-of-week dosing or alternate weekend timers are configured, sum exact upcoming day-by-day schedule from maxOf(today, startDate) (#191)
         if ((hasDayOfWeekDosages() || !weekendScheduledTimes.isNullOrEmpty()) && frequency.pattern != FrequencyPattern.AS_NEEDED) {
+            val today = LocalDate.now()
+            val windowStart = maxOf(today, startDate ?: today)
             if (frequency.pattern == FrequencyPattern.EVERY_X_HOURS) {
                 val intervalMins = frequency.effectiveIntervalMinutes().toLong()
-                val startDt = (startDate ?: LocalDate.now()).atTime(scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0))
-                val totalMinutes = days.toLong() * 1440L
-                var cursor = startDt
-                val limit = startDt.plusMinutes(totalMinutes)
+                var cursor = (startDate ?: today).atTime(scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0))
+                val windowStartDt = windowStart.atStartOfDay()
+                if (cursor.isBefore(windowStartDt)) {
+                    val diffMins = java.time.Duration.between(cursor, windowStartDt).toMinutes()
+                    val steps = (diffMins + intervalMins - 1L) / intervalMins
+                    cursor = cursor.plusMinutes(steps * intervalMins)
+                }
+                val limit = windowStartDt.plusMinutes(days.toLong() * 1440L)
                 var totalUnits = 0.0
                 while (cursor.isBefore(limit)) {
                     totalUnits += unitConsumptionForSlot(getDosageForDateTime(cursor), isDrop)
@@ -401,11 +407,11 @@ data class Medicine(
                     kotlin.math.ceil(totalUnits).toInt().coerceAtLeast(1)
                 }
             } else {
-                val anchorStart = startDate ?: LocalDate.now()
-                val evalMed = copy(startDate = anchorStart, endDate = null)
+                // Guard: Keep evalMed anchored at true startDate so CYCLICAL/EVERY_X_DAYS phase alignment is preserved across [windowStart, windowStart + days)
+                val evalMed = copy(startDate = startDate ?: windowStart, endDate = null)
                 var totalUnits = 0.0
                 for (offset in 0 until days) {
-                    val d = anchorStart.plusDays(offset.toLong())
+                    val d = windowStart.plusDays(offset.toLong())
                     if (com.example.dosezy.domain.ScheduleRecurrenceEngine.shouldTakeOnDate(evalMed, d)) {
                         val dateTimes = effectiveScheduledTimesForDate(d, weekendDays)
                         val effectiveTimes = if (dateTimes.isNotEmpty()) {

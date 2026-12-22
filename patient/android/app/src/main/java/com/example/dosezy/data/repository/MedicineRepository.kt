@@ -356,8 +356,10 @@ class MedicineRepository @Inject constructor(
 
         for (med in medicines) {
             scheduleRepository.cancelAlarmsForMedicine(med.medicineId, this.context)
+            // Guard: Preserve takenAt-anchored rolling schedule slots when weekend/language change triggers regeneration
+            val isRolling = med.frequency.isRollingInterval || med.phases?.any { it.frequency.isRollingInterval } == true
             database.withTransaction {
-                regenerateTodaySchedulePreservingHistory(med, preserveRollingAnchor = false, weekendDays = weekendDays)
+                regenerateTodaySchedulePreservingHistory(med, preserveRollingAnchor = isRolling, weekendDays = weekendDays)
             }
         }
         scheduleRepository.rescheduleAllAlarms(userId, this.context)

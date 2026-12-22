@@ -2394,6 +2394,110 @@ class AlarmAndNotificationRegressionTest {
             updateNotif.groupAlertBehavior
         )
     }
+
+    @Test
+    fun rescheduleAllAlarms_subHour5MinInterval_capsScheduledSlotsAtBudgetAndKeepsEarliest() = kotlinx.coroutines.runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+            val medId = "med_subhour_cap"
+            val userId = "user_subhour_cap"
+            db.userDao().insertUser(User(userId = userId, fullName = "SubHour", age = 30, gender = Gender.MALE, contactNumber = ""))
+            db.medicineDao().insertMedicine(
+                com.example.dosezy.data.model.Medicine(
+                    medicineId = medId,
+                    userId = userId,
+                    medicationName = "SubHourDrops",
+                    dosage = 1.0,
+                    dosageUnit = com.example.dosezy.data.model.DosageUnit.DROP,
+                    timesPerDay = 1,
+                    frequency = com.example.dosezy.data.model.Frequency(
+                        com.example.dosezy.data.model.FrequencyPattern.EVERY_X_HOURS,
+                        intervalHours = null,
+                        intervalMinutes = 5
+                    ),
+                    scheduledTimes = listOf(java.time.LocalTime.of(0, 0)),
+                    startDate = java.time.LocalDate.now()
+                )
+            )
+            val now = LocalDateTime.now().withSecond(0).withNano(0)
+            // Generate 600 pending future 5-minute entries (> Android 500-alarm per-UID limit)
+            val entries = (1..600).map { step ->
+                val dt = now.plusMinutes(step * 5L)
+                ScheduleEntry(
+                    entryId = "${medId}_${step}",
+                    userId = userId,
+                    medicineId = medId,
+                    scheduledDateTime = dt,
+                    status = MedicationStatus.PENDING
+                )
+            }
+            db.scheduleDao().insertScheduleEntries(entries)
+
+            val scheduledSlots = scheduleRepo.rescheduleAllAlarmsCountingSlots(
+                userId = userId,
+                context = context,
+                maxSlotBudget = com.example.dosezy.data.repository.ScheduleRepository.MAX_SCHEDULED_DOSE_SLOTS_PER_UID
+            )
+            assertEquals(com.example.dosezy.data.repository.ScheduleRepository.MAX_SCHEDULED_DOSE_SLOTS_PER_UID, scheduledSlots)
+
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+            val scheduled = org.robolectric.Shadows.shadowOf(alarmManager).scheduledAlarms
+            assertEquals(com.example.dosezy.data.repository.ScheduleRepository.MAX_SCHEDULED_DOSE_SLOTS_PER_UID, scheduled.size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun stopActiveAlarmIfMatches_ignoresUnrelatedEntryOrProfileAndStopsMatching() = kotlinx.coroutines.runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+        AlarmActivity.activeAudioEntryIds = setOf("entry_ringing_b")
+        try {
+            val stoppedMismatch = AlarmActivity.stopActiveAlarmIfMatches(listOf("entry_other_a"))
+            assertFalse("Dismissing unrelated slot/profile must not stop ringing alarm", stoppedMismatch)
+            assertTrue("Ringing entry ID must remain tracked", AlarmActivity.activeAudioEntryIds.contains("entry_ringing_b"))
+
+            db.userDao().insertUser(User(userId = "u_other", fullName = "Other", age = 25, gender = Gender.FEMALE, contactNumber = ""))
+            db.medicineDao().insertMedicine(
+                com.example.dosezy.data.model.Medicine(
+                    medicineId = "med_other_a",
+                    userId = "u_other",
+                    medicationName = "OtherMed",
+                    dosage = 1.0,
+                    dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                    timesPerDay = 1,
+                    frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(java.time.LocalTime.of(7, 0))
+                )
+            )
+            db.scheduleDao().insertScheduleEntry(
+                ScheduleEntry(
+                    entryId = "entry_other_a",
+                    userId = "u_other",
+                    medicineId = "med_other_a",
+                    scheduledDateTime = LocalDateTime.now().minusHours(8),
+                    status = MedicationStatus.PENDING
+                )
+            )
+            scheduleRepo.recordDoseMissed("entry_other_a", context)
+            assertTrue("Auto-missing unrelated entry must not stop active ringing alarm", AlarmActivity.activeAudioEntryIds.contains("entry_ringing_b"))
+
+            val stoppedMatch = AlarmActivity.stopActiveAlarmIfMatches(listOf("entry_ringing_b"))
+            assertTrue("Matching dismissed entry must stop active ringing alarm", stoppedMatch)
+            assertTrue(AlarmActivity.activeAudioEntryIds.isEmpty())
+        } finally {
+            AlarmActivity.activeAudioEntryIds = emptySet()
+            db.close()
+        }
+    }
 }
 
 

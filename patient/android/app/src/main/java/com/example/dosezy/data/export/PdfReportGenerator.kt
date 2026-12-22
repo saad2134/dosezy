@@ -137,8 +137,24 @@ class PdfReportGenerator(private val context: Context) {
             )
             val doseStr = phaseView.getDosageDisplay()
             val freqStr = phaseView.getFrequencyDisplay()
-            "  Phase ${phase.phaseNumber} (${phase.startDate} to $endStr): $doseStr | $freqStr"
+            if (doseStr.isNotBlank()) {
+                "  Phase ${phase.phaseNumber} (${phase.startDate} to $endStr): $doseStr | $freqStr"
+            } else {
+                "  Phase ${phase.phaseNumber} (${phase.startDate} to $endStr): $freqStr"
+            }
         }
+    }
+
+    // Guard: Extract schedule history row medication + dose label formatting so unit tests verify DosageUnit.NONE and historical phase resolution directly
+    internal fun formatHistoryRowMedicationText(med: Medicine?, sch: ScheduleEntry): String {
+        val medName = med?.medicationName ?: "Unknown"
+        val resolvedDoseDisplay = med?.getDosageDisplay(
+            sch.scheduledDateTime.toLocalTime(),
+            sch.dosage,
+            dateTime = sch.scheduledDateTime
+        )?.takeIf { it.isNotBlank() }
+        val doseStr = resolvedDoseDisplay?.let { " ($it)" } ?: ""
+        return "$medName$doseStr"
     }
 
     // Guard: Separate active vs discontinued/archived medications so doctors reading clinical reports are not misled into believing stopped drugs are currently active
@@ -517,10 +533,7 @@ class PdfReportGenerator(private val context: Context) {
             canvas.drawText(dateStr, 40f, y, textPaint)
 
             val med = medMap[sch.medicineId]
-            val medName = med?.medicationName ?: "Unknown"
-            // Guard: Route through Medicine.getDosageDisplay so schedule overrides format with standard vulgar fractions and clinical units (#BUG-PDF-FRACTIONAL-DOSAGE)
-            val doseStr = med?.let { " (${it.getDosageDisplay(sch.scheduledDateTime.toLocalTime(), sch.dosage)})" } ?: ""
-            val fullMed = "$medName$doseStr"
+            val fullMed = formatHistoryRowMedicationText(med, sch)
             // Guard: Truncate medication name and dosage using exact canvas pixel width to prevent overlapping Status column at 340f
             val truncatedMed = truncateTextToWidth(fullMed, textPaint, 175f)
             canvas.drawText(truncatedMed, 155f, y, textPaint)

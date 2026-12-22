@@ -169,7 +169,19 @@ fun MedicineStep2ScheduleSection(
     val renderTimingsCard: @Composable () -> Unit = {
         MedicineTimingsAndDosagesCard(
             selectedFrequency = activeDraft.selectedFrequency,
-            onFrequencyChange = { freq -> transformActiveDraft { it.copy(selectedFrequency = freq) } },
+            onFrequencyChange = { freq ->
+                transformActiveDraft { draft ->
+                    if (freq == FrequencyPattern.EVERY_X_HOURS) {
+                        draft.copy(
+                            selectedFrequency = freq,
+                            scheduledTimesList = draft.scheduledTimesList.take(1),
+                            hasDifferentDosages = false
+                        )
+                    } else {
+                        draft.copy(selectedFrequency = freq)
+                    }
+                }
+            },
             intervalHoursText = activeDraft.intervalHoursText,
             onIntervalHoursChange = { hours -> transformActiveDraft { it.copy(intervalHoursText = hours) } },
             intervalDaysText = activeDraft.intervalDaysText,

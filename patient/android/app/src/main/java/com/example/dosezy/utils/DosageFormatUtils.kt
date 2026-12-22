@@ -63,9 +63,7 @@ object DosageFormatUtils {
      * Supports true plural inflection for discrete units when dosage exceeds 1.0 (#F15).
      */
     fun formatDosageDisplay(dosage: Double, unit: DosageUnit): String {
-        if (unit == DosageUnit.NONE) {
-            return if (dosage <= 0.0 || dosage.isNaN() || dosage.isInfinite()) "" else formatDosageAmount(dosage, unit)
-        }
+        if (unit == DosageUnit.NONE) return ""
         val amountStr = formatDosageAmount(dosage, unit)
         val unitStr = getUnitAbbreviation(unit, dosage)
         return "$amountStr $unitStr"
@@ -77,9 +75,7 @@ object DosageFormatUtils {
      */
     @Composable
     fun formatLocalizedDosageDisplay(dosage: Double, unit: DosageUnit): String {
-        if (unit == DosageUnit.NONE) {
-            return if (dosage <= 0.0 || dosage.isNaN() || dosage.isInfinite()) "" else formatDosageAmount(dosage, unit)
-        }
+        if (unit == DosageUnit.NONE) return ""
         val amountStr = formatDosageAmount(dosage, unit)
         val unitName = unit.getLocalizedName(dosage > 1.0)
         return "$amountStr $unitName"
@@ -90,9 +86,7 @@ object DosageFormatUtils {
      * Supports true plural inflection for discrete units when dosage exceeds 1.0 (#F15).
      */
     fun formatLocalizedDosageDisplay(context: Context, dosage: Double, unit: DosageUnit): String {
-        if (unit == DosageUnit.NONE) {
-            return if (dosage <= 0.0 || dosage.isNaN() || dosage.isInfinite()) "" else formatDosageAmount(dosage, unit)
-        }
+        if (unit == DosageUnit.NONE) return ""
         val amountStr = formatDosageAmount(dosage, unit)
         val unitName = unit.getLocalizedName(context, dosage > 1.0)
         return "$amountStr $unitName"

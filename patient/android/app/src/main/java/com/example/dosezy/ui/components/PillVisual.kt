@@ -1749,8 +1749,8 @@ fun CustomPillColorDialog(
                 enabled = !isHexError,
                 shape = RoundedCornerShape(12.dp), // Guard: Squircle dialog confirm button (Rule 12)
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF1193D4),
-                    contentColor = Color.White
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
                 Text(stringResource(com.example.dosezy.R.string.action_apply))
@@ -2001,8 +2001,8 @@ fun PillVisualDialog(
                 onClick = onDismiss,
                 shape = RoundedCornerShape(12.dp), // Guard: Squircle dialog confirm button (Rule 12)
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF1193D4),
-                    contentColor = Color.White
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
                 Text(stringResource(android.R.string.ok))

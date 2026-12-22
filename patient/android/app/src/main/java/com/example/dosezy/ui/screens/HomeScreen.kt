@@ -645,10 +645,13 @@ fun HomeScreen(
                 state = profileActiveIntake,
                 onConfirm = {
                     val snapshot = profileActiveIntake ?: return@IntakeSafeguardBanner
+                    val appCtx = context.applicationContext
                     coroutineScope.launch {
                         val medName = snapshot.medicineName
                         val entryCount = snapshot.entryIds.size.coerceAtLeast(1)
-                        IntakeSafeguardManager.confirmIntake(context, database)
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            IntakeSafeguardManager.confirmIntake(appCtx, database)
+                        }
                         if (entryCount > 1) {
                             // Guard: Display cohort take all success toast when multiple medicines in cohort are confirmed via safeguard (#BUG-SAFEGUARD-COHORT-NAMES)
                             snackbarHostState.showSnackbar(
@@ -960,17 +963,22 @@ fun HomeScreen(
                             } else {
                                 medNames.firstOrNull() ?: "Medicine"
                             }
-                            // Guard: Pass composite medication names to IntakeSafeguardManager so countdown banner, notifications, and confirmation toasts accurately reflect all cohort medicines (#BUG-SAFEGUARD-COHORT-NAMES)
-                            IntakeSafeguardManager.startCountdown(
-                                context = context,
-                                entryId = entryIds.first(),
-                                entryIds = entryIds,
-                                medicineName = compositeMedName,
-                                medicineNames = medNames,
-                                scheduledTime = slotTime,
-                                durationSeconds = user.intakeCountdownSeconds,
-                                userId = user.userId
-                            )
+                            // Guard: Dispatch batch startCountdown off Main thread so AlarmManager/Room IPC never stalls UI (#BUG-SAFEGUARD-COHORT-NAMES)
+                            val appCtx = context.applicationContext
+                            val countdownSec = user.intakeCountdownSeconds
+                            val targetUserId = user.userId
+                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                IntakeSafeguardManager.startCountdown(
+                                    context = appCtx,
+                                    entryId = entryIds.first(),
+                                    entryIds = entryIds,
+                                    medicineName = compositeMedName,
+                                    medicineNames = medNames,
+                                    scheduledTime = slotTime,
+                                    durationSeconds = countdownSec,
+                                    userId = targetUserId
+                                )
+                            }
                         } else {
                             val now = LocalDateTime.now()
                             val lateAfter = user?.lateAfterMinutes ?: 180
@@ -1018,18 +1026,24 @@ fun HomeScreen(
                 val trimmedNote = note?.takeIf { it.isNotBlank() }
                 val isRecent = !resolvedDateTime.isBefore(LocalDateTime.now().minusMinutes(5))
                 if (currentUser?.intakeSafeguardEnabled == true && isRecent) {
-                    IntakeSafeguardManager.startCountdown(
-                        context = context,
-                        entryId = entryIds.first(),
-                        entryIds = entryIds,
-                        medicineName = compositeMedName,
-                        medicineNames = medNames,
-                        scheduledTime = slotTime,
-                        durationSeconds = currentUser?.intakeCountdownSeconds ?: 120,
-                        userId = currentUser?.userId,
-                        notes = trimmedNote,
-                        customTakenAt = resolvedDateTime.format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-                    )
+                    val appCtx = context.applicationContext
+                    val countdownSec = currentUser?.intakeCountdownSeconds ?: 120
+                    val targetUserId = currentUser?.userId
+                    val serializedCustomTakenAt = resolvedDateTime.format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                    coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        IntakeSafeguardManager.startCountdown(
+                            context = appCtx,
+                            entryId = entryIds.first(),
+                            entryIds = entryIds,
+                            medicineName = compositeMedName,
+                            medicineNames = medNames,
+                            scheduledTime = slotTime,
+                            durationSeconds = countdownSec,
+                            userId = targetUserId,
+                            notes = trimmedNote,
+                            customTakenAt = serializedCustomTakenAt
+                        )
+                    }
                 } else {
                     val lateAfter = currentUser?.lateAfterMinutes ?: 180
                     scheduleViewModel.markCohortAsTaken(entryIds, resolvedDateTime.toString(), lateAfter, notes = trimmedNote)
@@ -1058,17 +1072,22 @@ fun HomeScreen(
                 markAllNotePromptSlot = null
                 val trimmedNote = note.takeIf { it.isNotBlank() }
                 if (currentUser?.intakeSafeguardEnabled == true) {
-                    IntakeSafeguardManager.startCountdown(
-                        context = context,
-                        entryId = entryIds.first(),
-                        entryIds = entryIds,
-                        medicineName = compositeMedName,
-                        medicineNames = medNames,
-                        scheduledTime = slotTime,
-                        durationSeconds = currentUser?.intakeCountdownSeconds ?: 120,
-                        userId = currentUser?.userId,
-                        notes = trimmedNote
-                    )
+                    val appCtx = context.applicationContext
+                    val countdownSec = currentUser?.intakeCountdownSeconds ?: 120
+                    val targetUserId = currentUser?.userId
+                    coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        IntakeSafeguardManager.startCountdown(
+                            context = appCtx,
+                            entryId = entryIds.first(),
+                            entryIds = entryIds,
+                            medicineName = compositeMedName,
+                            medicineNames = medNames,
+                            scheduledTime = slotTime,
+                            durationSeconds = countdownSec,
+                            userId = targetUserId,
+                            notes = trimmedNote
+                        )
+                    }
                 } else {
                     val lateAfter = currentUser?.lateAfterMinutes ?: 180
                     scheduleViewModel.markCohortAsTaken(entryIds, LocalDateTime.now().toString(), lateAfter, notes = trimmedNote)
@@ -1083,17 +1102,22 @@ fun HomeScreen(
             onSkip = {
                 markAllNotePromptSlot = null
                 if (currentUser?.intakeSafeguardEnabled == true) {
-                    IntakeSafeguardManager.startCountdown(
-                        context = context,
-                        entryId = entryIds.first(),
-                        entryIds = entryIds,
-                        medicineName = compositeMedName,
-                        medicineNames = medNames,
-                        scheduledTime = slotTime,
-                        durationSeconds = currentUser?.intakeCountdownSeconds ?: 120,
-                        userId = currentUser?.userId,
-                        notes = null
-                    )
+                    val appCtx = context.applicationContext
+                    val countdownSec = currentUser?.intakeCountdownSeconds ?: 120
+                    val targetUserId = currentUser?.userId
+                    coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        IntakeSafeguardManager.startCountdown(
+                            context = appCtx,
+                            entryId = entryIds.first(),
+                            entryIds = entryIds,
+                            medicineName = compositeMedName,
+                            medicineNames = medNames,
+                            scheduledTime = slotTime,
+                            durationSeconds = countdownSec,
+                            userId = targetUserId,
+                            notes = null
+                        )
+                    }
                 } else {
                     val lateAfter = currentUser?.lateAfterMinutes ?: 180
                     scheduleViewModel.markCohortAsTaken(entryIds, LocalDateTime.now().toString(), lateAfter, notes = null)

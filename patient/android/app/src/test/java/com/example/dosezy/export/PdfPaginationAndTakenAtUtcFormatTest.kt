@@ -251,5 +251,108 @@ class PdfPaginationAndTakenAtUtcFormatTest {
         assertNotNull("Primary clip must be populated on clipboard", clip)
         assertEquals("Test pharmacy order text", clip?.getItemAt(0)?.text?.toString())
     }
+
+    @Test
+    fun testPdfReportGenerator_dosageUnitNone_omitsEmptyParenthesesAndFormatsHistoricalDateTime() {
+        val generator = com.example.dosezy.data.export.PdfReportGenerator(context)
+        val today = LocalDate.now()
+        val noneMed = Medicine(
+            medicineId = "med_none_pdf",
+            userId = "u1",
+            medicationName = "Herbal Supplement",
+            dosage = 0.0,
+            dosageUnit = DosageUnit.NONE,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            phases = listOf(
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p1",
+                    phaseNumber = 1,
+                    startDate = today.minusDays(5),
+                    endDate = today.minusDays(1),
+                    durationDays = 5,
+                    frequency = Frequency(FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(LocalTime.of(8, 0)),
+                    timesPerDay = 1,
+                    dosage = 0.0
+                ),
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p2",
+                    phaseNumber = 2,
+                    startDate = today,
+                    endDate = null,
+                    frequency = Frequency(FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(LocalTime.of(9, 0)),
+                    timesPerDay = 1,
+                    dosage = 0.0
+                )
+            )
+        )
+        val lines = generator.formatPhaseSummaryLines(noneMed)
+        assertEquals(2, lines.size)
+        lines.forEach { line ->
+            assertFalse("Phase summary line must not render empty ':  |' separator: $line", line.contains(":  |"))
+        }
+
+        val entryNone = com.example.dosezy.data.model.ScheduleEntry(
+            entryId = "med_none_pdf_entry",
+            userId = "u1",
+            medicineId = "med_none_pdf",
+            scheduledDateTime = today.atTime(9, 0),
+            status = com.example.dosezy.data.model.MedicationStatus.PENDING,
+            dosage = null
+        )
+        val formattedNoneRow = generator.formatHistoryRowMedicationText(noneMed, entryNone)
+        assertEquals("Herbal Supplement", formattedNoneRow)
+        assertFalse("DosageUnit.NONE row must never contain empty parentheses", formattedNoneRow.contains("()"))
+
+        val phasedDosageMed = Medicine(
+            medicineId = "med_phased_hist",
+            userId = "u1",
+            medicationName = "Prednisone",
+            dosage = 20.0,
+            dosageUnit = DosageUnit.MG,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            phases = listOf(
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p1",
+                    phaseNumber = 1,
+                    startDate = today.minusDays(10),
+                    endDate = today.minusDays(5),
+                    durationDays = 6,
+                    frequency = Frequency(FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(LocalTime.of(8, 0)),
+                    timesPerDay = 1,
+                    dosage = 20.0
+                ),
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p2",
+                    phaseNumber = 2,
+                    startDate = today.minusDays(4),
+                    endDate = null,
+                    frequency = Frequency(FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(LocalTime.of(8, 0)),
+                    timesPerDay = 1,
+                    dosage = 5.0
+                )
+            )
+        )
+        val historicalPhase1Entry = com.example.dosezy.data.model.ScheduleEntry(
+            entryId = "hist_p1_null_dose",
+            userId = "u1",
+            medicineId = "med_phased_hist",
+            scheduledDateTime = today.minusDays(7).atTime(8, 0),
+            status = com.example.dosezy.data.model.MedicationStatus.TAKEN_ON_TIME,
+            dosage = null
+        )
+        assertEquals(
+            "Legacy null-dosage entry from Phase 1 must format historical 20 mg instead of active Phase 2 (5 mg)",
+            "Prednisone (20 mg)",
+            generator.formatHistoryRowMedicationText(phasedDosageMed, historicalPhase1Entry)
+        )
+    }
 }
 

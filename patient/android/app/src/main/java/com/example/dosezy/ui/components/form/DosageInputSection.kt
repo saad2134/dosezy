@@ -101,7 +101,9 @@ fun DosageInputSection(
     val allDistinctTimesList = remember(scheduledTimesList, weekendScheduledTimesList) {
         (scheduledTimesList + weekendScheduledTimesList).distinct().sorted()
     }
-    val showDifferentDosagesOption = allDistinctTimesList.size > 1 && selectedFrequency != FrequencyPattern.AS_NEEDED
+    val showDifferentDosagesOption = allDistinctTimesList.size > 1 &&
+        selectedFrequency != FrequencyPattern.AS_NEEDED &&
+        selectedFrequency != FrequencyPattern.EVERY_X_HOURS
     val showDayOfWeekDosagesOption = selectedFrequency != FrequencyPattern.AS_NEEDED
 
     // Guard: Skip per-dose amount fields when user explicitly selected "No specific dosage" (DosageUnit.NONE) (#189)

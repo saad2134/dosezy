@@ -611,9 +611,16 @@ class DataExporter(
                 sb.append("👤 *${profileUser.fullName}:*\n")
             }
 
+            val profileLocale = com.example.dosezy.utils.LocaleHelper.getLocale(profileUser.language, context)
+            val profileWeekendDays = com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDayOfWeeks(
+                profileUser.weekendDays,
+                profileLocale
+            )
+
             profileMeds.forEachIndexed { index, med ->
                 // Guard: Coerce custom refill quantities to non-negative to prevent ordering negative units (#BUG-PHARMACY-ORDER-BOUNDS)
-                val totalNeeded = customQuantities[med.medicineId]?.coerceAtLeast(0) ?: med.calculateRefillQuantity(safeSupplyDays)
+                val totalNeeded = customQuantities[med.medicineId]?.coerceAtLeast(0)
+                    ?: med.calculateRefillQuantity(safeSupplyDays, profileWeekendDays)
 
                 // Guard: Resolve active phase dosage on today's date so multi-phase titles do not display stale Phase-1 strength (#132)
                 val today = java.time.LocalDate.now()

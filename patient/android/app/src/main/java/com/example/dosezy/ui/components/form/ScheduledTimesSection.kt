@@ -202,24 +202,25 @@ fun ScheduledTimesSection(
             Spacer(modifier = Modifier.height(8.dp))
         }
 
-        // Add Time Button
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-            border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(44.dp)
-                .clickable {
-                    val nextTime = scheduledTimesList.lastOrNull()?.plusHours(4) ?: defaultInitialTime
-                    onOpenTimePicker(null, nextTime)
-                }
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
+        // Add Time Button (hidden for EVERY_X_HOURS which uses a single interval anchor start time)
+        if (selectedFrequency != FrequencyPattern.EVERY_X_HOURS) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .clickable {
+                        val nextTime = scheduledTimesList.lastOrNull()?.plusHours(4) ?: defaultInitialTime
+                        onOpenTimePicker(null, nextTime)
+                    }
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = null,
@@ -398,3 +399,4 @@ fun ScheduledTimesSection(
             }
         }
     }
+}

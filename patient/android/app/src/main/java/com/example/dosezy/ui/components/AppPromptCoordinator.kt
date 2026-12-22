@@ -61,13 +61,16 @@ fun AppPromptCoordinator(
     var showOverlayPrompt by remember { mutableStateOf(false) }
     var showFullScreenIntentPrompt by remember { mutableStateOf(false) }
     var showLowStorageDialog by remember { mutableStateOf(false) }
+    var hasDismissedLowStorageSession by rememberSaveable { mutableStateOf(false) }
     var hasPromptedNotificationsSession by rememberSaveable { mutableStateOf(false) }
 
-    // Guard: Key on userId and showLowStorageDialog so toggling Room prefs never restarts prompts and battery/overlay dialogs wait until low-storage dialog dismisses
+    // Guard: Key on userId and showLowStorageDialog so toggling Room prefs never restarts prompts; track hasDismissedLowStorageSession to avoid infinite re-open loop (#BUG-LOW-STORAGE-LOOP)
     LaunchedEffect(currentUser?.userId, showLowStorageDialog) {
         if (currentUser == null) return@LaunchedEffect
-        val criticallyLow = StorageUtils.isStorageCriticallyLow(context)
-        if (criticallyLow && !showLowStorageDialog) {
+        val criticallyLow = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            StorageUtils.isStorageCriticallyLow(context)
+        }
+        if (criticallyLow && !showLowStorageDialog && !hasDismissedLowStorageSession) {
             showLowStorageDialog = true
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -171,7 +174,7 @@ fun AppPromptCoordinator(
                     Text(
                         text = stringResource(R.string.dialog_allow),
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1193D4)
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             },
@@ -222,7 +225,7 @@ fun AppPromptCoordinator(
                     Text(
                         text = stringResource(R.string.dialog_enable),
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1193D4)
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             },
@@ -277,7 +280,7 @@ fun AppPromptCoordinator(
                     Text(
                         text = stringResource(R.string.dialog_enable),
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1193D4)
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             },
@@ -301,7 +304,10 @@ fun AppPromptCoordinator(
 
     if (showLowStorageDialog) {
         LowStorageDialog(
-            onDismiss = { showLowStorageDialog = false }
+            onDismiss = {
+                hasDismissedLowStorageSession = true
+                showLowStorageDialog = false
+            }
         )
     }
 }

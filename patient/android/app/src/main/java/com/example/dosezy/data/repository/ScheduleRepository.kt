@@ -27,6 +27,8 @@ class ScheduleRepository(private val database: DosezyDatabase) {
 
     companion object {
         private const val TAG = "ScheduleRepository"
+        // Guard: Cap active scheduled dose slots below Android's 500-alarm per-UID hard limit (AlarmManagerService.MAX_ALARMS_PER_UID)
+        internal const val MAX_SCHEDULED_DOSE_SLOTS_PER_UID = 300
         // Guard: Serialize concurrent rescheduleAllAlarms runs (e.g. Application.onCreate + BOOT_COMPLETED receiver) so one run cannot cancel alarms armed by the other
         private val rescheduleMutex = Mutex()
 
@@ -204,7 +206,20 @@ class ScheduleRepository(private val database: DosezyDatabase) {
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    suspend fun rescheduleAllAlarms(userId: String, context: Context) = rescheduleMutex.withLock {
+    suspend fun rescheduleAllAlarms(
+        userId: String,
+        context: Context,
+        maxSlotBudget: Int = MAX_SCHEDULED_DOSE_SLOTS_PER_UID
+    ) {
+        rescheduleAllAlarmsCountingSlots(userId, context, maxSlotBudget)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    internal suspend fun rescheduleAllAlarmsCountingSlots(
+        userId: String,
+        context: Context,
+        maxSlotBudget: Int = MAX_SCHEDULED_DOSE_SLOTS_PER_UID
+    ): Int = rescheduleMutex.withLock {
         val alarmScheduler = AlarmScheduler(context)
 
         try {
@@ -234,9 +249,17 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                 it.scheduledDateTime.isAfter(now) &&
                 it.scheduledDateTime.isBefore(limitTime)
             }
-            val scheduledCount = scheduleSlotAlarmsForEntries(userId, pendingEntries, alarmScheduler)
+            val scheduledResult = scheduleSlotAlarmsForEntries(userId, pendingEntries, alarmScheduler, maxSlotBudget)
 
-            Log.d(TAG, "Rescheduled $scheduledCount alarms for user: $userId (from ${activeEntries.size} window entries, limit 7 days)")
+            Log.d(TAG, "Rescheduled ${scheduledResult.first} entries across ${scheduledResult.second} slots for user: $userId (budget=$maxSlotBudget)")
+            return@withLock scheduledResult.second
+        } catch (e: IllegalStateException) {
+            // Guard: Never crash save or boot rescheduling if OS alarm quota is temporarily saturated
+            Log.e(TAG, "AlarmManager limit reached while rescheduling for user: $userId", e)
+            return@withLock 0
+        } catch (e: SecurityException) {
+            Log.e(TAG, "Exact alarm permission denied while rescheduling for user: $userId", e)
+            return@withLock 0
         } catch (e: Exception) {
             Log.e(TAG, "Error rescheduling alarms for user: $userId", e)
             throw e
@@ -247,9 +270,10 @@ class ScheduleRepository(private val database: DosezyDatabase) {
     private suspend fun scheduleSlotAlarmsForEntries(
         userId: String,
         pendingEntries: List<ScheduleEntry>,
-        alarmScheduler: AlarmScheduler
-    ): Int {
-        if (pendingEntries.isEmpty()) return 0
+        alarmScheduler: AlarmScheduler,
+        maxSlotBudget: Int = MAX_SCHEDULED_DOSE_SLOTS_PER_UID
+    ): Pair<Int, Int> {
+        if (pendingEntries.isEmpty() || maxSlotBudget <= 0) return Pair(0, 0)
         val user = database.userDao().getUserByIdDirect(userId)
         val userTimeFormat = user?.timeFormat
         val userLanguage = user?.language
@@ -257,9 +281,15 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         // Guard: Preload ONLY non-archived active medicines once per user so restored/archived meds never arm alarms
         val medicinesById = database.medicineDao().getActiveMedicinesByUserDirect(userId).associateBy { it.medicineId }
 
-        var scheduledCount = 0
-        val groupedByTime = pendingEntries.groupBy { it.scheduledDateTime.withSecond(0).withNano(0) }
-        groupedByTime.forEach { (slotDateTime, entriesInSlot) ->
+        var scheduledEntryCount = 0
+        var scheduledSlotCount = 0
+        // Guard: Sort distinct minute-aligned slots chronologically and enforce maxSlotBudget so 5-15m sub-hour schedules never hit Android's 500-alarm per-UID crash limit
+        val sortedSlots = pendingEntries
+            .groupBy { it.scheduledDateTime.withSecond(0).withNano(0) }
+            .entries
+            .sortedBy { it.key }
+        for ((slotDateTime, entriesInSlot) in sortedSlots) {
+            if (scheduledSlotCount >= maxSlotBudget) break
             val entriesWithMeds = entriesInSlot.mapNotNull { entry ->
                 medicinesById[entry.medicineId]?.let { Pair(entry, it) }
             }
@@ -269,19 +299,27 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                 val isAlarmMode = entriesWithMeds.any { (_, med) ->
                     (med.reminderType ?: defaultReminderType) == com.example.dosezy.data.model.ReminderType.ALARM
                 }
-                // Guard: Pass preloaded userLanguage and isAlarmMode to avoid blocking DB queries during BroadcastReceiver goAsync()
-                alarmScheduler.scheduleGroupedMedicineAlarm(
-                    scheduledDateTime = slotDateTime,
-                    entries = entriesList,
-                    medicineNames = namesList,
-                    timeFormat = userTimeFormat,
-                    userLanguage = userLanguage,
-                    isAlarmOverride = isAlarmMode
-                )
-                scheduledCount += entriesWithMeds.size
+                try {
+                    // Guard: Pass preloaded userLanguage and isAlarmMode to avoid blocking DB queries during BroadcastReceiver goAsync()
+                    alarmScheduler.scheduleGroupedMedicineAlarm(
+                        scheduledDateTime = slotDateTime,
+                        entries = entriesList,
+                        medicineNames = namesList,
+                        timeFormat = userTimeFormat,
+                        userLanguage = userLanguage,
+                        isAlarmOverride = isAlarmMode
+                    )
+                    scheduledEntryCount += entriesWithMeds.size
+                    scheduledSlotCount += 1
+                } catch (e: IllegalStateException) {
+                    Log.w(TAG, "Alarm quota cap hit at slot $slotDateTime for user $userId", e)
+                    break
+                } catch (e: SecurityException) {
+                    Log.w(TAG, "Alarm permission exception at slot $slotDateTime for user $userId", e)
+                }
             }
         }
-        return scheduledCount
+        return Pair(scheduledEntryCount, scheduledSlotCount)
     }
 
     // method to schedule alarms for a specific date range
@@ -495,9 +533,9 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         }
 
         // Stop active alarm sound / popup outside transaction
-        // Guard: Only dismiss AlarmActivity on single-dose actions; during batch cohort processing (syncSlotNotification == false), stopping activity cancels ViewModel scope and aborts remaining doses (#115)
+        // Guard: Only dismiss AlarmActivity if the foreground alarm owns this entry (and skip during batch cohort syncSlotNotification == false) (#115)
         if (syncSlotNotification) {
-            com.example.dosezy.notifications.AlarmActivity.stopActiveAlarm()
+            com.example.dosezy.notifications.AlarmActivity.stopActiveAlarmIfMatches(listOf(entryId))
         }
 
         // Trigger refill warning notification outside transaction
@@ -613,8 +651,8 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         val entry = database.scheduleDao().getScheduleEntryById(entryId)
         database.scheduleDao().updateMedicationStatusWithReason(entryId, "SKIPPED", null, skipReason)
 
-        // 2. Stop any active alarm sound / popup
-        com.example.dosezy.notifications.AlarmActivity.stopActiveAlarm()
+        // 2. Stop active alarm sound / popup only if it belongs to this entry
+        com.example.dosezy.notifications.AlarmActivity.stopActiveAlarmIfMatches(listOf(entryId))
 
         // 3. Synchronize active slot notifications, cancel armed alarms, and update widgets
         // Guard: Forward SKIPPED status so syncSlotNotificationAndAlarms does not re-post dismissed notifications or reset nagging (#BUG-STALE-SLOT-SYNC)
@@ -635,8 +673,8 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             return
         }
 
-        // 2. Stop any active alarm sound / popup
-        com.example.dosezy.notifications.AlarmActivity.stopActiveAlarm()
+        // 2. Stop active alarm sound / popup only if it belongs to this entry
+        com.example.dosezy.notifications.AlarmActivity.stopActiveAlarmIfMatches(listOf(entryId))
 
         // 3. Synchronize active slot notifications, cancel armed alarms, and update widgets
         // Guard: Forward MISSED status so syncSlotNotificationAndAlarms reflects post-update state (#BUG-STALE-SLOT-SYNC)
@@ -890,7 +928,12 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     // Guard: Check for partial stock tag in doseNotes to restore only the quantity actually consumed and prevent artificial inventory inflation (#123)
                     val partialMatch = prev.doseNotes?.let { Regex("\\[Partial Stock: Took ([0-9]+(?:\\.[0-9]+)?) of ([0-9]+(?:\\.[0-9]+)?)\\]").find(it) }
                     val actualConsumed = partialMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull()
-                    val addAmount = actualConsumed ?: medicine.getStockDeductionAmount(prev.scheduledDateTime.toLocalTime(), prev.dosage)
+                    // Guard: Pass dateTime = prev.scheduledDateTime so entries with null dosage restore exact DOW_ or multi-phase quantity matching deduction
+                    val addAmount = actualConsumed ?: medicine.getStockDeductionAmount(
+                        prev.scheduledDateTime.toLocalTime(),
+                        prev.dosage,
+                        dateTime = prev.scheduledDateTime
+                    )
                     // Guard: Round restored stock to avoid IEEE 754 precision overshoot across refillThreshold boundary
                     val restoredStock = roundStock(medicine.currentStock + addAmount)
                     val updatedMedicine = medicine.copy(currentStock = restoredStock)

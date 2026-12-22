@@ -7,6 +7,7 @@ package com.example.dosezy.ui.components.form
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.saveable.Saver
+import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.Frequency
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.MedicationPhase
@@ -63,32 +64,46 @@ data class PhaseFormDraft(
         }
     }
 
-    fun toMedicationPhase(phaseNumber: Int): MedicationPhase {
-        val cleanTimes = if (selectedFrequency == FrequencyPattern.AS_NEEDED) emptyList() else scheduledTimesList
+    fun toMedicationPhase(phaseNumber: Int, dosageUnit: DosageUnit = DosageUnit.MG): MedicationPhase {
+        val cleanTimes = when (selectedFrequency) {
+            FrequencyPattern.AS_NEEDED -> emptyList()
+            FrequencyPattern.EVERY_X_HOURS -> scheduledTimesList.take(1)
+            else -> scheduledTimesList
+        }
         val cleanWeekendTimes = if (selectedFrequency == FrequencyPattern.AS_NEEDED || selectedFrequency == FrequencyPattern.EVERY_X_HOURS) {
             null
         } else {
             weekendScheduledTimesList.takeIf { it.isNotEmpty() }
         }
         val allDistinctTimes = (cleanTimes + cleanWeekendTimes.orEmpty()).distinct()
-        val baseDose = resolveEffectiveBaseDose(
-            dosageText = dosage,
-            selectedFrequency = selectedFrequency,
-            hasDifferentDosages = hasDifferentDosages,
-            scheduledTimesList = allDistinctTimes,
-            perTimeDosages = perTimeDosages
-        )
-        val mergedCustomDosages = buildMergedCustomDosagesMap(
-            selectedFrequency = selectedFrequency,
-            hasDifferentDosages = hasDifferentDosages,
-            scheduledTimesList = allDistinctTimes,
-            perTimeDosages = perTimeDosages,
-            hasDayOfWeekDosages = hasDayOfWeekDosages,
-            perDayDosages = perDayDosages,
-            selectedDaysOfWeek = selectedDaysOfWeek,
-            dosageText = dosage,
-            baseDose = baseDose
-        )
+        val isNoSpecificDosage = dosageUnit == DosageUnit.NONE
+        // Guard: Force base dosage to 0.0 and omit customDosages when DosageUnit.NONE so residual FormState overrides do not leak (#189)
+        val baseDose = if (isNoSpecificDosage) {
+            0.0
+        } else {
+            resolveEffectiveBaseDose(
+                dosageText = dosage,
+                selectedFrequency = selectedFrequency,
+                hasDifferentDosages = hasDifferentDosages,
+                scheduledTimesList = allDistinctTimes,
+                perTimeDosages = perTimeDosages
+            )
+        }
+        val mergedCustomDosages = if (isNoSpecificDosage) {
+            null
+        } else {
+            buildMergedCustomDosagesMap(
+                selectedFrequency = selectedFrequency,
+                hasDifferentDosages = hasDifferentDosages,
+                scheduledTimesList = allDistinctTimes,
+                perTimeDosages = perTimeDosages,
+                hasDayOfWeekDosages = hasDayOfWeekDosages,
+                perDayDosages = perDayDosages,
+                selectedDaysOfWeek = selectedDaysOfWeek,
+                dosageText = dosage,
+                baseDose = baseDose
+            )
+        }
         val durationInt = if (isFiniteCourse) durationDaysText.normalizeArabicDigits().toIntOrNull()?.takeIf { it > 0 } else null
         val parsedIntervalMinutes = if (selectedFrequency == FrequencyPattern.EVERY_X_HOURS) {
             com.example.dosezy.ui.components.parseIntervalHoursToMinutes(intervalHoursText)
@@ -409,7 +424,7 @@ internal fun resolveEffectiveBaseDose(
     scheduledTimesList: List<LocalTime>,
     perTimeDosages: Map<String, String>
 ): Double {
-    return if (selectedFrequency != FrequencyPattern.AS_NEEDED && hasDifferentDosages && scheduledTimesList.size > 1) {
+    return if (selectedFrequency != FrequencyPattern.AS_NEEDED && selectedFrequency != FrequencyPattern.EVERY_X_HOURS && hasDifferentDosages && scheduledTimesList.size > 1) {
         val firstKey = scheduledTimesList.firstOrNull()?.let { String.format(Locale.US, "%02d:%02d", it.hour, it.minute) }
         (firstKey?.let { perTimeDosages[it] })?.normalizeArabicDigits()?.toDoubleOrNull()
             ?: (dosageText.normalizeArabicDigits().toDoubleOrNull() ?: 0.0)
@@ -431,7 +446,7 @@ internal fun buildMergedCustomDosagesMap(
 ): Map<String, Double>? {
     if (selectedFrequency == FrequencyPattern.AS_NEEDED) return null
     val map = mutableMapOf<String, Double>()
-    if (hasDifferentDosages && scheduledTimesList.size > 1) {
+    if (selectedFrequency != FrequencyPattern.EVERY_X_HOURS && hasDifferentDosages && scheduledTimesList.size > 1) {
         scheduledTimesList.forEach { t ->
             val key = String.format(Locale.US, "%02d:%02d", t.hour, t.minute)
             val entered = perTimeDosages[key]?.normalizeArabicDigits()?.toDoubleOrNull()
@@ -514,10 +529,11 @@ internal data class MedicineScheduleSnapshot(
 internal fun buildMedicineScheduleSnapshot(
     isMultiPhase: Boolean,
     phases: List<PhaseFormDraft>,
-    singlePhaseDraft: PhaseFormDraft
+    singlePhaseDraft: PhaseFormDraft,
+    dosageUnit: DosageUnit = DosageUnit.MG
 ): MedicineScheduleSnapshot {
     if (isMultiPhase && phases.isNotEmpty()) {
-        val modelPhases = phases.mapIndexed { idx, draft -> draft.toMedicationPhase(idx + 1) }
+        val modelPhases = phases.mapIndexed { idx, draft -> draft.toMedicationPhase(idx + 1, dosageUnit) }
         val first = modelPhases.first()
         val overallStart = modelPhases.minOf { it.startDate }
         val hasOpenEnded = modelPhases.any { it.effectiveEndDate() == null }
@@ -538,7 +554,7 @@ internal fun buildMedicineScheduleSnapshot(
             phases = modelPhases
         )
     }
-    val single = singlePhaseDraft.toMedicationPhase(1)
+    val single = singlePhaseDraft.toMedicationPhase(1, dosageUnit)
     return MedicineScheduleSnapshot(
         dosage = single.dosage,
         timesPerDay = single.timesPerDay,

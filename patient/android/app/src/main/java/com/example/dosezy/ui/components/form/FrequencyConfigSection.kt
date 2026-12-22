@@ -425,7 +425,8 @@ fun FrequencyConfigSection(
             OutlinedTextField(
                 value = intervalHoursText,
                 onValueChange = { raw ->
-                    val normalized = raw.replace(',', '.')
+                    // Guard: Normalize comma and Arabic decimal separator U+066B alongside Arabic-Indic digits
+                    val normalized = raw.replace(',', '.').replace('\u066B', '.')
                     if (normalized.count { it == '.' } <= 1 && normalized.all { c -> c.isDigit() || c == '.' }) {
                         onIntervalHoursChange(normalized)
                     }

@@ -134,10 +134,6 @@ class NotificationActionReceiver : BroadcastReceiver() {
     ) {
         val scheduleRepository = ScheduleRepository(database)
 
-        // Immediately stop active alarm sound and dismiss full-screen activity
-        AlarmAudioPlayer.stop()
-        AlarmActivity.stopActiveAlarm()
-
         // Guard: Reconcile all pending sibling schedule entries in the same time slot to ensure 4+ medication cohorts are fully loaded (#115)
         val targetIds = allIds.toMutableList()
         val firstEntry = database.scheduleDao().getScheduleEntryById(primaryEntryId)
@@ -187,9 +183,13 @@ class NotificationActionReceiver : BroadcastReceiver() {
         }
 
         if (resolvedEntries.isNotEmpty() && finalAllIds.isEmpty()) {
-            AlarmActivity.stopActiveAlarm()
+            // Guard: Dismiss foreground alarm only if it owns this entry cohort so unrelated profile/slot alarms remain ringing
+            AlarmActivity.stopActiveAlarmIfMatches(targetIds)
             return
         }
+
+        // Guard: Stop active alarm sound and Activity only when the acted entry IDs match the ringing cohort
+        AlarmActivity.stopActiveAlarmIfMatches(finalAllIds.ifEmpty { targetIds })
 
         val alarmScheduler = AlarmScheduler(context)
         finalAllIds.forEach { id ->

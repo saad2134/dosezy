@@ -49,6 +49,9 @@ class AlarmActivity : ComponentActivity() {
 
     companion object {
         private var activeInstance: WeakReference<AlarmActivity>? = null
+        // Guard: Tracks entry IDs whose alarm audio was started (including heads-up mode before AlarmActivity attaches) so unrelated slot actions never silence active alarms
+        @Volatile
+        internal var activeAudioEntryIds: Set<String> = emptySet()
 
         // Guard: Prioritize recipient user's persisted profile theme over app_prefs so multi-profile alarms honor profile dark/light mode
         internal fun resolveAlarmDarkTheme(
@@ -74,11 +77,20 @@ class AlarmActivity : ComponentActivity() {
         }
 
         fun stopActiveAlarmIfMatches(dismissedEntryIds: Collection<String>): Boolean {
-            val activity = activeInstance?.get() ?: return false
             if (dismissedEntryIds.isEmpty()) return false
-            val activeIds = activity.activeEntryIdsState.value
-            if (activeIds.isEmpty() || activeIds.any { it in dismissedEntryIds }) {
-                stopActiveAlarm()
+            val activity = activeInstance?.get()
+            if (activity != null) {
+                val activeIds = activity.activeEntryIdsState.value
+                if (activeIds.isEmpty() || activeIds.any { it in dismissedEntryIds }) {
+                    stopActiveAlarm()
+                    return true
+                }
+                return false
+            }
+            // Guard: Stop audio when no activeEntryIds were tracked (headless/legacy callers) OR when dismissedEntryIds matches activeAudioEntryIds
+            if (activeAudioEntryIds.isEmpty() || activeAudioEntryIds.any { it in dismissedEntryIds }) {
+                AlarmAudioPlayer.stop()
+                activeAudioEntryIds = emptySet()
                 return true
             }
             return false
@@ -87,6 +99,7 @@ class AlarmActivity : ComponentActivity() {
         fun stopActiveAlarm() {
             try {
                 AlarmAudioPlayer.stop()
+                activeAudioEntryIds = emptySet()
                 activeInstance?.get()?.let { activity ->
                     activity.runOnUiThread {
                         activity.stopAlarm()

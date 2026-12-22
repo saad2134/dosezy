@@ -178,7 +178,13 @@ object TimeFormatUtils {
             WeekendDays.SAT_SUN -> WeekendDays.SAT_SUN
             WeekendDays.FRI_SAT -> WeekendDays.FRI_SAT
             WeekendDays.SYSTEM, null -> {
-                val effectiveLocale = if (locale.country.isNullOrBlank()) Locale.getDefault() else locale
+                // Guard: When explicit app language leaves both locale.country and Locale.getDefault().country blank, fall back to OS system locale so region weekend rules remain intact
+                val defaultLocale = Locale.getDefault()
+                val effectiveLocale = when {
+                    !locale.country.isNullOrBlank() -> locale
+                    !defaultLocale.country.isNullOrBlank() -> defaultLocale
+                    else -> com.example.dosezy.utils.LocaleHelper.getSystemDefaultLocale()
+                }
                 val icuDetectedFriSat = runCatching {
                     val cal = android.icu.util.Calendar.getInstance(android.icu.util.ULocale.forLocale(effectiveLocale))
                     val weekData = cal?.weekData ?: if (!effectiveLocale.country.isNullOrBlank()) {

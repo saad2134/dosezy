@@ -50,6 +50,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -239,28 +243,30 @@ fun CustomNavItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val textColor = if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFF9CA3AF)
-    val iconColor = if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFF9CA3AF)
+    // Guard: Use theme-aware onSurfaceVariant (>= 4.5:1 WCAG contrast on both Light #FFFFFF and Dark #1E1E1E surfaces) and expose full-width tab hit target/semantics
+    val textColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val iconColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
 
     Box(
         modifier = modifier
             .height(70.dp)
+            .semantics { selected = isSelected }
+            .clickable(
+                onClick = onClick,
+                role = Role.Tab,
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() }
+            )
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .clickable(
-                    onClick = onClick,
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() }
-                )
-                .padding(vertical = 8.dp)
+            modifier = Modifier.padding(vertical = 8.dp)
         ) {
             Icon(
                 imageVector = item.icon,
-                contentDescription = item.title,
+                contentDescription = null,
                 modifier = Modifier.size(24.dp),
                 tint = iconColor
             )
@@ -269,8 +275,9 @@ fun CustomNavItem(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 color = textColor,
-                textAlign = TextAlign.Center, // Center align text
-                maxLines = 1 // Prevent text wrapping
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

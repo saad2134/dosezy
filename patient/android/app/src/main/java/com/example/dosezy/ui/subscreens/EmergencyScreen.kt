@@ -272,8 +272,8 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
         prefs.edit().putString(userKey, arr.toString()).remove("contacts_json_default").apply()
     }
 
-    var showAddContactDialog by remember { mutableStateOf(false) }
-    var contactIndexToDelete by remember { mutableStateOf<Int?>(null) }
+    var showAddContactDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var contactIndexToDelete by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Int?>(null) }
 
     Column(
         modifier = Modifier
@@ -815,10 +815,10 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
 
     // Add Contact Dialog
     if (showAddContactDialog) {
-        var contactName by remember { mutableStateOf("") }
-        var contactPhone by remember { mutableStateOf("") }
-        var isNameTouched by remember { mutableStateOf(false) }
-        var isPhoneTouched by remember { mutableStateOf(false) }
+        var contactName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+        var contactPhone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+        var isNameTouched by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        var isPhoneTouched by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showAddContactDialog = false },

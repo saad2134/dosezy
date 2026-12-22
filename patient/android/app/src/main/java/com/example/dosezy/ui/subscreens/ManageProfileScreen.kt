@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
 
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -576,6 +577,7 @@ fun ManageProfileScreen(navController: NavController) {
                         showDeleteDialog = false
                     },
                     enabled = deleteCountdown == 0,
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFDC2626),
                         contentColor = Color.White,
@@ -593,12 +595,9 @@ fun ManageProfileScreen(navController: NavController) {
                 }
             },
             dismissButton = {
-                Button(
+                TextButton(
                     onClick = { showDeleteDialog = false },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF6B7280),
-                        contentColor = Color.White
-                    )
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(stringResource(R.string.cancel))
                 }

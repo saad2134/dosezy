@@ -59,6 +59,7 @@ class GenerateSchedulesUseCase @Inject constructor(
                                     durationDays = p.durationDays,
                                     frequency = p.frequency,
                                     scheduledTimes = p.scheduledTimes,
+                                    weekendScheduledTimes = p.weekendScheduledTimes,
                                     timesPerDay = p.timesPerDay,
                                     dosage = p.dosage,
                                     customDosages = p.customDosages,
@@ -101,9 +102,10 @@ class GenerateSchedulesUseCase @Inject constructor(
                                     anchorDateTime = anchor,
                                     daysCount = 30
                                 )
-                                // Guard: Append any subsequent multi-phase segments starting after the active rolling phase ends
+                                // Guard: Append any subsequent multi-phase segments starting from maxOf(today, phaseEnd + 1) so >30-day washout gaps never stall Phase 2+ extension
                                 if (!medicine.phases.isNullOrEmpty() && latestPhaseSlice.endDate != null) {
-                                    (rollingChunk + ScheduleRecurrenceEngine.generateScheduleEntries(medicine, latestPhaseSlice.endDate.plusDays(1), 30, weekendDays))
+                                    val nextPhaseHorizonStart = maxOf(today, latestPhaseSlice.endDate.plusDays(1))
+                                    (rollingChunk + ScheduleRecurrenceEngine.generateScheduleEntries(medicine, nextPhaseHorizonStart, 30, weekendDays))
                                         .distinctBy { it.entryId }
                                 } else {
                                     rollingChunk

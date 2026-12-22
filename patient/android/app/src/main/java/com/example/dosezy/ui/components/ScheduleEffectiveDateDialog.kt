@@ -160,14 +160,11 @@ private fun EffectiveDateOptionCard(
         } else {
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
         },
-        border = BorderStroke(
-            1.dp,
-            if (isSelected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            }
-        ),
+        border = if (isSelected) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            com.example.dosezy.ui.theme.dosezyStrongBorder(width = 1.dp)
+        },
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }

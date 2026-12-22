@@ -89,7 +89,9 @@ fun PharmacyOrderDialog(
     allUsers: List<User> = listOf(user)
 ) {
     val context = LocalContext.current
-    val selectedUserIds = remember { mutableStateListOf(user.userId) }
+    val selectedUserIds = androidx.compose.runtime.saveable.rememberSaveable(
+        saver = com.example.dosezy.utils.FormStateSavers.StringSnapshotListSaver
+    ) { mutableStateListOf(user.userId) }
 
     // Guard: Reset selected profile list when active user changes so prior profile medicines never linger
     androidx.compose.runtime.LaunchedEffect(user.userId) {
@@ -133,8 +135,8 @@ fun PharmacyOrderDialog(
     }
 
     // Guard: By default the filter opens on a list that already has items (#155 Idea 4)
-    var onlyLowStock by remember(user.userId) { mutableStateOf(false) }
-    var hasAutoSelectedFilter by remember(user.userId) { mutableStateOf(false) }
+    var onlyLowStock by androidx.compose.runtime.saveable.rememberSaveable(user.userId) { mutableStateOf(false) }
+    var hasAutoSelectedFilter by androidx.compose.runtime.saveable.rememberSaveable(user.userId) { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(activeMedicines, lowStockMedicines) {
         if (!hasAutoSelectedFilter && activeMedicines.isNotEmpty()) {
@@ -142,23 +144,27 @@ fun PharmacyOrderDialog(
             hasAutoSelectedFilter = true
         }
     }
-    var supplyDays by remember { mutableIntStateOf(30) }
-    var isCustomDays by remember { mutableStateOf(false) }
-    var customDaysInput by remember { mutableStateOf("28") }
-    var includeStockInOrder by remember { mutableStateOf(false) }
-    var includeDosageInOrder by remember { mutableStateOf(true) }
+    var supplyDays by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(30) }
+    var isCustomDays by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var customDaysInput by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("28") }
+    var includeStockInOrder by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var includeDosageInOrder by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
 
     val displayedMedicines = remember(onlyLowStock, activeMedicines, lowStockMedicines) {
         if (onlyLowStock) lowStockMedicines else activeMedicines
     }
 
-    // Guard: Retain user selections across filter toggles and profile changes by not reinitializing selectedMedicineIds on displayedMedicines change
-    val selectedMedicineIds = remember {
+    // Guard: Retain user selections across filter toggles, profile changes, and rotation by not reinitializing selectedMedicineIds on displayedMedicines change
+    val selectedMedicineIds = androidx.compose.runtime.saveable.rememberSaveable(
+        saver = com.example.dosezy.utils.FormStateSavers.StringSnapshotListSaver
+    ) {
         mutableStateListOf<String>().apply {
             addAll(displayedMedicines.map { it.medicineId })
         }
     }
-    val knownMedicineIds = remember { mutableSetOf<String>().apply { addAll(displayedMedicines.map { it.medicineId }) } }
+    val knownMedicineIds = androidx.compose.runtime.saveable.rememberSaveable(
+        saver = com.example.dosezy.utils.FormStateSavers.StringMutableSetSaver
+    ) { mutableSetOf<String>().apply { addAll(displayedMedicines.map { it.medicineId }) } }
 
     androidx.compose.runtime.LaunchedEffect(displayedMedicines) {
         displayedMedicines.forEach { med ->
@@ -170,8 +176,12 @@ fun PharmacyOrderDialog(
         }
     }
 
-    val customQuantities = remember { mutableStateMapOf<String, Int>() }
-    val userEditedMedicineIds = remember { mutableSetOf<String>() }
+    val customQuantities = androidx.compose.runtime.saveable.rememberSaveable(
+        saver = com.example.dosezy.utils.FormStateSavers.StringIntSnapshotMapSaver
+    ) { mutableStateMapOf<String, Int>() }
+    val userEditedMedicineIds = androidx.compose.runtime.saveable.rememberSaveable(
+        saver = com.example.dosezy.utils.FormStateSavers.StringMutableSetSaver
+    ) { mutableSetOf<String>() }
 
     // Calculate default quantity for a medicine given supply days
     fun calculateDefaultQty(med: Medicine, days: Int): Int {
@@ -692,7 +702,7 @@ fun PharmacyOrderDialog(
                                                 // Guard: Allow dosage suffix space so long medicine names ellipsize instead of clipping dosage off-screen
                                                 modifier = Modifier.weight(1f, fill = false)
                                             )
-                                            if (includeDosageInOrder && med.dosage > 0) {
+                                            if (includeDosageInOrder && med.dosage > 0 && med.dosageUnit != com.example.dosezy.data.model.DosageUnit.NONE) {
                                                 val dStr = if (med.dosage % 1.0 == 0.0) "${med.dosage.toInt()}" else "${med.dosage}"
                                                 // Guard: Use localized dosage unit name and pluralize only strictly above 1.0 (e.g. "0.5 spray")
                                                 Text(

@@ -549,7 +549,7 @@ class AdherenceAndAnalyticsTest {
                 emit(listOf(entry(0, MedicationStatus.TAKEN_ON_TIME)))
             }
 
-            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo, medicineRepo)
+            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo, medicineRepo, io.mockk.mockk(relaxed = true))
             val deadline1 = System.currentTimeMillis() + 3000L
             while (emissionCount < 1 && System.currentTimeMillis() < deadline1) {
                 testScheduler.advanceUntilIdle()
@@ -572,6 +572,64 @@ class AdherenceAndAnalyticsTest {
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     @Test
+    fun analyticsViewModel_profileSwitch_resetsToLoadingImmediatelyBeforeNewProfileEmits() = kotlinx.coroutines.test.runTest {
+        val testDispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)
+        kotlinx.coroutines.Dispatchers.setMain(testDispatcher)
+        try {
+            val user1 = com.example.dosezy.data.model.User(
+                userId = "usr_1",
+                fullName = "Alice",
+                age = 30,
+                gender = com.example.dosezy.data.model.Gender.FEMALE,
+                contactNumber = "111",
+                isCurrentUser = true
+            )
+            val user2 = com.example.dosezy.data.model.User(
+                userId = "usr_2",
+                fullName = "Bob",
+                age = 40,
+                gender = com.example.dosezy.data.model.Gender.MALE,
+                contactNumber = "222",
+                isCurrentUser = true
+            )
+            val usersFlow = kotlinx.coroutines.flow.MutableStateFlow(listOf(user1))
+            val sched2Flow = kotlinx.coroutines.flow.MutableSharedFlow<List<ScheduleEntry>>()
+            val med2Flow = kotlinx.coroutines.flow.MutableSharedFlow<List<Medicine>>()
+
+            val userRepo = io.mockk.mockk<com.example.dosezy.data.repository.UserRepository>()
+            val scheduleRepo = io.mockk.mockk<com.example.dosezy.data.repository.ScheduleRepository>()
+            val medicineRepo = io.mockk.mockk<com.example.dosezy.data.repository.MedicineRepository>()
+            io.mockk.every { userRepo.getAllUsers() } returns usersFlow
+            io.mockk.every { scheduleRepo.getScheduleForUser("usr_1") } returns kotlinx.coroutines.flow.flowOf(listOf(entry(0, MedicationStatus.TAKEN_ON_TIME)))
+            io.mockk.every { medicineRepo.getAllMedicinesByUser("usr_1") } returns kotlinx.coroutines.flow.flowOf(emptyList())
+            io.mockk.every { scheduleRepo.getScheduleForUser("usr_2") } returns sched2Flow
+            io.mockk.every { medicineRepo.getAllMedicinesByUser("usr_2") } returns med2Flow
+
+            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo, medicineRepo, io.mockk.mockk(relaxed = true))
+            val deadline1 = System.currentTimeMillis() + 3000L
+            while (vm.uiState.value.isLoading && System.currentTimeMillis() < deadline1) {
+                testScheduler.advanceUntilIdle()
+                Thread.sleep(10)
+            }
+            assertEquals("usr_1", vm.uiState.value.currentUser?.userId)
+            org.junit.Assert.assertFalse(vm.uiState.value.isLoading)
+
+            // Switch active profile to usr_2 while Room flows for usr_2 have not emitted yet
+            usersFlow.value = listOf(user1.copy(isCurrentUser = false), user2)
+            val deadline2 = System.currentTimeMillis() + 3000L
+            while (vm.uiState.value.currentUser?.userId != "usr_2" && System.currentTimeMillis() < deadline2) {
+                testScheduler.advanceUntilIdle()
+                Thread.sleep(10)
+            }
+            assertEquals("usr_2", vm.uiState.value.currentUser?.userId)
+            assertTrue("Switching profiles must reset isLoading = true until new profile Room flows emit", vm.uiState.value.isLoading)
+        } finally {
+            kotlinx.coroutines.Dispatchers.resetMain()
+        }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
     fun analyticsViewModel_keepsIsLoadingTrueBeforeUsersFlowEmits_noPrematureEmptyFlash() = kotlinx.coroutines.test.runTest {
         val testDispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)
         kotlinx.coroutines.Dispatchers.setMain(testDispatcher)
@@ -582,7 +640,7 @@ class AdherenceAndAnalyticsTest {
             val usersFlow = kotlinx.coroutines.flow.MutableSharedFlow<List<com.example.dosezy.data.model.User>>()
             io.mockk.every { userRepo.getAllUsers() } returns usersFlow
 
-            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo, medicineRepo)
+            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo, medicineRepo, io.mockk.mockk(relaxed = true))
             testScheduler.advanceTimeBy(50L)
 
             val initialState = vm.uiState.value
@@ -646,7 +704,7 @@ class AdherenceAndAnalyticsTest {
             io.mockk.every { medicineRepo.getAllMedicinesByUser("usr_hist") } returns kotlinx.coroutines.flow.flowOf(listOf(archivedMed, activeMed))
             io.mockk.every { scheduleRepo.getScheduleForUser("usr_hist") } returns kotlinx.coroutines.flow.flowOf(listOf(takenAmox))
 
-            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo, medicineRepo)
+            val vm = com.example.dosezy.ui.viewmodels.AnalyticsViewModel(scheduleRepo, userRepo, medicineRepo, io.mockk.mockk(relaxed = true))
             val deadline = System.currentTimeMillis() + 3000L
             while (vm.uiState.value.isLoading && System.currentTimeMillis() < deadline) {
                 testScheduler.advanceUntilIdle()

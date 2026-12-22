@@ -503,6 +503,7 @@ class BackupRestoreManager(
                                         MedicineOrderPreferences.restoreUserOrderConfig(context, newUserId, orderJson, medIdMap)
                                     }
                                 }
+                                syncRestoredUserPrefs(context, newUser)
                             }
                         }
 
@@ -716,6 +717,7 @@ class BackupRestoreManager(
                                     emergencyPrefs.edit().remove("selected_country_code_${originalUser.userId}").apply()
                                     MedicineOrderPreferences.clearPreferencesForUser(context, originalUser.userId)
                                 }
+                                syncRestoredUserPrefs(context, restoredUser)
                             }
                         }
 
@@ -793,6 +795,7 @@ class BackupRestoreManager(
                             }
 
                             // Guard: Ensure parent User entity exists before inserting child medicines and schedules to prevent SQLiteConstraintException FOREIGN KEY failures when merging into missing or deleted local profiles
+                            var insertedMergeUser: User? = null
                             if (database.userDao().getUserByIdDirect(targetUserId) == null) {
                                 val localUsers = database.userDao().getAllUsersDirect()
                                 val avatarFile = File(pDir, "avatar.jpg")
@@ -833,6 +836,7 @@ class BackupRestoreManager(
                                     isCurrentUser = shouldBeCurrent
                                 )
                                 database.userDao().insertUser(restoredUser)
+                                insertedMergeUser = restoredUser
                             }
 
                             for (newMed in newMedsToInsert) {
@@ -879,6 +883,7 @@ class BackupRestoreManager(
                                         MedicineOrderPreferences.mergeUserOrderConfig(context, targetUserId, orderJson, medIdMap)
                                     }
                                 }
+                                insertedMergeUser?.let { syncRestoredUserPrefs(context, it) }
                             }
                         }
 
@@ -1257,6 +1262,28 @@ class BackupRestoreManager(
             list.add(entry)
         }
         return list
+    }
+
+    private fun syncRestoredUserPrefs(context: Context, user: User) {
+        val themeStr = user.theme.name.lowercase(java.util.Locale.ROOT)
+        com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(
+            context = context,
+            userId = user.userId,
+            theme = themeStr,
+            isCurrentProfile = user.isCurrentUser
+        )
+        if (user.isCurrentUser) {
+            context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putString("theme", themeStr)
+                .putBoolean("lockscreen_details_enabled", user.lockscreenDetailsEnabled)
+                .putString(
+                    com.example.dosezy.notifications.MedicineAlarmReceiver.PREF_NOTIFICATION_ICON_STYLE,
+                    user.notificationIconStyle.name
+                )
+                .putString("selected_language", user.language.name)
+                .apply()
+        }
     }
 
     // Guard: Generate deterministic entryId identical to ScheduleRecurrenceEngine to prevent duplicate schedule entries on auto-extend or medication update

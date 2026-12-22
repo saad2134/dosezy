@@ -418,7 +418,7 @@ fun ExportSuccessDialog(
                         )
                     ) {
                         Text(
-                            text = stringResource(R.string.cancel),
+                            text = stringResource(R.string.close),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium
                         )

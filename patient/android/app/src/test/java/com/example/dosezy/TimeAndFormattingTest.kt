@@ -371,4 +371,22 @@ class TimeAndFormattingTest {
         assertTrue(TimeFormatUtils.isWeekend(saturday, com.example.dosezy.data.model.WeekendDays.FRI_SAT))
         assertFalse(TimeFormatUtils.isWeekend(sunday, com.example.dosezy.data.model.WeekendDays.FRI_SAT))
     }
+
+    @Test
+    fun weekendDaysResolution_explicitLanguage_preservesOsRegionOverRegionlessDefault() {
+        val originalDefault = Locale.getDefault()
+        try {
+            // Simulate LocaleHelper.applyLanguage setting a regionless language tag as Locale.getDefault()
+            Locale.setDefault(Locale.forLanguageTag("en"))
+            val appLocale = com.example.dosezy.utils.LocaleHelper.getLocale(com.example.dosezy.data.model.Language.ENGLISH)
+            val resolved = TimeFormatUtils.resolveWeekendDaysOption(com.example.dosezy.data.model.WeekendDays.SYSTEM, appLocale)
+            val expectedFromOs = TimeFormatUtils.resolveWeekendDaysOption(
+                com.example.dosezy.data.model.WeekendDays.SYSTEM,
+                com.example.dosezy.utils.LocaleHelper.getSystemDefaultLocale()
+            )
+            assertEquals(expectedFromOs, resolved)
+        } finally {
+            Locale.setDefault(originalDefault)
+        }
+    }
 }

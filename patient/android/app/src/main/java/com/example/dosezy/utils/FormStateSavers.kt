@@ -1,8 +1,10 @@
 package com.example.dosezy.utils
 
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -84,6 +86,44 @@ object FormStateSavers {
         },
         restore = { raw ->
             mutableStateListOf<String>().apply {
+                runCatching {
+                    val arr = JSONArray(raw)
+                    for (idx in 0 until arr.length()) {
+                        add(arr.optString(idx, ""))
+                    }
+                }
+            }
+        }
+    )
+
+    val StringIntSnapshotMapSaver: Saver<SnapshotStateMap<String, Int>, String> = Saver(
+        save = { map ->
+            JSONObject().apply {
+                map.forEach { (k, v) -> put(k, v) }
+            }.toString()
+        },
+        restore = { raw ->
+            mutableStateMapOf<String, Int>().apply {
+                runCatching {
+                    val obj = JSONObject(raw)
+                    val keys = obj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        put(k, obj.optInt(k, 0))
+                    }
+                }
+            }
+        }
+    )
+
+    val StringMutableSetSaver: Saver<MutableSet<String>, String> = Saver(
+        save = { set ->
+            JSONArray().apply {
+                set.forEach { put(it) }
+            }.toString()
+        },
+        restore = { raw ->
+            mutableSetOf<String>().apply {
                 runCatching {
                     val arr = JSONArray(raw)
                     for (idx in 0 until arr.length()) {

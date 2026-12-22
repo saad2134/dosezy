@@ -129,11 +129,11 @@ fun EditMedScreen(
             }
         }
     }
-    var showTimePicker by remember { mutableStateOf(false) }
-    var editingTimeIndex by remember { mutableStateOf<Int?>(null) }
-    var isEditingWeekendTime by remember { mutableStateOf(false) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var showPermanentDeleteConfirmDialog by remember { mutableStateOf(false) }
+    var showTimePicker by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var editingTimeIndex by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Int?>(null) }
+    var isEditingWeekendTime by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showDeleteDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showPermanentDeleteConfirmDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var pendingScheduleUpdateMedicine by remember { mutableStateOf<Medicine?>(null) }
     var selectedDaysOfWeek by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver) { mutableStateOf(listOf<Int>()) }
     var selectedDaysOfMonth by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver) { mutableStateOf(listOf<Int>()) }
@@ -501,7 +501,8 @@ fun EditMedScreen(
                                     val snapshot = buildMedicineScheduleSnapshot(
                                         isMultiPhase = isMultiPhase,
                                         phases = phases,
-                                        singlePhaseDraft = singlePhaseDraft
+                                        singlePhaseDraft = singlePhaseDraft,
+                                        dosageUnit = selectedDosageUnit
                                     )
 
                                     val updatedMedicine = Medicine(

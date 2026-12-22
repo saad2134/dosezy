@@ -420,5 +420,31 @@ class MidnightTransitionAndStockOverrideTest {
             med.calculateRefillQuantity(10)
         )
     }
+
+    @Test
+    fun calculateRefillQuantity_singlePhaseCyclicalWithDowStartedInPast_anchorsAtTodayNotStartDate() {
+        val today = LocalDate.now()
+        // 1 active day on, 6 rest days off: started 7 days ago => day 7 is active (today), days 8..13 are rest => 1 dose in upcoming 7 days
+        // Contrast with day 1..7 if cycle started 6 days ago: started 6 days ago => today is day 6 (rest day), days +1 is day 7 (active day)
+        // Wait: 10 active days, 20 rest days, started 9 days ago => today is 10th active day (1 dose today, then 6 rest days in a 7-day window -> total 1 dose, NOT 7 doses from startDate!)
+        val dowDosages = (1..7).associate { Medicine.dayOfWeekKey(it) to 1.0 }
+        val med = Medicine(
+            medicineId = "med_single_cyclical_past",
+            userId = "u1",
+            medicationName = "CyclePast",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.CYCLICAL, cycleActiveDays = 10, cycleRestDays = 20),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            startDate = today.minusDays(9),
+            customDosages = dowDosages
+        )
+        assertEquals(
+            "Upcoming 7-day refill starting on day 10 of 10-on/20-off cycle must equal 1 tablet (today only), not 7 from past startDate",
+            1,
+            med.calculateRefillQuantity(7)
+        )
+    }
 }
 

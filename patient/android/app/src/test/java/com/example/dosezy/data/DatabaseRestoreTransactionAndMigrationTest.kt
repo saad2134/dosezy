@@ -2462,5 +2462,100 @@ class DatabaseRestoreTransactionAndMigrationTest {
             parsedMed.weekendScheduledTimes
         )
     }
+
+    @Test
+    fun executeSelectiveRestore_syncsWidgetThemeAndAppPrefsForActiveProfile() = runBlocking {
+        val restoredUserId = "u_restore_prefs_${UUID.randomUUID()}"
+        val incomingUser = User(
+            userId = restoredUserId,
+            fullName = "Restored Prefs User",
+            age = 31,
+            gender = Gender.FEMALE,
+            contactNumber = "",
+            isCurrentUser = true,
+            theme = Theme.DARK,
+            language = Language.FRENCH,
+            lockscreenDetailsEnabled = false,
+            notificationIconStyle = com.example.dosezy.data.model.NotificationIconStyle.MONOCHROME_WHITE
+        )
+        val tempDir = File(context.cacheDir, "restore_prefs_sync_${System.currentTimeMillis()}").apply { mkdirs() }
+        try {
+            val profileDir = File(tempDir, "profiles/$restoredUserId").apply { mkdirs() }
+            File(profileDir, "profile.json").writeText(testGson.toJson(incomingUser), Charsets.UTF_8)
+            File(profileDir, "medicines.json").writeText("[]", Charsets.UTF_8)
+            File(profileDir, "schedules.json").writeText("[]", Charsets.UTF_8)
+
+            val decision = ProfileImportDecision(
+                summary = ImportableProfileSummary(
+                    originalUserId = restoredUserId,
+                    name = incomingUser.fullName,
+                    age = incomingUser.age,
+                    gender = incomingUser.gender.name,
+                    medicineCount = 0,
+                    scheduleCount = 0,
+                    avatarTempPath = null,
+                    isConflict = false,
+                    existingLocalUserId = null,
+                    profileFolder = profileDir
+                ),
+                isSelected = true,
+                conflictStrategy = ConflictStrategy.CREATE_NEW
+            )
+            val result = backupManager.executeSelectiveRestore(tempDir, listOf(decision))
+            assertTrue("Selective restore must succeed: ${result.message}", result.success)
+            val finalId = result.primaryRestoredUserId!!
+
+            assertEquals("dark", com.example.dosezy.widget.DosezyWidgetPrefs.getWidgetProfileTheme(context, finalId))
+            assertEquals("dark", com.example.dosezy.widget.DosezyWidgetPrefs.getWidgetProfileTheme(context, com.example.dosezy.widget.DosezyWidgetPrefs.ACTIVE_PROFILE_ID))
+            val appPrefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+            assertEquals("dark", appPrefs.getString("theme", null))
+            assertFalse(appPrefs.getBoolean("lockscreen_details_enabled", true))
+            assertEquals("MONOCHROME_WHITE", appPrefs.getString(com.example.dosezy.notifications.MedicineAlarmReceiver.PREF_NOTIFICATION_ICON_STYLE, null))
+            assertEquals("FRENCH", appPrefs.getString("selected_language", null))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun undoDoseTaken_nullDosageDowEntry_restoresExactDateTimeStock() = runBlocking {
+        val userId = "u_undo_dow"
+        val medId = "med_undo_dow"
+        val nextSunday = LocalDate.now().with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.SUNDAY))
+        val entryDt = nextSunday.atTime(9, 0)
+        db.userDao().insertUser(User(userId = userId, fullName = "DowUndo", age = 30, gender = Gender.MALE, contactNumber = ""))
+        db.medicineDao().insertMedicine(
+            Medicine(
+                medicineId = medId,
+                userId = userId,
+                medicationName = "SundayDouble",
+                dosage = 1.0,
+                dosageUnit = DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(LocalTime.of(9, 0)),
+                currentStock = 10.0,
+                autoDeductOnTake = true,
+                customDosages = mapOf(Medicine.dayOfWeekKey(java.time.DayOfWeek.SUNDAY.value) to 2.0)
+            )
+        )
+        val entryId = "${medId}_sun"
+        db.scheduleDao().insertScheduleEntry(
+            ScheduleEntry(
+                entryId = entryId,
+                userId = userId,
+                medicineId = medId,
+                scheduledDateTime = entryDt,
+                status = MedicationStatus.PENDING,
+                dosage = null
+            )
+        )
+
+        scheduleRepository.recordDoseTaken(entryId, MedicationStatus.TAKEN_ON_TIME.name, entryDt.toString(), context)
+        assertEquals(8.0, db.medicineDao().getMedicineByIdDirect(medId)!!.currentStock!!, 0.001)
+
+        scheduleRepository.undoDoseTaken(entryId, context)
+        assertEquals(10.0, db.medicineDao().getMedicineByIdDirect(medId)!!.currentStock!!, 0.001)
+    }
 }
 

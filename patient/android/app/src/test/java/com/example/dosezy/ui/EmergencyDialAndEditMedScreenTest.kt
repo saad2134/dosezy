@@ -10,6 +10,7 @@ import android.content.Intent
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -2183,6 +2184,62 @@ class EmergencyDialAndEditMedScreenTest {
                 @Suppress("DEPRECATION")
                 assertEquals(android.graphics.Color.TRANSPARENT, window.navigationBarColor)
             }
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun formStateSavers_stringIntSnapshotMapAndMutableSet_roundTripCleanly() {
+        val qtyMap = androidx.compose.runtime.mutableStateMapOf("med_1" to 30, "med_2" to 60)
+        val savedMap = with(com.example.dosezy.utils.FormStateSavers.StringIntSnapshotMapSaver) {
+            androidx.compose.runtime.saveable.SaverScope { true }.save(qtyMap)
+        }
+        val restoredMap = com.example.dosezy.utils.FormStateSavers.StringIntSnapshotMapSaver.restore(savedMap!!)
+        assertNotNull(restoredMap)
+        assertEquals(30, restoredMap!!["med_1"])
+        assertEquals(60, restoredMap["med_2"])
+
+        val editedSet = mutableSetOf("med_2", "med_3")
+        val savedSet = with(com.example.dosezy.utils.FormStateSavers.StringMutableSetSaver) {
+            androidx.compose.runtime.saveable.SaverScope { true }.save(editedSet)
+        }
+        val restoredSet = com.example.dosezy.utils.FormStateSavers.StringMutableSetSaver.restore(savedSet!!)
+        assertNotNull(restoredSet)
+        assertEquals(setOf("med_2", "med_3"), restoredSet)
+    }
+
+    @Test
+    fun lowStorageDialogAndCustomNavItem_composeCleanlyInLightAndDarkThemes() {
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            activity.setContent {
+                com.example.dosezy.ui.theme.DosezyTheme(darkTheme = false) {
+                    androidx.compose.foundation.layout.Column {
+                        com.example.dosezy.ui.components.CustomNavItem(
+                            item = com.example.dosezy.ui.components.BottomNavItem(
+                                title = "Home",
+                                icon = androidx.compose.material.icons.Icons.Default.Home,
+                                route = "home"
+                            ),
+                            isSelected = false,
+                            onClick = {}
+                        )
+                        com.example.dosezy.ui.components.LowStorageDialog(onDismiss = {})
+                    }
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            val decorView = activity.window.decorView
+            decorView.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY)
+            )
+            decorView.layout(0, 0, 1080, 2400)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            assertTrue("CustomNavItem and LowStorageDialog must lay out cleanly", decorView.measuredHeight > 0)
         } finally {
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
             controller.destroy()

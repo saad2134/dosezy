@@ -126,23 +126,25 @@ fun PreferencesScreen(navController: NavController) {
         }
     }
 
-    // State for showing dialogs
-    var showThemeDialog by remember { mutableStateOf(false) }
-    var showNotificationIconDialog by remember { mutableStateOf(false) }
-    var showTimeFormatDialog by remember { mutableStateOf(false) }
-    var showLateAfterDialog by remember { mutableStateOf(false) }
-    var showMissedAfterDialog by remember { mutableStateOf(false) }
-    var showSnoozeDialog by remember { mutableStateOf(false) }
-    var showAlarmSoundDialog by remember { mutableStateOf(false) }
-    var showAlarmDurationDialog by remember { mutableStateOf(false) }
-    var showLanguageDialog by remember { mutableStateOf(false) }
-    var showWeekendDaysDialog by remember { mutableStateOf(false) }
-    var showNaggingIntervalDialog by remember { mutableStateOf(false) }
-    var showNaggingRepeatsDialog by remember { mutableStateOf(false) }
-    var showIntakeDurationDialog by remember { mutableStateOf(false) }
-    var showReminderTypeDialog by remember { mutableStateOf(false) }
-    var showResetDialog by remember { mutableStateOf(false) }
-    var resetTargetSection by remember { mutableStateOf<PreferenceSection?>(null) }
+    // State for showing dialogs (persisted across rotation/theme/locale recreation)
+    var showThemeDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showNotificationIconDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showTimeFormatDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showLateAfterDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showMissedAfterDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showSnoozeDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showAlarmSoundDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showAlarmDurationDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showLanguageDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showWeekendDaysDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showNaggingIntervalDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showNaggingRepeatsDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showIntakeDurationDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showReminderTypeDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showResetDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var resetTargetSection by androidx.compose.runtime.saveable.rememberSaveable(
+        stateSaver = com.example.dosezy.utils.FormStateSavers.nullableEnumSaver<PreferenceSection>()
+    ) { mutableStateOf<PreferenceSection?>(null) }
 
     val performPreferencesReset: (PreferenceSection?) -> Unit = { targetSection ->
         val userSnapshot = currentUser
