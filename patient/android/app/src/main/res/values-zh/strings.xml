@@ -1175,7 +1175,6 @@
     <string name="profile_avatar_use_initials">使用姓名首字母</string>
     <string name="avatar_category_people">人物与家庭</string>
     <string name="avatar_category_pets">宠物与动物</string>
-    <string name="avatar_category_care">护理与健康</string>
     <string name="profile_avatar_custom_emoji_label">自定义表情</string>
     <string name="profile_avatar_bg_color_label">背景颜色</string>
 

@@ -81,6 +81,8 @@ import com.example.dosezy.data.DosezyDatabase
 import com.example.dosezy.data.model.User
 import com.example.dosezy.data.model.getLocalizedName
 import com.example.dosezy.ui.theme.DosezyTheme
+import com.example.dosezy.ui.theme.LocalStrongBorders
+import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import java.io.File
@@ -125,44 +127,65 @@ class DosezyWidgetConfigureActivity : ComponentActivity() {
 
         setContent {
             val context = LocalContext.current
+            val db = remember { DosezyDatabase.getInstance(context) }
+            val usersFlow = remember { db.userDao().getAllUsers() }
+            val users by usersFlow.collectAsState(initial = emptyList())
+            val activeUser = users.find { it.isCurrentUser } ?: users.firstOrNull()
+
             val prefs = remember { context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE) }
-            val spTheme = prefs.getString("theme", "system")
-            val isDark = when (spTheme) {
+            val resolvedThemeStr = activeUser?.theme?.name?.lowercase()
+                ?: prefs.getString("theme", "system")
+            val isDark = when (resolvedThemeStr) {
                 "dark" -> true
                 "light" -> false
                 else -> isSystemInDarkTheme()
             }
+            val strongBorders = activeUser?.thickerCalendarDayHighlight
+                ?: prefs.getBoolean("strong_borders_enabled", false)
 
-            DosezyTheme(darkTheme = isDark) {
+            DosezyTheme(darkTheme = isDark, strongBorders = strongBorders) {
                 WidgetConfigureScreen(
                     appWidgetId = appWidgetId,
+                    users = users,
                     onDismiss = { finish() },
-                    onProfileConfirmed = { selectedUserId, selectedTheme ->
-                        confirmWidgetProfile(selectedUserId, selectedTheme)
+                    onProfileConfirmed = { selectedUserId, selectedTheme, selectedStrongBorders ->
+                        confirmWidgetProfile(selectedUserId, selectedTheme, selectedStrongBorders)
                     }
                 )
             }
         }
     }
 
-    private fun confirmWidgetProfile(selectedUserId: String, selectedUserTheme: String? = null) {
+    private fun confirmWidgetProfile(
+        selectedUserId: String,
+        selectedUserTheme: String? = null,
+        selectedUserStrongBorders: Boolean? = null
+    ) {
         DosezyWidgetPrefs.saveWidgetProfile(this, appWidgetId, selectedUserId)
 
         try {
-            // Guard: Resolve target user's configured theme when binding a specific profile so widget does not inherit active app's theme
+            val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+            // Guard: Resolve target user's configured theme and border preference when binding a specific profile so widget does not inherit active app settings
             val resolvedTheme = if (selectedUserId == DosezyWidgetPrefs.ACTIVE_PROFILE_ID) {
-                val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
                 prefs.getString("theme", "system") ?: "system"
             } else {
-                selectedUserTheme ?: run {
-                    val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                    prefs.getString("theme", "system") ?: "system"
-                }
+                selectedUserTheme ?: (prefs.getString("theme", "system") ?: "system")
+            }
+            val resolvedStrongBorders = if (selectedUserId == DosezyWidgetPrefs.ACTIVE_PROFILE_ID) {
+                prefs.getBoolean("strong_borders_enabled", false)
+            } else {
+                selectedUserStrongBorders ?: prefs.getBoolean("strong_borders_enabled", false)
             }
             DosezyWidgetPrefs.saveWidgetProfileTheme(
                 this,
                 selectedUserId,
                 resolvedTheme,
+                isCurrentProfile = (selectedUserId == DosezyWidgetPrefs.ACTIVE_PROFILE_ID)
+            )
+            DosezyWidgetPrefs.saveWidgetProfileStrongBorders(
+                this,
+                selectedUserId,
+                resolvedStrongBorders,
                 isCurrentProfile = (selectedUserId == DosezyWidgetPrefs.ACTIVE_PROFILE_ID)
             )
         } catch (_: Exception) {}
@@ -182,13 +205,12 @@ class DosezyWidgetConfigureActivity : ComponentActivity() {
 @Composable
 private fun WidgetConfigureScreen(
     appWidgetId: Int,
+    users: List<User>,
     onDismiss: () -> Unit,
-    onProfileConfirmed: (String, String?) -> Unit
+    onProfileConfirmed: (String, String?, Boolean?) -> Unit
 ) {
     val context = LocalContext.current
-    val db = remember { DosezyDatabase.getInstance(context) }
-    val usersFlow = remember { db.userDao().getAllUsers() }
-    val users by usersFlow.collectAsState(initial = emptyList())
+    val strongBorders = LocalStrongBorders.current
 
     val savedProfile = remember(appWidgetId) {
         DosezyWidgetPrefs.getWidgetProfile(context, appWidgetId)
@@ -212,6 +234,7 @@ private fun WidgetConfigureScreen(
                     .fillMaxWidth()
                     .clip(topShape)
                     .drawBehind {
+                        if (!strongBorders) return@drawBehind
                         val strokeWidth = 1.dp.toPx()
                         val r = 16.dp.toPx()
                         val path = Path().apply {
@@ -234,7 +257,7 @@ private fun WidgetConfigureScreen(
                         drawPath(path = path, color = borderColor, style = Stroke(width = strokeWidth))
                     },
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 4.dp
+                shadowElevation = if (strongBorders) 0.dp else 4.dp
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth()
@@ -251,20 +274,25 @@ private fun WidgetConfigureScreen(
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Squircle Icon Frame
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
+                        // Squircle Icon Frame matching in-app header icons
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            border = dosezyStrongBorder(
+                                color = MaterialTheme.colorScheme.primary,
+                                width = 1.dp,
+                                alpha = 0.35f
+                            ),
+                            modifier = Modifier.size(40.dp)
                         ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_widget_medication),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_widget_medication),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.width(12.dp))
@@ -287,12 +315,24 @@ private fun WidgetConfigureScreen(
                             )
                         }
 
-                        IconButton(onClick = onDismiss) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = stringResource(R.string.cancel),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Surface(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            tonalElevation = 0.dp,
+                            border = dosezyStrongBorder(width = 1.dp),
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.cancel),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -304,6 +344,7 @@ private fun WidgetConfigureScreen(
                     .fillMaxWidth()
                     .clip(bottomShape)
                     .drawBehind {
+                        if (!strongBorders) return@drawBehind
                         val strokeWidth = 1.dp.toPx()
                         val r = 16.dp.toPx()
                         val path = Path().apply {
@@ -326,7 +367,7 @@ private fun WidgetConfigureScreen(
                         drawPath(path = path, color = borderColor, style = Stroke(width = strokeWidth))
                     },
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 8.dp
+                shadowElevation = if (strongBorders) 0.dp else 8.dp
             ) {
                 Column(
                     modifier = Modifier
@@ -338,22 +379,29 @@ private fun WidgetConfigureScreen(
                         onClick = {
                             val selectedUser = users.find { it.userId == selectedProfileId }
                             val selectedTheme = selectedUser?.theme?.name?.lowercase()
-                            onProfileConfirmed(selectedProfileId, selectedTheme)
+                            val selectedStrongBorders = selectedUser?.thickerCalendarDayHighlight
+                            onProfileConfirmed(selectedProfileId, selectedTheme, selectedStrongBorders)
                         },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
                         shape = RoundedCornerShape(16.dp),
+                        border = dosezyStrongBorder(
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            width = 1.dp,
+                            alpha = 0.25f
+                        ),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         )
                     ) {
+                        // Guard: Use theme onPrimary so Confirm label maintains full WCAG contrast in both Light (#FFFFFF) and Dark (#003258 on #4FC3F7) modes
                         Text(
                             text = stringResource(R.string.widget_configure_confirm),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onPrimary
                         )
                     }
                 }
@@ -371,18 +419,23 @@ private fun WidgetConfigureScreen(
                 item {
                     val isSelected = selectedProfileId == DosezyWidgetPrefs.ACTIVE_PROFILE_ID
                     Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable { selectedProfileId = DosezyWidgetPrefs.ACTIVE_PROFILE_ID },
+                        onClick = { selectedProfileId = DosezyWidgetPrefs.ACTIVE_PROFILE_ID },
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                        else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            width = if (isSelected) 1.5.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                        )
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (strongBorders) 0.45f else 0.7f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        tonalElevation = 0.dp,
+                        shadowElevation = if (isSelected || strongBorders) 0.dp else 2.dp,
+                        border = if (strongBorders) {
+                            BorderStroke(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                            )
+                        } else null
                     ) {
                         Row(
                             modifier = Modifier
@@ -390,19 +443,24 @@ private fun WidgetConfigureScreen(
                                 .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                border = dosezyStrongBorder(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    width = 1.dp,
+                                    alpha = 0.35f
+                                ),
+                                modifier = Modifier.size(44.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Sync,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Sync,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
                             }
 
                             Spacer(modifier = Modifier.width(14.dp))
@@ -417,8 +475,13 @@ private fun WidgetConfigureScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = Color(0xFF10B981).copy(alpha = 0.15f)
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = Color(0xFF10B981).copy(alpha = 0.15f),
+                                        border = dosezyStrongBorder(
+                                            color = Color(0xFF10B981),
+                                            width = 1.dp,
+                                            alpha = 0.45f
+                                        )
                                     ) {
                                         Text(
                                             text = stringResource(R.string.widget_configure_auto_badge),
@@ -462,18 +525,23 @@ private fun WidgetConfigureScreen(
                     items(users, key = { it.userId }) { user ->
                         val isSelected = selectedProfileId == user.userId
                         Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable { selectedProfileId = user.userId },
+                            onClick = { selectedProfileId = user.userId },
+                            modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                            else MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                            )
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (strongBorders) 0.45f else 0.7f)
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            tonalElevation = 0.dp,
+                            shadowElevation = if (isSelected || strongBorders) 0.dp else 2.dp,
+                            border = if (strongBorders) {
+                                BorderStroke(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                                )
+                            } else null
                         ) {
                             Row(
                                 modifier = Modifier

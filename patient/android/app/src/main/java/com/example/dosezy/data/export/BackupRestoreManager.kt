@@ -1272,10 +1272,17 @@ class BackupRestoreManager(
             theme = themeStr,
             isCurrentProfile = user.isCurrentUser
         )
+        com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileStrongBorders(
+            context = context,
+            userId = user.userId,
+            enabled = user.thickerCalendarDayHighlight,
+            isCurrentProfile = user.isCurrentUser
+        )
         if (user.isCurrentUser) {
             context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
                 .edit()
                 .putString("theme", themeStr)
+                .putBoolean("strong_borders_enabled", user.thickerCalendarDayHighlight)
                 .putBoolean("lockscreen_details_enabled", user.lockscreenDetailsEnabled)
                 .putString(
                     com.example.dosezy.notifications.MedicineAlarmReceiver.PREF_NOTIFICATION_ICON_STYLE,

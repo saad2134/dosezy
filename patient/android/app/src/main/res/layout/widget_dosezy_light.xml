@@ -12,7 +12,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:gravity="center_vertical"
+        android:paddingBottom="6dp">
 
         <ImageView
             android:id="@+id/widget_header_icon"
@@ -28,7 +29,7 @@
             android:layout_weight="1"
             android:layout_marginStart="8dp"
             android:text="@string/app_name"
-            android:textColor="#0F172A"
+            android:textColor="#000000"
             android:textSize="16sp"
             android:textStyle="bold"
             android:maxLines="1"
@@ -48,13 +49,15 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Subtle Modern Divider -->
+    <!-- Header Divider (visible in Strong Borders mode, hidden in non-border mode) -->
     <ImageView
+        android:id="@+id/widget_header_divider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="2dp"
         android:layout_marginBottom="8dp"
         android:background="#E2E8F0"
+        android:visibility="gone"
         android:contentDescription="@null" />
 
     <!-- Content Area: Scrollable List / Empty / All Taken -->

@@ -118,6 +118,7 @@ class UserViewModel @Inject constructor(
                             try {
                                 syncAppTheme(current.theme.name.lowercase())
                                 com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, current.userId, current.theme.name.lowercase(), isCurrentProfile = true)
+                                com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileStrongBorders(context, current.userId, current.thickerCalendarDayHighlight, isCurrentProfile = true)
                             } catch (_: Exception) {}
                         } else if (userList.isEmpty()) {
                             try {
@@ -190,6 +191,7 @@ class UserViewModel @Inject constructor(
                 try {
                     syncAppTheme(updatedUser.theme.name.lowercase())
                     com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, updatedUser.userId, updatedUser.theme.name.lowercase(), isCurrentProfile = true)
+                    com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileStrongBorders(context, updatedUser.userId, updatedUser.thickerCalendarDayHighlight, isCurrentProfile = true)
                 } catch (_: Exception) {}
                 try {
                     com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
@@ -241,6 +243,7 @@ class UserViewModel @Inject constructor(
                 try {
                     syncAppTheme(userToInsert.theme.name.lowercase())
                     com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, userToInsert.userId, userToInsert.theme.name.lowercase(), isCurrentProfile = true)
+                    com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileStrongBorders(context, userToInsert.userId, userToInsert.thickerCalendarDayHighlight, isCurrentProfile = true)
                 } catch (_: Exception) {}
                 try {
                     com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
@@ -297,6 +300,7 @@ class UserViewModel @Inject constructor(
                 }
                 try {
                     com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, effectiveUser.userId, effectiveUser.theme.name.lowercase(), isCurrentProfile = effectiveUser.isCurrentUser)
+                    com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileStrongBorders(context, effectiveUser.userId, effectiveUser.thickerCalendarDayHighlight, isCurrentProfile = effectiveUser.isCurrentUser)
                     com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
                 } catch (_: Exception) {}
             } catch (e: Exception) {
@@ -347,6 +351,7 @@ class UserViewModel @Inject constructor(
                 }
                 try {
                     com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, updated.userId, updated.theme.name.lowercase(), isCurrentProfile = updated.isCurrentUser)
+                    com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileStrongBorders(context, updated.userId, updated.thickerCalendarDayHighlight, isCurrentProfile = updated.isCurrentUser)
                     com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
                 } catch (_: Exception) {}
             } catch (e: Exception) {
@@ -453,6 +458,12 @@ class UserViewModel @Inject constructor(
                                     "system",
                                     isCurrentProfile = true
                                 )
+                                com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileStrongBorders(
+                                    context,
+                                    com.example.dosezy.widget.DosezyWidgetPrefs.ACTIVE_PROFILE_ID,
+                                    false,
+                                    isCurrentProfile = true
+                                )
                                 syncActiveProfileSystemPrefs(null)
                             } catch (_: Exception) {}
                         }
@@ -485,6 +496,7 @@ class UserViewModel @Inject constructor(
                 try {
                     syncAppTheme(nextUser.theme.name.lowercase())
                     com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, nextUser.userId, nextUser.theme.name.lowercase(), isCurrentProfile = true)
+                    com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileStrongBorders(context, nextUser.userId, nextUser.thickerCalendarDayHighlight, isCurrentProfile = true)
                 } catch (_: Exception) {}
                 // Guard: Core library desugaring supports API 24+; schedule alarms for next active profile across all OS versions
                 medicineNotificationManager.scheduleAlarmsForUser(nextUser.userId)
@@ -496,6 +508,12 @@ class UserViewModel @Inject constructor(
                         context,
                         com.example.dosezy.widget.DosezyWidgetPrefs.ACTIVE_PROFILE_ID,
                         "system",
+                        isCurrentProfile = true
+                    )
+                    com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileStrongBorders(
+                        context,
+                        com.example.dosezy.widget.DosezyWidgetPrefs.ACTIVE_PROFILE_ID,
+                        false,
                         isCurrentProfile = true
                     )
                 } catch (_: Exception) {}
@@ -511,13 +529,17 @@ class UserViewModel @Inject constructor(
             val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
             val lockscreenDetails = user?.lockscreenDetailsEnabled ?: true
             val iconStyleName = (user?.notificationIconStyle ?: com.example.dosezy.data.model.NotificationIconStyle.DEFAULT).name
+            val strongBordersEnabled = user?.thickerCalendarDayHighlight ?: false
             val needsUpdate =
                 !prefs.contains("lockscreen_details_enabled") ||
                 prefs.getBoolean("lockscreen_details_enabled", true) != lockscreenDetails ||
+                !prefs.contains("strong_borders_enabled") ||
+                prefs.getBoolean("strong_borders_enabled", false) != strongBordersEnabled ||
                 prefs.getString(com.example.dosezy.notifications.MedicineAlarmReceiver.PREF_NOTIFICATION_ICON_STYLE, null) != iconStyleName
             if (needsUpdate) {
                 prefs.edit()
                     .putBoolean("lockscreen_details_enabled", lockscreenDetails)
+                    .putBoolean("strong_borders_enabled", strongBordersEnabled)
                     .putString(com.example.dosezy.notifications.MedicineAlarmReceiver.PREF_NOTIFICATION_ICON_STYLE, iconStyleName)
                     .commit()
             }

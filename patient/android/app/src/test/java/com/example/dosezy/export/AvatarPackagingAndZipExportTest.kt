@@ -353,6 +353,17 @@ class AvatarPackagingAndZipExportTest {
         val grapheme = com.example.dosezy.ui.components.ProfileAvatarPresets.extractFirstGrapheme("🐶😸")
         assertEquals("🐶", grapheme)
 
+        // Verify Care & Wellness section was removed and horse/turtle replaced with fish/cattle
+        val categories = com.example.dosezy.ui.components.ProfileAvatarPresets.CATEGORIES
+        assertEquals(2, categories.size)
+        assertEquals(com.example.dosezy.R.string.avatar_category_people, categories[0].titleRes)
+        assertEquals(com.example.dosezy.R.string.avatar_category_pets, categories[1].titleRes)
+        val pets = categories[1].glyphs
+        assertTrue(pets.contains("🐟"))
+        assertTrue(pets.contains("🐄"))
+        assertFalse(pets.contains("🐴"))
+        assertFalse(pets.contains("🐢"))
+
         val user = User(
             userId = "u_avatar",
             fullName = "Luna Cat",

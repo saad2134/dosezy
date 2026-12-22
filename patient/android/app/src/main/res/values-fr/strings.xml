@@ -1159,7 +1159,6 @@ Voulez-vous continuer ?</string>
     <string name="profile_avatar_use_initials">Utiliser les initiales</string>
     <string name="avatar_category_people">Personnes et famille</string>
     <string name="avatar_category_pets">Animaux de compagnie</string>
-    <string name="avatar_category_care">Soin et bien-être</string>
     <string name="profile_avatar_custom_emoji_label">Emoji personnalisé</string>
     <string name="profile_avatar_bg_color_label">Couleur de fond</string>
 

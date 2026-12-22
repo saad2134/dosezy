@@ -32,14 +32,16 @@ class DosezyWidgetService : RemoteViewsService() {
             AppWidgetManager.INVALID_APPWIDGET_ID
         )
         val isDark = intent.getBooleanExtra("is_dark", false)
-        return DosezyRemoteViewsFactory(applicationContext, appWidgetId, isDark)
+        val isStrongBorders = intent.getBooleanExtra("is_strong_borders", false)
+        return DosezyRemoteViewsFactory(applicationContext, appWidgetId, isDark, isStrongBorders)
     }
 }
 
 class DosezyRemoteViewsFactory(
     private val context: Context,
     private val appWidgetId: Int,
-    isDark: Boolean = false
+    isDark: Boolean = false,
+    isStrongBorders: Boolean = false
 ) : RemoteViewsService.RemoteViewsFactory {
 
     data class WidgetItem(
@@ -52,21 +54,28 @@ class DosezyRemoteViewsFactory(
 
     private data class WidgetSnapshot(
         val isDark: Boolean,
+        val isStrongBorders: Boolean,
         val items: List<WidgetItem>
     )
 
-    // Guard: Encapsulate isDark and items into one volatile snapshot swapped atomically so binder reads never mismatch theme against list rows
+    // Guard: Encapsulate isDark, isStrongBorders, and items into one volatile snapshot swapped atomically so binder reads never mismatch styling against list rows
     @Volatile
-    private var snapshot: WidgetSnapshot = WidgetSnapshot(isDark = isDark, items = emptyList())
+    private var snapshot: WidgetSnapshot = WidgetSnapshot(
+        isDark = isDark,
+        isStrongBorders = isStrongBorders,
+        items = emptyList()
+    )
 
     override fun onCreate() {}
 
     override fun onDataSetChanged() {
         val newItems = mutableListOf<WidgetItem>()
         var nextIsDark = snapshot.isDark
+        var nextIsStrongBorders = snapshot.isStrongBorders
         try {
             val targetUserId = DosezyWidgetPrefs.getWidgetProfile(context, appWidgetId)
             nextIsDark = DosezyAppWidgetProvider.isWidgetDark(context, targetUserId)
+            nextIsStrongBorders = DosezyAppWidgetProvider.isWidgetStrongBorders(context, targetUserId)
             kotlinx.coroutines.runBlocking {
                 kotlinx.coroutines.withTimeoutOrNull(2500L) {
                     val db = DosezyDatabase.getInstance(context)
@@ -176,11 +185,19 @@ class DosezyRemoteViewsFactory(
         } catch (e: Exception) {
             e.printStackTrace()
         }
-        snapshot = WidgetSnapshot(isDark = nextIsDark, items = newItems)
+        snapshot = WidgetSnapshot(
+            isDark = nextIsDark,
+            isStrongBorders = nextIsStrongBorders,
+            items = newItems
+        )
     }
 
     override fun onDestroy() {
-        snapshot = WidgetSnapshot(isDark = snapshot.isDark, items = emptyList())
+        snapshot = WidgetSnapshot(
+            isDark = snapshot.isDark,
+            isStrongBorders = snapshot.isStrongBorders,
+            items = emptyList()
+        )
     }
 
     override fun getCount(): Int = snapshot.items.size
@@ -190,8 +207,13 @@ class DosezyRemoteViewsFactory(
         if (position !in currentSnapshot.items.indices) return null
         val item = currentSnapshot.items[position]
 
-        val layoutId = if (currentSnapshot.isDark) R.layout.widget_medicine_item_dark else R.layout.widget_medicine_item_light
-        val views = RemoteViews(context.packageName, layoutId)
+        val styleRes = DosezyAppWidgetProvider.resolveWidgetResources(
+            isDark = currentSnapshot.isDark,
+            isStrongBorders = currentSnapshot.isStrongBorders
+        )
+        val views = RemoteViews(context.packageName, styleRes.itemLayoutId)
+        views.setInt(R.id.widget_item_card, "setBackgroundResource", styleRes.itemCardBackgroundId)
+        views.setInt(R.id.widget_item_time, "setBackgroundResource", styleRes.itemTimeBackgroundId)
         views.setTextViewText(R.id.widget_item_time, item.timeLabel)
         views.setTextViewText(R.id.widget_item_name, item.medName)
         views.setTextViewText(R.id.widget_item_dose, item.doseLabel)

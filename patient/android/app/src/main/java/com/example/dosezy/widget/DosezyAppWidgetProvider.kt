@@ -93,6 +93,54 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
         }
 
         /**
+         * Resolves whether the widget should render with Strong Borders enabled.
+         * Strictly reads from SharedPreferences without any Room DB queries to ensure 0ms execution.
+         */
+        fun isWidgetStrongBorders(context: Context, targetUserId: String): Boolean {
+            val profilePref = DosezyWidgetPrefs.getWidgetProfileStrongBorders(context, targetUserId)
+            if (profilePref != null) return profilePref
+            val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+            return prefs.getBoolean("strong_borders_enabled", false)
+        }
+
+        internal data class WidgetThemeResources(
+            val layoutId: Int,
+            val rootBackgroundId: Int,
+            val datePillBackgroundId: Int,
+            val headerIconId: Int,
+            val itemLayoutId: Int,
+            val itemCardBackgroundId: Int,
+            val itemTimeBackgroundId: Int,
+            val dividerVisibility: Int
+        )
+
+        internal fun resolveWidgetResources(isDark: Boolean, isStrongBorders: Boolean): WidgetThemeResources {
+            return if (isDark) {
+                WidgetThemeResources(
+                    layoutId = R.layout.widget_dosezy_dark,
+                    rootBackgroundId = if (isStrongBorders) R.drawable.widget_background_dark_bordered else R.drawable.widget_background_dark,
+                    datePillBackgroundId = if (isStrongBorders) R.drawable.widget_date_pill_background_dark_bordered else R.drawable.widget_date_pill_background_dark,
+                    headerIconId = R.drawable.ic_widget_medication_dark,
+                    itemLayoutId = R.layout.widget_medicine_item_dark,
+                    itemCardBackgroundId = if (isStrongBorders) R.drawable.widget_item_background_dark_bordered else R.drawable.widget_item_background_dark,
+                    itemTimeBackgroundId = if (isStrongBorders) R.drawable.widget_time_pill_background_dark_bordered else R.drawable.widget_time_pill_background_dark,
+                    dividerVisibility = if (isStrongBorders) View.VISIBLE else View.GONE
+                )
+            } else {
+                WidgetThemeResources(
+                    layoutId = R.layout.widget_dosezy_light,
+                    rootBackgroundId = if (isStrongBorders) R.drawable.widget_background_light_bordered else R.drawable.widget_background_light,
+                    datePillBackgroundId = if (isStrongBorders) R.drawable.widget_date_pill_background_light_bordered else R.drawable.widget_date_pill_background_light,
+                    headerIconId = R.drawable.ic_widget_medication_light,
+                    itemLayoutId = R.layout.widget_medicine_item_light,
+                    itemCardBackgroundId = if (isStrongBorders) R.drawable.widget_item_background_light_bordered else R.drawable.widget_item_background_light,
+                    itemTimeBackgroundId = if (isStrongBorders) R.drawable.widget_time_pill_background_light_bordered else R.drawable.widget_time_pill_background_light,
+                    dividerVisibility = if (isStrongBorders) View.VISIBLE else View.GONE
+                )
+            }
+        }
+
+        /**
          * Requests widget updates across all active widgets.
          * Debounces calls by 150ms to prevent duplicate IPC storms and SQLite lock exhaustion.
          */
@@ -191,8 +239,12 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
                     }
 
                     val isDark = isWidgetDark(context, targetUserId)
-                    val layoutId = if (isDark) R.layout.widget_dosezy_dark else R.layout.widget_dosezy_light
-                    val views = RemoteViews(context.packageName, layoutId)
+                    val isStrongBorders = isWidgetStrongBorders(context, targetUserId)
+                    val styleRes = resolveWidgetResources(isDark, isStrongBorders)
+                    val views = RemoteViews(context.packageName, styleRes.layoutId)
+                    views.setInt(R.id.widget_root, "setBackgroundResource", styleRes.rootBackgroundId)
+                    views.setInt(R.id.widget_date_text, "setBackgroundResource", styleRes.datePillBackgroundId)
+                    views.setViewVisibility(R.id.widget_header_divider, styleRes.dividerVisibility)
 
                     // Header click opens MainActivity (switches to bound profile if specific and routes to Home)
                     val clickIntent = Intent(context, MainActivity::class.java).apply {
@@ -211,8 +263,8 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
                     )
                     views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
 
-                    // Connect scrollable ListView to DosezyWidgetService with theme in intent URI; avoid dynamic timestamps so notifyAppWidgetViewDataChanged updates in place without adapter teardown
-                    val serviceIntent = createServiceIntent(context, appWidgetId, isDark)
+                    // Connect scrollable ListView to DosezyWidgetService with theme & border mode in intent URI; avoid dynamic timestamps so notifyAppWidgetViewDataChanged updates in place
+                    val serviceIntent = createServiceIntent(context, appWidgetId, isDark, isStrongBorders)
                     // Guard: setRemoteAdapter(Intent) is deprecated in API 35+ in favor of RemoteCollectionItems (API 31+); required for API 24-30 backward compatibility
                     @Suppress("DEPRECATION")
                     views.setRemoteAdapter(R.id.widget_medicine_list, serviceIntent)
@@ -251,7 +303,7 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
                     views.setTextViewText(R.id.widget_title_text, titleText)
                     views.setTextViewText(R.id.widget_date_text, dateString)
 
-                    val defaultMedIcon = if (isDark) R.drawable.ic_widget_medication_dark else R.drawable.ic_widget_medication_light
+                    val defaultMedIcon = styleRes.headerIconId
                     // Guard: Wrap context in user profile or saved app language so widget status messages match the profile locale (#BUG-WIDGET-LOCALE)
                     val localizedContext = com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, targetLang)
 
@@ -306,11 +358,18 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
         }
 
         // Guard: Stable URI without changing timestamps ensures Intent.filterEquals returns true so launchers update list data in place
-        internal fun createServiceIntent(context: Context, appWidgetId: Int, isDark: Boolean): Intent {
+        @JvmOverloads
+        internal fun createServiceIntent(
+            context: Context,
+            appWidgetId: Int,
+            isDark: Boolean,
+            isStrongBorders: Boolean = false
+        ): Intent {
             return Intent(context, DosezyWidgetService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                 putExtra("is_dark", isDark)
-                data = Uri.parse("dosezy://widget/service/$appWidgetId?dark=$isDark")
+                putExtra("is_strong_borders", isStrongBorders)
+                data = Uri.parse("dosezy://widget/service/$appWidgetId?dark=$isDark&strong=$isStrongBorders")
             }
         }
     }

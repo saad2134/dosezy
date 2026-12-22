@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.data.model.PillShape
 import com.example.dosezy.data.model.getLocalizedName
+import com.example.dosezy.ui.theme.LocalStrongBorders
 import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import java.util.Locale
@@ -1336,6 +1337,9 @@ internal fun SwatchColorPaletteGrid(
                 contentAlignment = Alignment.Center
             ) {
                 if (isCustomSelected) {
+                    val strongBorders = LocalStrongBorders.current
+                    val customLum = customColor.luminance()
+                    val needsContrastRim = (!isDarkTheme && customLum > 0.75f) || (isDarkTheme && customLum < 0.14f)
                     val customBorderColor = resolveSwatchBorderColor(
                         swatchColor = customColor,
                         isSelected = true,
@@ -1348,10 +1352,16 @@ internal fun SwatchColorPaletteGrid(
                             .size(36.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(customColor)
-                            .border(
-                                width = 3.dp,
-                                color = customBorderColor,
-                                shape = RoundedCornerShape(10.dp)
+                            .then(
+                                if (strongBorders || needsContrastRim) {
+                                    Modifier.border(
+                                        width = if (strongBorders) 3.dp else 1.dp,
+                                        color = customBorderColor,
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                } else {
+                                    Modifier
+                                }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -1430,7 +1440,10 @@ internal fun PresetColorSwatchCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strongBorders = LocalStrongBorders.current
     val color = parseHexColor(hex)
+    val lum = color.luminance()
+    val needsContrastRim = (!isDarkTheme && lum > 0.75f) || (isDarkTheme && lum < 0.14f)
     val borderColor = resolveSwatchBorderColor(
         swatchColor = color,
         isSelected = isSelected,
@@ -1450,10 +1463,16 @@ internal fun PresetColorSwatchCell(
                 .size(36.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(color)
-                .border(
-                    width = if (isSelected) 3.dp else 1.dp,
-                    color = borderColor,
-                    shape = RoundedCornerShape(10.dp)
+                .then(
+                    if (strongBorders || needsContrastRim) {
+                        Modifier.border(
+                            width = if (isSelected && strongBorders) 3.dp else 1.dp,
+                            color = borderColor,
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                    } else {
+                        Modifier
+                    }
                 ),
             contentAlignment = Alignment.Center
         ) {

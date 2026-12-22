@@ -6,6 +6,7 @@
 package com.example.dosezy.ui.components
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.dosezy.R
+import com.example.dosezy.ui.theme.LocalStrongBorders
 import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.utils.ImageUtils
@@ -81,11 +83,7 @@ object ProfileAvatarPresets {
         ),
         AvatarCategorySpec(
             titleRes = R.string.avatar_category_pets,
-            glyphs = listOf("🐶", "😺", "🐰", "🐹", "🐦", "🐢", "🐴", "🐾")
-        ),
-        AvatarCategorySpec(
-            titleRes = R.string.avatar_category_care,
-            glyphs = listOf("💊", "🩺", "❤️", "🩹", "🌿", "☀️", "⭐", "🏠")
+            glyphs = listOf("🐶", "😺", "🐰", "🐹", "🐦", "🐄", "🐟", "🐾")
         )
     )
 
@@ -164,6 +162,9 @@ fun ProfileAvatar(
         val bgHex = avatarColor?.let(::normalizeHexColorInput) ?: ProfileAvatarPresets.DEFAULT_AVATAR_COLOR
         val bgColor = parseHexColor(bgHex)
         val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val strongBorders = LocalStrongBorders.current
+        val bgLum = bgColor.luminance()
+        val needsContrastRim = (!isDarkTheme && bgLum > 0.75f) || (isDarkTheme && bgLum < 0.14f)
         val borderColor = resolveSwatchBorderColor(
             swatchColor = bgColor,
             isSelected = false,
@@ -184,7 +185,13 @@ fun ProfileAvatar(
                 .size(size)
                 .clip(shape)
                 .background(bgColor)
-                .border(width = 1.dp, color = borderColor, shape = shape),
+                .then(
+                    if (strongBorders || needsContrastRim) {
+                        Modifier.border(width = 1.dp, color = borderColor, shape = shape)
+                    } else {
+                        Modifier
+                    }
+                ),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -212,7 +219,7 @@ fun ProfileAvatar(
 }
 
 /**
- * Dialog for picking a profile avatar (presets, pets, care icons, initials, or custom emoji)
+ * Dialog for picking a profile avatar (presets, pets, initials, or custom emoji)
  * paired with a customizable squircle background color palette (#185, Rule 12).
  */
 @Composable
@@ -223,6 +230,7 @@ fun ProfileAvatarDialog(
     onDismiss: () -> Unit,
     onAvatarConfirmed: (String?, String?) -> Unit
 ) {
+    val strongBorders = LocalStrongBorders.current
     var selectedIcon by remember(initialIcon) {
         mutableStateOf(
             initialIcon?.takeIf { it.isNotBlank() } ?: ProfileAvatarPresets.CATEGORIES.first().glyphs.first()
@@ -306,13 +314,20 @@ fun ProfileAvatarDialog(
                             )
                         }
                         if (initialIcon != null) {
-                            TextButton(
+                            // Guard: Reset uses a non-border squircle frame by default and adds an outline only when Strong Borders is ON (Rule 12)
+                            Surface(
                                 onClick = { onAvatarConfirmed(null, null) },
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                tonalElevation = 0.dp,
+                                border = dosezyStrongBorder(width = 1.dp)
                             ) {
                                 Text(
                                     text = stringResource(R.string.profile_avatar_reset),
-                                    style = MaterialTheme.typography.labelMedium
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                 )
                             }
                         }
@@ -324,12 +339,12 @@ fun ProfileAvatarDialog(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = if (initialsSelected) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (strongBorders) 0.6f else 0.9f)
                     } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                     },
-                    border = if (initialsSelected) {
-                        androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                    border = if (initialsSelected && strongBorders) {
+                        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
                     } else {
                         dosezyStrongBorder(width = 1.dp)
                     },
@@ -365,7 +380,7 @@ fun ProfileAvatarDialog(
                     }
                 }
 
-                // Categorized Avatar Preset Grids (People, Pets, Care)
+                // Categorized Avatar Preset Grids (People, Pets)
                 ProfileAvatarPresets.CATEGORIES.forEach { category ->
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
@@ -384,12 +399,12 @@ fun ProfileAvatarDialog(
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
                                         color = if (isSelected) {
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (strongBorders) 0.7f else 0.9f)
                                         } else {
                                             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                                         },
-                                        border = if (isSelected) {
-                                            androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                                        border = if (isSelected && strongBorders) {
+                                            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
                                         } else {
                                             dosezyStrongBorder(width = 1.dp)
                                         },
@@ -457,17 +472,31 @@ fun ProfileAvatarDialog(
             }
         },
         dismissButton = {
-            TextButton(
+            Surface(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                tonalElevation = 0.dp,
+                border = dosezyStrongBorder(width = 1.dp)
             ) {
-                Text(stringResource(R.string.cancel))
+                Text(
+                    text = stringResource(R.string.cancel),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                )
             }
         },
         confirmButton = {
             Button(
                 onClick = { onAvatarConfirmed(selectedIcon, selectedColorHex) },
                 shape = RoundedCornerShape(12.dp),
+                border = dosezyStrongBorder(
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    width = 1.dp,
+                    alpha = 0.25f
+                ),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary

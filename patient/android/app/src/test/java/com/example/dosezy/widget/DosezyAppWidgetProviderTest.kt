@@ -519,6 +519,70 @@ class DosezyAppWidgetProviderTest {
             db.close()
         }
     }
+
+    @Test
+    fun testIsWidgetStrongBorders_resolvesPerProfileFallbackAndCleanup() {
+        val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("strong_borders_enabled", false).commit()
+
+        assertFalse(DosezyAppWidgetProvider.isWidgetStrongBorders(context, "unconfigured_user"))
+
+        DosezyWidgetPrefs.saveWidgetProfileStrongBorders(context, "u_borders_on", true)
+        DosezyWidgetPrefs.saveWidgetProfileStrongBorders(context, "u_borders_off", false)
+        assertTrue(DosezyAppWidgetProvider.isWidgetStrongBorders(context, "u_borders_on"))
+        assertFalse(DosezyAppWidgetProvider.isWidgetStrongBorders(context, "u_borders_off"))
+
+        // Deletion must clear strong-border key along with profile theme
+        DosezyWidgetPrefs.saveWidgetProfile(context, 777, "u_borders_on")
+        DosezyWidgetPrefs.deleteWidgetPreferencesForUser(context, "u_borders_on")
+        assertNull(DosezyWidgetPrefs.getWidgetProfileStrongBorders(context, "u_borders_on"))
+    }
+
+    @Test
+    fun testResolveWidgetResources_switchesBorderlessAndBorderedModesAcrossLightAndDark() {
+        val lightNoBorder = DosezyAppWidgetProvider.resolveWidgetResources(isDark = false, isStrongBorders = false)
+        assertEquals(com.example.dosezy.R.layout.widget_dosezy_light, lightNoBorder.layoutId)
+        assertEquals(com.example.dosezy.R.drawable.widget_background_light, lightNoBorder.rootBackgroundId)
+        assertEquals(com.example.dosezy.R.drawable.widget_date_pill_background_light, lightNoBorder.datePillBackgroundId)
+        assertEquals(com.example.dosezy.R.drawable.widget_item_background_light, lightNoBorder.itemCardBackgroundId)
+        assertEquals(com.example.dosezy.R.drawable.widget_time_pill_background_light, lightNoBorder.itemTimeBackgroundId)
+        assertEquals(android.view.View.GONE, lightNoBorder.dividerVisibility)
+
+        val lightBordered = DosezyAppWidgetProvider.resolveWidgetResources(isDark = false, isStrongBorders = true)
+        assertEquals(com.example.dosezy.R.drawable.widget_background_light_bordered, lightBordered.rootBackgroundId)
+        assertEquals(com.example.dosezy.R.drawable.widget_date_pill_background_light_bordered, lightBordered.datePillBackgroundId)
+        assertEquals(com.example.dosezy.R.drawable.widget_item_background_light_bordered, lightBordered.itemCardBackgroundId)
+        assertEquals(com.example.dosezy.R.drawable.widget_time_pill_background_light_bordered, lightBordered.itemTimeBackgroundId)
+        assertEquals(android.view.View.VISIBLE, lightBordered.dividerVisibility)
+
+        val darkNoBorder = DosezyAppWidgetProvider.resolveWidgetResources(isDark = true, isStrongBorders = false)
+        assertEquals(com.example.dosezy.R.layout.widget_dosezy_dark, darkNoBorder.layoutId)
+        assertEquals(com.example.dosezy.R.drawable.widget_background_dark, darkNoBorder.rootBackgroundId)
+        assertEquals(com.example.dosezy.R.drawable.widget_date_pill_background_dark, darkNoBorder.datePillBackgroundId)
+        assertEquals(com.example.dosezy.R.drawable.widget_item_background_dark, darkNoBorder.itemCardBackgroundId)
+        assertEquals(com.example.dosezy.R.drawable.widget_time_pill_background_dark, darkNoBorder.itemTimeBackgroundId)
+        assertEquals(android.view.View.GONE, darkNoBorder.dividerVisibility)
+
+        val darkBordered = DosezyAppWidgetProvider.resolveWidgetResources(isDark = true, isStrongBorders = true)
+        assertEquals(com.example.dosezy.R.drawable.widget_background_dark_bordered, darkBordered.rootBackgroundId)
+        assertEquals(com.example.dosezy.R.drawable.widget_date_pill_background_dark_bordered, darkBordered.datePillBackgroundId)
+        assertEquals(com.example.dosezy.R.drawable.widget_item_background_dark_bordered, darkBordered.itemCardBackgroundId)
+        assertEquals(com.example.dosezy.R.drawable.widget_time_pill_background_dark_bordered, darkBordered.itemTimeBackgroundId)
+        assertEquals(android.view.View.VISIBLE, darkBordered.dividerVisibility)
+    }
+
+    @Test
+    fun testWidgetPreviewAssetsAndLayoutsInflateProperly() {
+        val drawable = androidx.core.content.ContextCompat.getDrawable(context, com.example.dosezy.R.drawable.widget_preview)
+        assertNotNull("Launcher preview drawable widget_preview must resolve cleanly", drawable)
+
+        val previewView = android.view.LayoutInflater.from(context).inflate(
+            com.example.dosezy.R.layout.widget_dosezy_preview,
+            android.widget.FrameLayout(context),
+            false
+        )
+        assertNotNull("API 31+ widget_dosezy_preview layout must inflate cleanly", previewView)
+    }
 }
 
 

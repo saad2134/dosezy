@@ -12,7 +12,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:gravity="center_vertical"
+        android:paddingBottom="6dp">
 
         <ImageView
             android:id="@+id/widget_header_icon"
@@ -28,7 +29,7 @@
             android:layout_weight="1"
             android:layout_marginStart="8dp"
             android:text="@string/app_name"
-            android:textColor="#FFFFFF"
+            android:textColor="#E0E0E0"
             android:textSize="16sp"
             android:textStyle="bold"
             android:maxLines="1"
@@ -43,18 +44,20 @@
             android:paddingEnd="10dp"
             android:paddingTop="3dp"
             android:paddingBottom="3dp"
-            android:textColor="#CBD5E1"
+            android:textColor="#B0B0B0"
             android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Subtle Modern Divider -->
+    <!-- Header Divider (visible in Strong Borders mode, hidden in non-border mode) -->
     <ImageView
+        android:id="@+id/widget_header_divider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="2dp"
         android:layout_marginBottom="8dp"
-        android:background="#222C3A"
+        android:background="#303235"
+        android:visibility="gone"
         android:contentDescription="@null" />
 
     <!-- Content Area: Scrollable List / Empty / All Taken -->
@@ -97,7 +100,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:textColor="#E2E8F0"
+                android:textColor="#E0E0E0"
                 android:textSize="14sp"
                 android:textStyle="bold"
                 android:text="@string/widget_all_taken" />

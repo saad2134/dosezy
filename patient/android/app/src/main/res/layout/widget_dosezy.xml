@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@drawable/widget_background_light"
+    android:background="@drawable/widget_background"
     android:padding="14dp">
 
     <!-- Header Row -->
@@ -12,13 +12,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:gravity="center_vertical"
+        android:paddingBottom="6dp">
 
         <ImageView
             android:id="@+id/widget_header_icon"
             android:layout_width="22dp"
             android:layout_height="22dp"
-            android:src="@drawable/ic_widget_medication_light"
+            android:src="@drawable/ic_widget_medication"
             android:contentDescription="@string/app_name" />
 
         <TextView
@@ -28,7 +29,7 @@
             android:layout_weight="1"
             android:layout_marginStart="8dp"
             android:text="@string/app_name"
-            android:textColor="#0F172A"
+            android:textColor="@color/widget_title_text"
             android:textSize="16sp"
             android:textStyle="bold"
             android:maxLines="1"
@@ -38,23 +39,25 @@
             android:id="@+id/widget_date_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/widget_date_pill_background_light"
+            android:background="@drawable/widget_date_pill_background"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
             android:paddingTop="3dp"
             android:paddingBottom="3dp"
-            android:textColor="#475569"
+            android:textColor="@color/widget_date_text"
             android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Subtle Modern Divider -->
+    <!-- Header Divider (visible in Strong Borders mode, hidden in non-border mode) -->
     <ImageView
+        android:id="@+id/widget_header_divider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="2dp"
         android:layout_marginBottom="8dp"
-        android:background="#E2E8F0"
+        android:background="@color/widget_divider"
+        android:visibility="gone"
         android:contentDescription="@null" />
 
     <!-- Content Area: Scrollable List / Empty / All Taken -->
@@ -97,7 +100,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:textColor="#334155"
+                android:textColor="@color/widget_status_text"
                 android:textSize="14sp"
                 android:textStyle="bold"
                 android:text="@string/widget_all_taken" />
