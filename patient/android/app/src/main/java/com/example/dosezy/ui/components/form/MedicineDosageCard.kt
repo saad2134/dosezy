@@ -6,7 +6,6 @@
 package com.example.dosezy.ui.components.form
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -216,8 +215,8 @@ fun MedicineDosageCard(
                             val isSelected = dosage.trim() == value
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (isSelected) Color(0xFF1193D4).copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                border = if (isSelected) BorderStroke(1.dp, Color(0xFF1193D4)) else dosezyStrongBorder(width = 1.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(38.dp)
@@ -235,7 +234,7 @@ fun MedicineDosageCard(
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                             fontSize = 14.sp
                                         ),
-                                        color = if (isSelected) Color(0xFF1193D4) else MaterialTheme.colorScheme.onSurface
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                             }
@@ -397,8 +396,8 @@ private fun ReferenceStrengthOptions(
                 val isSelected = option == selected
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) Color(0xFF1193D4).copy(alpha = 0.15f) else MaterialTheme.colorScheme.surface,
-                    border = if (isSelected) BorderStroke(1.5.dp, Color(0xFF1193D4)) else dosezyStrongBorder(width = 1.dp),
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                    border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                     modifier = Modifier
                         // Guard: Tremor-friendly touch target for each strength option
                         .heightIn(min = 48.dp)
@@ -415,7 +414,7 @@ private fun ReferenceStrengthOptions(
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             ),
-                            color = if (isSelected) Color(0xFF1193D4) else MaterialTheme.colorScheme.onSurface
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -424,6 +423,7 @@ private fun ReferenceStrengthOptions(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    border = dosezyStrongBorder(width = 1.dp),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(12.dp))

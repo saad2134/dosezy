@@ -84,9 +84,10 @@ fun GridTimePickerDialog(
     val amPmLabels = remember(activeLocale) {
         java.text.DateFormatSymbols.getInstance(activeLocale).amPmStrings
     }
-    val amLabel = amPmLabels.getOrElse(0) { "AM" }
-    val pmLabel = amPmLabels.getOrElse(1) { "PM" }
-    val displayString = TimeFormatUtils.formatLocalTime(selectedTimeState, resolvedTimeFormat, activeLocale, context)
+    // Guard: Android ICU returns lowercase "am"/"pm" on locales like en-IN and en-GB; uppercase for crisp AM/PM button labels
+    val amLabel = amPmLabels.getOrElse(0) { "AM" }.uppercase(activeLocale)
+    val pmLabel = amPmLabels.getOrElse(1) { "PM" }.uppercase(activeLocale)
+    val displayString = TimeFormatUtils.formatLocalTime(selectedTimeState, resolvedTimeFormat, activeLocale, context).uppercase(activeLocale)
 
     AlertDialog(
         onDismissRequest = onDismiss,
