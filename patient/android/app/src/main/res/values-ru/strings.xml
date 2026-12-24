@@ -38,6 +38,9 @@
     <string name="form_med_suggestions_source">Офлайн-подсказки на основе данных FDA США. Всегда сверяйтесь с этикеткой рецепта.</string>
     <string name="form_med_strengths_title">Доступные дозировки</string>
     <string name="form_med_strengths_show_all">Показать все (%1$d)</string>
+    <string name="form_med_concentration_hint">Концентрация: %1$s. Введите дозу на приём по рецепту.</string>
+    <string name="form_med_copy_to_notes">В заметки</string>
+    <string name="form_med_copied_to_notes">Добавлено</string>
     <string name="form_dosage">Дозировка</string>
     <string name="form_dosage_unit">Единица дозировки</string>
     <string name="form_dosage_placeholder">напр. 500 мг, 1 таблетка</string>

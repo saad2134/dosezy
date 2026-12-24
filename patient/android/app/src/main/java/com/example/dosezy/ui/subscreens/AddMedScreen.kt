@@ -148,9 +148,8 @@ fun AddMedScreen(
     var selectedReferenceVariantKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     // Guard: Hide suggestions right after autofill until the user edits the name again
     var lastAutofilledName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    // Guard: Only replace dosage/notes values that autofill itself wrote, never values the user typed
+    // Guard: Only replace dosage values that autofill itself wrote, never values the user typed
     var lastAutofilledDosage by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    var lastAutofilledNotes by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
 
     androidx.compose.runtime.LaunchedEffect(selectedReferenceProductName) {
         val savedName = selectedReferenceProductName
@@ -186,12 +185,7 @@ fun AddMedScreen(
         // Guard: Prefill visual medicine type/shape and optional clinical form label (e.g. tablet, capsule, gelcap, inhaler) (#189)
         variant.suggestedPillShape()?.let { selectedPillShape = it }
         variant.suggestedMedicationForm()?.let { selectedMedicationForm = it }
-        // Guard: Never copy redundant medicine name, strength, or dosage form into doctorNotes; keep only supplemental combo ingredients or concentration
-        if (doctorNotes.isBlank() || doctorNotes == lastAutofilledNotes) {
-            val notes = variant.supplementalNotesText(doseAutofilled = dose != null)
-            doctorNotes = notes
-            lastAutofilledNotes = notes
-        }
+        // Guard: Never auto-populate doctorNotes with strength/concentration details; Stage 1 surfaces concentration inline and only copies to notes on explicit user action
     }
 
     androidx.compose.runtime.LaunchedEffect(medicationName) {
@@ -635,7 +629,18 @@ fun AddMedScreen(
                                 selectedReferenceVariant = selectedReferenceVariant,
                                 onReferenceVariantSelected = applyReferenceVariant,
                                 selectedMedicationForm = selectedMedicationForm,
-                                onMedicationFormChange = { selectedMedicationForm = it }
+                                onMedicationFormChange = { selectedMedicationForm = it },
+                                isDetailInNotes = selectedReferenceVariant?.let { v ->
+                                    val detail = v.supplementalNotesText(doseAutofilled = v.strengthDose() != null)
+                                    detail.isNotBlank() && doctorNotes.contains(detail)
+                                } == true,
+                                onCopyDetailToNotes = { detail ->
+                                    doctorNotes = when {
+                                        doctorNotes.isBlank() -> detail
+                                        doctorNotes.contains(detail) -> doctorNotes
+                                        else -> "${doctorNotes.trimEnd()}\n$detail"
+                                    }
+                                }
                             )
                         }
                         2 -> {

@@ -38,6 +38,9 @@
     <string name="form_med_suggestions_source">মার্কিন FDA তথ্য থেকে অফলাইন পরামর্শ। সবসময় আপনার প্রেসক্রিপশনের লেবেলের সাথে মিলিয়ে নিন।</string>
     <string name="form_med_strengths_title">উপলব্ধ শক্তিমাত্রা</string>
     <string name="form_med_strengths_show_all">সব দেখুন (%1$d)</string>
+    <string name="form_med_concentration_hint">শক্তিমাত্রা: %1$s। প্রেসক্রিপশন অনুযায়ী প্রতিবারের ডোজ লিখুন।</string>
+    <string name="form_med_copy_to_notes">নোটে যোগ করুন</string>
+    <string name="form_med_copied_to_notes">নোটে যোগ হয়েছে</string>
     <string name="form_dosage">ডোজের মাত্রা</string>
     <string name="form_dosage_unit">ডোজ ইউনিট</string>
     <string name="form_dosage_placeholder">যেমন: ৫০০ মিগ্রা, ১টি ট্যাবলেট</string>

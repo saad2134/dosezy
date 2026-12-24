@@ -80,8 +80,9 @@ class MedicineReferenceTest {
         assertEquals("90" to DosageUnit.MCG, product("Albuterol").variants.single().strengthDose())
         val potassium = product("Potassium Chloride").variants
         assertEquals("20" to DosageUnit.MEQ, potassium[0].strengthDose())
-        // Grams convert to milligrams: 1.5 g -> 1500 mg
-        assertEquals("1500" to DosageUnit.MG, potassium[1].strengthDose())
+        // Grams and IU map directly to native DosageUnit.G and DosageUnit.IU
+        assertEquals("1.5" to DosageUnit.G, potassium[1].strengthDose())
+        assertEquals("1000" to DosageUnit.IU, MedicineReferenceVariant("1000 IU", "Capsule", "Oral", false, "").strengthDose())
     }
 
     @Test
@@ -101,7 +102,14 @@ class MedicineReferenceTest {
         assertNull(product("Insulin Glargine").variants.single().suggestedDosageUnit())
         val eyeDrops = MedicineReferenceVariant("5 mg/mL", "Solution", "Ophthalmic", true, "")
         assertEquals(DosageUnit.DROP, eyeDrops.suggestedDosageUnit())
+        assertEquals(DosageUnit.DROP, MedicineReferenceVariant("0.5 mg/mL", "Emulsion", "Ophthalmic", true, "").suggestedDosageUnit())
+        assertEquals(DosageUnit.ML, MedicineReferenceVariant("0.5 mg/mL", "Mouthwash", "Oral", false, "").suggestedDosageUnit())
+        assertEquals(DosageUnit.SPRAY, MedicineReferenceVariant("0.5 mg/mL", "Spray", "Nasal", false, "").suggestedDosageUnit())
+        assertEquals(DosageUnit.AMPULE, MedicineReferenceVariant("5 mg", "Ampule", "Oral", true, "").suggestedDosageUnit())
+        assertEquals(DosageUnit.SACHET, MedicineReferenceVariant("50 mg", "Packet", "Oral", true, "").suggestedDosageUnit())
         assertEquals(DosageUnit.CAPSULE, MedicineReferenceVariant("500 mg", "Capsule", "Oral", true, "").suggestedDosageUnit())
+        // Concentrations like 0.5 mg/mL never autofill numeric amount into Dosage
+        assertNull(MedicineReferenceVariant("0.5 mg/mL", "Spray", "Nasal", false, "").strengthDose())
     }
 
     @Test

@@ -38,6 +38,9 @@
     <string name="form_med_suggestions_source">Offline-Vorschläge aus Daten der US-FDA. Immer mit dem Etikett Ihres Rezepts abgleichen.</string>
     <string name="form_med_strengths_title">Verfügbare Stärken</string>
     <string name="form_med_strengths_show_all">Alle anzeigen (%1$d)</string>
+    <string name="form_med_concentration_hint">Stärke: %1$s. Geben Sie die Dosis pro Einnahme gemäß Rezept ein.</string>
+    <string name="form_med_copy_to_notes">Zu Notizen</string>
+    <string name="form_med_copied_to_notes">Hinzugefügt</string>
     <string name="form_dosage">Dosierung</string>
     <string name="form_dosage_unit">Dosiereinheit</string>
     <string name="form_dosage_placeholder">z.B. 500mg, 1 Tablette</string>

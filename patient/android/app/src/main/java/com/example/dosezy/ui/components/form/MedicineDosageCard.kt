@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Vaccines
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -80,7 +81,9 @@ fun MedicineDosageCard(
     selectedReferenceVariant: MedicineReferenceVariant? = null,
     onReferenceVariantSelected: ((MedicineReferenceVariant) -> Unit)? = null,
     selectedMedicationForm: MedicationForm? = null,
-    onMedicationFormChange: ((MedicationForm?) -> Unit)? = null
+    onMedicationFormChange: ((MedicationForm?) -> Unit)? = null,
+    isDetailInNotes: Boolean = false,
+    onCopyDetailToNotes: ((String) -> Unit)? = null
 ) {
     var dosageUnitExpanded by remember { mutableStateOf(false) }
     var formDropdownExpanded by remember { mutableStateOf(false) }
@@ -250,6 +253,63 @@ fun MedicineDosageCard(
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(start = 4.dp)
                     )
+                }
+
+                // Inline helper when a concentration (e.g. "0.5 mg/mL") or combo variant cannot be auto-filled as a single dose amount
+                val supplementalDetail = selectedReferenceVariant?.let { variant ->
+                    variant.supplementalNotesText(doseAutofilled = variant.strengthDose() != null).takeIf { it.isNotBlank() }
+                }
+                if (supplementalDetail != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = dosezyStrongBorder(width = 1.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.form_med_concentration_hint, supplementalDetail),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (onCopyDetailToNotes != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isDetailInNotes) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                    },
+                                    border = if (isDetailInNotes) null else dosezyStrongBorder(width = 1.dp),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(enabled = !isDetailInNotes) { onCopyDetailToNotes(supplementalDetail) }
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            if (isDetailInNotes) R.string.form_med_copied_to_notes else R.string.form_med_copy_to_notes
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isDetailInNotes) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))

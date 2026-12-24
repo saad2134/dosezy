@@ -63,18 +63,19 @@ data class MedicineReferenceVariant(
     }
 
     /**
-     * Dose amount + unit for a simple per-unit strength ("10 mg" -> 10 MG, "0.5 g" -> 500 MG, "50 mcg" -> 50 MCG,
-     * "20 mEq" -> 20 MEQ). Returns null for concentrations ("160 mg/5 mL"), combinations and units the app
-     * does not have (IU, units), so the caller falls back to [suggestedDosageUnit] without filling an amount.
+     * Dose amount + unit for a simple per-unit strength ("10 mg" -> 10 MG, "1.5 g" -> 1.5 G, "50 mcg" -> 50 MCG,
+     * "20 mEq" -> 20 MEQ, "1000 IU" -> 1000 IU). Returns null for concentrations ("0.5 mg/mL", "160 mg/5 mL"),
+     * combinations, and unparsed units so the caller falls back to [suggestedDosageUnit] without filling an amount.
      */
     fun strengthDose(): Pair<String, DosageUnit>? {
         val match = SIMPLE_STRENGTH.matchEntire(strength.trim()) ?: return null
         val amount = match.groupValues[1].toBigDecimalOrNull() ?: return null
         return when (match.groupValues[2].lowercase(Locale.ROOT)) {
             "mg" -> formatAmount(amount) to DosageUnit.MG
-            "g" -> formatAmount(amount.multiply(java.math.BigDecimal(1000))) to DosageUnit.MG
+            "g" -> formatAmount(amount) to DosageUnit.G
             "mcg" -> formatAmount(amount) to DosageUnit.MCG
             "meq" -> formatAmount(amount) to DosageUnit.MEQ
+            "iu" -> formatAmount(amount) to DosageUnit.IU
             else -> null
         }
     }
@@ -93,9 +94,12 @@ data class MedicineReferenceVariant(
             form.contains("spray") -> DosageUnit.SPRAY
             form.contains("drop") -> DosageUnit.DROP
             (routeLower.contains("ophthalmic") || routeLower.contains("otic")) &&
-                (form.contains("solution") || form.contains("suspension")) -> DosageUnit.DROP
+                (form.contains("solution") || form.contains("suspension") || form.contains("emulsion")) -> DosageUnit.DROP
             form.contains("injection") -> null
-            routeLower.contains("oral") && LIQUID_FORMS.any { form.contains(it) } -> DosageUnit.ML
+            form.contains("ampul") -> DosageUnit.AMPULE
+            form.contains("sachet") || form.contains("packet") -> DosageUnit.SACHET
+            form.contains("mouthwash") || form.contains("rinse") -> DosageUnit.ML
+            (routeLower.contains("oral") || routeLower.contains("buccal")) && LIQUID_FORMS.any { form.contains(it) } -> DosageUnit.ML
             else -> null
         }
     }
@@ -175,7 +179,7 @@ data class MedicineReferenceVariant(
 
     private companion object {
         val LIQUID_FORMS = listOf("solution", "syrup", "suspension", "elixir", "liquid", "concentrate", "emulsion")
-        val SIMPLE_STRENGTH = Regex("""(\d+(?:\.\d+)?)\s*(mg|g|mcg|meq)""", RegexOption.IGNORE_CASE)
+        val SIMPLE_STRENGTH = Regex("""(\d+(?:\.\d+)?)\s*(mg|g|mcg|meq|iu)""", RegexOption.IGNORE_CASE)
 
         fun formatAmount(value: java.math.BigDecimal): String = value.stripTrailingZeros().toPlainString()
     }

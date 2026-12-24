@@ -38,6 +38,9 @@
     <string name="form_med_suggestions_source">米国FDAのデータに基づくオフライン候補です。必ず処方薬のラベルと照らし合わせてください。</string>
     <string name="form_med_strengths_title">利用可能な規格</string>
     <string name="form_med_strengths_show_all">すべて表示（%1$d）</string>
+    <string name="form_med_concentration_hint">濃度・規格: %1$s。処方に従い1回量を入力してください。</string>
+    <string name="form_med_copy_to_notes">メモに追加</string>
+    <string name="form_med_copied_to_notes">追加済み</string>
     <string name="form_dosage">服用量</string>
     <string name="form_dosage_unit">用量単位</string>
     <string name="form_dosage_placeholder">例: 500mg, 1錠</string>

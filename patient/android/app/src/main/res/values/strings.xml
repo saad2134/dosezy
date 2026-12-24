@@ -44,6 +44,9 @@
     <string name="form_med_suggestions_source">Offline suggestions from U.S. FDA data. Always check against your prescription label.</string>
     <string name="form_med_strengths_title">Available strengths</string>
     <string name="form_med_strengths_show_all">Show all (%1$d)</string>
+    <string name="form_med_concentration_hint">Strength: %1$s. Enter the dose per intake from your prescription.</string>
+    <string name="form_med_copy_to_notes">Add to notes</string>
+    <string name="form_med_copied_to_notes">Added to notes</string>
     <string name="form_dosage">Dosage</string>
     <string name="form_dosage_unit">Dosage Unit</string>
     <string name="form_dosage_placeholder">e.g. 500mg, 1 tablet</string>

@@ -38,6 +38,9 @@
     <string name="form_med_suggestions_source">Suggestions hors ligne issues des données de la FDA américaine. Vérifiez toujours l\'étiquette de votre ordonnance.</string>
     <string name="form_med_strengths_title">Dosages disponibles</string>
     <string name="form_med_strengths_show_all">Tout afficher (%1$d)</string>
+    <string name="form_med_concentration_hint">Concentration : %1$s. Saisissez la dose par prise selon votre ordonnance.</string>
+    <string name="form_med_copy_to_notes">Ajouter aux notes</string>
+    <string name="form_med_copied_to_notes">Ajouté</string>
     <string name="form_dosage">Dosage</string>
     <string name="form_dosage_unit">Unité de dosage</string>
     <string name="form_dosage_placeholder">ex. 500mg, 1 comprimé</string>
