@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { fetchPatients, fetchMedicines, fetchSchedules } from './api/client';
-import { CaregiverAuth, CaregiverPatientSummary, CaregiverRole } from './api/types';
+import { fetchPatients, fetchMedicines, fetchSchedules, fetchStockForecasts } from './api/client';
+import { CaregiverAuth, CaregiverPatientSummary, CaregiverRole, RefillUrgency, StockForecastAlert } from './api/types';
 import { useRealtimeEvents } from './hooks/useRealtimeEvents';
 import { PatientSidebar } from './components/PatientSidebar';
 import { PatientPairModal } from './components/PatientPairModal';
@@ -13,6 +13,22 @@ import { SafetyProfilePage } from './pages/SafetyProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ThemeSwitcher } from './components/ThemeSwitcher';
 import { MaterialIcon } from './components/MaterialIcon';
+
+const URGENCY_RANK: Record<RefillUrgency, number> = {
+  CRITICAL: 4,
+  HIGH: 3,
+  MEDIUM: 2,
+  LOW: 1,
+};
+
+function selectTopStockForecast(forecasts: StockForecastAlert[]): StockForecastAlert | null {
+  if (forecasts.length === 0) return null;
+  return [...forecasts].sort((a, b) => {
+    const rankDiff = URGENCY_RANK[b.urgency] - URGENCY_RANK[a.urgency];
+    if (rankDiff !== 0) return rankDiff;
+    return a.p10 - b.p10;
+  })[0];
+}
 
 export function App() {
   // Auth state with dual-role persona
@@ -39,7 +55,7 @@ export function App() {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
 
   // Real-time SSE Connection
-  const { isConnected, adherenceAlerts, dismissAdherenceAlert } = useRealtimeEvents();
+  const { isConnected, adherenceAlerts, dismissAdherenceAlert, stockForecasts } = useRealtimeEvents();
 
   // Queries
   const { data: patients = [] } = useQuery({
@@ -58,6 +74,17 @@ export function App() {
     queryKey: ['schedules'],
     queryFn: fetchSchedules,
     enabled: Boolean(caregiver),
+  });
+
+  const activePatientId = activePatient?.userId;
+  const {
+    data: fetchedStockForecasts = [],
+    isLoading: stockForecastLoading,
+    error: stockForecastQueryError,
+  } = useQuery({
+    queryKey: ['stockForecasts', activePatientId],
+    queryFn: () => fetchStockForecasts(activePatientId!),
+    enabled: Boolean(caregiver && activePatientId),
   });
 
   // Default patient selection
@@ -115,6 +142,18 @@ export function App() {
         { id: 'safety' as const, label: 'Safety Profile', icon: 'health_and_safety' },
         { id: 'settings' as const, label: 'Server & Security', icon: 'dns' },
       ];
+
+  const mergedStockForecasts: Record<string, StockForecastAlert> = {};
+  for (const item of fetchedStockForecasts) {
+    mergedStockForecasts[item.medicineId] = item;
+  }
+  if (activePatientId && stockForecasts[activePatientId]) {
+    Object.assign(mergedStockForecasts, stockForecasts[activePatientId]);
+  }
+  const topStockForecast = selectTopStockForecast(Object.values(mergedStockForecasts));
+  const stockForecastError = stockForecastQueryError instanceof Error
+    ? stockForecastQueryError.message
+    : stockForecastQueryError ? 'Failed to load stock forecasts' : null;
 
   return (
     <div className="h-screen w-screen bg-[#030712] text-white flex overflow-hidden font-sans relative">
@@ -298,6 +337,9 @@ export function App() {
                 onDismissAdherenceAlert={
                   activePatient ? () => dismissAdherenceAlert(activePatient.userId) : undefined
                 }
+                stockForecast={topStockForecast}
+                stockForecastLoading={stockForecastLoading && !topStockForecast}
+                stockForecastError={!topStockForecast ? stockForecastError : null}
               />
             )}
 

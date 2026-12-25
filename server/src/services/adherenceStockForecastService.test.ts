@@ -2,8 +2,11 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   AdherenceStockForecastService,
+  StockForecastCoordinator,
+  buildStockForecastRequest,
   createDefaultAdherenceStockForecastService,
   type StockForecastDeps,
+  type StockForecastResult,
 } from './adherenceStockForecastService.js';
 
 const NOW = new Date('2026-10-11T00:00:00.000Z');
@@ -80,5 +83,102 @@ describe('adherence stock forecast service', () => {
     assert.equal(await h.service.forecast(request('m1')), null);
     assert.ok(await h.service.forecast(request('m2')));
     assert.equal(h.fetchCalls.length, 2);
+  });
+
+  test('buildStockForecastRequest sends only allow-listed opaque fields', () => {
+    const req = buildStockForecastRequest(
+      {
+        id: 'med-42',
+        stockCount: 20,
+        scheduledTimes: '["08:00","20:00"]',
+        dosage: 0.5,
+        active: true,
+        // Extra sensitive fields that must never appear in the payload:
+        ...({ name: 'SECRET_NAME', notes: 'SECRET_NOTE' } as object),
+      },
+      [
+        {
+          medicineId: 'med-42',
+          scheduledTime: '2026-10-10T08:00:00.000Z',
+          status: 'TAKEN',
+          dosage: 0.5,
+          takenTime: '2026-10-10T08:10:00.000Z',
+          ...({ doseNotes: 'SECRET_DOSE_NOTE' } as object),
+        },
+        {
+          medicineId: 'med-42',
+          scheduledTime: '2026-10-10T20:00:00.000Z',
+          status: 'PENDING',
+          dosage: 0.5,
+        },
+      ],
+      NOW.toISOString(),
+      5,
+    );
+    assert.ok(req);
+    assert.equal(req.medicineId, 'med-42');
+    assert.equal(req.lead_time_days, 5);
+    assert.equal(req.planned_daily_amount, 1.0);
+    assert.equal(req.doses?.length, 1);
+    assert.equal(req.doses?.[0].status, 'TAKEN_ON_TIME');
+    assert.ok(!JSON.stringify(req).includes('SECRET'));
+  });
+
+  test('buildStockForecastRequest skips inactive, missing-stock, or bad-id medicines', () => {
+    const base = {
+      id: 'med-1',
+      stockCount: 10,
+      scheduledTimes: '["08:00"]',
+      dosage: 1,
+      active: true,
+    };
+    assert.equal(buildStockForecastRequest({ ...base, active: false }, [], NOW.toISOString()), null);
+    assert.equal(buildStockForecastRequest({ ...base, stockCount: null }, [], NOW.toISOString()), null);
+    assert.equal(buildStockForecastRequest({ ...base, id: 'bad id!' }, [], NOW.toISOString()), null);
+  });
+
+  test('coordinator stays idle when disabled and notifies caregivers when enabled', async () => {
+    const notified: Array<{ ids: string[]; event: string; data: unknown }> = [];
+    let loadCalls = 0;
+    const disabled = new StockForecastCoordinator({
+      service: { isEnabled: () => false, forecast: async () => result() as StockForecastResult },
+      windowDays: 30,
+      leadTimeDays: 7,
+      now: () => NOW,
+      loadInputs: async () => {
+        loadCalls++;
+        return null;
+      },
+      findCaregiverIds: async () => ['cg-1'],
+      notifyCaregivers: (ids, event, data) => notified.push({ ids, event, data }),
+      log: () => {},
+    });
+    assert.deepEqual(await disabled.forecastUser('user-1'), []);
+    assert.equal(loadCalls, 0);
+    assert.equal(notified.length, 0);
+
+    const h = harness();
+    const enabled = new StockForecastCoordinator({
+      service: h.service,
+      windowDays: 30,
+      leadTimeDays: 7,
+      now: () => NOW,
+      loadInputs: async () => ({
+        medicines: [{
+          id: 'med_opaque_1', stockCount: 12, scheduledTimes: '["08:00"]', dosage: 1, active: true,
+        }],
+        schedules: [],
+      }),
+      findCaregiverIds: async () => ['cg-1'],
+      notifyCaregivers: (ids, event, data) => notified.push({ ids, event, data }),
+      log: () => {},
+    });
+    const out = await enabled.forecastUser('user-1');
+    assert.equal(out.length, 1);
+    assert.equal(out[0].medicineId, 'med_opaque_1');
+    assert.equal(enabled.getCachedForecasts('user-1').length, 1);
+    assert.equal(notified.length, 1);
+    assert.deepEqual(notified[0].ids, ['cg-1']);
+    assert.equal(notified[0].event, 'stock_forecast');
   });
 });

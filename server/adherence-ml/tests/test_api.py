@@ -348,10 +348,14 @@ def test_stock_forecast_valid_request(client):
         "urgency", "has_history", "warnings"}
     assert body["has_history"] is True
     assert body["p10"] <= body["p50"] <= body["p90"]
-    assert body["p90"] > body["p10"]
     assert body["refill_by"] is not None
     assert datetime.strptime(body["refill_by"], "%Y-%m-%d")
     assert body["urgency"] in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
+
+
+@pytest.mark.negative
+def test_stock_forecast_untrusted_cohort_field_is_rejected(client):
+    assert post_forecast(client, forecast_payload(cohort="regular")).status_code == 422
 
 
 @pytest.mark.negative

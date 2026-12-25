@@ -1,6 +1,49 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AdherenceAlertEvent } from '../api/types';
+import { AdherenceAlertEvent, RefillUrgency, StockForecastAlert } from '../api/types';
+
+const VALID_URGENCIES = new Set<RefillUrgency>(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
+
+/**
+ * Validates and normalizes an incoming `stock_forecast` SSE JSON payload.
+ */
+export function parseStockForecastEvent(
+  rawData: string
+): (StockForecastAlert & { userId: string }) | null {
+  try {
+    const parsed = JSON.parse(rawData) as Record<string, unknown>;
+    const validNum = (v: unknown): v is number =>
+      typeof v === 'number' && Number.isFinite(v) && v >= 0;
+    if (
+      typeof parsed?.userId !== 'string' ||
+      typeof parsed?.medicineId !== 'string' ||
+      !validNum(parsed?.p10) ||
+      !validNum(parsed?.p50) ||
+      !validNum(parsed?.p90) ||
+      !(parsed.refill_by === null || (typeof parsed.refill_by === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.refill_by))) ||
+      typeof parsed?.urgency !== 'string' ||
+      !VALID_URGENCIES.has(parsed.urgency as RefillUrgency) ||
+      typeof parsed?.has_history !== 'boolean' ||
+      !Array.isArray(parsed?.warnings) ||
+      !parsed.warnings.every((w) => typeof w === 'string')
+    ) {
+      return null;
+    }
+    return {
+      userId: parsed.userId,
+      medicineId: parsed.medicineId,
+      p10: parsed.p10,
+      p50: parsed.p50,
+      p90: parsed.p90,
+      refill_by: parsed.refill_by,
+      urgency: parsed.urgency as RefillUrgency,
+      has_history: parsed.has_history,
+      warnings: parsed.warnings as string[],
+    };
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Validates and normalizes an incoming `adherence_alert` SSE JSON payload
@@ -43,6 +86,7 @@ export function useRealtimeEvents() {
   const [isConnected, setIsConnected] = useState(false);
   const [lastEvent, setLastEvent] = useState<{ event: string; data: any; time: string } | null>(null);
   const [adherenceAlerts, setAdherenceAlerts] = useState<Record<string, AdherenceAlertEvent>>({});
+  const [stockForecasts, setStockForecasts] = useState<Record<string, Record<string, StockForecastAlert>>>({});
 
   const dismissAdherenceAlert = useCallback((userId: string) => {
     setAdherenceAlerts((prev) => {
@@ -107,6 +151,20 @@ export function useRealtimeEvents() {
           queryClient.invalidateQueries({ queryKey: ['patients'] });
         });
 
+        eventSource.addEventListener('stock_forecast', (e) => {
+          const item = parseStockForecastEvent(e.data);
+          if (!item) return;
+          const { userId, ...forecast } = item;
+          setStockForecasts((prev) => ({
+            ...prev,
+            [userId]: {
+              ...(prev[userId] ?? {}),
+              [forecast.medicineId]: forecast,
+            },
+          }));
+          setLastEvent({ event: 'Stock Forecast Updated', data: forecast, time: new Date().toLocaleTimeString() });
+        });
+
         eventSource.onerror = () => {
           setIsConnected(false);
           eventSource?.close();
@@ -126,5 +184,5 @@ export function useRealtimeEvents() {
     };
   }, [queryClient]);
 
-  return { isConnected, lastEvent, adherenceAlerts, dismissAdherenceAlert };
+  return { isConnected, lastEvent, adherenceAlerts, dismissAdherenceAlert, stockForecasts };
 }

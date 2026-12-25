@@ -1,5 +1,24 @@
 /** Optional stock depletion forecast hook. Disabled unless explicitly enabled. */
 
+import { toMedicationStatus, timesPerDay } from './adherenceMapping.js';
+import { realtimeService } from './realtimeService.js';
+
+export interface StockForecastMedicineRow {
+  id: string;
+  stockCount?: number | null;
+  scheduledTimes: string;
+  dosage: number;
+  active: boolean;
+}
+
+export interface StockForecastScheduleRow {
+  medicineId: string;
+  scheduledTime: string;
+  status: string;
+  dosage: number;
+  takenTime?: string | null;
+}
+
 export interface StockForecastDose {
   day: string;
   status: 'TAKEN_ON_TIME' | 'TAKEN_LATE' | 'SKIPPED' | 'MISSED';
@@ -153,3 +172,215 @@ export function createDefaultAdherenceStockForecastService(
 }
 
 export const adherenceStockForecastService = createDefaultAdherenceStockForecastService();
+
+const MAX_FORECAST_DOSES = 5000;
+const MEDICINE_ID_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
+const DEFAULT_LEAD_TIME_DAYS = 7;
+const SCOPES_THAT_SHARE_STOCK = new Set(['FULL', 'ADHERENCE']);
+
+/**
+ * Pure privacy-minimised mapping from DB rows to StockForecastRequest.
+ * Medicine names, notes, instructions and dose notes are never read here.
+ */
+export function buildStockForecastRequest(
+  medicine: StockForecastMedicineRow,
+  schedules: StockForecastScheduleRow[],
+  asOfIso: string,
+  leadTimeDays: number = DEFAULT_LEAD_TIME_DAYS,
+): StockForecastRequest | null {
+  if (!medicine.active || !MEDICINE_ID_PATTERN.test(medicine.id)) return null;
+  if (typeof medicine.stockCount !== 'number'
+    || !Number.isFinite(medicine.stockCount)
+    || medicine.stockCount < 0
+    || medicine.stockCount > 100_000) return null;
+  const asOfMs = Date.parse(asOfIso);
+  if (!Number.isFinite(asOfMs)) return null;
+  const safeLeadTime = Number.isFinite(leadTimeDays)
+    ? Math.min(365, Math.max(0, leadTimeDays))
+    : DEFAULT_LEAD_TIME_DAYS;
+
+  const doses: StockForecastDose[] = [];
+  for (const row of schedules) {
+    if (row.medicineId !== medicine.id) continue;
+    const dayMs = Date.parse(row.scheduledTime);
+    if (!Number.isFinite(dayMs) || dayMs > asOfMs) continue;
+    if (typeof row.dosage !== 'number' || !Number.isFinite(row.dosage)
+      || row.dosage <= 0 || row.dosage > 100) continue;
+    const mapped = toMedicationStatus(row.status, row.scheduledTime, row.takenTime);
+    if (!mapped || mapped === 'PENDING') continue;
+    doses.push({
+      day: new Date(dayMs).toISOString(),
+      status: mapped,
+      amount: row.dosage,
+    });
+  }
+  doses.sort((a, b) => Date.parse(b.day) - Date.parse(a.day));
+  const boundedDoses = doses.slice(0, MAX_FORECAST_DOSES);
+
+  const planned = medicine.dosage * timesPerDay(medicine.scheduledTimes);
+  const request: StockForecastRequest = {
+    medicineId: medicine.id,
+    currentStock: medicine.stockCount,
+    lead_time_days: safeLeadTime,
+    asOf: new Date(asOfMs).toISOString(),
+    doses: boundedDoses,
+  };
+  if (Number.isFinite(planned) && planned > 0 && planned <= 100) {
+    request.planned_daily_amount = planned;
+  }
+  return request;
+}
+
+export interface StockForecastCoordinatorDeps {
+  service: Pick<AdherenceStockForecastService, 'isEnabled' | 'forecast'>;
+  windowDays: number;
+  leadTimeDays: number;
+  now: () => Date;
+  loadInputs: (userId: string, sinceIso: string) => Promise<{
+    medicines: StockForecastMedicineRow[];
+    schedules: StockForecastScheduleRow[];
+  } | null>;
+  findCaregiverIds: (userId: string) => Promise<string[]>;
+  notifyCaregivers: (caregiverIds: string[], event: string, data: unknown) => void;
+  log: (message: string) => void;
+}
+
+export class StockForecastCoordinator {
+  private readonly latest = new Map<string, Map<string, StockForecastResult>>();
+  private readonly inFlightUsers = new Set<string>();
+
+  constructor(private readonly deps: StockForecastCoordinatorDeps) {}
+
+  isEnabled(): boolean {
+    return this.deps.service.isEnabled();
+  }
+
+  getCachedForecasts(userId: string): StockForecastResult[] {
+    const byMed = this.latest.get(userId);
+    return byMed ? Array.from(byMed.values()) : [];
+  }
+
+  /** Fire-and-forget sync hook. Never throws and never blocks sync. */
+  requestForecasts(userIds: Iterable<string>): void {
+    if (!this.isEnabled()) return;
+    for (const userId of new Set(userIds)) {
+      if (this.inFlightUsers.has(userId)) continue;
+      this.inFlightUsers.add(userId);
+      void this.forecastUser(userId)
+        .catch((err: unknown) => this.deps.log(`stock forecast sync failed: ${errorName(err)}`))
+        .finally(() => this.inFlightUsers.delete(userId));
+    }
+  }
+
+  /** Runs debounced forecasts for a user's active stocked medicines and caches results. */
+  async forecastUser(userId: string): Promise<StockForecastResult[]> {
+    if (!this.isEnabled()) return [];
+    const asOf = this.deps.now();
+    const since = new Date(asOf.getTime() - this.deps.windowDays * 86_400_000);
+    const inputs = await this.deps.loadInputs(userId, since.toISOString());
+    if (!inputs) return this.getCachedForecasts(userId);
+
+    const activeIds = new Set<string>();
+    const fresh: StockForecastResult[] = [];
+    for (const med of inputs.medicines) {
+      const req = buildStockForecastRequest(
+        med,
+        inputs.schedules,
+        asOf.toISOString(),
+        this.deps.leadTimeDays,
+      );
+      if (!req) continue;
+      activeIds.add(med.id);
+      const result = await this.deps.service.forecast(req);
+      if (result) {
+        fresh.push(result);
+      }
+    }
+
+    const byMed = this.latest.get(userId) ?? new Map<string, StockForecastResult>();
+    for (const existingId of Array.from(byMed.keys())) {
+      if (!activeIds.has(existingId)) {
+        byMed.delete(existingId);
+      }
+    }
+    for (const result of fresh) {
+      byMed.set(result.medicineId, result);
+    }
+    this.latest.set(userId, byMed);
+
+    if (fresh.length > 0) {
+      const caregiverIds = await this.deps.findCaregiverIds(userId);
+      if (caregiverIds.length > 0) {
+        for (const result of fresh) {
+          this.deps.notifyCaregivers(caregiverIds, 'stock_forecast', { userId, ...result });
+        }
+      }
+    }
+    return Array.from(byMed.values());
+  }
+}
+
+export function createDefaultStockForecastCoordinator(
+  service: AdherenceStockForecastService = adherenceStockForecastService,
+  env: NodeJS.ProcessEnv = process.env,
+): StockForecastCoordinator {
+  const leadRaw = Number(env.ADHERENCE_STOCK_FORECAST_LEAD_TIME_DAYS);
+  const leadTimeDays = Number.isFinite(leadRaw) && leadRaw >= 0 && leadRaw <= 365
+    ? leadRaw
+    : DEFAULT_LEAD_TIME_DAYS;
+
+  return new StockForecastCoordinator({
+    service,
+    windowDays: 30,
+    leadTimeDays,
+    now: () => new Date(),
+    log: (message) => console.warn(message),
+    loadInputs: async (userId, sinceIso) => {
+      const { db } = await import('../db/index.js');
+      const { medicines, schedules } = await import('../db/schema.js');
+      const { and, eq, gte } = await import('drizzle-orm');
+      // Explicit column lists: names, notes and instructions are never selected.
+      const medicineRows = db
+        .select({
+          id: medicines.id,
+          stockCount: medicines.stockCount,
+          scheduledTimes: medicines.scheduledTimes,
+          dosage: medicines.dosage,
+          active: medicines.active,
+        })
+        .from(medicines)
+        .where(eq(medicines.userId, userId))
+        .all();
+      const scheduleRows = db
+        .select({
+          medicineId: schedules.medicineId,
+          scheduledTime: schedules.scheduledTime,
+          status: schedules.status,
+          dosage: schedules.dosage,
+          takenTime: schedules.takenTime,
+        })
+        .from(schedules)
+        .where(and(eq(schedules.userId, userId), gte(schedules.scheduledTime, sinceIso)))
+        .all();
+      return { medicines: medicineRows, schedules: scheduleRows };
+    },
+    findCaregiverIds: async (userId) => {
+      const { db } = await import('../db/index.js');
+      const { pairings } = await import('../db/schema.js');
+      const { and, eq } = await import('drizzle-orm');
+      const rows = db
+        .select({ caregiverId: pairings.caregiverId, scope: pairings.sharingScope })
+        .from(pairings)
+        .where(and(eq(pairings.patientId, userId), eq(pairings.status, 'CONFIRMED')))
+        .all();
+      return rows
+        .filter((r) => SCOPES_THAT_SHARE_STOCK.has(r.scope))
+        .map((r) => r.caregiverId)
+        .filter((id): id is string => Boolean(id));
+    },
+    notifyCaregivers: (caregiverIds, event, data) =>
+      realtimeService.sendToCaregivers(caregiverIds, event, data),
+  });
+}
+
+export const stockForecastCoordinator = createDefaultStockForecastCoordinator();

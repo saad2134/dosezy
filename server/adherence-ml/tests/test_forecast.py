@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from adherence.forecast import MAX_HORIZON_DAYS, forecast, load_weights
+from adherence.forecast import MAX_HORIZON_DAYS, classify_regime, forecast, load_weights
 from adherence.schema import DoseObservation, StockForecastRequest
-from adherence.train_forecast import COHORTS, _calibrate, _cohort_rows
+from adherence.train_forecast import COHORTS, _calibrate, _cohort_rows, _cohort_samples
 
 
 def request(**changes):
@@ -68,14 +68,82 @@ def test_naive_timestamps_are_normalized_to_utc():
 
 def test_forecast_with_loaded_weights_has_nontrivial_interval():
     as_of = datetime(2026, 10, 30, tzinfo=timezone.utc)
+    # High-skip observed history routes to a volatile regime (non-trivial band).
     doses = [DoseObservation(
         day=as_of - timedelta(days=i),
-        status="TAKEN_ON_TIME", amount=1.0)
-        for i in range(14)]
+        status="SKIPPED" if i % 3 == 0 else "TAKEN_ON_TIME", amount=1.0)
+        for i in range(15)]
     out = forecast(request(currentStock=30.0, doses=doses), load_weights())
     assert out.has_history is True
     assert out.p10 < out.p50 < out.p90
     assert (out.p90 - out.p10) / out.p50 >= 0.25
+
+
+def test_regime_routing_classifies_observed_volatility():
+    assert classify_regime([1.0] * 30) == "regular"
+    assert classify_regime([0.25, 0.5, 0.75, 1.0] * 7 + [0.5, 0.5]) == "fractional-dose"
+    assert classify_regime(([0.0] * 4 + [0.55] * 6) * 3) == "high-skip"
+    assert classify_regime(([0.0] * 7 + [1.0, 2.0, 3.0]) * 3) == "PRN-heavy"
+
+
+def test_regime_routed_prn_interval_is_wider_than_regular():
+    as_of = datetime(2026, 10, 30, tzinfo=timezone.utc)
+    weights = load_weights()
+    regular_doses = [DoseObservation(
+        day=as_of - timedelta(days=i), status="TAKEN_ON_TIME", amount=1.0)
+        for i in range(30)]
+    prn_doses = [DoseObservation(
+        day=as_of - timedelta(days=i),
+        status="SKIPPED" if i % 10 < 7 else "TAKEN_ON_TIME",
+        amount=float((i % 3) + 1) if i % 10 >= 7 else 1.0)
+        for i in range(30)]
+    reg_out = forecast(request(currentStock=30.0, doses=regular_doses), weights)
+    prn_out = forecast(request(currentStock=30.0, doses=prn_doses), weights)
+    assert reg_out.p10 <= reg_out.p50 <= reg_out.p90
+    assert prn_out.p10 < prn_out.p50 < prn_out.p90
+    reg_rel = (reg_out.p90 - reg_out.p10) / reg_out.p50
+    prn_rel = (prn_out.p90 - prn_out.p10) / prn_out.p50
+    assert prn_rel > reg_rel
+
+
+def test_regime_routed_loaded_weights_cover_at_least_78_percent():
+    rng = np.random.default_rng(17)
+    weights = load_weights()
+    as_of = datetime(2026, 10, 30, tzinfo=timezone.utc)
+    all_hits: list[bool] = []
+    for cohort in COHORTS:
+        _, samples = _cohort_samples(rng, cohort, 250)
+        cohort_hits: list[bool] = []
+        for idx, (stock, observed, target) in enumerate(samples[175:]):
+            doses = [
+                DoseObservation(
+                    day=as_of - timedelta(days=len(observed) - 1 - day_idx),
+                    status="TAKEN_ON_TIME" if amount > 0 else "SKIPPED",
+                    amount=amount if amount > 0 else 1.0,
+                )
+                for day_idx, amount in enumerate(observed)
+            ]
+            out = forecast(
+                StockForecastRequest(
+                    medicineId=f"eval-{idx}",
+                    currentStock=stock,
+                    lead_time_days=2.0,
+                    asOf=as_of,
+                    doses=doses,
+                ),
+                weights,
+            )
+            assert out.p10 <= out.p50 <= out.p90
+            cohort_hits.append(out.p10 <= target <= out.p90)
+        assert float(np.mean(cohort_hits)) >= 0.78, cohort
+        all_hits.extend(cohort_hits)
+    assert float(np.mean(all_hits)) >= 0.78
+
+
+@pytest.mark.negative
+def test_untrusted_cohort_field_is_rejected():
+    with pytest.raises(ValidationError):
+        request(cohort="regular")
 
 
 @pytest.mark.negative

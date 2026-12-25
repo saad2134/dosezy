@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .forecast import forecast, load_weights
+from .forecast import classify_regime, forecast, load_weights
 from .schema import DoseObservation, StockForecastRequest
 
 COHORTS = ("regular", "high-skip", "fractional-dose", "PRN-heavy")
@@ -102,10 +102,31 @@ def run(seed: int = 17, n: int = 250) -> dict[str, dict[str, float]]:
         rows, samples = _cohort_samples(rng, name, n)
         datasets[name] = rows
         samples_by_cohort[name] = samples
-    calibrations = {name: _calibrate(datasets[name]) for name in COHORTS}
     pooled_train = np.concatenate([datasets[name][:100] for name in COHORTS], axis=0)
     pooled_cal = np.concatenate([datasets[name][100:175] for name in COHORTS], axis=0)
     pooled = _calibrate_split(pooled_train, pooled_cal)
+    # Mondrian split conformal calibration per router-assigned regime so held-out
+    # conditional coverage reflects the exact inference-time routing policy.
+    routed_train: dict[str, list[tuple[float, float]]] = {name: [] for name in COHORTS}
+    routed_cal: dict[str, list[tuple[float, float]]] = {name: [] for name in COHORTS}
+    for name in COHORTS:
+        for row, (_, observed, _) in zip(datasets[name][:100], samples_by_cohort[name][:100]):
+            regime = classify_regime(observed)
+            if regime in routed_train:
+                routed_train[regime].append((float(row[0]), float(row[1])))
+        for row, (_, observed, _) in zip(datasets[name][100:175], samples_by_cohort[name][100:175]):
+            regime = classify_regime(observed)
+            if regime in routed_cal:
+                routed_cal[regime].append((float(row[0]), float(row[1])))
+    calibrations = {}
+    for name in COHORTS:
+        if len(routed_train[name]) >= 10 and len(routed_cal[name]) >= 10:
+            calibrations[name] = _calibrate_split(
+                np.asarray(routed_train[name], dtype=float),
+                np.asarray(routed_cal[name], dtype=float),
+            )
+        else:
+            calibrations[name] = _calibrate(datasets[name])
     output = Path(__file__).resolve().parents[2] / "models" / "stock_forecast_weights.json"
     raw = (json.dumps({"cohorts": calibrations, "pooled": pooled,
                        "method": "split_conformal_v1"},
@@ -148,7 +169,7 @@ def run(seed: int = 17, n: int = 250) -> dict[str, dict[str, float]]:
         cp10 = np.asarray(cohort_p10, dtype=float)
         cp90 = np.asarray(cohort_p90, dtype=float)
         prod_cov = float(np.mean((ca >= cp10) & (ca <= cp90)))
-        print(f"{name} (pooled_production): interval_coverage={prod_cov:.3f}")
+        print(f"{name} (regime_routed_production): interval_coverage={prod_cov:.3f}")
         pooled_actuals.extend(cohort_actuals)
         pooled_p10.extend(cohort_p10)
         pooled_p90.extend(cohort_p90)
@@ -159,11 +180,12 @@ def run(seed: int = 17, n: int = 250) -> dict[str, dict[str, float]]:
     pooled_coverage = float(np.mean((pa >= pp10) & (pa <= pp90)))
     pooled_losses = (_pinball(pa, pp10, .1), _pinball(pa, pp50, .5),
                      _pinball(pa, pp90, .9))
-    print(f"pooled (production): center={loaded['center']:.4f} "
-          f"low={loaded['low']:.4f} high={loaded['high']:.4f} "
+    print(f"overall (regime_routed_production): "
           f"interval_coverage={pooled_coverage:.3f} "
           f"pinball_p10={pooled_losses[0]:.3f} pinball_p50={pooled_losses[1]:.3f} "
           f"pinball_p90={pooled_losses[2]:.3f}")
+    print(f"pooled (fallback): center={loaded['center']:.4f} "
+          f"low={loaded['low']:.4f} high={loaded['high']:.4f}")
     return calibrations
 
 

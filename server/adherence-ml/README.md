@@ -25,23 +25,24 @@ patient records are used for training; the evaluator uses synthetic cohorts.
 Requests identify a medicine with an opaque ID and never include names or notes.
 The evaluator uses a fixed seed and separate train, calibration, and held-out
 test partitions for regular, high-skip, fractional-dose, and PRN-heavy synthetic
-cohorts. Split conformal calibration targets an 80% p10-p90 interval and writes
-both per-cohort metrics and a single pooled conformal quantile used at serving
-time (loaded via `load_weights()` and applied directly in `forecast()` without
-an extra scaling factor). Run it from this directory with
-`$env:PYTHONPATH = "src"; python -m adherence.train_forecast` to write the
-calibrated JSON weights and regenerate their SHA-256 file:
+cohorts. Split conformal calibration targets an 80% p10-p90 interval using
+Mondrian per-regime quantiles routed purely from observed 30-day dose
+dispersion and skip frequency (never client cohort labels), with a pooled
+fallback quantile for cold-start or ambiguous windows. Run it from this
+directory with `$env:PYTHONPATH = "src"; python -m adherence.train_forecast` to
+write the calibrated JSON weights and regenerate their SHA-256 file:
 
 ```text
 regular: interval_coverage=1.000 pinball_p10=0.000 pinball_p50=0.000 pinball_p90=0.000
-regular (pooled_production): interval_coverage=1.000
-high-skip: interval_coverage=0.787 pinball_p10=1.662 pinball_p50=3.695 pinball_p90=1.729
-high-skip (pooled_production): interval_coverage=0.800
+regular (regime_routed_production): interval_coverage=1.000
+high-skip: interval_coverage=0.760 pinball_p10=1.662 pinball_p50=3.695 pinball_p90=1.729
+high-skip (regime_routed_production): interval_coverage=0.787
 fractional-dose: interval_coverage=0.827 pinball_p10=0.581 pinball_p50=1.080 pinball_p90=0.511
-fractional-dose (pooled_production): interval_coverage=0.960
+fractional-dose (regime_routed_production): interval_coverage=0.840
 PRN-heavy: interval_coverage=0.893 pinball_p10=1.459 pinball_p50=5.326 pinball_p90=2.699
-PRN-heavy (pooled_production): interval_coverage=0.453
-pooled (production): center=1.0000 low=0.1733 high=0.1733 interval_coverage=0.803 pinball_p10=1.624 pinball_p50=2.587 pinball_p90=1.303
+PRN-heavy (regime_routed_production): interval_coverage=0.867
+overall (regime_routed_production): interval_coverage=0.873 pinball_p10=0.926 pinball_p50=2.525 pinball_p90=1.235
+pooled (fallback): center=1.0000 low=0.1733 high=0.1733
 ```
 
 ## Setup and tests
