@@ -64,7 +64,26 @@ uvicorn adherence.api:app --app-dir src --port 8000
 Generate a token with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 Requests need `Authorization: Bearer <token>`. The service refuses to start
 without a token or with weights that fail their SHA-256 check. Optional:
-`ADHERENCE_WEIGHTS_SHA256` pins the expected hash of the weights file.
+`ADHERENCE_WEIGHTS_SHA256` and `STOCK_FORECAST_WEIGHTS_SHA256` pin the expected
+hashes of the two JSON weights files.
+
+## Observability & smoke / load check (Week 9)
+`GET /metrics` exposes Prometheus 0.0.4 metrics (protected by the same bearer
+token; zero extra serving dependencies):
+- `adherence_model_info{model,sha256}`
+- `adherence_requests_total{endpoint,status_code}`
+- `adherence_inference_latency_seconds` histogram
+- `adherence_stock_forecast_cold_start_total`
+- `adherence_stock_forecast_urgency_total{urgency}`
+- `adherence_stock_forecast_regime_total{regime}`
+
+Run the stdlib smoke and latency probe against a running instance:
+```
+$env:ADHERENCE_SERVICE_TOKEN = "<same token>"
+python scripts/smoke_load.py --url http://127.0.0.1:8000 --count 200
+```
+See [ADR 0005](docs/adr/0005-week8-9-regime-calibration-hardening-and-telemetry.md)
+for hardening details and the 90-second capstone demo walkthrough.
 
 ## With Docker Compose (opt-in, internal only)
 Put these in the repository's `.env`, then start the profile:

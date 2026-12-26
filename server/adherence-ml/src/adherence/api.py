@@ -15,6 +15,7 @@ Security:
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import os
 import time
@@ -25,19 +26,24 @@ from typing import Annotated, Any, AsyncIterator, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import edge_model
 from .edge_model import EdgeModel
 from .fast_features import single_patient_features
-from .tiers import build_alert_plan
+from .forecast import WEIGHTS as DEFAULT_FORECAST_WEIGHTS_PATH
+from .forecast import forecast_with_regime, load_weights as load_forecast_weights
+from .metrics import MetricsRegistry
 from .schema import StockForecastRequest, StockForecastResponse
-from .forecast import forecast as stock_forecast
+from .tiers import build_alert_plan
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_WEIGHTS_PATH = ROOT / "models" / "adherence_weights.json"
 MIN_TOKEN_LENGTH = 16
+SCORE_ENDPOINT = "/api/v1/adherence/score"
+FORECAST_ENDPOINT = "/api/v1/adherence/stock-forecast"
+METRICS_ENDPOINT = "/metrics"
 
 Status = Literal["PENDING", "TAKEN_ON_TIME", "TAKEN_LATE", "MISSED", "SKIPPED"]
 SnoozeMinutes = Literal[5, 10, 15, 20, 30]
@@ -138,6 +144,8 @@ def _unauthorized() -> HTTPException:
 
 def create_app(model: EdgeModel | None = None,
                service_token: str | None = None) -> FastAPI:
+    metrics = MetricsRegistry()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         token = service_token or os.environ.get("ADHERENCE_SERVICE_TOKEN", "")
@@ -146,9 +154,28 @@ def create_app(model: EdgeModel | None = None,
                 f"ADHERENCE_SERVICE_TOKEN must be set (at least {MIN_TOKEN_LENGTH} "
                 "characters); refusing to start without authentication")
         app.state.token = token
-        app.state.model = model or edge_model.load(
-            Path(os.environ.get("ADHERENCE_WEIGHTS_PATH", str(DEFAULT_WEIGHTS_PATH))),
-            os.environ.get("ADHERENCE_WEIGHTS_SHA256") or None)
+        app.state.metrics = metrics
+        weights_path = Path(os.environ.get("ADHERENCE_WEIGHTS_PATH", str(DEFAULT_WEIGHTS_PATH)))
+        if model is None:
+            app.state.model = edge_model.load(
+                weights_path,
+                os.environ.get("ADHERENCE_WEIGHTS_SHA256") or None)
+            adherence_sha = hashlib.sha256(weights_path.read_bytes()).hexdigest()
+        else:
+            app.state.model = model
+            adherence_sha = (
+                hashlib.sha256(weights_path.read_bytes()).hexdigest()
+                if weights_path.exists() else "in-memory"
+            )
+        metrics.set_model_info("adherence_risk", adherence_sha)
+
+        forecast_weights_path = Path(
+            os.environ.get("STOCK_FORECAST_WEIGHTS_PATH", str(DEFAULT_FORECAST_WEIGHTS_PATH)))
+        forecast_weights = load_forecast_weights(
+            forecast_weights_path,
+            os.environ.get("STOCK_FORECAST_WEIGHTS_SHA256") or None)
+        app.state.forecast_weights = forecast_weights
+        metrics.set_model_info("stock_forecast", str(forecast_weights["sha256"]))
         yield
 
     # Internal service: no interactive docs. The contract is api/openapi.yaml.
@@ -156,7 +183,9 @@ def create_app(model: EdgeModel | None = None,
                   lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.exception_handler(HTTPException)
-    async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
+    async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
+        if request.url.path in {SCORE_ENDPOINT, FORECAST_ENDPOINT, METRICS_ENDPOINT}:
+            metrics.record_request(request.url.path, exc.status_code)
         code = {401: "UNAUTHORIZED", 404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED"}.get(
             exc.status_code, "ERROR")
         return JSONResponse({"error": code, "message": str(exc.detail)},
@@ -164,7 +193,9 @@ def create_app(model: EdgeModel | None = None,
                             headers=getattr(exc, "headers", None))
 
     @app.exception_handler(RequestValidationError)
-    async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        if request.url.path in {SCORE_ENDPOINT, FORECAST_ENDPOINT}:
+            metrics.record_request(request.url.path, 422)
         # Report where and why, but never echo the submitted values back.
         details = [{"loc": [str(p) for p in e["loc"]], "message": e["msg"]}
                    for e in exc.errors()]
@@ -183,17 +214,39 @@ def create_app(model: EdgeModel | None = None,
                 provided.strip().encode(), request.app.state.token.encode()):
             raise _unauthorized()
 
+    @app.get(METRICS_ENDPOINT, response_class=PlainTextResponse,
+             dependencies=[Depends(require_token)])
+    def prometheus_metrics() -> PlainTextResponse:
+        metrics.record_request(METRICS_ENDPOINT, 200)
+        return PlainTextResponse(
+            content=metrics.render(),
+            media_type="text/plain; version=0.0.4; charset=utf-8",
+        )
+
     # The token dependency runs before the body is validated, so callers
     # without a valid token learn nothing about the schema.
-    @app.post("/api/v1/adherence/score", response_model=ScoreResponse,
+    @app.post(SCORE_ENDPOINT, response_model=ScoreResponse,
               dependencies=[Depends(require_token)])
     def score(req: ScoreRequest) -> ScoreResponse:
-        return score_request(app.state.model, req)
+        started = time.perf_counter()
+        result = score_request(app.state.model, req)
+        metrics.observe_latency(SCORE_ENDPOINT, time.perf_counter() - started)
+        metrics.record_request(SCORE_ENDPOINT, 200)
+        return result
 
-    @app.post("/api/v1/adherence/stock-forecast", response_model=StockForecastResponse,
+    @app.post(FORECAST_ENDPOINT, response_model=StockForecastResponse,
               dependencies=[Depends(require_token)])
     def forecast_stock(req: StockForecastRequest) -> StockForecastResponse:
-        return stock_forecast(req)
+        started = time.perf_counter()
+        result, regime = forecast_with_regime(req, app.state.forecast_weights)
+        metrics.observe_latency(FORECAST_ENDPOINT, time.perf_counter() - started)
+        metrics.record_request(FORECAST_ENDPOINT, 200)
+        metrics.record_forecast(
+            urgency=result.urgency,
+            regime=regime,
+            has_history=result.has_history,
+        )
+        return result
 
     return app
 

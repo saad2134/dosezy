@@ -22,11 +22,17 @@ _COHORT_NAMES = frozenset({"regular", "high-skip", "fractional-dose", "PRN-heavy
 _WEIGHT_KEYS = frozenset({"center", "low", "high"})
 
 
-def load_weights(path: Path = WEIGHTS) -> dict[str, Any]:
+def load_weights(
+    path: Path = WEIGHTS,
+    expected_sha256: str | None = None,
+) -> dict[str, Any]:
     raw = path.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
     expected = Path(str(path) + ".sha256").read_text(encoding="utf-8").strip()
-    if hashlib.sha256(raw).hexdigest() != expected:
+    if digest != expected:
         raise ValueError("stock forecast weights failed SHA-256 verification")
+    if expected_sha256 is not None and digest != expected_sha256.strip().lower():
+        raise ValueError("stock forecast weights do not match pinned SHA-256")
     obj = json.loads(raw)
     if not isinstance(obj, dict) or set(obj) != {"cohorts", "method", "pooled"}:
         raise ValueError("invalid stock forecast weights")
@@ -54,6 +60,7 @@ def load_weights(path: Path = WEIGHTS) -> dict[str, Any]:
     if weights["center"] == 0 or any(row["center"] == 0 for row in parsed_cohorts.values()):
         raise ValueError("invalid stock forecast weight values")
     weights["cohorts"] = parsed_cohorts
+    weights["sha256"] = digest
     return weights
 
 
@@ -132,10 +139,10 @@ def _select_params(model: dict[str, Any], regime: str, has_history: bool) -> dic
     }
 
 
-def forecast(
+def forecast_with_regime(
     req: StockForecastRequest,
     weights: dict[str, Any] | None = None,
-) -> StockForecastResponse:
+) -> tuple[StockForecastResponse, str]:
     model = weights if weights is not None else load_weights()
     velocity, has_history, warnings, regime = _velocity(req)
     cap = float(MAX_HORIZON_DAYS)
@@ -164,9 +171,18 @@ def forecast(
         else "MEDIUM" if p50 <= req.lead_time_days + 7
         else "LOW"
     )
-    return StockForecastResponse(
+    response = StockForecastResponse(
         medicineId=req.medicineId, p10=p10, p50=p50, p90=p90,
         refill_by=req.asOf.date() + timedelta(days=refill_days), urgency=urgency,
         has_history=has_history,
         warnings=warnings,
     )
+    return response, regime
+
+
+def forecast(
+    req: StockForecastRequest,
+    weights: dict[str, Any] | None = None,
+) -> StockForecastResponse:
+    response, _ = forecast_with_regime(req, weights)
+    return response
