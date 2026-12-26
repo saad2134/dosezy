@@ -462,6 +462,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdherenceValidationError'
 
+  /api/v1/adherence/stock-forecast:
+    servers:
+      - url: http://dosezy-adherence-ml:8000
+        description: Internal Docker Compose network only
+    post:
+      tags: [Adherence Risk (Internal)]
+      summary: Forecast stock depletion from observed dose use
+      operationId: forecastAdherenceStock
+      security:
+        - AdherenceServiceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockForecastRequest'
+      responses:
+        '200':
+          description: Probabilistic stockout forecast
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockForecastResponse'
+        '401':
+          description: Missing or invalid service token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdherenceValidationError'
+
 components:
   schemas:
     Gender:
@@ -1365,6 +1401,41 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/AdherenceMedicineInput'
+
+    StockForecastRequest:
+      type: object
+      additionalProperties: false
+      required: [medicineId, currentStock, lead_time_days, asOf]
+      properties:
+        medicineId: {type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_.-]+$'}
+        currentStock: {type: number, minimum: 0, maximum: 100000}
+        lead_time_days: {type: number, minimum: 0, maximum: 365}
+        asOf: {type: string, format: date-time}
+        planned_daily_amount: {type: number, minimum: 0, exclusiveMinimum: true, maximum: 100, nullable: true}
+        doses:
+          type: array
+          maxItems: 5000
+          items:
+            type: object
+            additionalProperties: false
+            required: [day, status, amount]
+            properties:
+              day: {type: string, format: date-time}
+              status: {type: string, enum: [TAKEN_ON_TIME, TAKEN_LATE, SKIPPED, MISSED]}
+              amount: {type: number, minimum: 0, exclusiveMinimum: true, maximum: 100}
+
+    StockForecastResponse:
+      type: object
+      required: [medicineId, p10, p50, p90, refill_by, urgency, has_history, warnings]
+      properties:
+        medicineId: {type: string}
+        p10: {type: number, minimum: 0}
+        p50: {type: number, minimum: 0}
+        p90: {type: number, minimum: 0}
+        refill_by: {type: string, format: date, nullable: true}
+        urgency: {type: string, enum: [LOW, MEDIUM, HIGH, CRITICAL]}
+        has_history: {type: boolean}
+        warnings: {type: array, items: {type: string}}
 
     AdherenceCaregiverAlert:
       type: object

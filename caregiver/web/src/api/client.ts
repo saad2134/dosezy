@@ -1,4 +1,4 @@
-import { CaregiverPatientSummary, Medicine, ScheduleEntry, PairingResponse } from './types';
+import { CaregiverPatientSummary, Medicine, ScheduleEntry, PairingResponse, StockForecastAlert } from './types';
 
 const API_BASE = '';
 
@@ -11,6 +11,12 @@ export async function fetchHealth() {
 export async function fetchPatients(): Promise<CaregiverPatientSummary[]> {
   const res = await fetch(`${API_BASE}/v1/caregiver/patients`);
   if (!res.ok) throw new Error('Failed to load patient roster');
+  return res.json();
+}
+
+export async function fetchStockForecasts(patientId: string): Promise<StockForecastAlert[]> {
+  const res = await fetch(`${API_BASE}/v1/caregiver/patients/${encodeURIComponent(patientId)}/stock-forecasts`);
+  if (!res.ok) throw new Error('Failed to load stock forecasts');
   return res.json();
 }
 

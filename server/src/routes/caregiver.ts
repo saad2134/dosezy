@@ -1,6 +1,7 @@
 import { FastifyPluginAsync } from 'fastify';
 import { pairingService } from '../services/pairingService.js';
 import { realtimeService } from '../services/realtimeService.js';
+import { stockForecastCoordinator } from '../services/adherenceStockForecastService.js';
 import { PairingRequest } from '../types/api.js';
 import crypto from 'crypto';
 
@@ -44,6 +45,52 @@ export const caregiverRoutes: FastifyPluginAsync = async (fastify) => {
     const patients = await pairingService.getMonitoredPatients(caregiverId);
     return reply.status(200).send(patients);
   });
+
+  // Optional probabilistic stock depletion forecasts for a patient (opaque medicine IDs only).
+  fastify.get<{ Params: { patientId: string } }>(
+    '/v1/caregiver/patients/:patientId/stock-forecasts',
+    async (req, reply) => {
+      if (!stockForecastCoordinator.isEnabled()) {
+        return reply.status(200).send([]);
+      }
+      const { patientId } = req.params;
+      if (!/^[A-Za-z0-9_.-]{1,64}$/.test(patientId)) {
+        return reply.status(400).send({
+          error: 'INVALID_PATIENT_ID',
+          message: 'Invalid patient identifier.',
+        });
+      }
+      const caregiverId = req.headers['x-caregiver-id'] as string | undefined;
+      if (caregiverId) {
+        const { db } = await import('../db/index.js');
+        const { pairings } = await import('../db/schema.js');
+        const { and, eq } = await import('drizzle-orm');
+        const link = db
+          .select({ scope: pairings.sharingScope })
+          .from(pairings)
+          .where(
+            and(
+              eq(pairings.patientId, patientId),
+              eq(pairings.caregiverId, caregiverId),
+              eq(pairings.status, 'CONFIRMED'),
+            ),
+          )
+          .get();
+        if (!link || (link.scope !== 'FULL' && link.scope !== 'ADHERENCE')) {
+          return reply.status(403).send({
+            error: 'FORBIDDEN',
+            message: 'Not authorized to view forecasts for this patient.',
+          });
+        }
+      }
+      try {
+        const forecasts = await stockForecastCoordinator.forecastUser(patientId);
+        return reply.status(200).send(forecasts);
+      } catch {
+        return reply.status(200).send(stockForecastCoordinator.getCachedForecasts(patientId));
+      }
+    },
+  );
 
   // Server-Sent Events (SSE) stream for live updates
   fastify.get('/v1/caregiver/events', async (req, reply) => {

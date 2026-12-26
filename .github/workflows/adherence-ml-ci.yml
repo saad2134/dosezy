@@ -7,6 +7,7 @@ on:
       - "api/openapi.yaml"
       - "docker-compose.yml"
       - "server/src/services/adherence*"
+      - "server/src/services/adherenceStockForecastService*"
       - "server/src/services/realtimeService*"
       - "server/src/services/syncService.ts"
       - ".github/workflows/adherence-ml-ci.yml"
@@ -91,4 +92,4 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit -p .
       - name: Adherence hook and targeted-delivery tests
-        run: npx tsx --test src/services/adherenceService.test.ts src/services/realtimeService.test.ts
+        run: npx tsx --test src/services/adherenceService.test.ts src/services/adherenceStockForecastService.test.ts src/services/realtimeService.test.ts
