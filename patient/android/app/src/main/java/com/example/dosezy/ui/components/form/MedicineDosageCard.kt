@@ -60,6 +60,7 @@ import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.MedicationForm
 import com.example.dosezy.data.model.getLocalizedName
+import com.example.dosezy.data.model.normalizeArabicDigits
 import com.example.dosezy.data.reference.MedicineReferenceVariant
 
 /**
@@ -214,8 +215,9 @@ fun MedicineDosageCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val quickDoses = listOf("0.5" to "½", "1" to "1", "1.5" to "1½", "2" to "2")
+                        val normalizedInputDouble = dosage.normalizeArabicDigits().trim().toDoubleOrNull()
                         quickDoses.forEach { (value, label) ->
-                            val isSelected = dosage.trim() == value
+                            val isSelected = normalizedInputDouble?.let { it == value.toDoubleOrNull() } ?: (dosage.trim() == value)
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,

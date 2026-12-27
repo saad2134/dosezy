@@ -149,7 +149,7 @@ fun ScheduleCalendar(
         YearMonth.from(currentWeekStart.plusDays(3))
     }
 
-    val monthDisplay = displayedYearMonth.month.getDisplayName(java.time.format.TextStyle.FULL, targetLocale)
+    val monthDisplay = displayedYearMonth.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, targetLocale)
         .replaceFirstChar { it.titlecase(targetLocale) }
     val title = "$monthDisplay ${displayedYearMonth.year}"
 
@@ -366,8 +366,8 @@ private fun WeekdayHeaders(
             .padding(horizontal = 16.dp)
     ) {
         weekdays.forEach { day ->
-            val shortInitial = day.getDisplayName(java.time.format.TextStyle.NARROW, targetLocale)
-            val fullDayName = day.getDisplayName(java.time.format.TextStyle.FULL, targetLocale)
+            val shortInitial = day.getDisplayName(java.time.format.TextStyle.NARROW_STANDALONE, targetLocale)
+            val fullDayName = day.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, targetLocale)
             Text(
                 text = shortInitial,
                 modifier = Modifier

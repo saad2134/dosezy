@@ -134,17 +134,11 @@ fun PharmacyOrderScreen(
     }
 
     val user = currentUser!!
+    // Guard: Key rememberSaveable on user.userId so extra family profile selections survive rotation while resetting only on profile switch
     val selectedUserIds = androidx.compose.runtime.saveable.rememberSaveable(
+        user.userId,
         saver = com.example.dosezy.utils.FormStateSavers.StringSnapshotListSaver
     ) { mutableStateListOf(user.userId) }
-
-    // Guard: Reset selected profile & auto-filter state when active userId changes externally
-    LaunchedEffect(user.userId) {
-        if (selectedUserIds.toList() != listOf(user.userId)) {
-            selectedUserIds.clear()
-            selectedUserIds.add(user.userId)
-        }
-    }
 
     // Map of userId -> list of active medicines
     var allProfilesMedicines by remember {

@@ -242,6 +242,22 @@ data class MultiPhaseValidationResult(
     val firstInvalidPhaseIndex: Int?
 )
 
+/**
+ * Normalizes legacy unpadded time keys (e.g. "8:00", "8:00:00", or Arabic digits) into canonical "HH:mm"
+ * so DosageInputSection lookups match Phase/Medicine customDosages maps (#BUG-LEGACY-TIME-KEY-PADDING).
+ */
+fun normalizeCustomDosageTimeKey(rawKey: String): String {
+    val ascii = rawKey.normalizeArabicDigits().trim()
+    val parts = ascii.split(":")
+    val hour = parts.getOrNull(0)?.toIntOrNull()
+    val minute = parts.getOrNull(1)?.toIntOrNull()
+    return if (hour in 0..23 && minute in 0..59) {
+        String.format(Locale.US, "%02d:%02d", hour, minute)
+    } else {
+        ascii
+    }
+}
+
 fun MedicationPhase.toDraft(): PhaseFormDraft {
     val allCustom = customDosages.orEmpty()
     val dowCustom = allCustom.filterKeys { it.startsWith(Medicine.DOW_KEY_PREFIX) }
@@ -282,7 +298,7 @@ fun MedicationPhase.toDraft(): PhaseFormDraft {
         weekendScheduledTimesList = weekendScheduledTimes.orEmpty(),
         hasDifferentDosages = timeCustom.isNotEmpty(),
         perTimeDosages = timeCustom.entries.associate { (k, v) ->
-            k.normalizeArabicDigits() to (if (v % 1 == 0.0) v.toInt().toString() else v.toString())
+            normalizeCustomDosageTimeKey(k) to (if (v % 1 == 0.0) v.toInt().toString() else v.toString())
         },
         hasDayOfWeekDosages = dowCustom.isNotEmpty(),
         perDayDosages = dowCustom.entries.mapNotNull { (k, v) ->

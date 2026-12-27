@@ -40,10 +40,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.dosezy.R
+import com.example.dosezy.data.DosezyDatabase
 import com.example.dosezy.data.model.ScheduleWithMedicine
 import com.example.dosezy.data.model.TimeFormat
+import com.example.dosezy.notifications.IntakeSafeguardManager
 import com.example.dosezy.ui.components.DoseNoteDialog
 import com.example.dosezy.ui.components.DosezySnackbarHost
+import com.example.dosezy.ui.components.IntakeSafeguardBanner
 import com.example.dosezy.ui.components.RecordDoseTimeDialog
 import com.example.dosezy.ui.components.ScheduleActionDialog
 import com.example.dosezy.ui.components.ScheduleCalendar
@@ -76,6 +79,17 @@ fun ScheduleScreen(navController: NavController) {
     val isRefreshing by scheduleViewModel.isRefreshing.collectAsState()
 
     val context = LocalContext.current
+    val database = remember { DosezyDatabase.getInstance(context) }
+    val activeIntake by IntakeSafeguardManager.activeCountdown.collectAsState()
+    // Guard: Restrict safeguard countdown banner to the currently active profile to prevent cross-profile PHI exposure
+    val profileActiveIntake = remember(activeIntake, currentUser?.userId) {
+        val uid = currentUser?.userId
+        if (activeIntake != null && (activeIntake?.userId == null || uid == null || activeIntake?.userId == uid)) {
+            activeIntake
+        } else {
+            null
+        }
+    }
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     // Guard: Derive locale from currentUser?.language so date headers, list times, and dialogs dynamically update on profile or language switch (#BUG-SCHEDULE-LOCALE)
@@ -103,16 +117,44 @@ fun ScheduleScreen(navController: NavController) {
         return if (isPastDate) swm.scheduleEntry.scheduledDateTime else LocalDateTime.now()
     }
 
-    // Guard: Helper function to execute dose taking on the schedule screen with retrospective audit tagging (#109, #132)
+    // Guard: Helper function to execute dose taking on the schedule screen with ADHD IntakeSafeguard routing and retrospective audit tagging (#109, #132, #BUG-SCHEDULE-SAFEGUARD)
     fun executeTakeScheduleDose(
         swm: ScheduleWithMedicine,
         takenDateTime: LocalDateTime,
         userNote: String?,
-        dosageOverride: Double? = null
+        dosageOverride: Double? = null,
+        customTakenAt: LocalDateTime? = null
     ) {
         val entryId = swm.scheduleEntry.entryId
         val medName = swm.medicine?.medicationName ?: ""
         val isPast = swm.scheduleEntry.scheduledDateTime.toLocalDate().isBefore(LocalDate.now())
+
+        if (!isPast && currentUser?.intakeSafeguardEnabled == true && dosageOverride == null) {
+            val is24 = TimeFormatUtils.is24Hour(timeFormat, context)
+            val timePattern = if (is24) "HH:mm" else "h:mm a"
+            val scheduledTimeStr = swm.scheduleEntry.scheduledDateTime.format(
+                DateTimeFormatter.ofPattern(timePattern, currentLocale)
+            )
+            val countdownSeconds = currentUser?.intakeCountdownSeconds ?: 120
+            val safeguardUserId = currentUser?.userId
+            val displayMedName = medName.ifBlank { context.getString(R.string.form_med_name) }
+            val serializedCustomTakenAt = customTakenAt?.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                IntakeSafeguardManager.startCountdown(
+                    context = context.applicationContext,
+                    entryId = entryId,
+                    entryIds = listOf(entryId),
+                    medicineName = displayMedName,
+                    medicineNames = listOf(displayMedName),
+                    scheduledTime = scheduledTimeStr,
+                    durationSeconds = countdownSeconds,
+                    userId = safeguardUserId,
+                    notes = userNote,
+                    customTakenAt = serializedCustomTakenAt
+                )
+            }
+            return
+        }
 
         // Guard: Attach canonical [Logged retrospectively] audit tag so UI strippers, note editors, and undo work uniformly in every locale (#109, #BUG-RETRO-TAG-LOCALE)
         val effectiveNote = if (isPast) {
@@ -313,6 +355,54 @@ fun ScheduleScreen(navController: NavController) {
                         }
                     }
                 }
+
+                IntakeSafeguardBanner(
+                    state = profileActiveIntake,
+                    onConfirm = {
+                        val snapshot = profileActiveIntake ?: return@IntakeSafeguardBanner
+                        val appCtx = context.applicationContext
+                        coroutineScope.launch {
+                            val medName = snapshot.medicineName
+                            val entryCount = snapshot.entryIds.size.coerceAtLeast(1)
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                IntakeSafeguardManager.confirmIntake(appCtx, database)
+                            }
+                            if (entryCount > 1) {
+                                snackbarHostState.showSnackbar(
+                                    message = context.getString(R.string.take_all_success_toast, entryCount),
+                                    duration = SnackbarDuration.Short
+                                )
+                            } else if (medName.isNotBlank()) {
+                                snackbarHostState.showSnackbar(
+                                    message = context.getString(R.string.home_intake_confirmed, medName),
+                                    duration = SnackbarDuration.Short
+                                )
+                            }
+                        }
+                    },
+                    onExtend = {
+                        if (profileActiveIntake != null) {
+                            val appCtx = context.applicationContext
+                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                IntakeSafeguardManager.extendCountdown(appCtx, 60)
+                            }
+                        }
+                    },
+                    onCancel = {
+                        if (profileActiveIntake != null) {
+                            val appCtx = context.applicationContext
+                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                IntakeSafeguardManager.cancelCountdown(appCtx, restoreReminderIfPending = true)
+                            }
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar(
+                                    message = context.getString(R.string.home_intake_cancelled),
+                                    duration = SnackbarDuration.Short
+                                )
+                            }
+                        }
+                    }
+                )
             }
 
             // Snackbar host for dose management confirmations
@@ -385,7 +475,7 @@ fun ScheduleScreen(navController: NavController) {
             onDismiss = { manualRecordEntry = null },
             onConfirmWithDosage = { resolvedDateTime, note, dosageOverride ->
                 manualRecordEntry = null
-                executeTakeScheduleDose(target, resolvedDateTime, note, dosageOverride = dosageOverride)
+                executeTakeScheduleDose(target, resolvedDateTime, note, dosageOverride = dosageOverride, customTakenAt = resolvedDateTime)
             }
         )
     }

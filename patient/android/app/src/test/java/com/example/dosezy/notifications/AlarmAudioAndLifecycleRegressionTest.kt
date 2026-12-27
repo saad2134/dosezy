@@ -404,6 +404,10 @@ class AlarmAudioAndLifecycleRegressionTest {
 
             AlarmAudioPlayer.play(context, AlarmSound.SYSTEM_DEFAULT, autoSilenceSeconds = 0)
             assertTrue("Upgrading active single-play alarm to looping must activate repeating vibration", hapticField.getBoolean(AlarmAudioPlayer))
+
+            // Switching to single-play (-1) while playing must downgrade repeating haptics without re-enabling loop (#BUG-SINGLEPLAY-HAPTIC-LOOP)
+            AlarmAudioPlayer.play(context, AlarmSound.SYSTEM_DEFAULT, autoSilenceSeconds = -1)
+            assertFalse("Single-play overlap must leave isHapticLoopActive false", hapticField.getBoolean(AlarmAudioPlayer))
         } finally {
             AlarmAudioPlayer.stop()
         }

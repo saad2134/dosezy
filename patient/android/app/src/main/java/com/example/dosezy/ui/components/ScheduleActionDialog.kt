@@ -98,8 +98,8 @@ fun ScheduleActionDialog(
     val entry = scheduleWithMedicine.scheduleEntry
     val medicine = scheduleWithMedicine.medicine
     val baselineDosage = entry.dosage ?: medicine?.getDosageForDateTime(entry.scheduledDateTime) ?: medicine?.dosage
-    var showDoseAdjuster by remember(entry.entryId) { mutableStateOf(false) }
-    var adjustedDoseText by remember(entry.entryId, baselineDosage) {
+    var showDoseAdjuster by androidx.compose.runtime.saveable.rememberSaveable(entry.entryId) { mutableStateOf(false) }
+    var adjustedDoseText by androidx.compose.runtime.saveable.rememberSaveable(entry.entryId, baselineDosage) {
         mutableStateOf(baselineDosage?.let { DosageFormatUtils.formatStockQuantity(it) } ?: "")
     }
     val now = LocalDateTime.now()

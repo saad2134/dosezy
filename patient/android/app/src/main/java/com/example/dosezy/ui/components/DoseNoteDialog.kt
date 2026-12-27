@@ -44,7 +44,10 @@ fun DoseNoteDialog(
     onSkip: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
-    var noteText by remember { mutableStateOf(initialNote) }
+    // Guard: Preserve typed clinical notes across rotation/configuration changes via rememberSaveable
+    var noteText by androidx.compose.runtime.saveable.rememberSaveable(medicationName, initialNote) {
+        androidx.compose.runtime.mutableStateOf(initialNote)
+    }
 
     val quickTags = listOf(
         stringResource(R.string.dose_note_tag_with_food),

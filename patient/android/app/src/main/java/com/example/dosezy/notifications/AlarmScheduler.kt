@@ -924,6 +924,7 @@ class AlarmScheduler(private val context: Context) {
             putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, entryId)
             putExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAME, medicineName)
             putExtra(MedicineAlarmReceiver.EXTRA_IS_INTAKE_SAFEGUARD, true)
+            putExtra(MedicineAlarmReceiver.EXTRA_TARGET_TIMESTAMP, triggerTime)
             if (!entryIds.isNullOrEmpty()) {
                 putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS, entryIds)
             }

@@ -2626,6 +2626,142 @@ class AlarmAndNotificationRegressionTest {
             AlarmActivity.activeAudioEntryIds = emptySet()
         }
     }
+
+    @Test
+    fun dyingAlarmActivity_onDestroy_doesNotSilenceNewerActiveAlarmInstance() {
+        val oldController = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java)
+        val newController = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java)
+        val instanceField = AlarmActivity::class.java.getDeclaredField("activeInstance")
+        instanceField.isAccessible = true
+        val mpField = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer")
+        mpField.isAccessible = true
+        val mockPlayer = mockk<android.media.MediaPlayer>(relaxed = true)
+        every { mockPlayer.isPlaying } returns true
+
+        try {
+            val oldActivity = oldController.get()
+            val newActivity = newController.get()
+            instanceField.set(null, java.lang.ref.WeakReference(newActivity))
+            mpField.set(AlarmAudioPlayer, mockPlayer)
+            AlarmActivity.activeAudioEntryIds = setOf("new_alarm_entry")
+
+            // Invoke onDestroy lifecycle on superseded AlarmActivity instance directly via Instrumentation
+            val onDestroyMethod = android.app.Activity::class.java.getDeclaredMethod("onDestroy")
+            onDestroyMethod.isAccessible = true
+            onDestroyMethod.invoke(oldActivity)
+
+            assertTrue(
+                "Dying AlarmActivity.onDestroy() must not mute newer active AlarmActivity audio",
+                AlarmAudioPlayer.isPlaying()
+            )
+            assertEquals(setOf("new_alarm_entry"), AlarmActivity.activeAudioEntryIds)
+        } finally {
+            instanceField.set(null, null)
+            AlarmAudioPlayer.stop()
+            AlarmActivity.activeAudioEntryIds = emptySet()
+        }
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(sdk = [33])
+    fun canPresentDismissControlSurface_returnsFalseOnApi33PlusWhenNotificationsAndOverlayDisabled() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val shadowNm = org.robolectric.Shadows.shadowOf(nm)
+
+        try {
+            MedicineAlarmReceiver.createNotificationChannels(context)
+            org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false)
+            shadowNm.setNotificationsEnabled(false)
+            assertFalse(
+                "When both POST_NOTIFICATIONS and overlay are denied on API 33+, surface check must return false to prevent infinite un-dismissible audio",
+                MedicineAlarmReceiver.canPresentDismissControlSurface(context)
+            )
+
+            shadowNm.setNotificationsEnabled(true)
+            assertTrue(MedicineAlarmReceiver.canPresentDismissControlSurface(context))
+        } finally {
+            shadowNm.setNotificationsEnabled(true)
+            org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false)
+        }
+    }
+
+    @Test
+    fun restorePersistedSnoozeAndNaggingAlarms_skipsAlreadyMissedNaggingEntries() = kotlinx.coroutines.runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val shadowAlarmManager = org.robolectric.Shadows.shadowOf(alarmManager)
+        val prefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        try {
+            val user = User(userId = "u_nag_missed", fullName = "NagMissed", age = 30, gender = Gender.MALE, contactNumber = "", isCurrentUser = true)
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(
+                com.example.dosezy.data.model.Medicine("m_nag_missed", user.userId, "NagMed", 1.0, com.example.dosezy.data.model.DosageUnit.TABLET, 1, com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY), listOf(java.time.LocalTime.of(8, 0)))
+            )
+            // Entry already persisted as MISSED even though scheduledDateTime is recent
+            db.scheduleDao().insertScheduleEntry(
+                ScheduleEntry("e_nag_already_missed", user.userId, "m_nag_missed", LocalDateTime.now().minusMinutes(30), status = MedicationStatus.MISSED)
+            )
+
+            prefs.edit()
+                .putString("nagging_group_ids_e_nag_already_missed", "e_nag_already_missed")
+                .putString("nagging_group_names_e_nag_already_missed", "NagMed")
+                .putLong("nagging_group_trigger_e_nag_already_missed", System.currentTimeMillis() + 300_000L)
+                .putInt("nagging_group_count_e_nag_already_missed", 1)
+                .putString("nagging_group_sched_e_nag_already_missed", "08:00 AM")
+                .putString("nagging_group_user_e_nag_already_missed", user.userId)
+                .putString("nagging_member_e_nag_already_missed", "e_nag_already_missed")
+                .commit()
+
+            MedicineAlarmReceiver.restorePersistedSnoozeAndNaggingAlarms(context, db)
+
+            assertNull(
+                "Already-MISSED nagging metadata must be cleaned up instead of re-arming nagging alarms",
+                prefs.getString("nagging_group_ids_e_nag_already_missed", null)
+            )
+            assertEquals("No nagging alarm may remain armed for already-MISSED entry", 0, shadowAlarmManager.scheduledAlarms.size)
+        } finally {
+            prefs.edit().clear().commit()
+            db.close()
+        }
+    }
+
+    @Test
+    fun singleUserRescheduleAllAlarms_enforcesGlobal300SlotCapAcrossMultiProfileHousehold() = kotlinx.coroutines.runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val shadowAlarmManager = org.robolectric.Shadows.shadowOf(alarmManager)
+
+        try {
+            val u1 = User(userId = "u_cap_a", fullName = "Cap A", age = 30, gender = Gender.MALE, contactNumber = "", isCurrentUser = true)
+            val u2 = User(userId = "u_cap_b", fullName = "Cap B", age = 32, gender = Gender.FEMALE, contactNumber = "", isCurrentUser = false)
+            db.userDao().insertUser(u1)
+            db.userDao().insertUser(u2)
+            db.medicineDao().insertMedicine(com.example.dosezy.data.model.Medicine("ma", u1.userId, "MedA", 1.0, com.example.dosezy.data.model.DosageUnit.TABLET, 1, com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY), listOf(java.time.LocalTime.of(8, 0))))
+            db.medicineDao().insertMedicine(com.example.dosezy.data.model.Medicine("mb", u2.userId, "MedB", 1.0, com.example.dosezy.data.model.DosageUnit.TABLET, 1, com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY), listOf(java.time.LocalTime.of(9, 0))))
+
+            val now = LocalDateTime.now()
+            val e1 = (1..250).map { ScheduleEntry("ea_$it", u1.userId, "ma", now.plusMinutes((it * 5).toLong()), MedicationStatus.PENDING) }
+            val e2 = (1..250).map { ScheduleEntry("eb_$it", u2.userId, "mb", now.plusMinutes((it * 5 + 2).toLong()), MedicationStatus.PENDING) }
+            db.scheduleDao().insertScheduleEntries(e1 + e2)
+
+            val repo = com.example.dosezy.data.repository.ScheduleRepository(db)
+            repo.rescheduleAllAlarms(u2.userId, context)
+
+            val totalScheduled = shadowAlarmManager.scheduledAlarms.size
+            assertTrue("Single-user rescheduleAllAlarms across multi-profile household must still honor global <= 300 slot cap (got $totalScheduled)", totalScheduled in 2..300)
+        } finally {
+            db.close()
+        }
+    }
 }
 
 

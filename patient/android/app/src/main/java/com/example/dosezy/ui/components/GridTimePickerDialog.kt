@@ -30,6 +30,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,9 +45,11 @@ import com.example.dosezy.R
 import com.example.dosezy.data.model.Language
 import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.ui.theme.dosezyStrongBorder
+import com.example.dosezy.utils.FormStateSavers
 import com.example.dosezy.utils.LocaleHelper
 import com.example.dosezy.utils.TimeFormatUtils
 import java.time.LocalTime
+import kotlin.math.roundToInt
 
 /**
  * Dosezy 12-First Grid Time Picker Dialog
@@ -68,8 +71,10 @@ fun GridTimePickerDialog(
     val context = androidx.compose.ui.platform.LocalContext.current
     val resolvedTimeFormat = TimeFormatUtils.resolve(timeFormat, context)
 
-    // Guard: Key selectedTimeState on initialTime so updated picker defaults reset stale state
-    var selectedTimeState by remember(initialTime) { mutableStateOf(initialTime) }
+    // Guard: Key rememberSaveable on initialTime so updated picker defaults reset stale state while surviving device rotation
+    var selectedTimeState by rememberSaveable(initialTime, stateSaver = FormStateSavers.LocalTimeSaver) {
+        mutableStateOf(initialTime)
+    }
 
     val is12Hour = resolvedTimeFormat == TimeFormat.HOUR_12
     val isAm = selectedTimeState.hour < 12
@@ -182,31 +187,31 @@ fun GridTimePickerDialog(
                         ) {
                             rowHours.forEach { h12 ->
                                 val isSelected = hour12Display == h12
-                                Box(
+                                Surface(
+                                    onClick = {
+                                        val hour24 = if (isAm) {
+                                            if (h12 == 12) 0 else h12
+                                        } else {
+                                            if (h12 == 12) 12 else h12 + 12
+                                        }
+                                        selectedTimeState = selectedTimeState.withHour(hour24)
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                    border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(40.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(
-                                            if (isSelected) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.surfaceVariant
-                                        )
-                                        .clickable {
-                                            val hour24 = if (isAm) {
-                                                if (h12 == 12) 0 else h12
-                                            } else {
-                                                if (h12 == 12) 12 else h12 + 12
-                                            }
-                                            selectedTimeState = selectedTimeState.withHour(hour24)
-                                        },
-                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = h12.toString(),
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = h12.toString(),
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -229,27 +234,27 @@ fun GridTimePickerDialog(
                         ) {
                             rowHours.forEach { h24 ->
                                 val isSelected = selectedTimeState.hour == h24
-                                Box(
+                                Surface(
+                                    onClick = {
+                                        selectedTimeState = selectedTimeState.withHour(h24)
+                                    },
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                    border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(36.dp)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(
-                                            if (isSelected) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.surfaceVariant
-                                        )
-                                        .clickable {
-                                            selectedTimeState = selectedTimeState.withHour(h24)
-                                        },
-                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = String.format(activeLocale, "%02d", h24),
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp
-                                    )
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = String.format(activeLocale, "%02d", h24),
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -300,7 +305,7 @@ fun GridTimePickerDialog(
                 Slider(
                     value = selectedTimeState.minute.toFloat(),
                     onValueChange = { newMinute ->
-                        selectedTimeState = selectedTimeState.withMinute(newMinute.toInt().coerceIn(0, 59))
+                        selectedTimeState = selectedTimeState.withMinute(newMinute.roundToInt().coerceIn(0, 59))
                     },
                     valueRange = 0f..59f
                 )

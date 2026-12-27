@@ -182,6 +182,12 @@ fun AddMedScreen(
             lastAutofilledDosage = null
             variant.suggestedDosageUnit()?.let { selectedDosageUnit = it }
         }
+        // Guard: Keep Phase 1 synchronized when Multi-Phase is already active so Step 1 strength selection is not discarded on save (#BUG-MULTIPHASE-STEP1-SYNC)
+        if (isMultiPhase && phases.isNotEmpty()) {
+            phases = phases.toMutableList().apply {
+                this[0] = this[0].copy(dosage = if (selectedDosageUnit == DosageUnit.NONE) "" else dosage)
+            }
+        }
         // Guard: Prefill visual medicine type/shape and optional clinical form label (e.g. tablet, capsule, gelcap, inhaler) (#189)
         variant.suggestedPillShape()?.let { selectedPillShape = it }
         variant.suggestedMedicationForm()?.let { selectedMedicationForm = it }
@@ -619,7 +625,15 @@ fun AddMedScreen(
 
                             MedicineDosageCard(
                                 dosage = dosage,
-                                onDosageChange = { dosage = it },
+                                onDosageChange = { newDose ->
+                                    dosage = newDose
+                                    // Guard: Sync Step 1 base dosage edits into Phase 1 when Multi-Phase is enabled so submit uses edited dose
+                                    if (isMultiPhase && phases.isNotEmpty()) {
+                                        phases = phases.toMutableList().apply {
+                                            this[0] = this[0].copy(dosage = newDose)
+                                        }
+                                    }
+                                },
                                 selectedDosageUnit = selectedDosageUnit,
                                 onDosageUnitChange = { selectedDosageUnit = it },
                                 isDosageError = isDosageError,
@@ -696,7 +710,14 @@ fun AddMedScreen(
                                     isMultiPhase = enabled
                                 },
                                 phases = phases,
-                                onPhasesChange = { phases = it },
+                                onPhasesChange = { updatedPhases ->
+                                    phases = updatedPhases
+                                    // Guard: Mirror Phase 1 dosage back into Step 1 state so navigating backward preserves consistent dosage (#BUG-MULTIPHASE-STEP1-SYNC)
+                                    val phase1Dose = updatedPhases.firstOrNull()?.dosage
+                                    if (selectedDosageUnit != DosageUnit.NONE && !phase1Dose.isNullOrBlank()) {
+                                        dosage = phase1Dose
+                                    }
+                                },
                                 selectedPhaseIndex = selectedPhaseIndex,
                                 onSelectedPhaseIndexChange = { selectedPhaseIndex = it },
                                 singlePhaseDraft = singlePhaseDraft,

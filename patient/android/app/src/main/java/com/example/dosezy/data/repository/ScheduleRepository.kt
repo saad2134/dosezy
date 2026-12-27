@@ -211,6 +211,20 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         context: Context,
         maxSlotBudget: Int = MAX_SCHEDULED_DOSE_SLOTS_PER_UID
     ) {
+        // Guard: Enforce the shared global 300-slot UID budget across all local profiles when multiple profiles exist (#BUG-SINGLE-USER-UID-CAP)
+        val allUsers = try {
+            database.userDao().getAllUsersDirect()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (allUsers.size > 1 && maxSlotBudget == MAX_SCHEDULED_DOSE_SLOTS_PER_UID) {
+            com.example.dosezy.notifications.MedicineAlarmReceiver.rescheduleAllUsersDoseSlotsWithBudget(
+                context = context,
+                userRepository = UserRepository(database),
+                scheduleRepository = this
+            )
+            return
+        }
         rescheduleAllAlarmsCountingSlots(userId, context, maxSlotBudget)
     }
 
@@ -427,6 +441,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         var alreadyTaken = false
         var refillAlertMed: Pair<com.example.dosezy.data.model.Medicine, Double>? = null
         var needsRollingReschedule = false
+        val removedRollingEntries = mutableListOf<ScheduleEntry>()
         val validOverride = dosageOverride?.takeIf { it.isFinite() && it > 0.0 }
 
         // Guard: Execute status update, stock deduction, and rolling interval re-anchoring atomically to prevent concurrent double-deduction or partial writes
@@ -505,11 +520,22 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                         }
                         if (!hasNewerTakenDose) {
                             val nextDoseTime = takenAt.plusMinutes(intervalMinutes).withSecond(0).withNano(0)
-                            // Guard: Use minOf(takenAt, prev.scheduledDateTime) so late intakes also clear stranded PENDING doses in the gap window
-                            val cutoffMillis = minOf(takenAt, prev.scheduledDateTime)
+                            val cutoffDt = minOf(takenAt, prev.scheduledDateTime)
+                            val cutoffMillis = cutoffDt
                                 .atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
                             val phaseEndMillis = phaseEndDate?.atTime(java.time.LocalTime.MAX)
                                 ?.atZone(java.time.ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+
+                            // Guard: Snapshot deleted PENDING entries before DB deletion so superseded rolling AlarmManager slot alarms are explicitly cancelled afterward (#BUG-ORPHAN-ROLLING-ALARM)
+                            database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId).forEach { candidate ->
+                                val candidateMillis = candidate.scheduledDateTime.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                                val inDeletedWindow = candidate.status == MedicationStatus.PENDING &&
+                                    candidateMillis >= cutoffMillis &&
+                                    (phaseEndMillis == null || candidateMillis <= phaseEndMillis)
+                                if (inDeletedWindow) {
+                                    removedRollingEntries.add(candidate)
+                                }
+                            }
 
                             if (phaseEndMillis != null) {
                                 database.scheduleDao().deletePendingScheduleEntriesInRange(medicine.medicineId, cutoffMillis, phaseEndMillis)
@@ -594,6 +620,13 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         // Guard: Reschedule alarms whenever rolling interval re-anchoring generates new upcoming doses, regardless of syncSlotNotification, to prevent losing next rolling alarm (#119, #BUG-ROLLING-ALARM-BATCH)
         if (context != null && prevForNotif != null && needsRollingReschedule) {
             try {
+                if (removedRollingEntries.isNotEmpty()) {
+                    val alarmScheduler = AlarmScheduler(context)
+                    removedRollingEntries.forEach { removed ->
+                        alarmScheduler.cancelAlarm(removed, rearmSiblings = false)
+                        alarmScheduler.cancelSlotAlarm(removed.userId, removed.scheduledDateTime)
+                    }
+                }
                 rescheduleAllAlarms(prevForNotif.userId, context)
             } catch (ex: Exception) {
                 Log.e(TAG, "Error rescheduling rolling interval alarms in recordDoseTaken", ex)
@@ -897,6 +930,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         var wasTaken = false
         var cancelRefillMedicineId: String? = null
         var isRollingMed = false
+        val removedRollingEntries = mutableListOf<ScheduleEntry>()
 
         // Guard: Wrap undo status reversion, stock restoration, and rolling re-anchoring inside an atomic Room transaction to prevent concurrent corruption
         database.withTransaction {
@@ -973,11 +1007,24 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                             val entryMillis = baseTime.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
                             val phaseEndMillis = phaseEndDate?.atTime(java.time.LocalTime.MAX)
                                 ?.atZone(java.time.ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
-                            // Guard: Clear early-taken rolling projections in [takenAt, scheduledDateTime) so undoing early intakes leaves no ghost doses
                             val takenAtTime = prev.takenAt
-                            if (takenAtTime != null && takenAtTime.isBefore(baseTime)) {
-                                val takenMillis = takenAtTime.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-                                val preRangeEnd = minOf(entryMillis - 1L, phaseEndMillis ?: Long.MAX_VALUE)
+                            val takenMillis = takenAtTime?.atZone(java.time.ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+                            val preRangeEnd = minOf(entryMillis - 1L, phaseEndMillis ?: Long.MAX_VALUE)
+
+                            // Guard: Snapshot superseded PENDING entries before DB deletion so old rolling AlarmManager slot alarms are explicitly cancelled afterward (#BUG-ORPHAN-ROLLING-ALARM)
+                            database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId).forEach { candidate ->
+                                if (candidate.status != MedicationStatus.PENDING) return@forEach
+                                val candidateMillis = candidate.scheduledDateTime.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                                val inEarlyRange = takenMillis != null && takenAtTime.isBefore(baseTime) &&
+                                    candidateMillis >= takenMillis && candidateMillis <= preRangeEnd
+                                val inFutureRange = candidateMillis >= entryMillis + 1000L &&
+                                    (phaseEndMillis == null || candidateMillis <= phaseEndMillis)
+                                if (inEarlyRange || inFutureRange) {
+                                    removedRollingEntries.add(candidate)
+                                }
+                            }
+
+                            if (takenMillis != null && takenAtTime.isBefore(baseTime)) {
                                 if (takenMillis <= preRangeEnd) {
                                     database.scheduleDao().deletePendingScheduleEntriesInRange(medicine.medicineId, takenMillis, preRangeEnd)
                                 }
@@ -1027,8 +1074,15 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                 val now = LocalDateTime.now()
                 val isScheduledToday = prevSnapshot.scheduledDateTime.toLocalDate() == java.time.LocalDate.now()
                 if (prevSnapshot.scheduledDateTime.isAfter(now) || isRollingMed) {
-                    // Guard: Reschedule alarms for upcoming doses so undoing a dose restores future AlarmManager reminders
+                    // Guard: Cancel superseded rolling slot alarms explicitly before rescheduling, then restore future AlarmManager reminders
                     try {
+                        if (removedRollingEntries.isNotEmpty()) {
+                            val alarmScheduler = AlarmScheduler(context)
+                            removedRollingEntries.forEach { removed ->
+                                alarmScheduler.cancelAlarm(removed, rearmSiblings = false)
+                                alarmScheduler.cancelSlotAlarm(removed.userId, removed.scheduledDateTime)
+                            }
+                        }
                         rescheduleAllAlarms(prevSnapshot.userId, context)
                     } catch (e: Exception) {
                         Log.e(TAG, "Error rescheduling alarms on undoDoseTaken", e)

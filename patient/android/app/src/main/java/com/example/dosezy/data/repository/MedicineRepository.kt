@@ -225,8 +225,23 @@ class MedicineRepository @Inject constructor(
             }
             .forEach { entry ->
                 val slotTime = entry.scheduledDateTime.toLocalTime().withSecond(0).withNano(0)
-                val slotStillActive = shouldTakeToday &&
-                    (effectiveFreqToday.isRollingInterval || effectiveTimesToday.isEmpty() || slotTime in activeCleanTimes)
+                // Guard: Match non-rolling EVERY_X_HOURS slots along the continuous anchor interval grid so earlier-today non-anchor doses are not erroneously deleted
+                val slotStillActive = shouldTakeToday && when {
+                    effectiveFreqToday.isRollingInterval -> true
+                    effectiveFreqToday.pattern == com.example.dosezy.data.model.FrequencyPattern.EVERY_X_HOURS -> {
+                        val intervalMins = effectiveFreqToday.effectiveIntervalMinutes().toLong()
+                        val explicitStartDate = activePhaseToday?.startDate ?: medicine.startDate
+                        val anchorDate = explicitStartDate ?: java.time.LocalDate.of(2020, 1, 1)
+                        val anchorTime = (effectiveTimesToday.firstOrNull() ?: java.time.LocalTime.of(8, 0)).withSecond(0).withNano(0)
+                        val anchorDt = java.time.LocalDateTime.of(anchorDate, anchorTime)
+                        val entryDt = entry.scheduledDateTime.withSecond(0).withNano(0)
+                        val afterAnchor = explicitStartDate == null || !entryDt.isBefore(anchorDt)
+                        intervalMins > 0L && afterAnchor &&
+                            kotlin.math.abs(java.time.Duration.between(anchorDt, entryDt).toMinutes()) % intervalMins == 0L
+                    }
+                    effectiveTimesToday.isEmpty() -> true
+                    else -> slotTime in activeCleanTimes
+                }
                 if (!slotStillActive) {
                     database.scheduleDao().deleteScheduleEntry(entry.entryId)
                 } else {

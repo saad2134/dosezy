@@ -2470,6 +2470,132 @@ class IntakeSafeguardManagerLifecycleTest {
         assertEquals(chosenCustom, updated.takenAt)
         assertEquals("Took after breakfast", updated.doseNotes)
     }
+
+    @Test
+    fun handleCountdownExpired_ignoresStalePreExtensionBroadcast_andDistinct10sCyclesDoNotCollide() = runBlocking {
+        val med = testMedicine.copy(medicineId = "med_ext_race")
+        val entry = ScheduleEntry(
+            entryId = "e_ext_race",
+            userId = testUser.userId,
+            medicineId = med.medicineId,
+            scheduledDateTime = LocalDateTime.now().minusMinutes(5),
+            status = MedicationStatus.PENDING
+        )
+        database.userDao().insertUser(testUser)
+        database.medicineDao().insertMedicine(med)
+        database.scheduleDao().insertScheduleEntry(entry)
+
+        val initial = IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = entry.entryId,
+            entryIds = listOf(entry.entryId),
+            medicineName = med.medicationName,
+            medicineNames = listOf(med.medicationName),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 10,
+            userId = testUser.userId
+        )
+
+        // Extend countdown (+60s) before stale first expiration fires
+        IntakeSafeguardManager.extendCountdown(context, 60)
+        val extended = IntakeSafeguardManager.activeCountdown.value!!
+        assertTrue(extended.targetTimestamp > initial.targetTimestamp + 30_000L)
+
+        var completed = false
+        IntakeSafeguardManager.handleCountdownExpired(
+            context = context,
+            entryId = entry.entryId,
+            medicineName = med.medicationName,
+            entryIds = listOf(entry.entryId),
+            medicineNames = listOf(med.medicationName),
+            scheduledTime = "08:00 AM",
+            userId = testUser.userId,
+            targetTimestamp = initial.targetTimestamp,
+            onComplete = { completed = true }
+        )
+
+        assertTrue(completed)
+        assertNotNull("Stale pre-extension expiration must not wipe extended activeCountdown", IntakeSafeguardManager.activeCountdown.value)
+
+        // Protected IDs must protect active countdown entry from auto-missed sweep (#BUG-SAFEGUARD-AUTOMISS)
+        assertTrue(entry.entryId in IntakeSafeguardManager.getProtectedEntryIds(context))
+
+        // Reset and simulate back-to-back 10s cycles with distinct targetTimestamp
+        IntakeSafeguardManager.cancelCountdown(context)
+        val cycle1 = IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = entry.entryId,
+            entryIds = listOf(entry.entryId),
+            medicineName = med.medicationName,
+            medicineNames = listOf(med.medicationName),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 10,
+            userId = testUser.userId
+        )
+        // Simulate time reaching cycle1 targetTimestamp
+        val field = IntakeSafeguardManager::class.java.getDeclaredField("_activeCountdown")
+        field.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        val flow = field.get(IntakeSafeguardManager) as kotlinx.coroutines.flow.MutableStateFlow<IntakeSafeguardManager.IntakeCountdownState?>
+        flow.value = cycle1.copy(targetTimestamp = System.currentTimeMillis() - 100L)
+
+        IntakeSafeguardManager.handleCountdownExpired(
+            context = context,
+            entryId = entry.entryId,
+            medicineName = med.medicationName,
+            entryIds = listOf(entry.entryId),
+            medicineNames = listOf(med.medicationName),
+            scheduledTime = "08:00 AM",
+            userId = testUser.userId,
+            targetTimestamp = cycle1.targetTimestamp
+        )
+        assertNull(IntakeSafeguardManager.activeCountdown.value)
+
+        // Immediately start second cycle with a distinct targetTimestamp within <10s
+        val cycle2 = cycle1.copy(targetTimestamp = cycle1.targetTimestamp + 10_000L)
+        flow.value = cycle2.copy(targetTimestamp = System.currentTimeMillis() - 50L)
+        IntakeSafeguardManager.handleCountdownExpired(
+            context = context,
+            entryId = entry.entryId,
+            medicineName = med.medicationName,
+            entryIds = listOf(entry.entryId),
+            medicineNames = listOf(med.medicationName),
+            scheduledTime = "08:00 AM",
+            userId = testUser.userId,
+            targetTimestamp = cycle2.targetTimestamp
+        )
+        assertNull("Distinct targetTimestamp in second 10s cycle must execute instead of colliding with 10s dedup", IntakeSafeguardManager.activeCountdown.value)
+    }
+
+    @Test
+    fun notificationActionReceiver_usesEffectivePendingPrimaryId_whenOriginalPrimaryTaken() = runBlocking {
+        val m1 = testMedicine.copy(medicineId = "med_pri_done", medicationName = "DoneMed")
+        val m2 = testMedicine.copy(medicineId = "med_sib_pend", medicationName = "PendingSib")
+        val nagUser = testUser.copy(intakeSafeguardEnabled = true, intakeCountdownSeconds = 60)
+        database.userDao().insertUser(nagUser)
+        database.medicineDao().insertMedicine(m1)
+        database.medicineDao().insertMedicine(m2)
+
+        val e1 = ScheduleEntry("e_pri_done", nagUser.userId, m1.medicineId, LocalDateTime.now().minusMinutes(10), status = MedicationStatus.TAKEN_ON_TIME)
+        val e2 = ScheduleEntry("e_sib_pend", nagUser.userId, m2.medicineId, LocalDateTime.now().minusMinutes(10), status = MedicationStatus.PENDING)
+        database.scheduleDao().insertScheduleEntries(listOf(e1, e2))
+
+        val receiver = NotificationActionReceiver()
+        receiver.database = database
+        receiver.handleAction(
+            context = context,
+            action = "TAKEN_ACTION",
+            allIds = listOf(e1.entryId, e2.entryId),
+            primaryEntryId = e1.entryId,
+            intent = Intent("TAKEN_ACTION")
+        )
+
+        val state = IntakeSafeguardManager.activeCountdown.value
+        assertNotNull(state)
+        assertEquals("Safeguard must anchor on first actionable pending ID, not already-taken original primary", e2.entryId, state?.entryId)
+        assertEquals(listOf(e2.entryId), state?.entryIds)
+        IntakeSafeguardManager.cancelCountdown(context)
+    }
 }
 
 

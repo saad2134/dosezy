@@ -153,11 +153,7 @@ object AlarmAudioPlayer {
                         }
                     } catch (_: Exception) {}
                 }
-                // Guard: Refresh single-play timeout watchdog if incoming alarm specifies single play
-                if (!isHapticLoopActive) {
-                    // Guard: Upgrade non-repeating haptic pulse from an active single-play session to looping vibration (#BUG-HAPTIC-UPGRADE)
-                    startVibration(context, repeat = true)
-                }
+                // Guard: Refresh single-play timeout watchdog if incoming alarm specifies single play (-1) without upgrading to looping haptics
                 autoSilenceJob?.cancel()
                 autoSilenceJob = scope.launch {
                     var elapsed = 0L

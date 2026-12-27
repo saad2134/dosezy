@@ -188,6 +188,9 @@ class AlarmActivity : ComponentActivity() {
         finish()
     }
 
+    // Guard: Tracks active alarm cohort session so stale action callbacks from prior cohorts cannot dismiss/silence an incoming onNewIntent alarm (#BUG-ALARM-SESSION-RACE)
+    private val alarmSessionCounterState = mutableStateOf(0)
+
     private val isKeyguardLockedState = mutableStateOf(false)
     // Guard: Incremented whenever keyguard unlock is cancelled/errored so SlideToConfirmButton unlocks and springs back (#BUG-SLIDE-UNLOCK-CANCEL)
     private val unlockResetCounterState = mutableStateOf(0)
@@ -318,6 +321,7 @@ class AlarmActivity : ComponentActivity() {
         activeSnoozeMinutesState.value = newSnoozeMinutes
         isIntakeReAlertState.value = intent.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_INTAKE_REALERT, false)
         // Guard: Any new alarm (including a safeguard re-alert) replaces the countdown view with the alarm view
+        alarmSessionCounterState.value += 1
         exitCountdownMode()
         if (newUserId != null) {
             activeUserIdState.value = newUserId
@@ -431,22 +435,22 @@ class AlarmActivity : ComponentActivity() {
             val currentSnoozeMinutes by activeSnoozeMinutesState
             val currentIsIntakeReAlert by isIntakeReAlertState
 
-            val clearCohortNotifications: () -> Unit = {
-                val allTargetIds = (currentEntryIds + uiState.medicinesList.map { it.first.entryId }).filter { it.isNotEmpty() }.distinct()
-                allTargetIds.forEach { id ->
-                    if (id.isNotEmpty()) {
-                        try {
-                            val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                            notificationManager.cancel(id.hashCode())
-                        } catch (_: Exception) {}
-                    }
+            val clearCohortNotificationsForIds: (List<String>) -> Unit = { targetIds ->
+                targetIds.filter { it.isNotEmpty() }.distinct().forEach { id ->
+                    try {
+                        val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        notificationManager.cancel(id.hashCode())
+                    } catch (_: Exception) {}
                 }
             }
 
-            val dismissAction: () -> Unit = {
-                clearCohortNotifications()
-                stopAlarm()
-                finish()
+            val dismissAction: (Int, List<String>) -> Unit = { capturedSession, capturedIds ->
+                clearCohortNotificationsForIds(capturedIds)
+                // Guard: Only silence audio and finish if a newer alarm did not replace this session via onNewIntent during async IO
+                if (alarmSessionCounterState.value == capturedSession) {
+                    stopAlarm()
+                    finish()
+                }
             }
 
             val submitLock = remember(currentEntryIds, unlockResetCounter) { java.util.concurrent.atomic.AtomicBoolean(false) }
@@ -459,18 +463,21 @@ class AlarmActivity : ComponentActivity() {
                     isActionSubmitting = true
                     // Guard: Silence alarm audio immediately upon take confirmation and resolve IntakeSafeguard via ViewModel so rapid taps before loadCohort cannot bypass ADHD safeguard (#BUG-ALARM-SCREAMING-LOCKSCREEN)
                     stopAlarm()
+                    val capturedSession = alarmSessionCounterState.value
                     val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
                     alarmViewModel.confirmTakeWithSafeguardOrComplete(
                         entryIds = allTargetIds,
                         fallbackMedName = currentMedName,
                         scheduledTime = currentSchedTime
                     ) { countdownStarted ->
-                        if (countdownStarted) {
+                        if (countdownStarted && alarmSessionCounterState.value == capturedSession) {
                             // Guard: Keep the alarm window (over lockscreen/other apps) open and switch it to the countdown view
-                            clearCohortNotifications()
+                            clearCohortNotificationsForIds(allTargetIds)
                             enterCountdownMode(allTargetIds)
+                        } else if (countdownStarted) {
+                            clearCohortNotificationsForIds(allTargetIds)
                         } else {
-                            dismissAction()
+                            dismissAction(capturedSession, allTargetIds)
                         }
                     }
                 }
@@ -607,9 +614,10 @@ class AlarmActivity : ComponentActivity() {
                                         ).show()
                                     } catch (_: Exception) {}
                                     // Guard: Scope snooze cohort strictly to active user's medicines list to prevent multi-profile contamination (#BUG-ALARM-ISOLATE)
+                                    val capturedSession = alarmSessionCounterState.value
                                     val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
                                     alarmViewModel.snoozeCohort(allTargetIds, minutes, currentMedName) {
-                                        dismissAction()
+                                        dismissAction(capturedSession, allTargetIds)
                                     }
                                 }
                             },
@@ -619,9 +627,10 @@ class AlarmActivity : ComponentActivity() {
                                     // Guard: Stop alarm audio immediately on skip to prevent sound continuing during IO write
                                     stopAlarm()
                                     // Guard: Scope skip cohort strictly to active user's medicines list to prevent multi-profile contamination (#BUG-ALARM-ISOLATE)
+                                    val capturedSession = alarmSessionCounterState.value
                                     val allTargetIds = uiState.medicinesList.map { it.first.entryId }.ifEmpty { currentEntryIds }.filter { it.isNotEmpty() }.distinct()
                                     alarmViewModel.skipCohort(allTargetIds, reason) {
-                                        dismissAction()
+                                        dismissAction(capturedSession, allTargetIds)
                                     }
                                 }
                             }
@@ -674,10 +683,13 @@ class AlarmActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        stopAlarm()
-        if (activeInstance?.get() == this) {
+        // Guard: Only silence playback when this dying instance is still the active owner and not undergoing config-change recreation
+        val isActiveOwner = activeInstance?.get() == this
+        if (isActiveOwner) {
+            if (!isChangingConfigurations) {
+                stopAlarm()
+            }
             activeInstance = null
-            activeAudioEntryIds = emptySet()
         }
     }
 }

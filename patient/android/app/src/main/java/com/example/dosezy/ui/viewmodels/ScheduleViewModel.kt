@@ -417,9 +417,12 @@ class ScheduleViewModel @Inject constructor(
             try {
                 // Query only pending entries that have passed the missed cutoff time
                 val overdueEntries = scheduleRepository.getPendingEntriesBefore(userId, cutoffTime)
+                // Guard: Never auto-mark entries actively held in an ADHD intake safeguard countdown as MISSED (#BUG-SAFEGUARD-AUTOMISS)
+                val safeguardProtectedIds = com.example.dosezy.notifications.IntakeSafeguardManager.getProtectedEntryIds(context)
 
                 var hasUpdated = false
                 overdueEntries.forEach { entry ->
+                    if (entry.entryId in safeguardProtectedIds) return@forEach
                     // Guard: Skip entries currently being mutated by Take/Late/Skip/Undo to prevent overwriting in-flight transitions
                     if (!inFlightEntryIds.add(entry.entryId)) return@forEach
                     try {

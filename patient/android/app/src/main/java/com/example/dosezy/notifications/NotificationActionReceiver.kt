@@ -216,10 +216,11 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         val med = entry?.let { database.medicineDao().getMedicineByIdDirect(it.medicineId) }
                         med?.medicationName
                     }
-                    val compositeMedName = if (medicineNames.size > 1) {
-                        medicineNames.joinToString(", ")
+                    val distinctNames = medicineNames.distinct()
+                    val compositeMedName = if (distinctNames.size > 1) {
+                        distinctNames.joinToString(", ")
                     } else {
-                        medicineNames.firstOrNull() ?: "Medicine"
+                        distinctNames.firstOrNull() ?: "Medicine"
                     }
                     // Guard: Respect TimeFormat.SYSTEM and explicit 12h/24h choices consistently via TimeFormatUtils (#BUG-NOTIFICATION-HOUR12)
                     val is24 = com.example.dosezy.utils.TimeFormatUtils.is24Hour(user.timeFormat, context)
@@ -231,9 +232,10 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         ?.takeIf { it.isNotBlank() }
                         ?: firstEntry.scheduledDateTime.let { it.format(java.time.format.DateTimeFormatter.ofPattern(timePattern, locale)) }
                         ?: ""
+                    val effectivePrimaryId = finalAllIds.firstOrNull() ?: primaryEntryId
                     IntakeSafeguardManager.startCountdown(
                         context = context,
-                        entryId = primaryEntryId,
+                        entryId = effectivePrimaryId,
                         entryIds = finalAllIds,
                         medicineName = compositeMedName,
                         medicineNames = medicineNames,

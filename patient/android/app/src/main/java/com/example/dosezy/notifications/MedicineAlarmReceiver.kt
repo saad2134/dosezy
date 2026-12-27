@@ -55,9 +55,12 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_SNOOZE_MINUTES = "extra_snooze_minutes"
         const val EXTRA_IS_SNOOZE_ALARM = "is_snooze_alarm"
         const val EXTRA_USER_ID = "user_id"
+        const val EXTRA_TARGET_TIMESTAMP = "extra_safeguard_target_timestamp"
 
         // Guard: Serialize global multi-profile reschedules so concurrent Application.onCreate and boot receivers cannot interleave slot budgets
         internal val globalRescheduleMutex = Mutex()
+        @Volatile
+        internal var startupRecoveryJob: kotlinx.coroutines.Job? = null
 
         // Guard: Shared global 300-slot UID alarm budget allocator used by Application startup, boot recovery, and sub-hour replenishment (#BUG-UID-BUDGET)
         internal suspend fun rescheduleAllUsersDoseSlotsWithBudget(
@@ -71,12 +74,13 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                 val allUsers = userRepository.getAllUsersList()
                 if (allUsers.isEmpty()) return@withLock
                 var remainingBudget = ScheduleRepository.MAX_SCHEDULED_DOSE_SLOTS_PER_UID
-                val minSharePerUser = if (allUsers.isNotEmpty()) {
-                    minOf(20, (ScheduleRepository.MAX_SCHEDULED_DOSE_SLOTS_PER_UID / allUsers.size).coerceAtLeast(1))
-                } else 20
-                allUsers.forEachIndexed { index, user ->
+                val minSharePerUser = minOf(20, (ScheduleRepository.MAX_SCHEDULED_DOSE_SLOTS_PER_UID / allUsers.size).coerceAtLeast(1))
+                for (index in allUsers.indices) {
+                    if (remainingBudget <= 0) break
+                    val user = allUsers[index]
                     val remainingUsersAfterThis = allUsers.size - index - 1
-                    val budgetForUser = (remainingBudget - (remainingUsersAfterThis * minSharePerUser)).coerceAtLeast(1)
+                    val reservedForRemaining = (remainingUsersAfterThis * minSharePerUser).coerceAtMost((remainingBudget - 1).coerceAtLeast(0))
+                    val budgetForUser = (remainingBudget - reservedForRemaining).coerceAtLeast(1)
                     Log.d(TAG, "Rescheduling alarms for user: ${user.fullName} (${user.userId}), budget=$budgetForUser")
                     val usedSlots = scheduleRepository.rescheduleAllAlarmsCountingSlots(user.userId, context, budgetForUser)
                     remainingBudget = (remainingBudget - usedSlots).coerceAtLeast(0)
@@ -84,7 +88,28 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             }
         }
 
+        // Guard: Verify at least one user-visible control surface (overlay/API<29 Activity launch OR enabled notification channel) exists before starting infinite alarm audio (#BUG-SILENT-BLOCKED-LOOP)
+        internal fun canPresentDismissControlSurface(context: Context): Boolean {
+            if (com.example.dosezy.utils.NotificationUtils.canDrawOverlays(context) || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                return true
+            }
+            if (!androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                return false
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                val channel = nm?.getNotificationChannel(CHANNEL_ID)
+                if (channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
+                    return false
+                }
+            }
+            return true
+        }
+
         internal suspend fun rescheduleAllAlarmsGlobal(context: Context) {
+            // Guard: Cancel deferred Application startup reschedule so cold boot/update does not double-scan Room + AlarmManager back-to-back
+            startupRecoveryJob?.cancel()
+            startupRecoveryJob = null
             val database = DosezyDatabase.getInstance(context)
             val userRepository = UserRepository(database)
             val scheduleRepository = ScheduleRepository(database)
@@ -332,10 +357,9 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     val validPairs = if (triggerTime > nowMillis && rawIds.isNotEmpty()) {
                         rawIds.mapNotNull { id ->
                             val entry = database.scheduleDao().getScheduleEntryById(id)
-                            // Guard: Preserve persisted snooze groups for overdue MISSED doses as well as PENDING doses (#BUG-SNOOZE-MISSED-DROP)
+                            // Guard: Restrict persisted nagging restoration strictly to PENDING doses (nagging ignores MISSED on delivery)
                             val isActionable = entry != null && !entry.entryId.startsWith("PRN_") &&
-                                (entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING ||
-                                    entry.status == com.example.dosezy.data.model.MedicationStatus.MISSED)
+                                entry.status == com.example.dosezy.data.model.MedicationStatus.PENDING
                             if (isActionable) {
                                 val med = database.medicineDao().getMedicineByIdDirect(entry!!.medicineId)
                                 if (med != null && !med.isArchived) Pair(entry, med) else null
@@ -555,9 +579,15 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             }
 
             if (isAlarmMode) {
+                createNotificationChannels(context)
                 val sound = user?.alarmSound ?: com.example.dosezy.data.model.AlarmSound.SYSTEM_DEFAULT
                 val customPath = user?.customAlarmSoundPath
                 val duration = user?.alarmDurationSeconds ?: 0
+                val hasSurface = canPresentDismissControlSurface(context)
+                val effectiveDuration = if (hasSurface) duration else -1
+                if (!hasSurface) {
+                    Log.w(TAG, "Notifications and overlay unavailable on re-alert; capping audio to single-play (-1)")
+                }
 
                 // Guard: Register active re-alert cohort IDs before playback so heads-up notification dismissal can silence audio
                 AlarmActivity.activeAudioEntryIds = (entryIds ?: arrayListOf(entryId)).toSet()
@@ -565,7 +595,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     context = context,
                     sound = sound,
                     customPath = customPath,
-                    autoSilenceSeconds = duration
+                    autoSilenceSeconds = effectiveDuration
                 )
             }
 
@@ -604,6 +634,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             val medicineNames = intent.getStringArrayListExtra(EXTRA_MEDICINE_NAMES)
             val scheduledTime = intent.getStringExtra(EXTRA_SCHEDULED_TIME)
             val userId = intent.getStringExtra(EXTRA_USER_ID)
+            val targetTimestamp = intent.getLongExtra(EXTRA_TARGET_TIMESTAMP, 0L)
             if (entryId != null) {
                 // Guard: Hold goAsync() and WakeLock for intake safeguard expiration to prevent device sleep before re-alert completes
                 val pendingResult = try { goAsync() } catch (_: Exception) { null }
@@ -625,6 +656,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     medicineNames = medicineNames,
                     scheduledTime = scheduledTime,
                     userId = userId,
+                    targetTimestamp = targetTimestamp,
                     onComplete = {
                         try {
                             wakeLock?.let { if (it.isHeld) it.release() }
@@ -797,18 +829,24 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     }
 
                     if (isAlarmMode) {
+                        createNotificationChannels(context)
                         // Track active entry IDs before starting audio so unrelated slot actions do not stop this alarm
                         AlarmActivity.activeAudioEntryIds = activeEntryIds.toSet()
                         // Immediately trigger centralized alarm audio & vibration
                         val sound = user?.alarmSound ?: com.example.dosezy.data.model.AlarmSound.SYSTEM_DEFAULT
                         val customPath = user?.customAlarmSoundPath
                         val duration = user?.alarmDurationSeconds ?: 0
+                        val hasSurface = canPresentDismissControlSurface(context)
+                        val effectiveDuration = if (hasSurface) duration else -1
+                        if (!hasSurface) {
+                            Log.w(TAG, "Notifications and overlay unavailable; capping alarm playback to single-play (-1)")
+                        }
 
                         AlarmAudioPlayer.play(
                             context = context,
                             sound = sound,
                             customPath = customPath,
-                            autoSilenceSeconds = duration
+                            autoSilenceSeconds = effectiveDuration
                         )
                     }
 
@@ -898,13 +936,15 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
 
                         val isAlarm = fallbackUser?.reminderType != com.example.dosezy.data.model.ReminderType.NOTIFICATION
                         if (isAlarm) {
+                            createNotificationChannels(context)
                             // Guard: Track fallback alarm cohort entry IDs so heads-up action buttons/swipe can stop playback
                             AlarmActivity.activeAudioEntryIds = (entryIds ?: arrayListOf(entryId)).toSet()
+                            val hasSurface = canPresentDismissControlSurface(context)
                             AlarmAudioPlayer.play(
                                 context = context,
                                 sound = com.example.dosezy.data.model.AlarmSound.SYSTEM_DEFAULT,
                                 customPath = null,
-                                autoSilenceSeconds = 0
+                                autoSilenceSeconds = if (hasSurface) 0 else -1
                             )
                         }
                         showNotification(

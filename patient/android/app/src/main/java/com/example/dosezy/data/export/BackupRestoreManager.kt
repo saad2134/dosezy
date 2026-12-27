@@ -521,7 +521,7 @@ class BackupRestoreManager(
 
                             val avatarFile = File(pDir, "avatar.jpg")
                             val oldAvatarBackupPath = existingLocalUser?.profilePicPath?.removePrefix("file://")?.takeIf { File(it).exists() }
-                            // Guard: Stage incoming avatar to a unique path before Room transaction so rollback does not lose existing disk media
+                            // Guard: Stage incoming avatar to a unique path before Room transaction; never retain stale local photo when backup intentionally omitted profilePicPath (e.g. switched to emoji/preset avatar)
                             val finalPicPath = if (avatarFile.exists()) {
                                 val userAssetsDir = File(context.filesDir, "profiles/$targetUserId")
                                 userAssetsDir.mkdirs()
@@ -529,10 +529,14 @@ class BackupRestoreManager(
                                 avatarFile.copyTo(targetAvatar, overwrite = true)
                                 allStagedNewFiles.add(targetAvatar)
                                 targetAvatar.absolutePath
-                            } else oldAvatarBackupPath
+                            } else if (!originalUser.profilePicPath.isNullOrBlank()) {
+                                oldAvatarBackupPath
+                            } else {
+                                null
+                            }
 
                             val soundAssetFile = pDir.listFiles { f -> f.isFile && f.name.startsWith("custom_alarm.") }?.firstOrNull()
-                            // Guard: Stage backup custom alarm sound without deleting old file until after Room transaction commits
+                            // Guard: Stage backup custom alarm sound without retaining stale local custom audio when backup intentionally switched to a built-in ringtone
                             val finalSoundPath = if (soundAssetFile != null && soundAssetFile.exists()) {
                                 val soundDir = File(context.filesDir, "custom_sounds")
                                 soundDir.mkdirs()
@@ -541,7 +545,11 @@ class BackupRestoreManager(
                                 soundAssetFile.copyTo(targetSound, overwrite = true)
                                 allStagedNewFiles.add(targetSound)
                                 targetSound.absolutePath
-                            } else existingLocalUser?.customAlarmSoundPath?.takeIf { File(it.removePrefix("file://")).exists() }
+                            } else if (originalUser.alarmSound == AlarmSound.CUSTOM && !originalUser.customAlarmSoundPath.isNullOrBlank()) {
+                                existingLocalUser?.customAlarmSoundPath?.takeIf { File(it.removePrefix("file://")).exists() }
+                            } else {
+                                null
+                            }
 
                             val resolvedAlarmSound = if (finalSoundPath != null) {
                                 originalUser.alarmSound

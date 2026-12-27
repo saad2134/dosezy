@@ -447,7 +447,8 @@ fun ManageProfileScreen(navController: NavController) {
                                     onComplete = {
                                         isSaved = true
                                         if (oldPicToDelete != null) {
-                                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                            // Guard: Delete superseded avatar file with NonCancellable before popBackStack disposes composition scope (#BUG-PROFILE-AVATAR-ORPHAN)
+                                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
                                                 com.example.dosezy.ui.components.deleteOldImage(context, oldPicToDelete)
                                             }
                                         }

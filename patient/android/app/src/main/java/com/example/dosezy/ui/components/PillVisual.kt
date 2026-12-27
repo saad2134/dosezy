@@ -1190,10 +1190,11 @@ fun PillShapeSelector(
                         Surface(
                             shape = RoundedCornerShape(14.dp), // Squircle per Rule 12
                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(
-                                width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                            ),
+                            border = if (isSelected) {
+                                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                            } else {
+                                com.example.dosezy.ui.theme.dosezyStrongBorder(width = 1.dp)
+                            },
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable { onShapeSelected(shape) }

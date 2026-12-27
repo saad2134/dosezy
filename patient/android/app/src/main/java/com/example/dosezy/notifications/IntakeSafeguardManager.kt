@@ -80,6 +80,30 @@ object IntakeSafeguardManager {
     private val inFlightSignatures = mutableSetOf<String>()
     private val pendingCallbacksBySignature = mutableMapOf<String, MutableList<() -> Unit>>()
 
+    /**
+     * Returns entry IDs actively protected by a live or in-flight-expiring safeguard countdown
+     * so background missed-dose sweepers do not mark them MISSED mid-countdown (#BUG-SAFEGUARD-AUTOMISS).
+     */
+    fun getProtectedEntryIds(context: Context): Set<String> {
+        val state = _activeCountdown.value ?: restoreState(context) ?: return emptySet()
+        return if (System.currentTimeMillis() < state.targetTimestamp + 5_000L) {
+            (state.entryIds + state.entryId).filter { it.isNotBlank() }.toSet()
+        } else {
+            emptySet()
+        }
+    }
+
+    /**
+     * Populates [_activeCountdown] synchronously from SharedPreferences without touching SQLite
+     * or AlarmManager IPC, so Application.onCreate() avoids Main-thread I/O blocking.
+     */
+    fun restoreInMemoryStateIfActive(context: Context) {
+        val state = restoreState(context) ?: return
+        if (System.currentTimeMillis() < state.targetTimestamp) {
+            _activeCountdown.value = state
+        }
+    }
+
     fun initialize(context: Context, forceExpiredExecution: Boolean = false) {
         val state = restoreState(context)
         if (state != null) {
@@ -145,13 +169,16 @@ object IntakeSafeguardManager {
 
         // Guard: Mark preempted entries before starting replacement countdown and clear stale reasons for newly buffered entries
         val priorState = _activeCountdown.value ?: restoreState(context)
-        if (priorState != null && priorState.entryId != entryId) {
-            val targetSet = allTargetIds.toSet()
+        val targetSet = allTargetIds.toSet()
+        val hasPreemptedSibling = priorState != null && (priorState.entryId != entryId || priorState.entryIds.any { it !in targetSet })
+        if (hasPreemptedSibling && priorState != null) {
             priorState.entryIds.filterNot { it in targetSet }.forEach { preemptedId ->
                 endReasonsByEntryId[preemptedId] = CountdownEndReason.PREEMPTED
             }
-            scheduler.cancelIntakeSafeguardAlarm(priorState.entryId)
-            dismissIntakeNotification(context, priorState.entryId)
+            if (priorState.entryId != entryId) {
+                scheduler.cancelIntakeSafeguardAlarm(priorState.entryId)
+                dismissIntakeNotification(context, priorState.entryId)
+            }
         }
         allTargetIds.forEach { endReasonsByEntryId.remove(it) }
 
@@ -185,10 +212,9 @@ object IntakeSafeguardManager {
         saveState(context, state)
         _activeCountdown.value = state
 
-        if (priorState != null && priorState.entryId != entryId) {
-            val excludedSet = allTargetIds.toSet()
+        if (hasPreemptedSibling && priorState != null) {
             CoroutineScope(Dispatchers.IO).launch {
-                restorePendingReminders(context, priorState, excludedSet)
+                restorePendingReminders(context, priorState, targetSet)
             }
         }
 
@@ -517,10 +543,11 @@ object IntakeSafeguardManager {
         medicineNames: List<String>?,
         scheduledTime: String?,
         userId: String? = null,
+        targetTimestamp: Long = 0L,
         onComplete: (() -> Unit)? = null
     ) {
-        // Guard: Deduplicate repeated expiration callbacks within 10s; defer receiver onComplete until any in-flight IO expiration completes so WakeLock is never released mid-flight
-        val signature = "$entryId|${scheduledTime ?: ""}|${userId ?: ""}"
+        // Guard: Include targetTimestamp in deduplication signature so consecutive 10s safeguard restarts never collide within the 10s window
+        val signature = "$entryId|${scheduledTime ?: ""}|${userId ?: ""}|$targetTimestamp"
         val nowMs = System.currentTimeMillis()
         var shouldInvokeOnCompleteNow = false
         synchronized(this) {
@@ -546,9 +573,13 @@ object IntakeSafeguardManager {
             return
         }
 
-        // Guard: Verify countdown ownership BEFORE dismissing shared notification ID so stale expirations never wipe a newer active countdown
+        // Guard: Verify countdown ownership and explicit AlarmManager targetTimestamp BEFORE dismissing shared notification ID so extended/restarted timers are never wiped by an earlier in-flight broadcast
         val currentActive = _activeCountdown.value ?: restoreState(context)
-        if (currentActive != null && currentActive.entryId != entryId && !currentActive.entryIds.contains(entryId)) {
+        val isDifferentCohort = currentActive != null && currentActive.entryId != entryId && !currentActive.entryIds.contains(entryId)
+        val isExtendedOrSuperseded = currentActive != null &&
+            targetTimestamp > 0L &&
+            targetTimestamp < currentActive.targetTimestamp - 1_000L
+        if (isDifferentCohort || isExtendedOrSuperseded) {
             val callbacksToNotify = synchronized(this) {
                 inFlightSignatures.remove(signature)
                 pendingCallbacksBySignature.remove(signature).orEmpty()

@@ -1432,6 +1432,75 @@ class ScheduleStatusAndUserRepositoryDirectTest {
             db2.close()
         }
     }
+
+    @Test
+    fun rollingInterval_takeAndUndo_cancelsSupersededAlarmManagerSlots() = runBlocking {
+        val user = sampleUser("u_roll_orphan_alarm")
+        userDao.insertUser(user)
+        val med = sampleMedicine("med_roll_orphan", user.userId, "RollingAlarmMed").copy(
+            frequency = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 6, isRollingInterval = true),
+            timesPerDay = 4,
+            scheduledTimes = listOf(LocalTime.of(8, 0))
+        )
+        medicineDao.insertMedicine(med)
+
+        val now = LocalDateTime.now().withSecond(0).withNano(0)
+        val dueNow = now.plusMinutes(5)
+        val supersededFuture = dueNow.plusHours(6)
+        val entry1 = ScheduleEntry("e_roll_1", user.userId, med.medicineId, dueNow, status = MedicationStatus.PENDING)
+        val entry2 = ScheduleEntry("e_roll_2", user.userId, med.medicineId, supersededFuture, status = MedicationStatus.PENDING)
+        scheduleDao.insertScheduleEntries(listOf(entry1, entry2))
+
+        val repo = com.example.dosezy.data.repository.ScheduleRepository(db)
+        repo.rescheduleAllAlarms(user.userId, context)
+
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val shadowAm = org.robolectric.Shadows.shadowOf(alarmManager)
+        assertTrue(shadowAm.scheduledAlarms.isNotEmpty())
+
+        // Taking entry1 2 hours from now deletes entry2 at supersededFuture; its AlarmManager slot must not remain leaked
+        val offScheduleTaken = now.plusHours(2)
+        repo.recordDoseTaken(entry1.entryId, MedicationStatus.TAKEN_LATE.name, offScheduleTaken, context)
+
+        val oldSlotReqCode = "${user.userId}_${supersededFuture.withSecond(0).withNano(0)}".hashCode()
+        val orphanPendingIntent = android.app.PendingIntent.getBroadcast(
+            context,
+            oldSlotReqCode,
+            android.content.Intent(context, com.example.dosezy.notifications.MedicineAlarmReceiver::class.java),
+            android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        assertNull("Superseded rolling slot AlarmManager PendingIntent must be cancelled after re-anchor", orphanPendingIntent)
+    }
+
+    @Test
+    fun updateMedicine_everyXHoursNonRolling_preservesEarlierTodayOverduePendingSlots() = runBlocking {
+        val user = sampleUser("u_exh_overdue")
+        userDao.insertUser(user)
+        val today = java.time.LocalDate.now()
+        val now = LocalDateTime.now().withSecond(0).withNano(0)
+        val alignedMinute = ((now.minusMinutes(30).minute) / 5) * 5
+        val earlierAlignedSlot = now.minusMinutes(30).withMinute(alignedMinute)
+        val med = sampleMedicine("med_exh_edit", user.userId, "EveryXMed").copy(
+            frequency = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 0, intervalMinutes = 5, isRollingInterval = false),
+            timesPerDay = 1,
+            scheduledTimes = listOf(LocalTime.of(0, 0)),
+            startDate = today.minusDays(2),
+            dosage = 1.0
+        )
+        medicineDao.insertMedicine(med)
+
+        if (earlierAlignedSlot.toLocalDate() == today && earlierAlignedSlot.isBefore(now.minusMinutes(15))) {
+            val overdueEntry = ScheduleEntry("e_exh_overdue", user.userId, med.medicineId, earlierAlignedSlot, status = MedicationStatus.PENDING)
+            scheduleDao.insertScheduleEntry(overdueEntry)
+
+            val repo = com.example.dosezy.data.repository.ScheduleRepository(db)
+            val medRepo = com.example.dosezy.data.repository.MedicineRepository(db, repo, context)
+            medRepo.updateMedicine(med.copy(dosage = 2.0), com.example.dosezy.data.model.ScheduleEffectiveDate.TODAY)
+
+            val preserved = scheduleDao.getScheduleEntryById(overdueEntry.entryId)
+            assertNotNull("Overdue earlier-today EVERY_X_HOURS non-anchor dose must be preserved on medicine edit", preserved)
+        }
+    }
 }
 
 

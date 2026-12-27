@@ -1195,4 +1195,38 @@ class HomeMissedDoseActionRoutingTest {
         // Once all scheduled entries are taken, "All Good!" shows cleanly alongside today's PRN dose
         assertTrue(shouldShowAllGoodBanner(listOf(todayPrn, todayTakenScheduled)))
     }
+
+    @Test
+    fun homeTodayList_hidesUntakenArchivedSameDayEntriesAndAllowsAllGoodBanner() {
+        val today = LocalDate.of(2026, 12, 27)
+        val now = LocalDateTime.of(2026, 12, 27, 14, 0)
+
+        val archivedMed = testMedicine.copy(medicineId = "med_arch_today", isArchived = true)
+        val archivedPending = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry("e_arch_pend", testUser.userId, archivedMed.medicineId, today.atTime(8, 0), status = MedicationStatus.PENDING),
+            medicine = archivedMed
+        )
+        val archivedMissed = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry("e_arch_miss", testUser.userId, archivedMed.medicineId, today.atTime(9, 0), status = MedicationStatus.MISSED),
+            medicine = archivedMed
+        )
+        val archivedTaken = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry("e_arch_taken", testUser.userId, archivedMed.medicineId, today.atTime(7, 0), takenAt = today.atTime(7, 5), status = MedicationStatus.TAKEN_ON_TIME),
+            medicine = archivedMed
+        )
+        val activeTaken = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry("e_act_taken", testUser.userId, testMedicine.medicineId, today.atTime(10, 0), takenAt = today.atTime(10, 2), status = MedicationStatus.TAKEN_ON_TIME),
+            medicine = testMedicine
+        )
+
+        val visible = filterHomeVisibleScheduleEntries(
+            rawEntries = listOf(archivedPending, archivedMissed, archivedTaken, activeTaken),
+            today = today,
+            currentTime = now,
+            missedAfterMinutes = 360
+        )
+        // Only completed history remains; untaken/missed entries from archived medicine are hidden and cannot block AllGoodBanner
+        assertEquals(listOf("e_arch_taken", "e_act_taken"), visible.map { it.scheduleEntry.entryId })
+        assertTrue(shouldShowAllGoodBanner(visible))
+    }
 }

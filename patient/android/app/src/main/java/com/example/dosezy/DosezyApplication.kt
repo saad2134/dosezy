@@ -33,11 +33,15 @@ class DosezyApplication : Application(), ImageLoaderFactory
         // Ensure all required notification channels exist from app startup
         com.example.dosezy.notifications.MedicineAlarmReceiver.createNotificationChannels(this)
 
-        // Guard: Restore active ADHD intake countdown timer state or trigger expired re-alert on cold app startup
-        com.example.dosezy.notifications.IntakeSafeguardManager.initialize(this)
+        // Guard: Synchronously restore active countdown UI state from SharedPreferences without Main-thread SQLite I/O; offload AlarmManager/notification/boot rescheduling to background IO
+        com.example.dosezy.notifications.IntakeSafeguardManager.restoreInMemoryStateIfActive(this)
 
-        // Guard: Core library desugaring enables java.time on API 24+; reschedule alarms on app startup across all supported versions to prevent silent alarm loss
-        medicineNotificationManager.rescheduleAllAlarmsForAllUsers()
+        // Guard: Run safeguard AlarmManager restoration and global startup reschedule on IO without blocking Main thread; boot receivers cancel startupRecoveryJob if triggered concurrently
+        com.example.dosezy.notifications.MedicineAlarmReceiver.startupRecoveryJob?.cancel()
+        com.example.dosezy.notifications.MedicineAlarmReceiver.startupRecoveryJob = CoroutineScope(Dispatchers.IO).launch {
+            com.example.dosezy.notifications.IntakeSafeguardManager.initialize(this@DosezyApplication)
+            medicineNotificationManager.rescheduleAllAlarmsForAllUsers().join()
+        }
     }
 
     override fun newImageLoader(): ImageLoader {

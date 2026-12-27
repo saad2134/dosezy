@@ -99,7 +99,8 @@ fun AlarmScreenContent(
     onSkipAction: (String) -> Unit
 ) {
     val context = LocalContext.current
-    var showSkipReasonDialog by remember { mutableStateOf(false) }
+    // Guard: Key dialog visibility on active cohort so an incoming onNewIntent alarm never inherits a prior alarm's open Skip dialog
+    var showSkipReasonDialog by remember(medicinesList.map { it.first.entryId }, initialMedicineName) { mutableStateOf(false) }
     // Guard: Prioritize loaded user snooze preference, falling back to passed intent snooze duration to avoid 10m default flash (#113)
     val defaultSnooze = user?.snoozeDuration ?: initialSnoozeMinutes
     var selectedSnoozeMinutes by remember(user?.snoozeDuration, initialSnoozeMinutes) { mutableStateOf(defaultSnooze) }

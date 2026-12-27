@@ -77,7 +77,11 @@ fun filterHomeVisibleScheduleEntries(
         val entry = swm.scheduleEntry
         val entryDate = entry.scheduledDateTime.toLocalDate()
         when {
-            entryDate == today -> true
+            entryDate == today -> {
+                // Guard: Hide untaken PENDING/MISSED same-day entries of archived medicines so discontinued meds cannot be taken or block "All Good!"
+                !(swm.medicine?.isArchived == true &&
+                    (entry.status == MedicationStatus.PENDING || entry.status == MedicationStatus.MISSED))
+            }
             entryDate.isBefore(today) -> {
                 if (entry.entryId.startsWith("PRN_")) return@filter false
                 if (swm.medicine?.isArchived == true) return@filter false

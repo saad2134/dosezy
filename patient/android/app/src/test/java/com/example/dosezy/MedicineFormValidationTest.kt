@@ -4,6 +4,8 @@ import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.normalizeArabicDigits
 import com.example.dosezy.ui.components.displayName
+import com.example.dosezy.ui.components.form.normalizeCustomDosageTimeKey
+import com.example.dosezy.ui.components.form.toDraft
 import com.example.dosezy.ui.components.isMedicineFormValid
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -855,5 +857,21 @@ class MedicineFormValidationTest {
         assertEquals("Weekday shared 08:00 dosage must be preserved", "2", nextDosages["08:00"])
         assertEquals("Moved weekend 10:00 dosage must inherit 08:00 amount", "2", nextDosages["10:00"])
         assertEquals("1", nextDosages["20:00"])
+    }
+
+    @Test
+    fun medicationPhaseToDraft_normalizesLegacyUnpaddedTimeKeys() {
+        val phase = com.example.dosezy.data.model.MedicationPhase(
+            phaseNumber = 1,
+            dosage = 1.0,
+            timesPerDay = 2,
+            frequency = com.example.dosezy.data.model.Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
+            startDate = java.time.LocalDate.of(2026, 12, 1),
+            customDosages = mapOf("8:00" to 2.0, "٠٩:٠٥" to 1.5)
+        )
+        val draft = phase.toDraft()
+        assertEquals("2", normalizeCustomDosageTimeKey("8:00").let { draft.perTimeDosages[it] })
+        assertEquals("1.5", draft.perTimeDosages["09:05"])
     }
 }

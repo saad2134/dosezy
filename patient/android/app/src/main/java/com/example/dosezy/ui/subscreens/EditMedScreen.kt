@@ -134,7 +134,8 @@ fun EditMedScreen(
     var isEditingWeekendTime by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showPermanentDeleteConfirmDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var pendingScheduleUpdateMedicine by remember { mutableStateOf<Medicine?>(null) }
+    // Guard: Persist ScheduleEffectiveDateDialog trigger across Activity recreation / rotation via rememberSaveable (#BUG-EDITMED-DIALOG-SAVEABLE)
+    var showScheduleEffectiveDateDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var selectedDaysOfWeek by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver) { mutableStateOf(listOf<Int>()) }
     var selectedDaysOfMonth by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.IntListSaver) { mutableStateOf(listOf<Int>()) }
 
@@ -221,7 +222,7 @@ fun EditMedScreen(
                 val timeCustom = allCustom.filterKeys { !it.startsWith(Medicine.DOW_KEY_PREFIX) }
                 hasDifferentDosages = timeCustom.isNotEmpty()
                 perTimeDosages = timeCustom.entries.associate { (k, v) ->
-                    val normKey = k.normalizeArabicDigits()
+                    val normKey = com.example.dosezy.ui.components.form.normalizeCustomDosageTimeKey(k)
                     val strVal = if (v % 1 == 0.0) v.toInt().toString() else v.toString()
                     normKey to strVal
                 }
@@ -554,7 +555,7 @@ fun EditMedScreen(
                                         ) && (updatedMedicine.frequency.pattern != FrequencyPattern.AS_NEEDED || !updatedMedicine.phases.isNullOrEmpty())
 
                                         if (timingOrScheduleChanged) {
-                                            pendingScheduleUpdateMedicine = updatedMedicine
+                                            showScheduleEffectiveDateDialog = true
                                             return@Button
                                         }
 
@@ -737,7 +738,15 @@ fun EditMedScreen(
                                     val isBaseDosageValid = selectedDosageUnit == DosageUnit.NONE || dosage.normalizeArabicDigits().toDoubleOrNull()?.let { it > 0.0 } == true
                                     MedicineDosageCard(
                                         dosage = dosage,
-                                        onDosageChange = { dosage = it },
+                                        onDosageChange = { newDose ->
+                                            dosage = newDose
+                                            // Guard: Keep Phase 1 synchronized with Step 1 dosage edits on Multi-Phase medicines so Save does not discard Step 1 edits
+                                            if (isMultiPhase && phases.isNotEmpty()) {
+                                                phases = phases.toMutableList().apply {
+                                                    this[0] = this[0].copy(dosage = newDose)
+                                                }
+                                            }
+                                        },
                                         selectedDosageUnit = selectedDosageUnit,
                                         onDosageUnitChange = { selectedDosageUnit = it },
                                         // Guard: Only highlight Step 1 base dosage field from Step 1 base validation so Step 2 per-time errors never bleed into Step 1
@@ -803,7 +812,14 @@ fun EditMedScreen(
                                             isMultiPhase = enabled
                                         },
                                         phases = phases,
-                                        onPhasesChange = { phases = it },
+                                        onPhasesChange = { updatedPhases ->
+                                            phases = updatedPhases
+                                            // Guard: Mirror Phase 1 dosage back to Step 1 base dosage state so Step 1 stays in sync (#BUG-MULTIPHASE-STEP1-SYNC)
+                                            val phase1Dose = updatedPhases.firstOrNull()?.dosage
+                                            if (selectedDosageUnit != DosageUnit.NONE && !phase1Dose.isNullOrBlank()) {
+                                                dosage = phase1Dose
+                                            }
+                                        },
                                         selectedPhaseIndex = selectedPhaseIndex,
                                         onSelectedPhaseIndexChange = { selectedPhaseIndex = it },
                                         singlePhaseDraft = singlePhaseDraft,
@@ -1075,19 +1091,54 @@ fun EditMedScreen(
         )
     }
 
-    if (pendingScheduleUpdateMedicine != null) {
-        val targetMedicine = pendingScheduleUpdateMedicine!!
+    if (showScheduleEffectiveDateDialog && medicineToEdit != null) {
+        val snapshot = buildMedicineScheduleSnapshot(
+            isMultiPhase = isMultiPhase,
+            phases = phases,
+            singlePhaseDraft = singlePhaseDraft,
+            dosageUnit = selectedDosageUnit
+        )
+        val rebuiltUpdatedMedicine = Medicine(
+            medicineId = medicineToEdit.medicineId,
+            userId = medicineToEdit.userId,
+            medicationName = medicationName.trim(),
+            dosage = snapshot.dosage,
+            dosageUnit = selectedDosageUnit,
+            timesPerDay = snapshot.timesPerDay,
+            frequency = snapshot.frequency,
+            scheduledTimes = snapshot.scheduledTimes,
+            imageUri = medicineImagePath,
+            currentStock = currentStockText.normalizeArabicDigits().toDoubleOrNull(),
+            refillThreshold = refillThresholdText.normalizeArabicDigits().toDoubleOrNull(),
+            autoDeductOnTake = medicineToEdit.autoDeductOnTake,
+            notes = com.example.dosezy.utils.DosageFormatUtils.normalizeNoteCapitalization(doctorNotes),
+            pillShape = selectedPillShape,
+            pillColor = selectedPillColor,
+            startDate = snapshot.startDate,
+            endDate = snapshot.endDate,
+            durationDays = if (!isMultiPhase) {
+                snapshot.durationDays ?: if (isFiniteCourse) medicineToEdit.durationDays?.takeIf { it > 0 } else null
+            } else {
+                snapshot.durationDays
+            },
+            isArchived = medicineToEdit.isArchived,
+            customDosages = snapshot.customDosages,
+            reminderType = selectedReminderType,
+            medicationForm = selectedMedicationForm,
+            weekendScheduledTimes = snapshot.weekendScheduledTimes,
+            phases = snapshot.phases
+        )
         com.example.dosezy.ui.components.ScheduleEffectiveDateDialog(
-            medicationName = targetMedicine.medicationName,
-            onDismiss = { pendingScheduleUpdateMedicine = null },
+            medicationName = rebuiltUpdatedMedicine.medicationName,
+            onDismiss = { showScheduleEffectiveDateDialog = false },
             onConfirm = { effectiveDate ->
                 if (isSubmitting) return@ScheduleEffectiveDateDialog
                 isSubmitting = true
-                val medToSave = targetMedicine
-                pendingScheduleUpdateMedicine = null
+                val medToSave = rebuiltUpdatedMedicine
+                showScheduleEffectiveDateDialog = false
                 isSaved = true
 
-                val oldImageToDelete = medicineToEdit?.imageUri?.takeIf { it.isNotBlank() && it != medicineImagePath }
+                val oldImageToDelete = medicineToEdit.imageUri?.takeIf { it.isNotBlank() && it != medicineImagePath }
                 // Guard: Delete old image and pop back stack only after async DB update succeeds
                 medicineViewModel.updateMedicine(
                     medToSave,

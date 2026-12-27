@@ -314,36 +314,8 @@ fun BackupRestoreScreen(
                                 onConnectClick = { navController.navigate("cloud_setup") }
                             )
                         } else {
-                            if (isLoading) {
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    tonalElevation = 0.dp,
-                                    shadowElevation = 4.dp
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(32.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        CircularProgressIndicator(
-                                            color = Color(0xFF1193D4),
-                                            modifier = Modifier.size(40.dp)
-                                        )
-                                        Spacer(modifier = Modifier.height(16.dp))
-                                        Text(
-                                            text = loadingMessage ?: stringResource(R.string.backup_restore_in_progress),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = textPrimary
-                                        )
-                                    }
-                                }
-                            } else {
-                                // Export Card
-                                Surface(
+                            // Export Card (modal loading dialog shows progress across both tabs to avoid duplicate spinners)
+                            Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp),
                                     color = MaterialTheme.colorScheme.surface,
@@ -503,7 +475,6 @@ fun BackupRestoreScreen(
                                         }
                                     }
                                 }
-                            }
 
                             statusMessage?.let { msg ->
                                 Card(
@@ -605,7 +576,7 @@ fun BackupRestoreScreen(
                         viewModel.dismissInspection()
                     },
                     onConfirmImport = { decisions ->
-                        val tempDir = inspectionResult.tempDir!!
+                        val tempDir = inspectionResult.tempDir ?: return@ProfileImportDialog
                         viewModel.executeSelectiveRestore(tempDir, decisions) { result ->
                             Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
                             // Guard: Synchronize active UserViewModel profile and widgets after restore to prevent stale in-memory state

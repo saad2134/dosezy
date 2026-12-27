@@ -2557,5 +2557,70 @@ class DatabaseRestoreTransactionAndMigrationTest {
         scheduleRepository.undoDoseTaken(entryId, context)
         assertEquals(10.0, db.medicineDao().getMedicineByIdDirect(medId)!!.currentStock!!, 0.001)
     }
+
+    @Test
+    fun overwriteRestore_clearsStaleLocalAvatarAndCustomSoundWhenBackupSwitchedToPreset() = runBlocking {
+        val picDir = File(context.filesDir, "profiles/u_ovw_clean").apply { mkdirs() }
+        val oldAvatar = File(picDir, "avatar_old.jpg").apply { writeText("old-jpg") }
+        val soundsDir = File(context.filesDir, "custom_sounds").apply { mkdirs() }
+        val oldSound = File(soundsDir, "custom_alarm_ovw.mp3").apply { writeText("old-mp3") }
+
+        val localUser = User(
+            userId = "u_ovw_clean",
+            fullName = "Old Media User",
+            age = 35,
+            gender = Gender.FEMALE,
+            contactNumber = "+1000000000",
+            profilePicPath = oldAvatar.absolutePath,
+            alarmSound = AlarmSound.CUSTOM,
+            customAlarmSoundPath = oldSound.absolutePath,
+            isCurrentUser = true
+        )
+        db.userDao().insertUser(localUser)
+
+        val tempDir = File(context.cacheDir, "test_ovw_clean_${System.currentTimeMillis()}")
+        val profileFolder = File(tempDir, "profiles/u_backup_clean").apply { mkdirs() }
+        // Incoming backup explicitly cleared photo (null) and switched back to SYSTEM_DEFAULT
+        val incomingUser = localUser.copy(
+            userId = "u_backup_clean",
+            profilePicPath = null,
+            avatarIcon = "🐱",
+            alarmSound = AlarmSound.SYSTEM_DEFAULT,
+            customAlarmSoundPath = null
+        )
+        File(profileFolder, "profile.json").writeText(testGson.toJson(incomingUser))
+
+        try {
+            val decision = ProfileImportDecision(
+                summary = ImportableProfileSummary(
+                    originalUserId = "u_backup_clean",
+                    name = incomingUser.fullName,
+                    age = incomingUser.age,
+                    gender = incomingUser.gender.name,
+                    medicineCount = 0,
+                    scheduleCount = 0,
+                    avatarTempPath = null,
+                    isConflict = true,
+                    existingLocalUserId = localUser.userId,
+                    profileFolder = profileFolder
+                ),
+                isSelected = true,
+                conflictStrategy = ConflictStrategy.OVERWRITE
+            )
+
+            val result = backupManager.executeSelectiveRestore(tempDir, listOf(decision))
+            assertTrue(result.success)
+
+            val updated = db.userDao().getUserByIdDirect(localUser.userId)!!
+            assertNull("Cleared avatar photo must not be overwritten with stale local file path", updated.profilePicPath)
+            assertNull("Cleared custom sound must not stay attached after switching to SYSTEM_DEFAULT", updated.customAlarmSoundPath)
+            assertEquals("🐱", updated.avatarIcon)
+            assertEquals(AlarmSound.SYSTEM_DEFAULT, updated.alarmSound)
+            assertFalse("Superseded local avatar file must be cleaned up on disk", oldAvatar.exists())
+            assertFalse("Superseded local custom sound file must be cleaned up on disk", oldSound.exists())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }
 

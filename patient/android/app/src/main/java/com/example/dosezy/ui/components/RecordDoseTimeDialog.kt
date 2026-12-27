@@ -82,29 +82,37 @@ fun RecordDoseTimeDialog(
     onDismiss: () -> Unit,
     onConfirm: (LocalDateTime, String?) -> Unit = { _, _ -> }
 ) {
-    val now = remember { LocalDateTime.now() }
+    val now = androidx.compose.runtime.saveable.rememberSaveable(entry.entryId) { LocalDateTime.now().toString() }.let {
+        runCatching { LocalDateTime.parse(it) }.getOrDefault(LocalDateTime.now())
+    }
     val scheduledTime = entry.scheduledDateTime
     // Guard: Past entries default to scheduled time rather than current time to prevent accidental distortion of historical records (#109)
-    val isPastEntry = remember { scheduledTime.toLocalDate().isBefore(java.time.LocalDate.now()) }
+    val isPastEntry = remember(entry.entryId) { scheduledTime.toLocalDate().isBefore(java.time.LocalDate.now()) }
 
-    var selectedMode by remember {
+    var selectedMode by androidx.compose.runtime.saveable.rememberSaveable(
+        entry.entryId,
+        stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(DoseTimeSelectionMode.JUST_NOW)
+    ) {
         mutableStateOf(
             if (isPastEntry) DoseTimeSelectionMode.SCHEDULED_TIME else DoseTimeSelectionMode.JUST_NOW
         )
     }
-    var doseNote by remember { mutableStateOf("") }
-    var isAdjustingDose by remember { mutableStateOf(false) }
-    var adjustedDoseText by remember(scheduledDosage) {
+    var doseNote by androidx.compose.runtime.saveable.rememberSaveable(entry.entryId) { mutableStateOf("") }
+    var isAdjustingDose by androidx.compose.runtime.saveable.rememberSaveable(entry.entryId) { mutableStateOf(false) }
+    var adjustedDoseText by androidx.compose.runtime.saveable.rememberSaveable(entry.entryId, scheduledDosage) {
         mutableStateOf(scheduledDosage?.let { DosageFormatUtils.formatStockQuantity(it) } ?: "")
     }
 
-    var customTime by remember {
+    var customTime by androidx.compose.runtime.saveable.rememberSaveable(
+        entry.entryId,
+        stateSaver = com.example.dosezy.utils.FormStateSavers.LocalTimeSaver
+    ) {
         mutableStateOf(
             if (scheduledTime.isBefore(now)) scheduledTime.toLocalTime() else now.toLocalTime()
         )
     }
 
-    var showGridTimePicker by remember { mutableStateOf(false) }
+    var showGridTimePicker by androidx.compose.runtime.saveable.rememberSaveable(entry.entryId) { mutableStateOf(false) }
 
     fun showTimePicker() {
         showGridTimePicker = true
