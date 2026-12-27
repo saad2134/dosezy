@@ -36,7 +36,7 @@
     <string name="form_med_name_placeholder">例: アモキシシリン</string>
     <string name="form_med_suggestions_title">一致する薬</string>
     <string name="form_med_suggestions_source">米国FDAのデータに基づくオフライン候補です。必ず処方薬のラベルと照らし合わせてください。</string>
-    <string name="form_med_strengths_title">利用可能な規格</string>
+    <string name="form_med_strengths_title">一般的な規格</string>
     <string name="form_med_strengths_show_all">すべて表示（%1$d）</string>
     <string name="form_med_concentration_hint">濃度・規格: %1$s。処方に従い1回量を入力してください。</string>
     <string name="form_med_copy_to_notes">メモに追加</string>

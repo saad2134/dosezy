@@ -646,14 +646,21 @@ fun AddMedScreen(
                                 onMedicationFormChange = { selectedMedicationForm = it },
                                 isDetailInNotes = selectedReferenceVariant?.let { v ->
                                     val detail = v.supplementalNotesText(doseAutofilled = v.strengthDose() != null)
-                                    detail.isNotBlank() && doctorNotes.contains(detail)
+                                    detail.isNotBlank() && doctorNotes.contains(detail.trim())
                                 } == true,
                                 onCopyDetailToNotes = { detail ->
-                                    doctorNotes = when {
-                                        doctorNotes.isBlank() -> detail
-                                        doctorNotes.contains(detail) -> doctorNotes
-                                        else -> "${doctorNotes.trimEnd()}\n$detail"
-                                    }
+                                    doctorNotes = com.example.dosezy.ui.components.form.toggleReferenceDetailInNotes(
+                                        currentNotes = doctorNotes,
+                                        detail = detail,
+                                        include = true
+                                    )
+                                },
+                                onRemoveDetailFromNotes = { detail ->
+                                    doctorNotes = com.example.dosezy.ui.components.form.toggleReferenceDetailInNotes(
+                                        currentNotes = doctorNotes,
+                                        detail = detail,
+                                        include = false
+                                    )
                                 }
                             )
                         }

@@ -42,7 +42,7 @@
     <string name="form_med_name_placeholder">जैसे: अमोक्सिसिलिन</string>
     <string name="form_med_suggestions_title">मिलती-जुलती दवाइयाँ</string>
     <string name="form_med_suggestions_source">अमेरिकी FDA डेटा से ऑफ़लाइन सुझाव। हमेशा अपने प्रिस्क्रिप्शन लेबल से मिलान करें।</string>
-    <string name="form_med_strengths_title">उपलब्ध क्षमताएँ</string>
+    <string name="form_med_strengths_title">सामान्य क्षमताएँ</string>
     <string name="form_med_strengths_show_all">सभी दिखाएँ (%1$d)</string>
     <string name="form_med_concentration_hint">क्षमता: %1$s। प्रिस्क्रिप्शन के अनुसार प्रति खुराक मात्रा दर्ज करें।</string>
     <string name="form_med_copy_to_notes">नोट्स में जोड़ें</string>

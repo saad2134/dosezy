@@ -461,7 +461,8 @@ fun MedicineDosageCard(
     selectedMedicationForm: com.example.dosezy.data.model.MedicationForm? = null,
     onMedicationFormChange: ((com.example.dosezy.data.model.MedicationForm?) -> Unit)? = null,
     isDetailInNotes: Boolean = false,
-    onCopyDetailToNotes: ((String) -> Unit)? = null
+    onCopyDetailToNotes: ((String) -> Unit)? = null,
+    onRemoveDetailFromNotes: ((String) -> Unit)? = null
 ) = com.example.dosezy.ui.components.form.MedicineDosageCard(
     dosage = dosage,
     onDosageChange = onDosageChange,
@@ -477,7 +478,8 @@ fun MedicineDosageCard(
     selectedMedicationForm = selectedMedicationForm,
     onMedicationFormChange = onMedicationFormChange,
     isDetailInNotes = isDetailInNotes,
-    onCopyDetailToNotes = onCopyDetailToNotes
+    onCopyDetailToNotes = onCopyDetailToNotes,
+    onRemoveDetailFromNotes = onRemoveDetailFromNotes
 )
 
 @Composable

@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Vaccines
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
 import com.example.dosezy.ui.components.AppSwitch
+import com.example.dosezy.ui.components.mirrorInRtl
 import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.data.model.DosageUnit
@@ -86,7 +88,8 @@ fun MedicineDosageCard(
     selectedMedicationForm: MedicationForm? = null,
     onMedicationFormChange: ((MedicationForm?) -> Unit)? = null,
     isDetailInNotes: Boolean = false,
-    onCopyDetailToNotes: ((String) -> Unit)? = null
+    onCopyDetailToNotes: ((String) -> Unit)? = null,
+    onRemoveDetailFromNotes: ((String) -> Unit)? = null
 ) {
     var dosageUnitExpanded by remember { mutableStateOf(false) }
     var formDropdownExpanded by remember { mutableStateOf(false) }
@@ -300,6 +303,14 @@ fun MedicineDosageCard(
                                 modifier = Modifier.weight(1f)
                             )
                             if (onCopyDetailToNotes != null) {
+                                val canUndoFromNotes = isDetailInNotes && onRemoveDetailFromNotes != null
+                                val isActionEnabled = !isDetailInNotes || canUndoFromNotes
+                                // Guard: Allow toggling "Added to notes" back off so users can undo accidental additions directly from Stage 1
+                                val chipBorder = if (isDetailInNotes) {
+                                    dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp, alpha = 0.35f)
+                                } else {
+                                    dosezyStrongBorder(width = 1.dp)
+                                }
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
                                     color = if (isDetailInNotes) {
@@ -307,20 +318,41 @@ fun MedicineDosageCard(
                                     } else {
                                         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
                                     },
-                                    border = if (isDetailInNotes) null else dosezyStrongBorder(width = 1.dp),
+                                    border = chipBorder,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .clickable(enabled = !isDetailInNotes) { onCopyDetailToNotes(supplementalDetail) }
+                                        .clickable(enabled = isActionEnabled) {
+                                            if (isDetailInNotes) {
+                                                onRemoveDetailFromNotes?.invoke(supplementalDetail)
+                                            } else {
+                                                onCopyDetailToNotes(supplementalDetail)
+                                            }
+                                        }
                                 ) {
-                                    Text(
-                                        text = stringResource(
-                                            if (isDetailInNotes) R.string.form_med_copied_to_notes else R.string.form_med_copy_to_notes
-                                        ),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isDetailInNotes) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                if (isDetailInNotes) R.string.form_med_copied_to_notes else R.string.form_med_copy_to_notes
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isDetailInNotes) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (canUndoFromNotes) {
+                                            Icon(
+                                                imageVector = Icons.Default.Undo,
+                                                contentDescription = stringResource(R.string.btn_undo),
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier
+                                                    .size(14.dp)
+                                                    .mirrorInRtl()
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -517,6 +549,31 @@ private fun ReferenceStrengthOptions(
                 }
             }
         }
+    }
+}
+
+internal fun toggleReferenceDetailInNotes(
+    currentNotes: String,
+    detail: String,
+    include: Boolean
+): String {
+    val trimmedDetail = detail.trim()
+    if (trimmedDetail.isBlank()) return currentNotes
+    return if (include) {
+        when {
+            currentNotes.isBlank() -> trimmedDetail
+            currentNotes.contains(trimmedDetail) -> currentNotes
+            else -> "${currentNotes.trimEnd()}\n$trimmedDetail"
+        }
+    } else {
+        if (!currentNotes.contains(trimmedDetail)) return currentNotes
+        currentNotes.lines().mapNotNull { line ->
+            when {
+                line.trim() == trimmedDetail -> null
+                line.contains(trimmedDetail) -> line.replace(trimmedDetail, "").trim().takeIf { it.isNotEmpty() }
+                else -> line
+            }
+        }.joinToString("\n").trim()
     }
 }
 

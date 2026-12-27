@@ -36,7 +36,7 @@
     <string name="form_med_name_placeholder">مثال: أموكسيسيلين</string>
     <string name="form_med_suggestions_title">أدوية مطابقة</string>
     <string name="form_med_suggestions_source">اقتراحات دون اتصال من بيانات إدارة الغذاء والدواء الأمريكية. تحقق دائمًا من ملصق الوصفة الطبية.</string>
-    <string name="form_med_strengths_title">التركيزات المتاحة</string>
+    <string name="form_med_strengths_title">التركيزات الشائعة</string>
     <string name="form_med_strengths_show_all">عرض الكل (%1$d)</string>
     <string name="form_med_concentration_hint">التركيز: %1$s. أدخل الجرعة لكل تناول حسب الوصفة الطبية.</string>
     <string name="form_med_copy_to_notes">إضافة للملاحظات</string>

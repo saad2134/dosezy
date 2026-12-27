@@ -193,4 +193,29 @@ class MedicineReferenceTest {
             MedicineReferenceVariant("5 mg/mL", "Solution", "Ophthalmic", true, "").suggestedMedicationForm()
         )
     }
+
+    @Test
+    fun toggleReferenceDetailInNotes_addsAvoidsDuplicatesAndUndoesCleanly() {
+        val detail = "0.5 mg/mL"
+
+        // Add to blank notes
+        val addedAlone = com.example.dosezy.ui.components.form.toggleReferenceDetailInNotes("", detail, include = true)
+        assertEquals(detail, addedAlone)
+
+        // Idempotent when already present
+        val addedTwice = com.example.dosezy.ui.components.form.toggleReferenceDetailInNotes(addedAlone, detail, include = true)
+        assertEquals(detail, addedTwice)
+
+        // Undo from sole detail restores empty notes
+        assertEquals("", com.example.dosezy.ui.components.form.toggleReferenceDetailInNotes(addedAlone, detail, include = false))
+
+        // Add after existing user note and undo cleanly without disturbing user note
+        val withExisting = com.example.dosezy.ui.components.form.toggleReferenceDetailInNotes("Take after meals", detail, include = true)
+        assertEquals("Take after meals\n0.5 mg/mL", withExisting)
+        assertEquals("Take after meals", com.example.dosezy.ui.components.form.toggleReferenceDetailInNotes(withExisting, detail, include = false))
+
+        // Undo middle line preserves surrounding user notes
+        val middleRemoved = com.example.dosezy.ui.components.form.toggleReferenceDetailInNotes("Take after meals\n0.5 mg/mL\nShake well", detail, include = false)
+        assertEquals("Take after meals\nShake well", middleRemoved)
+    }
 }
