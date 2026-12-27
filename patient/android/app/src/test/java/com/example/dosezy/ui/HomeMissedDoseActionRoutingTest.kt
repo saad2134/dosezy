@@ -30,6 +30,7 @@ import com.example.dosezy.ui.components.ScheduleListItem
 import com.example.dosezy.ui.screens.home.HomeMedicationCard
 import com.example.dosezy.ui.screens.home.buildHomeScheduleSlotGroups
 import com.example.dosezy.ui.screens.home.filterHomeVisibleScheduleEntries
+import com.example.dosezy.ui.screens.home.shouldShowAllGoodBanner
 import com.example.dosezy.ui.theme.DosezyTheme
 import com.example.dosezy.utils.TimeCalculationUtils
 import kotlinx.coroutines.runBlocking
@@ -1111,5 +1112,87 @@ class HomeMissedDoseActionRoutingTest {
         assertEquals(MedicationStatus.PENDING, revertedEntry?.status)
         assertEquals(0.5, revertedEntry?.dosage ?: 0.0, 0.001)
         assertEquals(10.0, revertedMed?.currentStock ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun homeTodayList_retainsTodayPrnDosesWithoutTriggeringAllGoodBanner() {
+        val today = LocalDate.of(2026, 12, 27)
+        val yesterday = today.minusDays(1)
+        val now = LocalDateTime.of(2026, 12, 27, 13, 30)
+
+        val prnMed = testMedicine.copy(
+            medicineId = "med_prn_195",
+            medicationName = "Pain Relief",
+            frequency = Frequency(FrequencyPattern.AS_NEEDED),
+            scheduledTimes = emptyList(),
+            timesPerDay = 0
+        )
+        val todayPrn = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry(
+                entryId = "PRN_med_prn_195_today",
+                userId = testUser.userId,
+                medicineId = prnMed.medicineId,
+                scheduledDateTime = LocalDateTime.of(today, LocalTime.of(13, 15)),
+                takenAt = LocalDateTime.of(today, LocalTime.of(13, 15)),
+                status = MedicationStatus.TAKEN_ON_TIME
+            ),
+            medicine = prnMed
+        )
+        val yesterdayPrn = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry(
+                entryId = "PRN_med_prn_195_yest",
+                userId = testUser.userId,
+                medicineId = prnMed.medicineId,
+                scheduledDateTime = LocalDateTime.of(yesterday, LocalTime.of(23, 30)),
+                takenAt = LocalDateTime.of(yesterday, LocalTime.of(23, 30)),
+                status = MedicationStatus.TAKEN_ON_TIME
+            ),
+            medicine = prnMed
+        )
+        val todayPendingScheduled = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry(
+                entryId = "sched_pending_today",
+                userId = testUser.userId,
+                medicineId = testMedicine.medicineId,
+                scheduledDateTime = LocalDateTime.of(today, LocalTime.of(20, 0)),
+                status = MedicationStatus.PENDING
+            ),
+            medicine = testMedicine
+        )
+        val todayTakenScheduled = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry(
+                entryId = "sched_taken_today",
+                userId = testUser.userId,
+                medicineId = testMedicine.medicineId,
+                scheduledDateTime = LocalDateTime.of(today, LocalTime.of(8, 0)),
+                takenAt = LocalDateTime.of(today, LocalTime.of(8, 2)),
+                status = MedicationStatus.TAKEN_ON_TIME
+            ),
+            medicine = testMedicine
+        )
+
+        val visible = filterHomeVisibleScheduleEntries(
+            rawEntries = listOf(yesterdayPrn, todayPrn, todayPendingScheduled),
+            today = today,
+            currentTime = now,
+            missedAfterMinutes = 360
+        )
+        // Today's PRN entry must appear in Today's Meds while yesterday's PRN does not carry over (#195)
+        assertEquals(listOf("PRN_med_prn_195_today", "sched_pending_today"), visible.map { it.scheduleEntry.entryId })
+
+        val groups = buildHomeScheduleSlotGroups(
+            entries = visible,
+            userMedicines = listOf(testMedicine, prnMed),
+            today = today,
+            timeFormat = TimeFormat.HOUR_12,
+            locale = java.util.Locale.US
+        )
+        assertEquals(listOf("2026-12-27|1:15 PM", "2026-12-27|8:00 PM"), groups.map { it.slotKey })
+
+        // PRN-only or pending-scheduled lists must not trigger "All Good!" banner
+        assertFalse(shouldShowAllGoodBanner(listOf(todayPrn)))
+        assertFalse(shouldShowAllGoodBanner(listOf(todayPrn, todayPendingScheduled)))
+        // Once all scheduled entries are taken, "All Good!" shows cleanly alongside today's PRN dose
+        assertTrue(shouldShowAllGoodBanner(listOf(todayPrn, todayTakenScheduled)))
     }
 }

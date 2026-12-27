@@ -83,6 +83,7 @@ import com.example.dosezy.ui.screens.home.NoScheduledDosesToday
 import com.example.dosezy.ui.screens.home.buildHomeScheduleSlotGroups
 import com.example.dosezy.ui.screens.home.filterHomeVisibleScheduleEntries
 import com.example.dosezy.ui.screens.home.homePrnSection
+import com.example.dosezy.ui.screens.home.shouldShowAllGoodBanner
 import com.example.dosezy.ui.theme.DosezyTheme
 import com.example.dosezy.ui.viewmodels.MedicineViewModel
 import com.example.dosezy.ui.viewmodels.ScheduleViewModel
@@ -242,20 +243,14 @@ fun HomeScreen(
         }
     }
 
-    // Check if all medications are completed (taken or skipped) and at least one was actually taken
-    val allCompleted = todayEntries.isNotEmpty() && todayEntries.all {
-        it.scheduleEntry.status == MedicationStatus.TAKEN_ON_TIME ||
-                it.scheduleEntry.status == MedicationStatus.TAKEN_LATE ||
-                it.scheduleEntry.status == MedicationStatus.SKIPPED
-    }
-    val hasTaken = todayEntries.any {
-        it.scheduleEntry.status == MedicationStatus.TAKEN_ON_TIME ||
-                it.scheduleEntry.status == MedicationStatus.TAKEN_LATE
+    // Guard: Exclude ad-hoc PRN entries from "All Good!" completion state so logging PRN on non-scheduled days never falsely claims scheduled completion (#195)
+    val showAllGoodBanner = remember(todayEntries) {
+        shouldShowAllGoodBanner(todayEntries)
     }
 
     // Guard: Present in-app review prompt on celebratory moments (all doses taken or 7/14-day adherence streak) (#146)
-    LaunchedEffect(allCompleted, hasTaken) {
-        if (allCompleted && hasTaken && !hasPromptedReviewSession) {
+    LaunchedEffect(showAllGoodBanner) {
+        if (showAllGoodBanner && !hasPromptedReviewSession) {
             val activity = context.findActivity()
             if (activity != null && ReviewPreferences.isEligibleForPrompt(context)) {
                 // Wait for celebratory banner animation to render and settle before prompting
@@ -316,7 +311,7 @@ fun HomeScreen(
                     if (targetSlotKey in collapsedSlots) {
                         collapsedSlots = collapsedSlots - targetSlotKey
                     }
-                    val bannerOffset = if (allCompleted && hasTaken) 1 else 0
+                    val bannerOffset = if (showAllGoodBanner) 1 else 0
                     val targetIndex = if (currentUser?.timelineModeEnabled == true) {
                         bannerOffset
                     } else {
@@ -518,7 +513,7 @@ fun HomeScreen(
                     contentPadding = PaddingValues(16.dp)
                 ) {
                     if (hasMedications) {
-                        if (allCompleted && hasTaken) {
+                        if (showAllGoodBanner) {
                             item(key = "all_good_banner") {
                                 AllGoodBanner()
                                 Spacer(modifier = Modifier.height(8.dp))

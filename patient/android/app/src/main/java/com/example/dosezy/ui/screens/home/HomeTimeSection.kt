@@ -61,10 +61,10 @@ data class HomeScheduleSlotGroup(
 )
 
 /**
- * Filters raw yesterday through today schedule entries for HomeScreen (#175):
- * - Excludes ad-hoc PRN entries.
- * - Retains all non-PRN entries scheduled on [today].
- * - Retains previous-day entries while status is PENDING, TAKEN_ON_TIME, or TAKEN_LATE
+ * Filters raw yesterday through today schedule entries for HomeScreen (#175, #195):
+ * - Retains all same-day entries on [today], including logged PRN doses so they appear as taken (#195).
+ * - Excludes previous-day ad-hoc PRN entries so prior-day PRN logs do not carry over.
+ * - Retains previous-day scheduled entries while status is PENDING, TAKEN_ON_TIME, or TAKEN_LATE
  *   and [currentTime] has not yet crossed the [missedAfterMinutes] missed threshold.
  */
 fun filterHomeVisibleScheduleEntries(
@@ -75,11 +75,11 @@ fun filterHomeVisibleScheduleEntries(
 ): List<ScheduleWithMedicine> {
     return rawEntries.filter { swm ->
         val entry = swm.scheduleEntry
-        if (entry.entryId.startsWith("PRN_")) return@filter false
         val entryDate = entry.scheduledDateTime.toLocalDate()
         when {
             entryDate == today -> true
             entryDate.isBefore(today) -> {
+                if (entry.entryId.startsWith("PRN_")) return@filter false
                 if (swm.medicine?.isArchived == true) return@filter false
                 val carryStatusAllowed = entry.status == MedicationStatus.PENDING ||
                     entry.status == MedicationStatus.TAKEN_ON_TIME ||
@@ -93,6 +93,26 @@ fun filterHomeVisibleScheduleEntries(
             else -> false
         }
     }
+}
+
+/**
+ * Returns true when all scheduled (non-PRN) medications for Home are completed (taken or skipped)
+ * and at least one scheduled dose was taken. Excludes ad-hoc PRN entries so logging PRN on a day
+ * with no scheduled doses never triggers a false "All Good!" completion banner (#195).
+ */
+fun shouldShowAllGoodBanner(entries: List<ScheduleWithMedicine>): Boolean {
+    val scheduledEntries = entries.filter { !it.scheduleEntry.entryId.startsWith("PRN_") }
+    if (scheduledEntries.isEmpty()) return false
+    val allCompleted = scheduledEntries.all {
+        it.scheduleEntry.status == MedicationStatus.TAKEN_ON_TIME ||
+            it.scheduleEntry.status == MedicationStatus.TAKEN_LATE ||
+            it.scheduleEntry.status == MedicationStatus.SKIPPED
+    }
+    val hasTaken = scheduledEntries.any {
+        it.scheduleEntry.status == MedicationStatus.TAKEN_ON_TIME ||
+            it.scheduleEntry.status == MedicationStatus.TAKEN_LATE
+    }
+    return allCompleted && hasTaken
 }
 
 /**
