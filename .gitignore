@@ -19,3 +19,8 @@ dist/
 
 *.tsbuildinfo
 /.idea
+
+# Python environments and generated files
+.venv_broken/
+**/__pycache__/
+*.py[cod]

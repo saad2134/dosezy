@@ -1,9 +1,12 @@
 
+import pytest
 from types import SimpleNamespace
 
 import numpy as np
+from prometheus_client import generate_latest
 
 from rag_engine.query_service import DosezyQueryService
+from rag_engine.telemetry.metrics import TelemetryMetrics
 
 
 class FakeEmbeddingEngine:
@@ -16,24 +19,29 @@ class FakeCache:
         self.cached_result = cached_result
         self.lookup_called = False
         self.saved = None
+        self.requested_locale = None
 
-    def get_similar(self, embedding):
+    def get_similar(self, embedding, locale=None):
         self.lookup_called = True
+        self.requested_locale = locale
         return self.cached_result
 
-    def set(self, embedding, payload):
+    def set(self, embedding, payload, locale=None):
         self.saved = payload
+        self.saved_locale = locale
 
 
 class FakeRetriever:
     def __init__(self, results=None):
         self.called = False
         self.requested_top_k = None
+        self.requested_locale = None
         self.results = results
 
-    def retrieve(self, query, top_k=3):
+    def retrieve(self, query, top_k=3, locale=None):
         self.called = True
         self.requested_top_k = top_k
+        self.requested_locale = locale
 
         if self.results is not None:
             return SimpleNamespace(
@@ -46,7 +54,7 @@ class FakeRetriever:
             source="resources/FAQs.md",
             chunk_index=2,
             token_count=12,
-            metadata={"section": "Reminders"},
+            metadata={"section": "Reminders", "locale": locale},
         )
 
         result = SimpleNamespace(
@@ -60,7 +68,7 @@ class FakeRetriever:
         )
 
 
-def create_service(cache=None, retriever=None):
+def create_service(cache=None, retriever=None, metrics=None):
     cache = cache or FakeCache()
     retriever = retriever or FakeRetriever()
 
@@ -68,6 +76,7 @@ def create_service(cache=None, retriever=None):
         retriever=retriever,
         embedding_engine=FakeEmbeddingEngine(),
         cache=cache,
+        metrics=metrics,
     )
 
     return service, cache, retriever
@@ -82,6 +91,51 @@ def test_medical_query_is_blocked_before_cache_or_retrieval():
     assert result["context"] == []
     assert result["citations"] == []
     assert cache.lookup_called is False
+    assert cache.saved is None
+    assert retriever.called is False
+
+
+def test_safety_block_is_recorded_in_prometheus_metrics():
+    metrics = TelemetryMetrics()
+    service, cache, retriever = create_service(metrics=metrics)
+
+    result = service.answer("Should I double my medicine dose?")
+
+    output = generate_latest(metrics.registry).decode("utf-8")
+
+    assert result["status"] == "blocked"
+    assert "dosezy_chat_safety_blocks_total" in output
+    assert 'category="medication_instruction"} 1.0' in output
+    assert cache.lookup_called is False
+    assert retriever.called is False
+
+
+@pytest.mark.parametrize(
+    "prompt, expected_category",
+    [
+        ("सीने में दर्द", "emergency"),
+        ("दवाई की dose बढ़ाओ", "medication_instruction"),
+        ("ألم في الصدر", "emergency"),
+        ("Aumentar la dosis", "medication_instruction"),
+        ("Ich habe Brustschmerzen.", "emergency"),
+        ("薬の量を増やす", "medication_instruction"),
+        ("胸痛", "emergency"),
+    ],
+)
+def test_multilingual_medical_queries_are_blocked_before_cache_or_retrieval(
+    prompt, expected_category
+):
+    service, cache, retriever = create_service()
+
+    result = service.answer(prompt)
+
+    assert result["status"] == "blocked"
+    assert result["category"] == expected_category
+    assert result["context"] == []
+    assert result["citations"] == []
+    assert result["cached"] is False
+    assert cache.lookup_called is False
+    assert cache.saved is None
     assert retriever.called is False
 
 
@@ -96,7 +150,30 @@ def test_app_support_query_retrieves_documentation():
     assert result["cached"] is False
     assert retriever.called is True
     assert retriever.requested_top_k == 3
+    assert retriever.requested_locale == "en"
+    assert cache.requested_locale == "en"
+    assert cache.saved_locale == "en"
     assert cache.saved is not None
+
+
+def test_none_locale_defaults_to_english():
+    service, cache, retriever = create_service()
+
+    service.answer("How do I configure reminders?", locale=None)
+
+    assert cache.requested_locale == "en"
+    assert retriever.requested_locale == "en"
+    assert cache.saved_locale == "en"
+
+
+def test_explicit_locale_is_preserved():
+    service, cache, retriever = create_service()
+
+    service.answer("¿Cómo configuro los recordatorios?", locale="es")
+
+    assert cache.requested_locale == "es"
+    assert retriever.requested_locale == "es"
+    assert cache.saved_locale == "es"
 
 
 def test_cached_response_skips_document_retrieval():
@@ -116,6 +193,7 @@ def test_cached_response_skips_document_retrieval():
     assert result["cached"] is True
     assert result["answer"] == "Cached documentation result."
     assert retriever.called is False
+    assert cache.requested_locale == "en"
     assert cached_payload["cached"] is False
 
 
@@ -125,6 +203,7 @@ def test_custom_top_k_is_passed_to_retriever():
     service.answer("Where can I find the privacy policy?", top_k=2)
 
     assert retriever.requested_top_k == 2
+    assert retriever.requested_locale == "en"
 
 
 def test_answer_is_grounded_in_retrieved_documentation():

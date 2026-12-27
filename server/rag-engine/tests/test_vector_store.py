@@ -64,3 +64,26 @@ def test_rejects_zero_query_embedding():
 
     with pytest.raises(ValueError):
         store.search(np.zeros(384, dtype=np.float32))
+
+def test_unknown_locale_returns_no_results():
+    store = VectorStore()
+
+    chunks = [
+        make_chunk("Medication reminders", 0),
+    ]
+
+    vectors = np.zeros((1, 384), dtype=np.float32)
+    vectors[0, 0] = 1.0
+
+    store.add(chunks, vectors)
+
+    query = np.zeros(384, dtype=np.float32)
+    query[0] = 1.0
+
+    results = store.search(
+        query,
+        top_k=3,
+        locale="zz",
+    )
+
+    assert results == []
