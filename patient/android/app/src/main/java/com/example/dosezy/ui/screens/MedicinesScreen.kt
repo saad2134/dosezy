@@ -1120,7 +1120,8 @@ fun MedicineItem(
                             if (medicine.sharedStockId != null) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.secondaryContainer,
-                                    shape = RoundedCornerShape(8.dp)
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = dosezyStrongBorder(color = MaterialTheme.colorScheme.secondary, width = 1.dp)
                                 ) {
                                     Text(
                                         text = stringResource(R.string.stock_shared_badge),

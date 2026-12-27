@@ -8,7 +8,10 @@ package com.example.dosezy.ui.components.form
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -19,8 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Lock
@@ -30,7 +32,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -42,16 +43,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.dosezy.R
 import com.example.dosezy.data.model.SharedStock
 import com.example.dosezy.data.model.normalizeArabicDigits
 import com.example.dosezy.ui.components.AppSwitch
 import com.example.dosezy.ui.components.DialogCancelButton
+import com.example.dosezy.ui.theme.LocalStrongBorders
 import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.utils.DosageFormatUtils
@@ -59,6 +61,7 @@ import com.example.dosezy.utils.DosageFormatUtils
 /**
  * Card 4: Inventory & Stock Tracking Card
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MedicineStockInventoryCard(
     currentStockText: String,
@@ -75,6 +78,7 @@ fun MedicineStockInventoryCard(
     onCreateSharedStock: ((name: String, currentStock: Double?, refillThreshold: Double?) -> Unit)? = null
 ) {
     var showCreateSharedDialog by remember { mutableStateOf(false) }
+    val strongBorders = LocalStrongBorders.current
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -167,9 +171,14 @@ fun MedicineStockInventoryCard(
             }
 
             if (onSharedStockToggle != null) {
-                Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                Spacer(modifier = Modifier.height(12.dp))
+                // Guard: Hide divider when Shared Stock is ON because individual stock fields above are collapsed
+                if (!isSharedStockEnabled) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    Spacer(modifier = Modifier.height(12.dp))
+                } else {
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -229,24 +238,21 @@ fun MedicineStockInventoryCard(
                                         DosageFormatUtils.formatStockQuantity(it)
                                     } ?: "-"
 
+                                    // Guard: Support both Bordered (LocalStrongBorders == true) and Non-Border UI modes without forced outline fallbacks
                                     Surface(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable { onSelectSharedStock?.invoke(stock) },
                                         shape = RoundedCornerShape(14.dp),
                                         color = if (isSelected) {
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (strongBorders) 0.45f else 0.75f)
                                         } else {
-                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.75f)
+                                            MaterialTheme.colorScheme.surface.copy(alpha = if (strongBorders) 0.75f else 0.9f)
                                         },
-                                        border = if (isSelected) {
-                                            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-                                        } else {
-                                            dosezyStrongBorder(alpha = 0.3f) ?: BorderStroke(
-                                                1.dp,
-                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                                            )
-                                        }
+                                        border = if (strongBorders) {
+                                            if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                            else dosezyStrongBorder(width = 1.dp, alpha = 0.45f)
+                                        } else null
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -256,13 +262,18 @@ fun MedicineStockInventoryCard(
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Row(
-                                                modifier = Modifier.weight(1f),
+                                                modifier = Modifier.weight(1f).padding(end = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
                                                 Surface(
                                                     shape = RoundedCornerShape(10.dp),
                                                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                                    border = dosezyStrongBorder(
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        width = 1.dp,
+                                                        alpha = 0.35f
+                                                    ),
                                                     modifier = Modifier.size(36.dp)
                                                 ) {
                                                     Icon(
@@ -284,29 +295,75 @@ fun MedicineStockInventoryCard(
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
-                                                    Spacer(modifier = Modifier.height(4.dp))
-                                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                                        Text(
-                                                            text = stringResource(R.string.stock_shared_stock_line, stockDisplay),
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            color = MaterialTheme.colorScheme.primary
-                                                        )
-                                                        Text(
-                                                            text = stringResource(R.string.stock_shared_refill_line, refillDisplay),
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
+                                                    Spacer(modifier = Modifier.height(8.dp))
+                                                    FlowRow(
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            color = MaterialTheme.colorScheme.primaryContainer.copy(
+                                                                alpha = if (strongBorders) 0.55f else 0.85f
+                                                            ),
+                                                            border = dosezyStrongBorder(
+                                                                color = MaterialTheme.colorScheme.primary,
+                                                                width = 1.dp,
+                                                                alpha = 0.5f
+                                                            )
+                                                        ) {
+                                                            Text(
+                                                                text = stringResource(R.string.stock_shared_stock_line, stockDisplay),
+                                                                style = MaterialTheme.typography.labelLarge,
+                                                                fontSize = 13.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                            )
+                                                        }
+                                                        Surface(
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                                                alpha = if (strongBorders) 0.65f else 0.9f
+                                                            ),
+                                                            border = dosezyStrongBorder(width = 1.dp, alpha = 0.45f)
+                                                        ) {
+                                                            Text(
+                                                                text = stringResource(R.string.stock_shared_refill_line, refillDisplay),
+                                                                style = MaterialTheme.typography.labelLarge,
+                                                                fontSize = 13.sp,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
-                                            if (isSelected) {
-                                                Icon(
-                                                    imageVector = Icons.Default.CheckCircle,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(22.dp)
-                                                )
+                                            // Guard: Use squircle geometry (Rule 12) for check selector frame in both border modes
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = if (isSelected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.surfaceVariant.copy(
+                                                        alpha = if (strongBorders) 0.45f else 0.75f
+                                                    )
+                                                },
+                                                border = if (strongBorders && !isSelected) {
+                                                    dosezyStrongBorder(width = 1.dp, alpha = 0.5f)
+                                                } else null,
+                                                modifier = Modifier.size(26.dp)
+                                            ) {
+                                                if (isSelected) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Check,
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -317,27 +374,42 @@ fun MedicineStockInventoryCard(
 
                     if (onCreateSharedStock != null) {
                         Spacer(modifier = Modifier.height(10.dp))
-                        OutlinedButton(
-                            onClick = { showCreateSharedDialog = true },
+                        // Guard: Support non-border mode (border = null when LocalStrongBorders is false) and avoid duplicate + icon alongside "+ New Shared Stock"
+                        Surface(
+                            onClick = { if (trimmedMedName.isNotEmpty()) showCreateSharedDialog = true },
                             enabled = trimmedMedName.isNotEmpty(),
                             shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(
-                                1.dp,
-                                if (trimmedMedName.isNotEmpty()) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                            ),
+                            color = if (trimmedMedName.isNotEmpty()) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (strongBorders) 0.45f else 0.75f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                            },
+                            border = if (strongBorders) {
+                                dosezyStrongBorder(
+                                    color = if (trimmedMedName.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                    width = 1.dp,
+                                    alpha = if (trimmedMedName.isNotEmpty()) 0.6f else 0.35f
+                                )
+                            } else null,
                             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.size(6.dp))
-                            Text(
-                                text = stringResource(R.string.stock_new_shared_btn),
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.stock_new_shared_btn),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (trimmedMedName.isNotEmpty()) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -470,6 +542,11 @@ fun MedicineStockInventoryCard(
                         showCreateSharedDialog = false
                     },
                     shape = RoundedCornerShape(12.dp),
+                    border = dosezyStrongBorder(
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        width = 1.dp,
+                        alpha = 0.25f
+                    ),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
