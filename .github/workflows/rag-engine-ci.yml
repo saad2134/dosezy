@@ -54,6 +54,10 @@ jobs:
           pip install -r requirements.txt
           pip install pytest fakeredis
 
+      - name: Pre-download multilingual embedding model
+        run: |
+          python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"
+
       - name: Run complete RAG test suite
         run: python -m pytest tests -q
 
