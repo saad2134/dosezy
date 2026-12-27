@@ -586,6 +586,167 @@ class DosezyAppWidgetProviderTest {
         )
         assertNotNull("API 31+ widget_dosezy_preview layout must inflate cleanly", previewView)
     }
+
+    @Test
+    fun filterWidgetScheduledToday_excludesArchivedPendingAndMissedButKeepsTakenAndSkipped() {
+        val todayNoon = java.time.LocalDate.now().atTime(12, 0)
+        val entries = listOf(
+            ScheduleEntry("act_pending", "u1", "med_active", todayNoon, status = MedicationStatus.PENDING),
+            ScheduleEntry("act_missed", "u1", "med_active", todayNoon.minusHours(2), status = MedicationStatus.MISSED),
+            ScheduleEntry("act_taken", "u1", "med_active", todayNoon.minusHours(4), status = MedicationStatus.TAKEN_ON_TIME),
+            ScheduleEntry("arch_pending", "u1", "med_archived", todayNoon.plusHours(1), status = MedicationStatus.PENDING),
+            ScheduleEntry("arch_missed", "u1", "med_archived", todayNoon.minusHours(3), status = MedicationStatus.MISSED),
+            ScheduleEntry("arch_taken", "u1", "med_archived", todayNoon.minusHours(5), status = MedicationStatus.TAKEN_ON_TIME),
+            ScheduleEntry("arch_late", "u1", "med_archived", todayNoon.minusHours(6), status = MedicationStatus.TAKEN_LATE),
+            ScheduleEntry("arch_skipped", "u1", "med_archived", todayNoon.minusHours(7), status = MedicationStatus.SKIPPED),
+            ScheduleEntry("PRN_u1_med_active_1234", "u1", "med_active", todayNoon, status = MedicationStatus.TAKEN_ON_TIME)
+        )
+
+        val filteredIds = DosezyAppWidgetProvider.filterWidgetScheduledToday(entries, setOf("med_active")).map { it.entryId }
+        assertEquals(
+            listOf("act_pending", "act_missed", "act_taken", "arch_taken", "arch_late", "arch_skipped"),
+            filteredIds
+        )
+    }
+
+    @Test
+    fun widgetServiceRemoteViewsFactory_archivedMissedDoseDoesNotSuppressTomorrowUpcomingDoses() = kotlinx.coroutines.runBlocking {
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, com.example.dosezy.data.DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        com.example.dosezy.data.DosezyDatabase.setInstance(db)
+        try {
+            val user = com.example.dosezy.data.model.User(
+                userId = "user_widget_arch_missed",
+                fullName = "Widget Archive Missed",
+                age = 45,
+                gender = com.example.dosezy.data.model.Gender.MALE,
+                contactNumber = "+111",
+                isCurrentUser = true
+            )
+            val today = java.time.LocalDate.now()
+            val slotTime = java.time.LocalTime.of(9, 0)
+            val activeMed = Medicine(
+                medicineId = "w_med_tomorrow_act",
+                userId = user.userId,
+                medicationName = "TomorrowActiveMed",
+                dosage = 1.0,
+                dosageUnit = DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(slotTime)
+            )
+            val archivedMed = activeMed.copy(
+                medicineId = "w_med_today_arch",
+                medicationName = "TodayArchivedMed",
+                isArchived = true
+            )
+            val archivedMissedToday = ScheduleEntry(
+                entryId = "w_arch_missed_today",
+                userId = user.userId,
+                medicineId = archivedMed.medicineId,
+                scheduledDateTime = today.atTime(slotTime),
+                status = MedicationStatus.MISSED
+            )
+            val activePendingTomorrow = ScheduleEntry(
+                entryId = "w_act_pending_tomorrow",
+                userId = user.userId,
+                medicineId = activeMed.medicineId,
+                scheduledDateTime = today.plusDays(1).atTime(slotTime),
+                status = MedicationStatus.PENDING
+            )
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(activeMed)
+            db.medicineDao().insertMedicine(archivedMed)
+            db.scheduleDao().insertScheduleEntries(listOf(archivedMissedToday, activePendingTomorrow))
+            DosezyWidgetPrefs.saveWidgetProfile(context, 406, user.userId)
+
+            val factory = DosezyRemoteViewsFactory(context, 406, isDark = false)
+            factory.onDataSetChanged()
+            assertEquals(
+                "Archived same-day MISSED entry must not suppress tomorrow's active pending doses",
+                1,
+                factory.count
+            )
+        } finally {
+            com.example.dosezy.data.DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
+
+    @Test
+    fun performUpdateAllWidgets_archivedMissedDoseDoesNotBlockAllTakenStatusMessage() = kotlinx.coroutines.runBlocking {
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, com.example.dosezy.data.DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        com.example.dosezy.data.DosezyDatabase.setInstance(db)
+        try {
+            val user = com.example.dosezy.data.model.User(
+                userId = "user_widget_status_arch",
+                fullName = "Widget Status",
+                age = 40,
+                gender = com.example.dosezy.data.model.Gender.FEMALE,
+                contactNumber = "+222",
+                language = com.example.dosezy.data.model.Language.ENGLISH,
+                isCurrentUser = true
+            )
+            val today = java.time.LocalDate.now()
+            val slotTime = java.time.LocalTime.of(8, 0)
+            val activeMed = Medicine(
+                medicineId = "w_med_taken_act",
+                userId = user.userId,
+                medicationName = "TakenActiveMed",
+                dosage = 1.0,
+                dosageUnit = DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(slotTime)
+            )
+            val archivedMed = activeMed.copy(
+                medicineId = "w_med_missed_arch",
+                medicationName = "MissedArchivedMed",
+                isArchived = true
+            )
+            val activeTakenToday = ScheduleEntry(
+                entryId = "w_act_taken",
+                userId = user.userId,
+                medicineId = activeMed.medicineId,
+                scheduledDateTime = today.atTime(slotTime),
+                status = MedicationStatus.TAKEN_ON_TIME
+            )
+            val archivedMissedToday = ScheduleEntry(
+                entryId = "w_arch_missed",
+                userId = user.userId,
+                medicineId = archivedMed.medicineId,
+                scheduledDateTime = today.atTime(slotTime.plusHours(1)),
+                status = MedicationStatus.MISSED
+            )
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(activeMed)
+            db.medicineDao().insertMedicine(archivedMed)
+            db.scheduleDao().insertScheduleEntries(listOf(activeTakenToday, archivedMissedToday))
+
+            val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(context)
+            val shadowManager = org.robolectric.Shadows.shadowOf(appWidgetManager)
+            val widgetId = shadowManager.createWidget(
+                DosezyAppWidgetProvider::class.java,
+                com.example.dosezy.R.layout.widget_dosezy_light
+            )
+            DosezyWidgetPrefs.saveWidgetProfile(context, widgetId, user.userId)
+
+            DosezyAppWidgetProvider.performUpdateAllWidgets(context, targetWidgetId = widgetId)
+
+            val renderedView = shadowManager.getViewFor(widgetId)
+            val statusText = renderedView.findViewById<android.widget.TextView>(com.example.dosezy.R.id.widget_status_message)
+            assertEquals(
+                context.getString(com.example.dosezy.R.string.widget_all_taken),
+                statusText.text.toString()
+            )
+        } finally {
+            com.example.dosezy.data.DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
 }
 
 

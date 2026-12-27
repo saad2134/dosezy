@@ -423,12 +423,14 @@ fun UnifiedAdherenceCard(
             ) {
                 sortedTabs.forEach { rData ->
                     val isSelected = rData.range == selectedRange
+                    // Guard: Keep range selector chips 8dp squircles with strong-border parity (Rule 12)
                     Surface(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable { onSelectRange(rData.range) },
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        border = if (isSelected) null else dosezyStrongBorder()
                     ) {
                         Text(
                             text = stringResource(rData.range.stringResId),

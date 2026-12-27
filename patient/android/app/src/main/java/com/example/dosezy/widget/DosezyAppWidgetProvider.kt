@@ -15,6 +15,7 @@ import com.example.dosezy.MainActivity
 import com.example.dosezy.R
 import com.example.dosezy.data.DosezyDatabase
 import com.example.dosezy.data.model.MedicationStatus
+import com.example.dosezy.data.model.ScheduleEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -101,6 +102,18 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
             if (profilePref != null) return profilePref
             val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
             return prefs.getBoolean("strong_borders_enabled", false)
+        }
+
+        internal fun filterWidgetScheduledToday(
+            todayEntries: List<ScheduleEntry>,
+            activeMedIds: Set<String>
+        ): List<ScheduleEntry> {
+            // Guard: Exclude ad-hoc PRN doses and untaken PENDING/MISSED same-day entries of archived medicines so discontinued meds do not block completion status
+            return todayEntries.filter {
+                !it.entryId.startsWith("PRN_") &&
+                    (it.medicineId in activeMedIds ||
+                        (it.status != MedicationStatus.PENDING && it.status != MedicationStatus.MISSED))
+            }
         }
 
         internal data class WidgetThemeResources(
@@ -206,7 +219,7 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private suspend fun performUpdateAllWidgets(context: Context, targetWidgetId: Int? = null) {
+        internal suspend fun performUpdateAllWidgets(context: Context, targetWidgetId: Int? = null) {
             try {
                 val appWidgetManager = AppWidgetManager.getInstance(context)
                 val thisWidget = ComponentName(context, DosezyAppWidgetProvider::class.java)
@@ -314,11 +327,7 @@ class DosezyAppWidgetProvider : AppWidgetProvider() {
                     } else {
                         val todayEntries = db.scheduleDao().getScheduleForDateRangeDirect(user.userId, startOfDay, endOfDay)
                         val activeMedIds = db.medicineDao().getActiveMedicinesByUserDirect(user.userId).map { it.medicineId }.toSet()
-                        // Guard: Exclude ad-hoc PRN doses and PENDING entries of archived medicines from widget progress counts (#BUG-WIDGET-ARCHIVED)
-                        val scheduledToday = todayEntries.filter {
-                            !it.entryId.startsWith("PRN_") &&
-                                (it.status != MedicationStatus.PENDING || it.medicineId in activeMedIds)
-                        }
+                        val scheduledToday = filterWidgetScheduledToday(todayEntries, activeMedIds)
                         val totalToday = scheduledToday.size
                         val takenToday = scheduledToday.count { it.status == MedicationStatus.TAKEN_ON_TIME || it.status == MedicationStatus.TAKEN_LATE }
                         val skippedToday = scheduledToday.count { it.status == MedicationStatus.SKIPPED }
