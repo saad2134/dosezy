@@ -255,6 +255,8 @@ fun MedicinesScreen(
         }
         AlertDialog(
             onDismissRequest = { medicineToPermanentlyDelete = null },
+            tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
                     text = stringResource(com.example.dosezy.R.string.dialog_delete_permanent_title),
@@ -274,6 +276,7 @@ fun MedicinesScreen(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFDC2626),
+                        contentColor = Color.White,
                         disabledContainerColor = Color(0xFFDC2626).copy(alpha = 0.4f),
                         disabledContentColor = Color.White.copy(alpha = 0.7f)
                     )
@@ -731,6 +734,8 @@ fun ReorderMedicinesDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        tonalElevation = 0.dp,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Text(
                 text = stringResource(R.string.sort_custom_reorder_title),

@@ -74,7 +74,7 @@ fun LazyListScope.homePrnSection(
                     Icon(
                         imageVector = Icons.Default.Medication,
                         contentDescription = null,
-                        tint = Color(0xFF1193D4),
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp)
                     )
                     Text(
@@ -145,7 +145,7 @@ fun LazyListScope.homePrnSection(
                                 Text(
                                     text = stringResource(R.string.prn_min_interval_badge, intervalHours),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF1193D4),
+                                    color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1
                                 )
                             }
@@ -163,8 +163,8 @@ fun LazyListScope.homePrnSection(
                         onClick = { onLogPrnDoseClick(prnMed) },
                         border = dosezyStrongBorder(color = MaterialTheme.colorScheme.onSurface),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF1193D4),
-                            contentColor = Color.White
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         shape = RoundedCornerShape(10.dp)
                     ) {

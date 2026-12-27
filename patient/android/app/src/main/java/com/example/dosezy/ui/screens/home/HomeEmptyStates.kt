@@ -139,8 +139,8 @@ fun NoMedicationsState(onAddMedicineClick: () -> Unit = {}) {
             onClick = onAddMedicineClick,
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF1193D4),
-                contentColor = Color.White
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
             )
         ) {
             Icon(

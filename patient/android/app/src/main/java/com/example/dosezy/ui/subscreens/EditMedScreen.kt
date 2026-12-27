@@ -944,6 +944,8 @@ fun EditMedScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
+            tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
                     text = stringResource(R.string.dialog_med_action_title),
@@ -1045,6 +1047,8 @@ fun EditMedScreen(
         }
         AlertDialog(
             onDismissRequest = { showPermanentDeleteConfirmDialog = false },
+            tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
                     text = stringResource(R.string.dialog_delete_permanent_title),

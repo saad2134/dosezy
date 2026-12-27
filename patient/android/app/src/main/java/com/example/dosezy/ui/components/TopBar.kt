@@ -197,22 +197,26 @@ fun TopBar(
                 val availableWidth = this.maxWidth
                 val useSingleRow = shouldUseSingleRowMainTopBar(availableWidth.value)
                 if (useSingleRow) {
-                    Row(
+                    val innerWidth = (availableWidth - 32.dp).coerceAtLeast(320.dp)
+                    val centerMaxWidth = innerWidth * 0.36f
+                    val sideMaxWidth = ((innerWidth - centerMaxWidth) / 2f - 12.dp).coerceAtLeast(120.dp)
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
                         MainTopBarGreetingCluster(
                             currentUser = currentUser,
                             onProfileClick = { showProfileDialog = true },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .widthIn(max = sideMaxWidth)
                         )
 
-                        Spacer(modifier = Modifier.width(12.dp))
-
                         Column(
-                            modifier = Modifier.widthIn(max = availableWidth * 0.4f),
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .widthIn(max = centerMaxWidth),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
@@ -237,10 +241,10 @@ fun TopBar(
                         }
 
                         if (showNotificationStatus) {
-                            Spacer(modifier = Modifier.width(14.dp))
                             NotificationStatusButton(
                                 refreshTrigger = notifRefreshTrigger,
-                                onClick = { showNotificationDialog = true }
+                                onClick = { showNotificationDialog = true },
+                                modifier = Modifier.align(Alignment.CenterEnd)
                             )
                         }
                     }

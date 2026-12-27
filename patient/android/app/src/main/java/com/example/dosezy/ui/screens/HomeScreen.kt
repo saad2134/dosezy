@@ -698,6 +698,8 @@ fun HomeScreen(
         val med = medToLogConfirm!!
         AlertDialog(
             onDismissRequest = { medToLogConfirm = null },
+            tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
                     text = stringResource(R.string.prn_confirm_log_title),
@@ -729,7 +731,10 @@ fun HomeScreen(
                         }
                     },
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1193D4))
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 ) {
                     Text(stringResource(R.string.btn_log_prn_dose))
                 }
@@ -922,6 +927,8 @@ fun HomeScreen(
         val medNamesSummary = slotEntries.joinToString(", ") { it.medicine?.medicationName ?: "" }
         AlertDialog(
             onDismissRequest = { markAllConfirmSlot = null },
+            tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
                     text = stringResource(R.string.dialog_take_all_title),
@@ -993,7 +1000,10 @@ fun HomeScreen(
                         }
                     },
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 ) {
                     Text(stringResource(R.string.take_all))
                 }

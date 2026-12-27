@@ -88,6 +88,6 @@ fun LowStorageDialog(
             }
         },
         containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 6.dp
+        tonalElevation = 0.dp
     )
 }

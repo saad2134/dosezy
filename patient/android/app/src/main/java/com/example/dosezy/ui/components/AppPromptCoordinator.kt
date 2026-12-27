@@ -190,6 +190,7 @@ fun AppPromptCoordinator(
                 }
             },
             shape = RoundedCornerShape(20.dp),
+            tonalElevation = 0.dp,
             containerColor = MaterialTheme.colorScheme.surface
         )
     }
@@ -240,6 +241,7 @@ fun AppPromptCoordinator(
                 }
             },
             shape = RoundedCornerShape(20.dp),
+            tonalElevation = 0.dp,
             containerColor = MaterialTheme.colorScheme.surface
         )
     }
@@ -298,6 +300,7 @@ fun AppPromptCoordinator(
                 }
             },
             shape = RoundedCornerShape(20.dp),
+            tonalElevation = 0.dp,
             containerColor = MaterialTheme.colorScheme.surface
         )
     }

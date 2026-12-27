@@ -65,7 +65,7 @@ fun ProfileImportDialog(
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-    val dialogBg = if (isDark) Color(0xFF1E2228) else MaterialTheme.colorScheme.surface
+    val dialogBg = MaterialTheme.colorScheme.surface
     val subCardBg = if (isDark) Color(0xFF15181E) else Color(0xFFF8FAFC)
     val textPrimary = MaterialTheme.colorScheme.onSurface
     val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant

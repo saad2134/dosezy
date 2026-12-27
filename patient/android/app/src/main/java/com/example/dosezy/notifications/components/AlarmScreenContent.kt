@@ -358,8 +358,8 @@ fun AlarmScreenContent(
                                 onClick = { onUnlockRequest(null) },
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF1193D4),
-                                    contentColor = Color.White
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
                                 ),
                                 modifier = Modifier.fillMaxWidth(0.88f)
                             ) {

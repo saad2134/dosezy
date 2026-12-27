@@ -846,6 +846,8 @@ fun MedicinePhotoVisualPicker(
     if (showError) {
         AlertDialog(
             onDismissRequest = { showError = false },
+            tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface,
             title = { Text(stringResource(R.string.image_picker_error_title)) },
             text = { Text(errorMessage) },
             confirmButton = {
