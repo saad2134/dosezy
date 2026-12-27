@@ -389,4 +389,36 @@ class TimeAndFormattingTest {
             Locale.setDefault(originalDefault)
         }
     }
+
+    @Test
+    fun scheduleCalendar_monthTitleAndWeekdayHeaders_renderLettersNotRawNumbersAcrossLocales() {
+        val sampleMonth = java.time.YearMonth.of(2026, 12)
+        val localesToVerify = com.example.dosezy.data.model.Language.entries.map {
+            com.example.dosezy.utils.LocaleHelper.getLocale(it)
+        } + listOf(Locale.US, Locale.UK, Locale.ROOT)
+
+        localesToVerify.forEach { locale ->
+            val monthYear = com.example.dosezy.ui.components.formatCalendarMonthYearTitle(sampleMonth, locale)
+            assertTrue(
+                "Month title '$monthYear' for locale '$locale' must contain the year 2026",
+                monthYear.contains("2026")
+            )
+            val withoutYear = monthYear.replace("2026", "").trim()
+            assertTrue(
+                "Month portion '$withoutYear' in '$monthYear' for locale '$locale' must contain letters and not just numbers",
+                withoutYear.isNotBlank() && withoutYear.any(Char::isLetter)
+            )
+
+            java.time.DayOfWeek.entries.forEach { day ->
+                val shortDay = com.example.dosezy.ui.components.formatCalendarWeekdayShortLabel(day, locale)
+                assertTrue(
+                    "Weekday header '$shortDay' for $day / '$locale' must be non-blank and not raw digits",
+                    shortDay.isNotBlank() && !shortDay.all(Char::isDigit)
+                )
+            }
+        }
+
+        assertEquals("December 2026", com.example.dosezy.ui.components.formatCalendarMonthYearTitle(sampleMonth, Locale.ENGLISH))
+        assertEquals("Mon", com.example.dosezy.ui.components.formatCalendarWeekdayShortLabel(java.time.DayOfWeek.MONDAY, Locale.ENGLISH))
+    }
 }

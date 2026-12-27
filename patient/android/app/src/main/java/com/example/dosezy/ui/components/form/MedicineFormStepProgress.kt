@@ -76,17 +76,15 @@ fun MedicineFormStepProgress(
         3 to stringResource(R.string.form_step_extras)
     )
 
-    val activeLabel = stepLabels.find { it.first == currentStep }?.second.orEmpty()
-
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        // Step Counter and Active Step Title
+        // Step Counter Header
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -96,15 +94,6 @@ fun MedicineFormStepProgress(
                     fontSize = 13.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Text(
-                text = activeLabel,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 14.sp
-                ),
-                color = MaterialTheme.colorScheme.primary
             )
         }
 

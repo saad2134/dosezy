@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -324,7 +325,8 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
         // Patient Medical Alert & Emergency Profile Card with smooth tree/branch hierarchy
         val user = currentUser
         if (user != null) {
-            val branchColor = Color(0xFFEF4444).copy(alpha = 0.45f)
+            // Guard: Premix branch color against card surface at alpha = 1f so meeting trunk/branch/chevron strokes never composite brighter overlap dots
+            val branchColor = lerp(MaterialTheme.colorScheme.surface, Color(0xFFEF4444), 0.45f)
             val hasPhone = user.contactNumber.isNotBlank()
             val hasAllergies = !user.allergies.isNullOrBlank()
             val allergyAccent = if (hasAllergies) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -350,37 +352,40 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                             val branchY = 29.dp.toPx().coerceAtMost(size.height * 0.65f)
                             val radius = 8.dp.toPx()
                             val dir = if (isRtl) -1f else 1f
+                            val stemStopX = branchEndX - dir * (strokePx * 0.35f)
 
-                            // Vertical trunk segment connecting header and subsequent branches cleanly
-                            val trunkPath = Path().apply {
-                                moveTo(trunkX, 0f)
+                            if (!isLast) {
+                                // Vertical trunk drawn seamlessly with Butt caps so adjacent rows never double-stroke at seams
+                                drawLine(
+                                    color = branchColor,
+                                    start = androidx.compose.ui.geometry.Offset(trunkX, 0f),
+                                    end = androidx.compose.ui.geometry.Offset(trunkX, size.height),
+                                    strokeWidth = strokePx,
+                                    cap = StrokeCap.Butt
+                                )
+                            }
+
+                            val branchPath = Path().apply {
                                 if (isLast) {
+                                    moveTo(trunkX, 0f)
                                     lineTo(trunkX, (branchY - radius).coerceAtLeast(0f))
-                                    quadraticBezierTo(
-                                        trunkX,
-                                        branchY,
-                                        trunkX + dir * radius,
-                                        branchY
-                                    )
-                                    lineTo(branchEndX, branchY)
                                 } else {
-                                    lineTo(trunkX, size.height)
                                     moveTo(trunkX, (branchY - radius).coerceAtLeast(0f))
-                                    quadraticBezierTo(
-                                        trunkX,
-                                        branchY,
-                                        trunkX + dir * radius,
-                                        branchY
-                                    )
-                                    lineTo(branchEndX, branchY)
                                 }
+                                quadraticBezierTo(
+                                    trunkX,
+                                    branchY,
+                                    trunkX + dir * radius,
+                                    branchY
+                                )
+                                lineTo(stemStopX, branchY)
                             }
                             drawPath(
-                                path = trunkPath,
+                                path = branchPath,
                                 color = branchColor,
                                 style = Stroke(
                                     width = strokePx,
-                                    cap = StrokeCap.Round,
+                                    cap = StrokeCap.Butt,
                                     join = StrokeJoin.Round
                                 )
                             )
@@ -767,13 +772,24 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(40.dp)
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
+                        val contactIconBorder = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp)
+                        // Guard: Frame personal contact avatar in squircle supporting both borderless and Strong Borders modes (Rule 12)
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                                .then(if (contactIconBorder != null) Modifier.border(contactIconBorder, RoundedCornerShape(12.dp)) else Modifier),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = name,
@@ -1059,13 +1075,23 @@ fun EmergencyServiceCard(
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            // Call Icon
-            Icon(
-                imageVector = Icons.Outlined.Call,
-                contentDescription = "Call",
-                tint = Color(0xFF94A3B8),
-                modifier = Modifier.size(32.dp)
-            )
+            // Call Button in Squircle Frame supporting both border modes (Rule 12)
+            val callBorder = dosezyStrongBorder(color = iconColor, width = 1.dp)
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconColor.copy(alpha = 0.12f))
+                    .then(if (callBorder != null) Modifier.border(callBorder, RoundedCornerShape(12.dp)) else Modifier),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Call,
+                    contentDescription = "Call",
+                    tint = iconColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }

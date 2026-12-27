@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.dosezy.R
+import com.example.dosezy.ui.theme.LocalStrongBorders
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import java.io.File
 
@@ -179,7 +180,10 @@ fun ExportDialog(
                 )
 
                 Column {
+                    val strongBorders = LocalStrongBorders.current
                     SaveLocation.entries.forEach { location ->
+                        val isSelected = saveLocation == location
+                        // Guard: Support non-border UI mode by using border = null and stronger tonal selection fill when strongBorders is false
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -187,16 +191,20 @@ fun ExportDialog(
                                 .clickable { saveLocation = location },
                             shape = RoundedCornerShape(12.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = if (saveLocation == location) {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                containerColor = if (isSelected) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (strongBorders) 0.45f else 0.75f)
                                 } else {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (strongBorders) 0.35f else 0.45f)
                                 }
                             ),
-                            border = if (saveLocation == location) {
-                                androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                            border = if (strongBorders) {
+                                if (isSelected) {
+                                    androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                } else {
+                                    dosezyStrongBorder(width = 1.dp)
+                                }
                             } else {
-                                dosezyStrongBorder()
+                                null
                             },
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {

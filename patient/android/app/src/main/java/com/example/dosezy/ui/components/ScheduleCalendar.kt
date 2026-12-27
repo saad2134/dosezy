@@ -59,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -85,6 +86,58 @@ import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 import java.util.Locale
+
+internal fun formatCalendarMonthYearTitle(
+    yearMonth: YearMonth,
+    locale: Locale
+): String {
+    val effectiveLocale = if (locale.language.isNullOrBlank()) Locale.ENGLISH else locale
+    // Guard: Avoid java.time TextStyle.FULL_STANDALONE numeric fallback on Android R8/desugar builds by resolving month names via ICU/DateFormatSymbols
+    val rawMonth = runCatching {
+        java.text.DateFormatSymbols.getInstance(effectiveLocale).months.getOrNull(yearMonth.monthValue - 1)
+    }.getOrNull()?.takeIf { it.isNotBlank() && it.any(Char::isLetter) }
+        ?: runCatching {
+            val cal = java.util.Calendar.getInstance(effectiveLocale).apply {
+                set(yearMonth.year, yearMonth.monthValue - 1, 1)
+            }
+            java.text.SimpleDateFormat("MMMM", effectiveLocale).format(cal.time)
+        }.getOrNull()?.takeIf { it.isNotBlank() && it.any(Char::isLetter) }
+        ?: java.text.DateFormatSymbols.getInstance(Locale.ENGLISH).months[yearMonth.monthValue - 1]
+    val normalizedMonth = rawMonth.trim().replaceFirstChar {
+        if (it.isLowerCase()) it.titlecase(effectiveLocale) else it.toString()
+    }
+    return "$normalizedMonth ${yearMonth.year}"
+}
+
+internal fun formatCalendarWeekdayShortLabel(
+    dayOfWeek: java.time.DayOfWeek,
+    locale: Locale
+): String {
+    val effectiveLocale = if (locale.language.isNullOrBlank()) Locale.ENGLISH else locale
+    val calendarDay = when (dayOfWeek) {
+        java.time.DayOfWeek.SUNDAY -> java.util.Calendar.SUNDAY
+        java.time.DayOfWeek.MONDAY -> java.util.Calendar.MONDAY
+        java.time.DayOfWeek.TUESDAY -> java.util.Calendar.TUESDAY
+        java.time.DayOfWeek.WEDNESDAY -> java.util.Calendar.WEDNESDAY
+        java.time.DayOfWeek.THURSDAY -> java.util.Calendar.THURSDAY
+        java.time.DayOfWeek.FRIDAY -> java.util.Calendar.FRIDAY
+        java.time.DayOfWeek.SATURDAY -> java.util.Calendar.SATURDAY
+    }
+    // Guard: Avoid java.time TextStyle.NARROW_STANDALONE rendering raw weekday numbers (1..7) on Android R8/desugar builds
+    val rawLabel = runCatching {
+        java.text.DateFormatSymbols.getInstance(effectiveLocale).shortWeekdays.getOrNull(calendarDay)
+    }.getOrNull()?.takeIf { it.isNotBlank() && !it.all(Char::isDigit) }
+        ?: runCatching {
+            val cal = java.util.Calendar.getInstance(effectiveLocale).apply {
+                set(java.util.Calendar.DAY_OF_WEEK, calendarDay)
+            }
+            java.text.SimpleDateFormat("EEE", effectiveLocale).format(cal.time)
+        }.getOrNull()?.takeIf { it.isNotBlank() && !it.all(Char::isDigit) }
+        ?: java.text.DateFormatSymbols.getInstance(Locale.ENGLISH).shortWeekdays[calendarDay]
+    return rawLabel.trim().trimEnd('.').replaceFirstChar {
+        if (it.isLowerCase()) it.titlecase(effectiveLocale) else it.toString()
+    }
+}
 
 internal fun formatScheduleColumnTimeParts(
     formattedTime: String,
@@ -114,14 +167,15 @@ fun ScheduleCalendar(
     var isMonthView by rememberSaveable { mutableStateOf(false) }
     var currentMonth by remember { mutableStateOf(YearMonth.from(selectedDate)) }
 
+    val context = LocalContext.current
     val userViewModel: com.example.dosezy.ui.viewmodels.UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
     val currentUser by userViewModel.currentUser.collectAsState()
     val targetLocale = remember(currentUser?.language) {
-        com.example.dosezy.utils.LocaleHelper.getLocale(currentUser?.language ?: com.example.dosezy.data.model.Language.SYSTEM)
+        com.example.dosezy.utils.LocaleHelper.getLocale(currentUser?.language ?: com.example.dosezy.data.model.Language.SYSTEM, context)
     }
     // Guard: Use region-qualified locale for WeekFields so Sunday/Saturday-first locales never collapse to ISO Monday
     val calendarLocale = remember(currentUser?.language) {
-        com.example.dosezy.utils.LocaleHelper.getCalendarLocale(currentUser?.language ?: com.example.dosezy.data.model.Language.SYSTEM)
+        com.example.dosezy.utils.LocaleHelper.getCalendarLocale(currentUser?.language ?: com.example.dosezy.data.model.Language.SYSTEM, context)
     }
     val firstDayOfWeek = remember(calendarLocale) {
         WeekFields.of(calendarLocale).firstDayOfWeek
@@ -149,9 +203,7 @@ fun ScheduleCalendar(
         YearMonth.from(currentWeekStart.plusDays(3))
     }
 
-    val monthDisplay = displayedYearMonth.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, targetLocale)
-        .replaceFirstChar { it.titlecase(targetLocale) }
-    val title = "$monthDisplay ${displayedYearMonth.year}"
+    val title = formatCalendarMonthYearTitle(displayedYearMonth, targetLocale)
 
     Column(modifier = modifier) {
         // Navigation Header with One-Tap View Mode Toggle
@@ -366,16 +418,30 @@ private fun WeekdayHeaders(
             .padding(horizontal = 16.dp)
     ) {
         weekdays.forEach { day ->
-            val shortInitial = day.getDisplayName(java.time.format.TextStyle.NARROW_STANDALONE, targetLocale)
-            val fullDayName = day.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, targetLocale)
+            val shortDayName = formatCalendarWeekdayShortLabel(day, targetLocale)
+            val fullDayName = runCatching {
+                val calDay = when (day) {
+                    java.time.DayOfWeek.SUNDAY -> java.util.Calendar.SUNDAY
+                    java.time.DayOfWeek.MONDAY -> java.util.Calendar.MONDAY
+                    java.time.DayOfWeek.TUESDAY -> java.util.Calendar.TUESDAY
+                    java.time.DayOfWeek.WEDNESDAY -> java.util.Calendar.WEDNESDAY
+                    java.time.DayOfWeek.THURSDAY -> java.util.Calendar.THURSDAY
+                    java.time.DayOfWeek.FRIDAY -> java.util.Calendar.FRIDAY
+                    java.time.DayOfWeek.SATURDAY -> java.util.Calendar.SATURDAY
+                }
+                java.text.DateFormatSymbols.getInstance(targetLocale).weekdays.getOrNull(calDay)
+            }.getOrNull()?.takeIf { it.isNotBlank() } ?: shortDayName
             Text(
-                text = shortInitial,
+                text = shortDayName,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(4.dp)
+                    .padding(horizontal = 2.dp, vertical = 4.dp)
                     .semantics { contentDescription = fullDayName },
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                fontSize = 15.sp,
+                fontSize = 12.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

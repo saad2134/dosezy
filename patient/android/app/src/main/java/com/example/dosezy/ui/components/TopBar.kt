@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -84,6 +86,8 @@ fun NavController.popBackStackSafe() {
         popBackStack()
     }
 }
+
+internal fun shouldUseSingleRowMainTopBar(availableWidthDp: Float): Boolean = availableWidthDp >= 600f
 
 @Composable
 fun TopBar(
@@ -187,89 +191,108 @@ fun TopBar(
                 }
             }
         } else {
-            // Two-row rich header for Main Screens (Home, Schedule, Medicines, Menu)
-            // First Row: Profile info and Notification button
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Left: Profile picture and user info
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ProfilePicture(
-                        currentUser = currentUser,
-                        onClick = { showProfileDialog = true },
-                        modifier = Modifier.size(48.dp)
-                    )
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    val currentHour = java.time.LocalTime.now().hour
-                    val greetingRes = when (currentHour) {
-                        in 5..11 -> R.string.greeting_morning
-                        in 12..16 -> R.string.greeting_afternoon
-                        in 17..21 -> R.string.greeting_evening
-                        else -> R.string.greeting_night
-                    }
-                    val greetingText = androidx.compose.ui.res.stringResource(greetingRes)
-                    val userName = currentUser?.fullName?.split(" ")?.get(0) ?: "User"
-
-                    Column(
-                        modifier = Modifier.weight(1f, fill = false)
+            // Responsive header for Main Screens (Home, Schedule, Medicines, Menu):
+            // Single row in wide/landscape layouts (>= 600dp), two rows in portrait
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val availableWidth = this.maxWidth
+                val useSingleRow = shouldUseSingleRowMainTopBar(availableWidth.value)
+                if (useSingleRow) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "$greetingText $userName!",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                        MainTopBarGreetingCluster(
+                            currentUser = currentUser,
+                            onProfileClick = { showProfileDialog = true },
+                            modifier = Modifier.weight(1f)
                         )
-                        Text(
-                            text = androidx.compose.ui.res.stringResource(R.string.health_quote),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        Column(
+                            modifier = Modifier.widthIn(max = availableWidth * 0.4f),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = resolvedTitleColor,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            subtitle?.let {
+                                Text(
+                                    text = it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        if (showNotificationStatus) {
+                            Spacer(modifier = Modifier.width(14.dp))
+                            NotificationStatusButton(
+                                refreshTrigger = notifRefreshTrigger,
+                                onClick = { showNotificationDialog = true }
+                            )
+                        }
                     }
-                }
+                } else {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // First Row: Profile info and Notification button
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            MainTopBarGreetingCluster(
+                                currentUser = currentUser,
+                                onProfileClick = { showProfileDialog = true },
+                                modifier = Modifier.weight(1f)
+                            )
 
-                Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
 
-                // Right: Notification Status Button
-                if (showNotificationStatus) {
-                    NotificationStatusButton(
-                        refreshTrigger = notifRefreshTrigger,
-                        onClick = { showNotificationDialog = true }
-                    )
-                }
-            }
+                            // Right: Notification Status Button
+                            if (showNotificationStatus) {
+                                NotificationStatusButton(
+                                    refreshTrigger = notifRefreshTrigger,
+                                    onClick = { showNotificationDialog = true }
+                                )
+                            }
+                        }
 
-            // Second Row: Screen Title
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = resolvedTitleColor,
-                    textAlign = TextAlign.Center
-                )
-                subtitle?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
+                        // Second Row: Screen Title
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = resolvedTitleColor,
+                                textAlign = TextAlign.Center
+                            )
+                            subtitle?.let {
+                                Text(
+                                    text = it,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -288,6 +311,56 @@ fun TopBar(
                     showNotificationDialog = false
                     notifRefreshTrigger++
                 }
+            )
+        }
+    }
+}
+
+@Composable
+private fun MainTopBarGreetingCluster(
+    currentUser: User?,
+    onProfileClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ProfilePicture(
+            currentUser = currentUser,
+            onClick = onProfileClick,
+            modifier = Modifier.size(48.dp)
+        )
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        val currentHour = java.time.LocalTime.now().hour
+        val greetingRes = when (currentHour) {
+            in 5..11 -> R.string.greeting_morning
+            in 12..16 -> R.string.greeting_afternoon
+            in 17..21 -> R.string.greeting_evening
+            else -> R.string.greeting_night
+        }
+        val greetingText = androidx.compose.ui.res.stringResource(greetingRes)
+        val userName = currentUser?.fullName?.split(" ")?.get(0) ?: "User"
+
+        Column(
+            modifier = Modifier.weight(1f, fill = false)
+        ) {
+            Text(
+                text = "$greetingText $userName!",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = androidx.compose.ui.res.stringResource(R.string.health_quote),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
