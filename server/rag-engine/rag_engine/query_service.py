@@ -57,6 +57,9 @@ class DosezyQueryService:
         decision = check_medical_safety(query)
 
         if not decision.allowed:
+            if self.metrics is not None:
+                self.metrics.record_safety_block(decision.category)
+
             return {
                 "status": "blocked",
                 "category": decision.category,

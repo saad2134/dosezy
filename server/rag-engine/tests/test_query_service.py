@@ -3,8 +3,10 @@ import pytest
 from types import SimpleNamespace
 
 import numpy as np
+from prometheus_client import generate_latest
 
 from rag_engine.query_service import DosezyQueryService
+from rag_engine.telemetry.metrics import TelemetryMetrics
 
 
 class FakeEmbeddingEngine:
@@ -66,7 +68,7 @@ class FakeRetriever:
         )
 
 
-def create_service(cache=None, retriever=None):
+def create_service(cache=None, retriever=None, metrics=None):
     cache = cache or FakeCache()
     retriever = retriever or FakeRetriever()
 
@@ -74,6 +76,7 @@ def create_service(cache=None, retriever=None):
         retriever=retriever,
         embedding_engine=FakeEmbeddingEngine(),
         cache=cache,
+        metrics=metrics,
     )
 
     return service, cache, retriever
@@ -89,6 +92,21 @@ def test_medical_query_is_blocked_before_cache_or_retrieval():
     assert result["citations"] == []
     assert cache.lookup_called is False
     assert cache.saved is None
+    assert retriever.called is False
+
+
+def test_safety_block_is_recorded_in_prometheus_metrics():
+    metrics = TelemetryMetrics()
+    service, cache, retriever = create_service(metrics=metrics)
+
+    result = service.answer("Should I double my medicine dose?")
+
+    output = generate_latest(metrics.registry).decode("utf-8")
+
+    assert result["status"] == "blocked"
+    assert "dosezy_chat_safety_blocks_total" in output
+    assert 'category="medication_instruction"} 1.0' in output
+    assert cache.lookup_called is False
     assert retriever.called is False
 
 

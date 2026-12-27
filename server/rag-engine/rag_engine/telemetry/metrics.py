@@ -38,9 +38,20 @@ class TelemetryMetrics:
             registry=self.registry,
         )
 
+        self.safety_blocks = Counter(
+            "dosezy_chat_safety_blocks_total",
+            "Total requests blocked by medical safety guardrails",
+            ["category"],
+            registry=self.registry,
+        )
+
     def record_cache_lookup(self, hit: bool) -> None:
         """Record a cache lookup and whether it resulted in a hit."""
         self.cache_lookups.inc()
 
         if hit:
             self.cache_hits.inc()
+
+    def record_safety_block(self, category: str) -> None:
+        """Record a request blocked by safety guardrails."""
+        self.safety_blocks.labels(category=category).inc()

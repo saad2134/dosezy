@@ -1,4 +1,3 @@
-
 name: RAG Engine CI
 
 on:
@@ -8,6 +7,7 @@ on:
       - "resources/**"
       - "patient/android/app/src/main/res/values*/strings.xml"
       - "server/rag-engine/**"
+      - "website/src/components/AiAssistantChat.astro"
       - ".github/workflows/rag-engine-ci.yml"
 
   push:
@@ -18,6 +18,7 @@ on:
       - "resources/**"
       - "patient/android/app/src/main/res/values*/strings.xml"
       - "server/rag-engine/**"
+      - "website/src/components/AiAssistantChat.astro"
       - ".github/workflows/rag-engine-ci.yml"
 
 permissions:
@@ -62,12 +63,12 @@ jobs:
       - name: Run semantic cache benchmark
         run: python -m benchmarks.benchmark_semantic_cache
 
-      - name: Build multilingual vector index
-        run: python -m rag_engine.ingestion.indexer
+      - name: Build fresh multilingual vector index
+        run: python -m rag_engine.ingestion.indexer --index-dir /tmp/dosezy-rag-index
 
-      - name: Verify generated index
+      - name: Verify index drift and dimensions
         run: |
-          python -c "from pathlib import Path; from rag_engine.ingestion.indexer import load_index; p=Path('data/rag_index'); assert (p/'manifest.json').is_file(); store=load_index(p); assert len(store.chunks)>0; assert store.vectors.shape[1]==384; print(f'Index verified: {len(store.chunks)} chunks, 384 dimensions')"
+          python -c "import json; from pathlib import Path; from rag_engine.ingestion.indexer import load_index; committed=json.loads(Path('data/rag_index/manifest.json').read_text(encoding='utf-8')); fresh=json.loads(Path('/tmp/dosezy-rag-index/manifest.json').read_text(encoding='utf-8')); old=committed['chunk_count']; new=fresh['chunk_count']; print(f'Committed chunks: {old}'); print(f'Fresh build chunks: {new}'); assert old == new, f'Index drift detected: committed={old}, fresh={new}'; store=load_index(Path('/tmp/dosezy-rag-index')); assert store.vectors.shape[1] == 384; print(f'Index verified: {new} chunks, 384 dimensions')"
 
       - name: Run multilingual retrieval benchmark
         run: python -m benchmarks.benchmark_retrieval

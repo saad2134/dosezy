@@ -1,11 +1,12 @@
 
 import os
-from time import perf_counter
+from collections import defaultdict, deque
+from time import monotonic, perf_counter
 from typing import Any, Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
@@ -40,6 +41,21 @@ def create_app(
     metrics: TelemetryMetrics | None = None,
 ) -> FastAPI:
     metrics = metrics or TelemetryMetrics()
+
+    rate_limit_requests = int(
+        os.getenv("RAG_RATE_LIMIT_REQUESTS", "60")
+    )
+    rate_limit_window = int(
+        os.getenv("RAG_RATE_LIMIT_WINDOW_SECONDS", "60")
+    )
+
+    if rate_limit_requests < 1 or rate_limit_window < 1:
+        raise ValueError("Rate-limit settings must be positive integers.")
+
+    # In-memory sliding-window request history, keyed by client IP.
+    request_history = defaultdict(deque)
+    cleanup_threshold = 1024
+    next_cleanup_at = 0.0
 
     app = FastAPI(
         title="Dosezy RAG Service",
@@ -89,9 +105,63 @@ def create_app(
 
     app.state.metrics = metrics
     app.state.query_service = query_service
+    app.state.request_history = request_history
 
+    # Register rate limiting first.
     @app.middleware("http")
-    async def collect_http_metrics(request, call_next):
+    async def enforce_query_rate_limit(request: Request, call_next):
+        nonlocal next_cleanup_at
+
+        if request.method != "POST" or request.url.path != "/query":
+            return await call_next(request)
+
+        client_ip = (
+            request.client.host
+            if request.client is not None
+            else "unknown"
+        )
+
+        now = monotonic()
+
+        if (
+            len(request_history) >= cleanup_threshold
+            and now >= next_cleanup_at
+        ):
+            next_cleanup_at = now + rate_limit_window
+            expired_ips = [
+                ip
+                for ip, history in request_history.items()
+                if not history or now - history[-1] >= rate_limit_window
+            ]
+            for ip in expired_ips:
+                del request_history[ip]
+
+        timestamps = request_history[client_ip]
+
+        while timestamps and now - timestamps[0] >= rate_limit_window:
+            timestamps.popleft()
+
+        if len(timestamps) >= rate_limit_requests:
+            retry_after = max(
+                1,
+                int(rate_limit_window - (now - timestamps[0]) + 0.999),
+            )
+
+            return JSONResponse(
+                status_code=429,
+                content={
+                    "detail": "Too many requests. Please try again later."
+                },
+                headers={"Retry-After": str(retry_after)},
+            )
+
+        timestamps.append(now)
+
+        return await call_next(request)
+
+    # Register metrics second so it wraps the rate limiter.
+    @app.middleware("http")
+    async def collect_http_metrics(request: Request, call_next):
         start = perf_counter()
         status_code = 500
 

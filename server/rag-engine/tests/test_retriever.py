@@ -127,7 +127,7 @@ def test_locale_is_normalized():
     )
 
 
-def test_unknown_locale_falls_back_to_global_search():
+def test_unknown_locale_returns_no_results():
     retriever = make_multilingual_retriever()
 
     response = retriever.retrieve(
@@ -135,7 +135,7 @@ def test_unknown_locale_falls_back_to_global_search():
         locale="ja",
     )
 
-    assert len(response.results) == 3
+    assert response.results == []
 
 
 def test_rejects_empty_query():

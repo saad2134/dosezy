@@ -1,3 +1,4 @@
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -138,14 +139,6 @@ class VectorStore:
                 or chunk.metadata.get("source_type") in source_types
             )
         ]
-
-        # Preserve global fallback for ordinary searches with unknown locales.
-        if (
-            not candidate_indices
-            and locale is not None
-            and source_types is None
-        ):
-            candidate_indices = list(range(len(self.chunks)))
 
         if not candidate_indices:
             return []

@@ -10,9 +10,13 @@ class EmbeddingEngine:
     """Generate normalized multilingual semantic embeddings."""
 
     def __init__(self, model_name: str = MODEL_NAME):
-        self.model = SentenceTransformer(model_name)
+        self.model = SentenceTransformer(
+            model_name,
+            local_files_only=True,
+        )
 
         dimension = self.model.get_sentence_embedding_dimension()
+
         if dimension != EMBEDDING_DIMENSION:
             raise ValueError(
                 f"Expected {EMBEDDING_DIMENSION} dimensions, got {dimension}"
@@ -20,7 +24,10 @@ class EmbeddingEngine:
 
     def encode(self, texts: list[str]) -> np.ndarray:
         if not texts:
-            return np.empty((0, EMBEDDING_DIMENSION), dtype=np.float32)
+            return np.empty(
+                (0, EMBEDDING_DIMENSION),
+                dtype=np.float32,
+            )
 
         vectors = self.model.encode(
             texts,
