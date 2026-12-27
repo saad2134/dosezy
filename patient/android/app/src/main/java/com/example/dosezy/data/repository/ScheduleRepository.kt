@@ -466,33 +466,46 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             val prev = previousEntry
             if (!alreadyTaken && prev != null) {
                 val medicine = database.medicineDao().getMedicineByIdDirect(prev.medicineId)
-                if (medicine != null && medicine.currentStock != null && medicine.autoDeductOnTake) {
-                    // Guard: Prefer ad-hoc dosageOverride or entry.dosage to prevent inventory drift (#123, #132)
-                    val effectiveDose = validOverride ?: prev.dosage ?: medicine.getDosageForDateTime(prev.scheduledDateTime)
-                    val deductAmount = medicine.getStockDeductionAmount(prev.scheduledDateTime.toLocalTime(), effectiveDose)
-                    val actualDeducted = minOf(deductAmount, medicine.currentStock)
-                    // Guard: Round stock result to prevent IEEE 754 precision drift breaking threshold/zero checks
-                    val newStock = roundStock(medicine.currentStock - deductAmount)
-                    val updatedMedicine = medicine.copy(currentStock = newStock)
-                    database.medicineDao().updateMedicine(updatedMedicine)
-                    Log.d(TAG, "Decremented stock for ${medicine.medicationName}: ${medicine.currentStock} -> $newStock (deducted $actualDeducted of $deductAmount)")
+                if (medicine != null && medicine.autoDeductOnTake) {
+                    val sharedId = medicine.sharedStockId
+                    val sharedStock = if (sharedId != null) database.sharedStockDao().getSharedStockByIdDirect(sharedId) else null
+                    val availableStock = if (sharedStock != null) sharedStock.currentStock else medicine.currentStock
+                    val effectiveThreshold = if (sharedStock != null) sharedStock.refillThreshold else medicine.refillThreshold
 
-                    // Guard: Preserve existing user note when notes == null on partial stock deduction instead of wiping clinical notes
-                    if (actualDeducted < deductAmount) {
-                        val dFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(actualDeducted)
-                        val totalFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(deductAmount)
-                        val partialTag = "[Partial Stock: Took $dFmt of $totalFmt]"
-                        val baseNote = notes?.takeIf { it.isNotBlank() }
-                            ?: com.example.dosezy.utils.DosageFormatUtils.extractUserNote(prev.doseNotes).takeIf { it.isNotBlank() }
-                        val mergedNotes = if (baseNote != null) "$baseNote | $partialTag" else partialTag
-                        database.scheduleDao().updateDoseNotes(entryId, mergedNotes)
-                    }
+                    if (availableStock != null) {
+                        // Guard: Prefer ad-hoc dosageOverride or entry.dosage to prevent inventory drift (#123, #132)
+                        val effectiveDose = validOverride ?: prev.dosage ?: medicine.getDosageForDateTime(prev.scheduledDateTime)
+                        val deductAmount = medicine.getStockDeductionAmount(prev.scheduledDateTime.toLocalTime(), effectiveDose)
+                        val actualDeducted = minOf(deductAmount, availableStock)
+                        // Guard: Round stock result to prevent IEEE 754 precision drift breaking threshold/zero checks
+                        val newStock = roundStock(availableStock - deductAmount)
 
-                    val threshold = medicine.refillThreshold
-                    // Guard: Check medicine.currentStock >= threshold and currentStock > newStock to catch boundary crossings when initial stock equals threshold
-                    val shouldNotifyRefill = threshold != null && ((medicine.currentStock >= threshold && newStock <= threshold && medicine.currentStock > newStock) || (medicine.currentStock > 0.0 && newStock == 0.0))
-                    if (shouldNotifyRefill) {
-                        refillAlertMed = Pair(medicine, newStock)
+                        if (sharedStock != null) {
+                            // Guard: Deduct from SharedStock and fan out live stock to all linked profiles atomically (#161)
+                            database.sharedStockDao().updateSharedStock(sharedStock.copy(currentStock = newStock))
+                            database.medicineDao().syncLinkedSharedStockValues(sharedStock.sharedStockId, newStock, sharedStock.refillThreshold)
+                        } else {
+                            val updatedMedicine = medicine.copy(currentStock = newStock)
+                            database.medicineDao().updateMedicine(updatedMedicine)
+                        }
+                        Log.d(TAG, "Decremented stock for ${medicine.medicationName}: $availableStock -> $newStock (deducted $actualDeducted of $deductAmount)")
+
+                        // Guard: Preserve existing user note when notes == null on partial stock deduction instead of wiping clinical notes
+                        if (actualDeducted < deductAmount) {
+                            val dFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(actualDeducted)
+                            val totalFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(deductAmount)
+                            val partialTag = "[Partial Stock: Took $dFmt of $totalFmt]"
+                            val baseNote = notes?.takeIf { it.isNotBlank() }
+                                ?: com.example.dosezy.utils.DosageFormatUtils.extractUserNote(prev.doseNotes).takeIf { it.isNotBlank() }
+                            val mergedNotes = if (baseNote != null) "$baseNote | $partialTag" else partialTag
+                            database.scheduleDao().updateDoseNotes(entryId, mergedNotes)
+                        }
+
+                        // Guard: Check availableStock >= threshold and availableStock > newStock to catch boundary crossings when initial stock equals threshold
+                        val shouldNotifyRefill = effectiveThreshold != null && ((availableStock >= effectiveThreshold && newStock <= effectiveThreshold && availableStock > newStock) || (availableStock > 0.0 && newStock == 0.0))
+                        if (shouldNotifyRefill) {
+                            refillAlertMed = Pair(medicine.copy(currentStock = newStock, refillThreshold = effectiveThreshold), newStock)
+                        }
                     }
                 }
             }
@@ -611,7 +624,8 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                             setDefaults(androidx.core.app.NotificationCompat.DEFAULT_ALL)
                         }
                     }
-                nManager.notify((prevForNotif.medicineId + "_refill").hashCode(), builder.build())
+                val refillNotifTag = medicine.sharedStockId?.let { "${it}_shared_refill" } ?: "${prevForNotif.medicineId}_refill"
+                nManager.notify(refillNotifTag.hashCode(), builder.build())
             } catch (ex: Exception) {
                 Log.e(TAG, "Error posting refill notification in recordDoseTaken", ex)
             }
@@ -958,24 +972,36 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             // 2. Revert stock auto-decrement only if previously taken
             if (wasTaken && prev != null) {
                 val medicine = medicineForUndo
-                if (medicine != null && medicine.currentStock != null && medicine.autoDeductOnTake) {
-                    // Guard: Check for partial stock tag in doseNotes to restore only the quantity actually consumed and prevent artificial inventory inflation (#123)
-                    val partialMatch = prev.doseNotes?.let { Regex("\\[Partial Stock: Took ([0-9]+(?:\\.[0-9]+)?) of ([0-9]+(?:\\.[0-9]+)?)\\]").find(it) }
-                    val actualConsumed = partialMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull()
-                    // Guard: Pass dateTime = prev.scheduledDateTime so entries with null dosage restore exact DOW_ or multi-phase quantity matching deduction
-                    val addAmount = actualConsumed ?: medicine.getStockDeductionAmount(
-                        prev.scheduledDateTime.toLocalTime(),
-                        prev.dosage,
-                        dateTime = prev.scheduledDateTime
-                    )
-                    // Guard: Round restored stock to avoid IEEE 754 precision overshoot across refillThreshold boundary
-                    val restoredStock = roundStock(medicine.currentStock + addAmount)
-                    val updatedMedicine = medicine.copy(currentStock = restoredStock)
-                    database.medicineDao().updateMedicine(updatedMedicine)
-                    Log.d(TAG, "Restored stock for ${medicine.medicationName}: ${medicine.currentStock} -> $restoredStock on undo (restored $addAmount)")
+                if (medicine != null && medicine.autoDeductOnTake) {
+                    val sharedId = medicine.sharedStockId
+                    val sharedStock = if (sharedId != null) database.sharedStockDao().getSharedStockByIdDirect(sharedId) else null
+                    val currentPoolStock = if (sharedStock != null) sharedStock.currentStock else medicine.currentStock
+                    val effectiveThreshold = if (sharedStock != null) sharedStock.refillThreshold else medicine.refillThreshold
 
-                    if (restoredStock > (medicine.refillThreshold ?: 0.0)) {
-                        cancelRefillMedicineId = prev.medicineId
+                    if (currentPoolStock != null) {
+                        // Guard: Check for partial stock tag in doseNotes to restore only the quantity actually consumed and prevent artificial inventory inflation (#123)
+                        val partialMatch = prev.doseNotes?.let { Regex("\\[Partial Stock: Took ([0-9]+(?:\\.[0-9]+)?) of ([0-9]+(?:\\.[0-9]+)?)\\]").find(it) }
+                        val actualConsumed = partialMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                        // Guard: Pass dateTime = prev.scheduledDateTime so entries with null dosage restore exact DOW_ or multi-phase quantity matching deduction
+                        val addAmount = actualConsumed ?: medicine.getStockDeductionAmount(
+                            prev.scheduledDateTime.toLocalTime(),
+                            prev.dosage,
+                            dateTime = prev.scheduledDateTime
+                        )
+                        // Guard: Round restored stock to avoid IEEE 754 precision overshoot across refillThreshold boundary
+                        val restoredStock = roundStock(currentPoolStock + addAmount)
+                        if (sharedStock != null) {
+                            database.sharedStockDao().updateSharedStock(sharedStock.copy(currentStock = restoredStock))
+                            database.medicineDao().syncLinkedSharedStockValues(sharedStock.sharedStockId, restoredStock, sharedStock.refillThreshold)
+                        } else {
+                            val updatedMedicine = medicine.copy(currentStock = restoredStock)
+                            database.medicineDao().updateMedicine(updatedMedicine)
+                        }
+                        Log.d(TAG, "Restored stock for ${medicine.medicationName}: $currentPoolStock -> $restoredStock on undo (restored $addAmount)")
+
+                        if (restoredStock > (effectiveThreshold ?: 0.0)) {
+                            cancelRefillMedicineId = sharedStock?.let { "${it.sharedStockId}_shared_refill" } ?: "${prev.medicineId}_refill"
+                        }
                     }
                 }
             }
@@ -1049,10 +1075,12 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         }
 
         // Guard: Dismiss active refill alert notification from shade when undo restores inventory above refill threshold
-        if (context != null && cancelRefillMedicineId != null) {
+        val cancelRefillKey = cancelRefillMedicineId
+        if (context != null && cancelRefillKey != null) {
             try {
                 val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
-                nManager?.cancel((cancelRefillMedicineId + "_refill").hashCode())
+                val cancelKey = if (cancelRefillKey.endsWith("_refill")) cancelRefillKey else "${cancelRefillKey}_refill"
+                nManager?.cancel(cancelKey.hashCode())
             } catch (_: Exception) {}
         }
 
@@ -1167,14 +1195,23 @@ class ScheduleRepository(private val database: DosezyDatabase) {
 
             // Guard: Query fresh entity from Room within transaction to prevent stale UI stock overwrites and symmetry drift with undoDoseTaken
             val fresh = database.medicineDao().getMedicineByIdDirect(medicine.medicineId) ?: medicine
+            val sharedId = fresh.sharedStockId
+            val sharedStock = if (sharedId != null) database.sharedStockDao().getSharedStockByIdDirect(sharedId) else null
+            val preStock = if (sharedStock != null) sharedStock.currentStock else fresh.currentStock
+            val preThreshold = if (sharedStock != null) sharedStock.refillThreshold else fresh.refillThreshold
             var computedStock: Double? = null
-            if (fresh.currentStock != null && fresh.autoDeductOnTake) {
+            if (preStock != null && fresh.autoDeductOnTake) {
                 val deductAmount = fresh.getStockDeductionAmount(dateTime.toLocalTime(), dosageOverride = resolvedDosage, dateTime = dateTime)
-                val actualDeducted = minOf(deductAmount, fresh.currentStock)
+                val actualDeducted = minOf(deductAmount, preStock)
                 // Guard: Round PRN stock result to prevent IEEE 754 precision drift breaking threshold/zero checks
-                val calculatedNewStock = roundStock(fresh.currentStock - deductAmount)
-                val updatedMedicine = fresh.copy(currentStock = calculatedNewStock)
-                database.medicineDao().updateMedicine(updatedMedicine)
+                val calculatedNewStock = roundStock(preStock - deductAmount)
+                if (sharedStock != null) {
+                    database.sharedStockDao().updateSharedStock(sharedStock.copy(currentStock = calculatedNewStock))
+                    database.medicineDao().syncLinkedSharedStockValues(sharedStock.sharedStockId, calculatedNewStock, sharedStock.refillThreshold)
+                } else {
+                    val updatedMedicine = fresh.copy(currentStock = calculatedNewStock)
+                    database.medicineDao().updateMedicine(updatedMedicine)
+                }
                 computedStock = calculatedNewStock
 
                 // Guard: Record partial stock tag on as-needed dose when stock is exhausted to preserve inventory audit trail (#123)
@@ -1185,7 +1222,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     database.scheduleDao().updateDoseNotes(entryId, partialTag)
                 }
             }
-            Pair(fresh, computedStock)
+            Pair(fresh.copy(currentStock = preStock, refillThreshold = preThreshold), computedStock)
         }
 
         if (newStock != null) {
@@ -1232,7 +1269,8 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                             setDefaults(androidx.core.app.NotificationCompat.DEFAULT_ALL)
                         }
                     }
-                nManager.notify((freshMedicine.medicineId + "_refill").hashCode(), builder.build())
+                val refillNotifTag = freshMedicine.sharedStockId?.let { "${it}_shared_refill" } ?: "${freshMedicine.medicineId}_refill"
+                nManager.notify(refillNotifTag.hashCode(), builder.build())
             }
         }
 

@@ -475,7 +475,10 @@ fun PreferencesScreen(navController: NavController) {
                             }
                         }
                         PreferenceSection.GENERAL -> {
-                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(top = 6.dp)
+                            ) {
                                 generalPreferencesSection(
                                     currentUser = currentUser,
                                     onLanguageClick = { showLanguageDialog = true },
@@ -494,7 +497,10 @@ fun PreferencesScreen(navController: NavController) {
                             }
                         }
                         PreferenceSection.APPEARANCE -> {
-                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(top = 6.dp)
+                            ) {
                                 appearancePreferencesSection(
                                     currentUser = currentUser,
                                     onThemeClick = { showThemeDialog = true },
@@ -524,7 +530,10 @@ fun PreferencesScreen(navController: NavController) {
                             }
                         }
                         PreferenceSection.NOTIFICATIONS -> {
-                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(top = 6.dp)
+                            ) {
                                 notificationAlarmPreferencesSection(
                                     currentUser = currentUser,
                                     onReminderTypeClick = { showReminderTypeDialog = true },
@@ -563,7 +572,10 @@ fun PreferencesScreen(navController: NavController) {
                             }
                         }
                         PreferenceSection.DOSE_TRACKING -> {
-                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(top = 6.dp)
+                            ) {
                                 doseTrackingPreferencesSection(
                                     currentUser = currentUser,
                                     onAllowDoseSkippingChange = { isChecked ->

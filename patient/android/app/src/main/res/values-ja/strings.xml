@@ -1203,4 +1203,21 @@
     <string name="med_weekend_times_subtitle">週末に異なるリマインダー時刻を使用する</string>
     <string name="med_weekend_time_add_btn">+ 週末の時刻を追加</string>
     <string name="alarm_sound_custom_load_failed">カスタム音声ファイルを読み込めませんでした</string>
+
+    <!-- Household Shared Stock (#161) -->
+    <string name="stock_link_shared_title">共有在庫にリンク</string>
+    <string name="stock_link_shared_desc">家族や自宅の共有薬在庫にリンクします</string>
+    <string name="stock_new_shared_btn">+ 新しい共有在庫</string>
+    <string name="stock_shared_dialog_title">新しい共有在庫</string>
+    <string name="stock_shared_med_name_label">薬の名前</string>
+    <string name="stock_shared_name_label">共有在庫名</string>
+    <string name="stock_shared_default_name">共有在庫</string>
+    <string name="stock_shared_created_by">作成者: %1$s</string>
+    <string name="stock_shared_unknown_creator">家庭</string>
+    <string name="stock_shared_empty">%1$s の共有在庫はまだありません。</string>
+    <string name="stock_shared_empty_no_name">共有在庫を表示または作成するには、先に薬の名前を入力してください。</string>
+    <string name="stock_shared_badge">共有</string>
+    <string name="stock_shared_name_required">共有在庫名を入力してください</string>
+    <string name="stock_shared_stock_line">在庫: %1$s</string>
+    <string name="stock_shared_refill_line">補充アラート: %1$s</string>
 </resources>

@@ -1203,4 +1203,21 @@ Möchten Sie fortfahren?</string>
     <string name="med_weekend_times_subtitle">Andere Erinnerungszeiten an Wochenendtagen verwenden</string>
     <string name="med_weekend_time_add_btn">+ Wochenendzeit hinzufügen</string>
     <string name="alarm_sound_custom_load_failed">Benutzerdefinierte Audiodatei konnte nicht geladen werden</string>
+
+    <!-- Household Shared Stock (#161) -->
+    <string name="stock_link_shared_title">Mit gemeinsamem Bestand verknüpfen</string>
+    <string name="stock_link_shared_desc">Mit einem gemeinsamen Medikamentenbestand für Familie oder Haushalt verknüpfen</string>
+    <string name="stock_new_shared_btn">+ Neuer gemeinsamer Bestand</string>
+    <string name="stock_shared_dialog_title">Neuer gemeinsamer Bestand</string>
+    <string name="stock_shared_med_name_label">Medikamentenname</string>
+    <string name="stock_shared_name_label">Name des gemeinsamen Bestands</string>
+    <string name="stock_shared_default_name">Gemeinsamer Bestand</string>
+    <string name="stock_shared_created_by">Erstellt von %1$s</string>
+    <string name="stock_shared_unknown_creator">Haushalt</string>
+    <string name="stock_shared_empty">Noch kein gemeinsamer Bestand für %1$s vorhanden.</string>
+    <string name="stock_shared_empty_no_name">Geben Sie zuerst einen Medikamentennamen ein, um einen gemeinsamen Bestand anzuzeigen oder zu erstellen.</string>
+    <string name="stock_shared_badge">Geteilt</string>
+    <string name="stock_shared_name_required">Namen für den gemeinsamen Bestand eingeben</string>
+    <string name="stock_shared_stock_line">Bestand: %1$s</string>
+    <string name="stock_shared_refill_line">Nachfüll-Hinweis: %1$s</string>
 </resources>

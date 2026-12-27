@@ -412,13 +412,27 @@ fun MedicineStockInventoryCard(
     onCurrentStockChange: (String) -> Unit,
     refillThresholdText: String,
     onRefillThresholdChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    medicationName: String = "",
+    isSharedStockEnabled: Boolean = false,
+    onSharedStockToggle: ((Boolean) -> Unit)? = null,
+    availableSharedStocks: List<com.example.dosezy.data.model.SharedStock> = emptyList(),
+    selectedSharedStockId: String? = null,
+    onSelectSharedStock: ((com.example.dosezy.data.model.SharedStock) -> Unit)? = null,
+    onCreateSharedStock: ((name: String, currentStock: Double?, refillThreshold: Double?) -> Unit)? = null
 ) = com.example.dosezy.ui.components.form.MedicineStockInventoryCard(
     currentStockText = currentStockText,
     onCurrentStockChange = onCurrentStockChange,
     refillThresholdText = refillThresholdText,
     onRefillThresholdChange = onRefillThresholdChange,
-    modifier = modifier
+    modifier = modifier,
+    medicationName = medicationName,
+    isSharedStockEnabled = isSharedStockEnabled,
+    onSharedStockToggle = onSharedStockToggle,
+    availableSharedStocks = availableSharedStocks,
+    selectedSharedStockId = selectedSharedStockId,
+    onSelectSharedStock = onSelectSharedStock,
+    onCreateSharedStock = onCreateSharedStock
 )
 
 @Composable

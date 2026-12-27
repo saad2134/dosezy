@@ -337,6 +337,7 @@ class DataExporter(
             mObj.put("imageUri", med.imageUri ?: "")
             mObj.put("currentStock", med.currentStock)
             mObj.put("refillThreshold", med.refillThreshold)
+            med.sharedStockId?.let { mObj.put("sharedStockId", it) }
             mObj.put("autoDeductOnTake", med.autoDeductOnTake)
             mObj.put("pillShape", med.pillShape.name)
             mObj.put("pillColor", med.pillColor)

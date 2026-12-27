@@ -1202,4 +1202,21 @@
     <string name="med_weekend_times_subtitle">ছুটির দিনে আলাদা রিমাইন্ডার সময় ব্যবহার করুন</string>
     <string name="med_weekend_time_add_btn">+ ছুটির দিনের সময় যোগ করুন</string>
     <string name="alarm_sound_custom_load_failed">কাস্টম অডিও ফাইল লোড করতে ব্যর্থ হয়েছে</string>
+
+    <!-- Household Shared Stock (#161) -->
+    <string name="stock_link_shared_title">শেয়ার করা স্টকে লিঙ্ক করুন</string>
+    <string name="stock_link_shared_desc">পরিবার বা বাড়ির সাথে শেয়ার করা ওষুধের স্টকে লিঙ্ক করুন</string>
+    <string name="stock_new_shared_btn">+ নতুন শেয়ার করা স্টক</string>
+    <string name="stock_shared_dialog_title">নতুন শেয়ার করা স্টক</string>
+    <string name="stock_shared_med_name_label">ওষুধের নাম</string>
+    <string name="stock_shared_name_label">শেয়ার করা স্টকের নাম</string>
+    <string name="stock_shared_default_name">শেয়ার করা স্টক</string>
+    <string name="stock_shared_created_by">তৈরি করেছেন %1$s</string>
+    <string name="stock_shared_unknown_creator">পরিবার</string>
+    <string name="stock_shared_empty">%1$s-এর জন্য এখনো কোনো শেয়ার করা স্টক নেই।</string>
+    <string name="stock_shared_empty_no_name">শেয়ার করা স্টক দেখতে বা তৈরি করতে প্রথমে ওষুধের নাম লিখুন।</string>
+    <string name="stock_shared_badge">শেয়ার করা</string>
+    <string name="stock_shared_name_required">শেয়ার করা স্টকের নাম লিখুন</string>
+    <string name="stock_shared_stock_line">স্টক: %1$s</string>
+    <string name="stock_shared_refill_line">রিফিল সতর্কতা: %1$s</string>
 </resources>

@@ -406,7 +406,7 @@ fun MedicineDosageCard(
                             onDosageUnitChange(lastNonNoneUnit)
                         }
                     },
-                    checkedTrackColor = Color(0xFF1193D4)
+                    checkedTrackColor = MaterialTheme.colorScheme.primary
                 )
             }
 

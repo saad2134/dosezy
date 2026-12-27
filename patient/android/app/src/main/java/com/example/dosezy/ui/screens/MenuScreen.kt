@@ -390,11 +390,9 @@ fun MenuScreen(navController: NavController) {
             },
             confirmButton = {},
             dismissButton = {
-                androidx.compose.material3.TextButton(
+                com.example.dosezy.ui.components.DialogCancelButton(
                     onClick = { showExportScopeDialog = false }
-                ) {
-                    Text(stringResource(R.string.cancel))
-                }
+                )
             }
         )
     }

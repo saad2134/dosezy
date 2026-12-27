@@ -291,7 +291,7 @@ fun ScheduledTimesSection(
                             onWeekendScheduledTimesChange(emptyList())
                         }
                     },
-                    checkedTrackColor = androidx.compose.ui.graphics.Color(0xFF1193D4)
+                    checkedTrackColor = MaterialTheme.colorScheme.primary
                 )
             }
 

@@ -61,16 +61,7 @@ fun UndoConfirmationDialog(
             }
         },
         dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.cancel),
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            DialogCancelButton(onClick = onDismiss)
         }
     )
 }

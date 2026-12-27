@@ -597,12 +597,9 @@ fun ManageProfileScreen(navController: NavController) {
                 }
             },
             dismissButton = {
-                TextButton(
-                    onClick = { showDeleteDialog = false },
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(stringResource(R.string.cancel))
-                }
+                com.example.dosezy.ui.components.DialogCancelButton(
+                    onClick = { showDeleteDialog = false }
+                )
             }
         )
     }

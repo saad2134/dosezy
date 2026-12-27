@@ -1203,4 +1203,21 @@ Vuoi continuare?</string>
     <string name="med_weekend_times_subtitle">Usa orari di promemoria diversi nei giorni del fine settimana</string>
     <string name="med_weekend_time_add_btn">+ Aggiungi orario fine settimana</string>
     <string name="alarm_sound_custom_load_failed">Impossibile caricare il file audio personalizzato</string>
+
+    <!-- Household Shared Stock (#161) -->
+    <string name="stock_link_shared_title">Collega a scorta condivisa</string>
+    <string name="stock_link_shared_desc">Collega a una scorta di farmaci condivisa con famiglia o casa</string>
+    <string name="stock_new_shared_btn">+ Nuova scorta condivisa</string>
+    <string name="stock_shared_dialog_title">Nuova scorta condivisa</string>
+    <string name="stock_shared_med_name_label">Nome del farmaco</string>
+    <string name="stock_shared_name_label">Nome della scorta condivisa</string>
+    <string name="stock_shared_default_name">Scorta condivisa</string>
+    <string name="stock_shared_created_by">Creato da %1$s</string>
+    <string name="stock_shared_unknown_creator">Casa</string>
+    <string name="stock_shared_empty">Nessuna scorta condivisa trovata per %1$s.</string>
+    <string name="stock_shared_empty_no_name">Inserisci prima il nome del farmaco per vedere o creare una scorta condivisa.</string>
+    <string name="stock_shared_badge">Condivisa</string>
+    <string name="stock_shared_name_required">Inserisci un nome per la scorta condivisa</string>
+    <string name="stock_shared_stock_line">Scorta: %1$s</string>
+    <string name="stock_shared_refill_line">Avviso ricarica: %1$s</string>
 </resources>

@@ -80,12 +80,10 @@ fun LowStorageDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.dialog_low_storage_dismiss),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            DialogCancelButton(
+                text = stringResource(R.string.dialog_low_storage_dismiss),
+                onClick = onDismiss
+            )
         },
         containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp

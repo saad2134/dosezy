@@ -372,7 +372,10 @@ fun RecordDoseTimeDialog(
                     }
                 },
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
                 Text(
                     text = stringResource(R.string.record_dose_time_confirm),
@@ -381,12 +384,7 @@ fun RecordDoseTimeDialog(
             }
         },
         dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(stringResource(R.string.cancel))
-            }
+            DialogCancelButton(onClick = onDismiss)
         }
     )
 

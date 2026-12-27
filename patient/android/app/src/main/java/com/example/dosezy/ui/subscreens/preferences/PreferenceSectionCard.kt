@@ -250,7 +250,7 @@ fun LazyListScope.preferenceSectionResetFooter(
     onClick: () -> Unit
 ) {
     item {
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()

@@ -21,9 +21,11 @@ import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.PillShape
 import com.example.dosezy.data.model.ScheduleEntry
+import com.example.dosezy.data.model.SharedStock
 import com.example.dosezy.data.model.Theme
 import com.example.dosezy.data.model.TimeFormat
 import com.example.dosezy.data.model.User
+import com.example.dosezy.data.repository.MedicineRepository
 import com.example.dosezy.data.repository.ScheduleRepository
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonPrimitive
@@ -2620,6 +2622,177 @@ class DatabaseRestoreTransactionAndMigrationTest {
             assertFalse("Superseded local custom sound file must be cleaned up on disk", oldSound.exists())
         } finally {
             tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun sharedStock_crossProfileTakeUndoAndRefill_syncsAllLinkedProfiles() = runBlocking {
+        val medRepo = MedicineRepository(db, scheduleRepository, context)
+        val userA = User(
+            userId = "u_share_a",
+            fullName = "Alice Household",
+            age = 34,
+            gender = Gender.FEMALE,
+            contactNumber = "+1000000001",
+            isCurrentUser = true
+        )
+        val userB = User(
+            userId = "u_share_b",
+            fullName = "Bob Household",
+            age = 36,
+            gender = Gender.MALE,
+            contactNumber = "+1000000002",
+            isCurrentUser = false
+        )
+        db.userDao().insertUser(userA)
+        db.userDao().insertUser(userB)
+
+        val shared = medRepo.createSharedStock(
+            name = "Shared Stock",
+            medicationName = "Vitamin D3",
+            createdByUserId = userA.userId,
+            createdByName = userA.fullName,
+            currentStock = 20.0,
+            refillThreshold = 5.0
+        )
+
+        val medA = Medicine(
+            medicineId = "med_share_a",
+            userId = userA.userId,
+            medicationName = "Vitamin D3",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(9, 0)),
+            currentStock = 999.0, // Should be hydrated from SharedStock
+            refillThreshold = 99.0,
+            sharedStockId = shared.sharedStockId,
+            autoDeductOnTake = true
+        )
+        val medB = medA.copy(
+            medicineId = "med_share_b",
+            userId = userB.userId,
+            dosage = 2.0
+        )
+
+        medRepo.insertMedicine(medA)
+        medRepo.insertMedicine(medB)
+
+        assertEquals(20.0, db.medicineDao().getMedicineByIdDirect("med_share_a")!!.currentStock!!, 0.001)
+        assertEquals(20.0, db.medicineDao().getMedicineByIdDirect("med_share_b")!!.currentStock!!, 0.001)
+
+        val doseDt = LocalDateTime.of(LocalDate.now(), LocalTime.of(9, 0))
+        val entryA = "entry_share_a"
+        val entryB = "entry_share_b"
+        db.scheduleDao().insertScheduleEntry(
+            ScheduleEntry(entryId = entryA, userId = userA.userId, medicineId = medA.medicineId, scheduledDateTime = doseDt, status = MedicationStatus.PENDING)
+        )
+        db.scheduleDao().insertScheduleEntry(
+            ScheduleEntry(entryId = entryB, userId = userB.userId, medicineId = medB.medicineId, scheduledDateTime = doseDt, status = MedicationStatus.PENDING)
+        )
+
+        // Alice takes 1 tablet -> both Alice and Bob see 19.0 remaining
+        scheduleRepository.recordDoseTaken(entryA, MedicationStatus.TAKEN_ON_TIME.name, doseDt.toString(), context)
+        assertEquals(19.0, db.sharedStockDao().getSharedStockByIdDirect(shared.sharedStockId)!!.currentStock!!, 0.001)
+        assertEquals(19.0, db.medicineDao().getMedicineByIdDirect("med_share_a")!!.currentStock!!, 0.001)
+        assertEquals(19.0, db.medicineDao().getMedicineByIdDirect("med_share_b")!!.currentStock!!, 0.001)
+
+        // Bob takes 2 tablets -> both see 17.0 remaining
+        scheduleRepository.recordDoseTaken(entryB, MedicationStatus.TAKEN_ON_TIME.name, doseDt.toString(), context)
+        assertEquals(17.0, db.sharedStockDao().getSharedStockByIdDirect(shared.sharedStockId)!!.currentStock!!, 0.001)
+        assertEquals(17.0, db.medicineDao().getMedicineByIdDirect("med_share_a")!!.currentStock!!, 0.001)
+        assertEquals(17.0, db.medicineDao().getMedicineByIdDirect("med_share_b")!!.currentStock!!, 0.001)
+
+        // Bob undoes -> both return to 19.0
+        scheduleRepository.undoDoseTaken(entryB, context)
+        assertEquals(19.0, db.sharedStockDao().getSharedStockByIdDirect(shared.sharedStockId)!!.currentStock!!, 0.001)
+        assertEquals(19.0, db.medicineDao().getMedicineByIdDirect("med_share_a")!!.currentStock!!, 0.001)
+        assertEquals(19.0, db.medicineDao().getMedicineByIdDirect("med_share_b")!!.currentStock!!, 0.001)
+
+        // Alice logs PRN 1 tablet -> both drop to 18.0
+        scheduleRepository.logAsNeededDose(db.medicineDao().getMedicineByIdDirect("med_share_a")!!, userA.userId, doseDt.plusHours(1), context)
+        assertEquals(18.0, db.sharedStockDao().getSharedStockByIdDirect(shared.sharedStockId)!!.currentStock!!, 0.001)
+        assertEquals(18.0, db.medicineDao().getMedicineByIdDirect("med_share_b")!!.currentStock!!, 0.001)
+
+        // Refill from Bob's medicine +10 -> both update to 28.0
+        val refilled = medRepo.refillMedicineStock("med_share_b", 10.0)
+        assertEquals(28.0, refilled!!, 0.001)
+        assertEquals(28.0, db.sharedStockDao().getSharedStockByIdDirect(shared.sharedStockId)!!.currentStock!!, 0.001)
+        assertEquals(28.0, db.medicineDao().getMedicineByIdDirect("med_share_a")!!.currentStock!!, 0.001)
+        assertEquals(28.0, db.medicineDao().getMedicineByIdDirect("med_share_b")!!.currentStock!!, 0.001)
+
+        // Deleting Alice's medicine leaves SharedStock and Bob's linked medicine intact
+        medRepo.deleteMedicinePermanently(db.medicineDao().getMedicineByIdDirect("med_share_a")!!)
+        assertNotNull(db.sharedStockDao().getSharedStockByIdDirect(shared.sharedStockId))
+        assertEquals(shared.sharedStockId, db.medicineDao().getMedicineByIdDirect("med_share_b")!!.sharedStockId)
+    }
+
+    @Test
+    fun sharedStock_backupAndRestoreRoundtrip_preservesHouseholdLinks() = runBlocking {
+        val userA = User(userId = "u_bkp_a", fullName = "Parent One", age = 40, gender = Gender.FEMALE, contactNumber = "+1", isCurrentUser = true)
+        val userB = User(userId = "u_bkp_b", fullName = "Parent Two", age = 42, gender = Gender.MALE, contactNumber = "+2", isCurrentUser = false)
+        db.userDao().insertUser(userA)
+        db.userDao().insertUser(userB)
+
+        val shared = SharedStock(
+            sharedStockId = "shared_pool_home",
+            name = "Home Bottle",
+            medicationName = "Ibuprofen",
+            createdByUserId = userA.userId,
+            createdByName = userA.fullName,
+            currentStock = 45.0,
+            refillThreshold = 10.0
+        )
+        db.sharedStockDao().insertSharedStock(shared)
+        val baseMed = Medicine(
+            medicineId = "m_bkp_a",
+            userId = userA.userId,
+            medicationName = "Ibuprofen",
+            dosage = 200.0,
+            dosageUnit = DosageUnit.MG,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            currentStock = 45.0,
+            refillThreshold = 10.0,
+            sharedStockId = shared.sharedStockId
+        )
+        db.medicineDao().insertMedicine(baseMed)
+        db.medicineDao().insertMedicine(baseMed.copy(medicineId = "m_bkp_b", userId = userB.userId))
+
+        val backupZip = backupManager.createFullBackupZip()
+        try {
+            // Wipe local DB cleanly
+            db.medicineDao().deleteMedicinesByUser(userA.userId)
+            db.medicineDao().deleteMedicinesByUser(userB.userId)
+            db.userDao().deleteUserById(userA.userId)
+            db.userDao().deleteUserById(userB.userId)
+            db.sharedStockDao().deleteAllSharedStocks()
+
+            val inspect = backupManager.inspectBackupZip(android.net.Uri.fromFile(backupZip))
+            assertTrue(inspect.success)
+            assertEquals(2, inspect.profiles.size)
+
+            val decisions = inspect.profiles.map {
+                ProfileImportDecision(summary = it, isSelected = true, conflictStrategy = ConflictStrategy.CREATE_NEW)
+            }
+            val res = backupManager.executeSelectiveRestore(inspect.tempDir!!, decisions)
+            assertTrue(res.success)
+
+            val restoredShared = db.sharedStockDao().getSharedStockByIdDirect("shared_pool_home")
+            assertNotNull("SharedStock must be restored before medicines", restoredShared)
+            assertEquals("Home Bottle", restoredShared!!.name)
+            assertEquals("Parent One", restoredShared.createdByName)
+            assertEquals(45.0, restoredShared.currentStock!!, 0.001)
+
+            val restoredUsers = db.userDao().getAllUsersDirect()
+            val allRestoredMeds = restoredUsers.flatMap { db.medicineDao().getMedicinesByUserDirect(it.userId) }
+            assertEquals(2, allRestoredMeds.size)
+            assertTrue(allRestoredMeds.all { it.sharedStockId == "shared_pool_home" })
+            assertTrue(allRestoredMeds.all { it.currentStock == 45.0 && it.refillThreshold == 10.0 })
+        } finally {
+            backupZip.delete()
         }
     }
 }

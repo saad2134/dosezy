@@ -1240,4 +1240,21 @@ Do you want to continue?</string>
     <string name="med_weekend_times_subtitle">Use different reminder times on weekend days</string>
     <string name="med_weekend_time_add_btn">+ Add Weekend Time</string>
     <string name="alarm_sound_custom_load_failed">Failed to load custom audio file</string>
+
+    <!-- Household Shared Stock (#161) -->
+    <string name="stock_link_shared_title">Link to Shared Stock</string>
+    <string name="stock_link_shared_desc">Link to a shared medicine stock with family or home</string>
+    <string name="stock_new_shared_btn">+ New Shared Stock</string>
+    <string name="stock_shared_dialog_title">New Shared Stock</string>
+    <string name="stock_shared_med_name_label">Medicine Name</string>
+    <string name="stock_shared_name_label">Shared Stock Name</string>
+    <string name="stock_shared_default_name">Shared Stock</string>
+    <string name="stock_shared_created_by">Created by %1$s</string>
+    <string name="stock_shared_unknown_creator">Household</string>
+    <string name="stock_shared_empty">No shared stocks found for %1$s yet.</string>
+    <string name="stock_shared_empty_no_name">Enter a medicine name first to view or create a shared stock.</string>
+    <string name="stock_shared_badge">Shared</string>
+    <string name="stock_shared_name_required">Enter a shared stock name</string>
+    <string name="stock_shared_stock_line">Stock: %1$s</string>
+    <string name="stock_shared_refill_line">Refill alert: %1$s</string>
 </resources>

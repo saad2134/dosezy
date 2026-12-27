@@ -99,6 +99,7 @@ fun EditMedScreen(
     val context = LocalContext.current
     val medicines by medicineViewModel.medicines.collectAsState()
     val archivedMedicines by medicineViewModel.archivedMedicines.collectAsState()
+    val allSharedStocks by medicineViewModel.sharedStocks.collectAsState()
     val isMedListLoading by medicineViewModel.isLoading.collectAsState()
 
     // Find the medicine to edit across both active and archived lists
@@ -152,6 +153,14 @@ fun EditMedScreen(
     var phases by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = PhaseFormDraft.ListSaver) { mutableStateOf<List<PhaseFormDraft>>(emptyList()) }
     var currentStockText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var refillThresholdText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var isSharedStockEnabled by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var selectedSharedStockId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+
+    val matchingSharedStocks = remember(allSharedStocks, medicationName) {
+        val norm = com.example.dosezy.data.model.SharedStock.normalizeMedicationName(medicationName)
+        if (norm.isBlank()) emptyList()
+        else allSharedStocks.filter { it.normalizedMedicationName == norm }
+    }
 
     // Pill Visual, Notes, Course Duration & Interval
     var selectedPillShape by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(PillShape.ROUND)) { mutableStateOf(PillShape.ROUND) }
@@ -192,6 +201,8 @@ fun EditMedScreen(
                 selectedDaysOfMonth = medicineToEdit.frequency.selectedDaysOfMonth ?: listOf()
                 currentStockText = medicineToEdit.currentStock?.let { com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(it) } ?: ""
                 refillThresholdText = medicineToEdit.refillThreshold?.let { com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(it) } ?: ""
+                isSharedStockEnabled = medicineToEdit.sharedStockId != null
+                selectedSharedStockId = medicineToEdit.sharedStockId
                 selectedPillShape = medicineToEdit.pillShape
                 selectedPillColor = medicineToEdit.pillColor
                 selectedMedicationForm = medicineToEdit.medicationForm
@@ -508,6 +519,10 @@ fun EditMedScreen(
                                         dosageUnit = selectedDosageUnit
                                     )
 
+                                    val activeSharedStock = if (isSharedStockEnabled) {
+                                        matchingSharedStocks.firstOrNull { it.sharedStockId == selectedSharedStockId }
+                                    } else null
+
                                     val updatedMedicine = Medicine(
                                         medicineId = medicineToEdit?.medicineId ?: UUID.randomUUID().toString(),
                                         userId = targetUserId,
@@ -518,8 +533,9 @@ fun EditMedScreen(
                                         frequency = snapshot.frequency,
                                         scheduledTimes = snapshot.scheduledTimes,
                                         imageUri = medicineImagePath,
-                                        currentStock = currentStockText.normalizeArabicDigits().toDoubleOrNull(),
-                                        refillThreshold = refillThresholdText.normalizeArabicDigits().toDoubleOrNull(),
+                                        currentStock = if (activeSharedStock != null) activeSharedStock.currentStock else currentStockText.normalizeArabicDigits().toDoubleOrNull(),
+                                        refillThreshold = if (activeSharedStock != null) activeSharedStock.refillThreshold else refillThresholdText.normalizeArabicDigits().toDoubleOrNull(),
+                                        sharedStockId = activeSharedStock?.sharedStockId,
                                         autoDeductOnTake = medicineToEdit?.autoDeductOnTake ?: true,
                                         notes = com.example.dosezy.utils.DosageFormatUtils.normalizeNoteCapitalization(doctorNotes),
                                         pillShape = selectedPillShape,
@@ -853,7 +869,26 @@ fun EditMedScreen(
                                         currentStockText = currentStockText,
                                         onCurrentStockChange = { currentStockText = it },
                                         refillThresholdText = refillThresholdText,
-                                        onRefillThresholdChange = { refillThresholdText = it }
+                                        onRefillThresholdChange = { refillThresholdText = it },
+                                        medicationName = medicationName,
+                                        isSharedStockEnabled = isSharedStockEnabled,
+                                        onSharedStockToggle = { enabled -> isSharedStockEnabled = enabled },
+                                        availableSharedStocks = matchingSharedStocks,
+                                        selectedSharedStockId = selectedSharedStockId,
+                                        onSelectSharedStock = { stock -> selectedSharedStockId = stock.sharedStockId },
+                                        onCreateSharedStock = { stockName, initStock, initThreshold ->
+                                            coroutineScope.launch {
+                                                val created = medicineViewModel.createSharedStock(
+                                                    name = stockName,
+                                                    medicationName = medicationName.trim(),
+                                                    createdByUserId = currentUser?.userId,
+                                                    createdByName = currentUser?.fullName.orEmpty(),
+                                                    currentStock = initStock,
+                                                    refillThreshold = initThreshold
+                                                )
+                                                selectedSharedStockId = created.sharedStockId
+                                            }
+                                        }
                                     )
 
                                     Spacer(modifier = Modifier.height(16.dp))
@@ -1027,9 +1062,9 @@ fun EditMedScreen(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
+                com.example.dosezy.ui.components.DialogCancelButton(
+                    onClick = { showDeleteDialog = false }
+                )
             }
         )
     }
@@ -1088,9 +1123,9 @@ fun EditMedScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showPermanentDeleteConfirmDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
+                com.example.dosezy.ui.components.DialogCancelButton(
+                    onClick = { showPermanentDeleteConfirmDialog = false }
+                )
             }
         )
     }
@@ -1102,6 +1137,9 @@ fun EditMedScreen(
             singlePhaseDraft = singlePhaseDraft,
             dosageUnit = selectedDosageUnit
         )
+        val activeSharedStock = if (isSharedStockEnabled) {
+            matchingSharedStocks.firstOrNull { it.sharedStockId == selectedSharedStockId }
+        } else null
         val rebuiltUpdatedMedicine = Medicine(
             medicineId = medicineToEdit.medicineId,
             userId = medicineToEdit.userId,
@@ -1112,8 +1150,9 @@ fun EditMedScreen(
             frequency = snapshot.frequency,
             scheduledTimes = snapshot.scheduledTimes,
             imageUri = medicineImagePath,
-            currentStock = currentStockText.normalizeArabicDigits().toDoubleOrNull(),
-            refillThreshold = refillThresholdText.normalizeArabicDigits().toDoubleOrNull(),
+            currentStock = if (activeSharedStock != null) activeSharedStock.currentStock else currentStockText.normalizeArabicDigits().toDoubleOrNull(),
+            refillThreshold = if (activeSharedStock != null) activeSharedStock.refillThreshold else refillThresholdText.normalizeArabicDigits().toDoubleOrNull(),
+            sharedStockId = activeSharedStock?.sharedStockId,
             autoDeductOnTake = medicineToEdit.autoDeductOnTake,
             notes = com.example.dosezy.utils.DosageFormatUtils.normalizeNoteCapitalization(doctorNotes),
             pillShape = selectedPillShape,

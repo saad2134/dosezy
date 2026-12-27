@@ -1202,4 +1202,21 @@ Deseja continuar?</string>
     <string name="med_weekend_times_subtitle">Usar horários de lembrete diferentes nos fins de semana</string>
     <string name="med_weekend_time_add_btn">+ Adicionar horário de fim de semana</string>
     <string name="alarm_sound_custom_load_failed">Falha ao carregar o arquivo de áudio personalizado</string>
+
+    <!-- Household Shared Stock (#161) -->
+    <string name="stock_link_shared_title">Vincular ao estoque compartilhado</string>
+    <string name="stock_link_shared_desc">Vincular a um estoque de medicamentos compartilhado com a família ou casa</string>
+    <string name="stock_new_shared_btn">+ Novo estoque compartilhado</string>
+    <string name="stock_shared_dialog_title">Novo estoque compartilhado</string>
+    <string name="stock_shared_med_name_label">Nome do medicamento</string>
+    <string name="stock_shared_name_label">Nome do estoque compartilhado</string>
+    <string name="stock_shared_default_name">Estoque compartilhado</string>
+    <string name="stock_shared_created_by">Criado por %1$s</string>
+    <string name="stock_shared_unknown_creator">Casa</string>
+    <string name="stock_shared_empty">Ainda não há estoques compartilhados para %1$s.</string>
+    <string name="stock_shared_empty_no_name">Digite primeiro o nome do medicamento para ver ou criar um estoque compartilhado.</string>
+    <string name="stock_shared_badge">Compartilhado</string>
+    <string name="stock_shared_name_required">Digite um nome para o estoque compartilhado</string>
+    <string name="stock_shared_stock_line">Estoque: %1$s</string>
+    <string name="stock_shared_refill_line">Alerta de reposição: %1$s</string>
 </resources>

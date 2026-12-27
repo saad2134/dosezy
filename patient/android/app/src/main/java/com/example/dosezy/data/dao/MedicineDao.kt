@@ -52,4 +52,10 @@ interface MedicineDao {
 
     @Query("SELECT * FROM medicines WHERE userId = :userId")
     suspend fun getMedicinesByUserDirect(userId: String): List<Medicine>
+
+    @Query("UPDATE medicines SET currentStock = :currentStock, refillThreshold = :refillThreshold WHERE sharedStockId = :sharedStockId")
+    suspend fun syncLinkedSharedStockValues(sharedStockId: String, currentStock: Double?, refillThreshold: Double?)
+
+    @Query("SELECT * FROM medicines WHERE sharedStockId = :sharedStockId")
+    suspend fun getMedicinesBySharedStockDirect(sharedStockId: String): List<Medicine>
 }

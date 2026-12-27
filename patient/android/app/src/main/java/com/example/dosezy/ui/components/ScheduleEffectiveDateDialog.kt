@@ -150,21 +150,10 @@ fun ScheduleEffectiveDateDialog(
             }
         },
         dismissButton = {
-            Surface(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                tonalElevation = 0.dp,
-                border = dosezyStrongBorder(width = 1.dp)
-            ) {
-                Text(
-                    text = stringResource(android.R.string.cancel),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                )
-            }
+            DialogCancelButton(
+                text = stringResource(android.R.string.cancel),
+                onClick = onDismiss
+            )
         }
     )
 }

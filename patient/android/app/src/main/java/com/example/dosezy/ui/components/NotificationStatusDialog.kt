@@ -469,10 +469,11 @@ fun NotificationStatusItem(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = status.title,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 19.sp),
                         fontWeight = FontWeight.Medium,
                         color = textColor
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = status.description,
                         style = MaterialTheme.typography.bodyMedium,

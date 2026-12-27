@@ -680,6 +680,21 @@ fun ResetPreferencesConfirmationDialog(
         stringResource(R.string.pref_reset_category_confirm_msg, sectionTitle)
     }
 
+    // Guard: Require 5-second safety countdown for full Reset All Preferences matching Permanent Delete
+    val requiresCountdown = section == null
+    var resetCountdown by androidx.compose.runtime.remember(section) {
+        androidx.compose.runtime.mutableStateOf(if (requiresCountdown) 5 else 0)
+    }
+    androidx.compose.runtime.LaunchedEffect(section) {
+        if (requiresCountdown) {
+            resetCountdown = 5
+            while (resetCountdown > 0) {
+                kotlinx.coroutines.delay(1000L)
+                resetCountdown--
+            }
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         tonalElevation = 0.dp,
@@ -703,28 +718,27 @@ fun ResetPreferencesConfirmationDialog(
         confirmButton = {
             Button(
                 onClick = onConfirm,
+                enabled = resetCountdown == 0,
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError
+                    contentColor = MaterialTheme.colorScheme.onError,
+                    disabledContainerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.4f),
+                    disabledContentColor = MaterialTheme.colorScheme.onError.copy(alpha = 0.7f)
                 )
             ) {
                 Text(
-                    text = stringResource(R.string.pref_reset_confirm_btn),
+                    text = if (resetCountdown > 0) {
+                        "${stringResource(R.string.pref_reset_confirm_btn)} (${resetCountdown}s)"
+                    } else {
+                        stringResource(R.string.pref_reset_confirm_btn)
+                    },
                     fontWeight = FontWeight.SemiBold
                 )
             }
         },
         dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.cancel),
-                    fontWeight = FontWeight.Medium
-                )
-            }
+            com.example.dosezy.ui.components.DialogCancelButton(onClick = onDismiss)
         }
     )
 }

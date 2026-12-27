@@ -6,6 +6,7 @@
 package com.example.dosezy.ui.components.form
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,14 +19,27 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,9 +48,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
+import com.example.dosezy.data.model.SharedStock
 import com.example.dosezy.data.model.normalizeArabicDigits
+import com.example.dosezy.ui.components.AppSwitch
+import com.example.dosezy.ui.components.DialogCancelButton
 import com.example.dosezy.ui.theme.dosezyFieldUnfocusedBorderColor
 import com.example.dosezy.ui.theme.dosezyStrongBorder
+import com.example.dosezy.utils.DosageFormatUtils
 
 /**
  * Card 4: Inventory & Stock Tracking Card
@@ -47,8 +65,17 @@ fun MedicineStockInventoryCard(
     onCurrentStockChange: (String) -> Unit,
     refillThresholdText: String,
     onRefillThresholdChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    medicationName: String = "",
+    isSharedStockEnabled: Boolean = false,
+    onSharedStockToggle: ((Boolean) -> Unit)? = null,
+    availableSharedStocks: List<SharedStock> = emptyList(),
+    selectedSharedStockId: String? = null,
+    onSelectSharedStock: ((SharedStock) -> Unit)? = null,
+    onCreateSharedStock: ((name: String, currentStock: Double?, refillThreshold: Double?) -> Unit)? = null
 ) {
+    var showCreateSharedDialog by remember { mutableStateOf(false) }
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -91,51 +118,369 @@ fun MedicineStockInventoryCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            if (!isSharedStockEnabled) {
+                Spacer(modifier = Modifier.height(16.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = currentStockText,
-                    onValueChange = { newVal ->
-                        // Guard: Allow fractional decimal stock numbers (e.g. 29.5) while preventing multiple decimal points (#123)
-                        val normalized = newVal.normalizeArabicDigits()
-                        if (normalized.isEmpty() || normalized.matches(Regex("^\\d*\\.?\\d*$"))) {
-                            onCurrentStockChange(newVal)
-                        }
-                    },
-                    label = { Text(stringResource(R.string.stock_current)) },
-                    placeholder = { Text(stringResource(R.string.med_stock_current_placeholder)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = 56.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFF1193D4),
-                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = currentStockText,
+                        onValueChange = { newVal ->
+                            // Guard: Allow fractional decimal stock numbers (e.g. 29.5) while preventing multiple decimal points (#123)
+                            val normalized = newVal.normalizeArabicDigits()
+                            if (normalized.isEmpty() || normalized.matches(Regex("^\\d*\\.?\\d*$"))) {
+                                onCurrentStockChange(newVal)
+                            }
+                        },
+                        label = { Text(stringResource(R.string.stock_current)) },
+                        placeholder = { Text(stringResource(R.string.med_stock_current_placeholder)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 56.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
+                        )
                     )
-                )
-                OutlinedTextField(
-                    value = refillThresholdText,
-                    onValueChange = { newVal ->
-                        // Guard: Allow fractional decimal refill thresholds while preventing multiple decimal points (#123)
-                        val normalized = newVal.normalizeArabicDigits()
-                        if (normalized.isEmpty() || normalized.matches(Regex("^\\d*\\.?\\d*$"))) {
-                            onRefillThresholdChange(newVal)
-                        }
-                    },
-                    label = { Text(stringResource(R.string.stock_refill_threshold)) },
-                    placeholder = { Text(stringResource(R.string.med_stock_refill_placeholder)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = 56.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFF1193D4),
-                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
+                    OutlinedTextField(
+                        value = refillThresholdText,
+                        onValueChange = { newVal ->
+                            // Guard: Allow fractional decimal refill thresholds while preventing multiple decimal points (#123)
+                            val normalized = newVal.normalizeArabicDigits()
+                            if (normalized.isEmpty() || normalized.matches(Regex("^\\d*\\.?\\d*$"))) {
+                                onRefillThresholdChange(newVal)
+                            }
+                        },
+                        label = { Text(stringResource(R.string.stock_refill_threshold)) },
+                        placeholder = { Text(stringResource(R.string.med_stock_refill_placeholder)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 56.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
+                        )
                     )
-                )
+                }
+            }
+
+            if (onSharedStockToggle != null) {
+                Spacer(modifier = Modifier.height(14.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = stringResource(R.string.stock_link_shared_title),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(R.string.stock_link_shared_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    AppSwitch(
+                        checked = isSharedStockEnabled,
+                        onCheckedChange = onSharedStockToggle
+                    )
+                }
+
+                if (isSharedStockEnabled) {
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    val trimmedMedName = medicationName.trim()
+                    when {
+                        trimmedMedName.isEmpty() -> {
+                            Text(
+                                text = stringResource(R.string.stock_shared_empty_no_name),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        availableSharedStocks.isEmpty() -> {
+                            Text(
+                                text = stringResource(R.string.stock_shared_empty, trimmedMedName),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        else -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                availableSharedStocks.forEach { stock ->
+                                    val isSelected = stock.sharedStockId == selectedSharedStockId
+                                    val creatorName = stock.createdByName.ifBlank {
+                                        stringResource(R.string.stock_shared_unknown_creator)
+                                    }
+                                    val stockDisplay = stock.currentStock?.let {
+                                        DosageFormatUtils.formatStockQuantity(it)
+                                    } ?: "-"
+                                    val refillDisplay = stock.refillThreshold?.let {
+                                        DosageFormatUtils.formatStockQuantity(it)
+                                    } ?: "-"
+
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onSelectSharedStock?.invoke(stock) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.75f)
+                                        },
+                                        border = if (isSelected) {
+                                            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                        } else {
+                                            dosezyStrongBorder(alpha = 0.3f) ?: BorderStroke(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                            )
+                                        }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.weight(1f),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                                    modifier = Modifier.size(36.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Group,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.padding(8.dp)
+                                                    )
+                                                }
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = stock.name,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    Text(
+                                                        text = stringResource(R.string.stock_shared_created_by, creatorName),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                    Spacer(modifier = Modifier.height(4.dp))
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                        Text(
+                                                            text = stringResource(R.string.stock_shared_stock_line, stockDisplay),
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = MaterialTheme.colorScheme.primary
+                                                        )
+                                                        Text(
+                                                            text = stringResource(R.string.stock_shared_refill_line, refillDisplay),
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            if (isSelected) {
+                                                Icon(
+                                                    imageVector = Icons.Default.CheckCircle,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(22.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (onCreateSharedStock != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = { showCreateSharedDialog = true },
+                            enabled = trimmedMedName.isNotEmpty(),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (trimmedMedName.isNotEmpty()) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                            ),
+                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text(
+                                text = stringResource(R.string.stock_new_shared_btn),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
             }
         }
+    }
+
+    if (showCreateSharedDialog && onCreateSharedStock != null) {
+        val defaultStockName = stringResource(R.string.stock_shared_default_name)
+        var stockNameText by remember { mutableStateOf(defaultStockName) }
+        var newCurrentStockText by remember { mutableStateOf(currentStockText) }
+        var newRefillThresholdText by remember { mutableStateOf(refillThresholdText) }
+        var showNameError by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { showCreateSharedDialog = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            title = {
+                Text(
+                    text = stringResource(R.string.stock_shared_dialog_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Guard: Lock medicine name to the active form medication so shared stocks only group matching medications (#161)
+                    OutlinedTextField(
+                        value = medicationName.trim(),
+                        onValueChange = {},
+                        readOnly = true,
+                        enabled = false,
+                        label = { Text(stringResource(R.string.stock_shared_med_name_label)) },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            disabledBorderColor = dosezyFieldUnfocusedBorderColor(),
+                            disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
+
+                    OutlinedTextField(
+                        value = stockNameText,
+                        onValueChange = {
+                            stockNameText = it
+                            if (it.isNotBlank()) showNameError = false
+                        },
+                        label = { Text(stringResource(R.string.stock_shared_name_label)) },
+                        isError = showNameError,
+                        supportingText = if (showNameError) {
+                            { Text(stringResource(R.string.stock_shared_name_required)) }
+                        } else null,
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
+                        )
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = newCurrentStockText,
+                            onValueChange = { newVal ->
+                                val normalized = newVal.normalizeArabicDigits()
+                                if (normalized.isEmpty() || normalized.matches(Regex("^\\d*\\.?\\d*$"))) {
+                                    newCurrentStockText = newVal
+                                }
+                            },
+                            label = { Text(stringResource(R.string.stock_current)) },
+                            placeholder = { Text(stringResource(R.string.med_stock_current_placeholder)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 56.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
+                            )
+                        )
+                        OutlinedTextField(
+                            value = newRefillThresholdText,
+                            onValueChange = { newVal ->
+                                val normalized = newVal.normalizeArabicDigits()
+                                if (normalized.isEmpty() || normalized.matches(Regex("^\\d*\\.?\\d*$"))) {
+                                    newRefillThresholdText = newVal
+                                }
+                            },
+                            label = { Text(stringResource(R.string.stock_refill_threshold)) },
+                            placeholder = { Text(stringResource(R.string.med_stock_refill_placeholder)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 56.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
+                            )
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmedName = stockNameText.trim()
+                        if (trimmedName.isEmpty()) {
+                            showNameError = true
+                            return@Button
+                        }
+                        val parsedStock = newCurrentStockText.normalizeArabicDigits().toDoubleOrNull()
+                        val parsedThreshold = newRefillThresholdText.normalizeArabicDigits().toDoubleOrNull()
+                        onCreateSharedStock(trimmedName, parsedStock, parsedThreshold)
+                        showCreateSharedDialog = false
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
+                ) {
+                    Text(stringResource(R.string.form_save), fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                DialogCancelButton(onClick = { showCreateSharedDialog = false })
+            }
+        )
     }
 }

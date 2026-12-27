@@ -11,6 +11,7 @@ import com.example.dosezy.data.model.MedicationStatus
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.ScheduleEffectiveDate
 import com.example.dosezy.data.model.ScheduleEntry
+import com.example.dosezy.data.model.SharedStock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -49,6 +50,51 @@ class MedicineRepository @Inject constructor(
     suspend fun getMedicinesByUserDirect(userId: String): List<Medicine> =
         database.medicineDao().getMedicinesByUserDirect(userId)
 
+    // Shared household medication stock queries and creation (#161)
+    fun getAllSharedStocks(): Flow<List<SharedStock>> =
+        database.sharedStockDao().getAllSharedStocks()
+
+    fun getSharedStocksForMedication(medicationName: String): Flow<List<SharedStock>> =
+        database.sharedStockDao().getSharedStocksForMedication(SharedStock.normalizeMedicationName(medicationName))
+
+    suspend fun getSharedStockByIdDirect(sharedStockId: String): SharedStock? =
+        database.sharedStockDao().getSharedStockByIdDirect(sharedStockId)
+
+    suspend fun createSharedStock(
+        name: String,
+        medicationName: String,
+        createdByUserId: String?,
+        createdByName: String,
+        currentStock: Double?,
+        refillThreshold: Double?
+    ): SharedStock {
+        val roundedStock = currentStock?.takeIf { it.isFinite() && it >= 0.0 }?.let { kotlin.math.round(it * 100.0) / 100.0 }
+        val roundedThreshold = refillThreshold?.takeIf { it.isFinite() && it >= 0.0 }?.let { kotlin.math.round(it * 100.0) / 100.0 }
+        val stock = SharedStock(
+            sharedStockId = java.util.UUID.randomUUID().toString(),
+            name = name.trim().ifBlank { "Shared Stock" },
+            medicationName = medicationName.trim(),
+            normalizedMedicationName = SharedStock.normalizeMedicationName(medicationName),
+            createdByUserId = createdByUserId,
+            createdByName = createdByName.trim(),
+            currentStock = roundedStock,
+            refillThreshold = roundedThreshold
+        )
+        database.sharedStockDao().insertSharedStock(stock)
+        return stock
+    }
+
+    // Guard: Hydrate medicine stock and refillThreshold from linked SharedStock inside transactions so cross-profile edits never overwrite live shared counts (#161)
+    private suspend fun hydrateMedicineFromSharedStock(medicine: Medicine): Medicine {
+        val sharedId = medicine.sharedStockId ?: return medicine
+        val shared = database.sharedStockDao().getSharedStockByIdDirect(sharedId)
+            ?: return medicine.copy(sharedStockId = null)
+        return medicine.copy(
+            currentStock = shared.currentStock,
+            refillThreshold = shared.refillThreshold
+        )
+    }
+
     private suspend fun resolveUserWeekendDays(userId: String): Set<java.time.DayOfWeek> {
         val user = database.userDao().getUserByIdDirect(userId)
         val locale = user?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language) }
@@ -64,8 +110,9 @@ class MedicineRepository @Inject constructor(
 
         // Guard: Atomically insert medicine and initial 30-day schedule entries in a single Room transaction
         database.withTransaction {
-            database.medicineDao().insertMedicine(medicine)
-            val scheduleEntries = medicine.generateScheduleEntries(LocalDate.now(), 30, weekendDays)
+            val resolvedMedicine = hydrateMedicineFromSharedStock(medicine)
+            database.medicineDao().insertMedicine(resolvedMedicine)
+            val scheduleEntries = resolvedMedicine.generateScheduleEntries(LocalDate.now(), 30, weekendDays)
             database.scheduleDao().insertScheduleEntries(scheduleEntries)
             Log.d(TAG, "Generated and batch inserted ${scheduleEntries.size} schedule entries")
         }
@@ -93,13 +140,17 @@ class MedicineRepository @Inject constructor(
         effectiveDate: ScheduleEffectiveDate = ScheduleEffectiveDate.TODAY
     ) {
         val oldMedicine = database.medicineDao().getMedicineByIdDirect(medicine.medicineId)
+        val preResolved = hydrateMedicineFromSharedStock(medicine)
 
         // Guard: Dismiss active refill warning notification from shade when stock is replenished above refill threshold
-        val currentStock = medicine.currentStock
-        val threshold = medicine.refillThreshold ?: 0.0
+        val currentStock = preResolved.currentStock
+        val threshold = preResolved.refillThreshold ?: 0.0
         if (currentStock != null && currentStock > threshold) {
             val nManager = this.context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
-            nManager?.cancel((medicine.medicineId + "_refill").hashCode())
+            nManager?.cancel((preResolved.medicineId + "_refill").hashCode())
+            preResolved.sharedStockId?.let { sharedId ->
+                nManager?.cancel((sharedId + "_shared_refill").hashCode())
+            }
         }
 
         if (oldMedicine != null) {
@@ -138,14 +189,15 @@ class MedicineRepository @Inject constructor(
                     scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context, tomorrowStart)
                     // Guard: Wrap medicine metadata update and schedule regeneration atomically in withTransaction (#BUG-ATOMIC-MED-UPDATE)
                     database.withTransaction {
-                        database.medicineDao().updateMedicine(medicine)
+                        val hydratedMedicine = hydrateMedicineFromSharedStock(medicine)
+                        database.medicineDao().updateMedicine(hydratedMedicine)
                         val existingEntries = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
                         val tomorrowEpochMillis = tomorrowStart.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
                         database.scheduleDao().deleteUntakenScheduleEntriesFrom(medicine.medicineId, tomorrowEpochMillis)
 
                         // Guard: Preserve takenAt-anchored rolling schedule when editing non-anchor fields across tomorrow boundary (#BUG-ROLLING-EDIT-RESET)
                         val newEntries = generateUpdatedScheduleEntries(
-                            medicine = medicine,
+                            medicine = hydratedMedicine,
                             windowStart = tomorrowStart,
                             fallbackStartDate = today.plusDays(1),
                             existingEntries = existingEntries,
@@ -159,8 +211,9 @@ class MedicineRepository @Inject constructor(
                     scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context)
                     // Guard: Wrap medicine metadata update and schedule regeneration atomically in withTransaction (#BUG-ATOMIC-MED-UPDATE)
                     database.withTransaction {
-                        database.medicineDao().updateMedicine(medicine)
-                        regenerateTodaySchedulePreservingHistory(medicine, preserveRollingAnchor = preserveRollingAnchor, weekendDays = weekendDays)
+                        val hydratedMedicine = hydrateMedicineFromSharedStock(medicine)
+                        database.medicineDao().updateMedicine(hydratedMedicine)
+                        regenerateTodaySchedulePreservingHistory(hydratedMedicine, preserveRollingAnchor = preserveRollingAnchor, weekendDays = weekendDays)
                     }
                 }
 
@@ -169,7 +222,10 @@ class MedicineRepository @Inject constructor(
                     scheduleRepository.resyncDueCohortNotificationsForSlots(medicine.userId, affectedDueSlots, this.context)
                 }
             } else {
-                database.medicineDao().updateMedicine(medicine)
+                database.withTransaction {
+                    val hydratedMedicine = hydrateMedicineFromSharedStock(medicine)
+                    database.medicineDao().updateMedicine(hydratedMedicine)
+                }
                 scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
             }
         } else {
@@ -178,8 +234,9 @@ class MedicineRepository @Inject constructor(
             scheduleRepository.cancelAlarmsForMedicine(medicine.medicineId, this.context)
             // Guard: Atomically update medicine metadata, delete untaken entries, and insert new entries (#BUG-ATOMIC-MED-UPDATE)
             database.withTransaction {
-                database.medicineDao().updateMedicine(medicine)
-                regenerateTodaySchedulePreservingHistory(medicine, weekendDays = weekendDays)
+                val hydratedMedicine = hydrateMedicineFromSharedStock(medicine)
+                database.medicineDao().updateMedicine(hydratedMedicine)
+                regenerateTodaySchedulePreservingHistory(hydratedMedicine, weekendDays = weekendDays)
             }
             scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
         }
@@ -392,10 +449,20 @@ class MedicineRepository @Inject constructor(
         var updatedMedicine: Medicine? = null
         database.withTransaction {
             val fresh = database.medicineDao().getMedicineByIdDirect(medicineId) ?: return@withTransaction
-            val newStock = kotlin.math.round(((fresh.currentStock ?: 0.0) + addedQuantity) * 100.0) / 100.0
-            val nextMed = fresh.copy(currentStock = newStock)
-            database.medicineDao().updateMedicine(nextMed)
-            updatedMedicine = nextMed
+            val sharedId = fresh.sharedStockId
+            val shared = if (sharedId != null) database.sharedStockDao().getSharedStockByIdDirect(sharedId) else null
+            if (shared != null) {
+                // Guard: Refill SharedStock and sync every linked profile medicine atomically in one transaction (#161)
+                val newStock = kotlin.math.round(((shared.currentStock ?: fresh.currentStock ?: 0.0) + addedQuantity) * 100.0) / 100.0
+                database.sharedStockDao().updateSharedStock(shared.copy(currentStock = newStock))
+                database.medicineDao().syncLinkedSharedStockValues(shared.sharedStockId, newStock, shared.refillThreshold)
+                updatedMedicine = fresh.copy(currentStock = newStock, refillThreshold = shared.refillThreshold)
+            } else {
+                val newStock = kotlin.math.round(((fresh.currentStock ?: 0.0) + addedQuantity) * 100.0) / 100.0
+                val nextMed = fresh.copy(currentStock = newStock)
+                database.medicineDao().updateMedicine(nextMed)
+                updatedMedicine = nextMed
+            }
         }
         val persisted = updatedMedicine ?: return null
         val threshold = persisted.refillThreshold ?: 0.0
@@ -403,6 +470,9 @@ class MedicineRepository @Inject constructor(
             try {
                 val nManager = this.context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
                 nManager?.cancel((medicineId + "_refill").hashCode())
+                persisted.sharedStockId?.let { sharedId ->
+                    nManager?.cancel((sharedId + "_shared_refill").hashCode())
+                }
             } catch (_: Exception) {}
         }
         try {

@@ -1203,4 +1203,21 @@
     <string name="med_weekend_times_subtitle">Использовать другое время напоминаний в выходные дни</string>
     <string name="med_weekend_time_add_btn">+ Добавить время для выходных</string>
     <string name="alarm_sound_custom_load_failed">Не удалось загрузить пользовательский аудиофайл</string>
+
+    <!-- Household Shared Stock (#161) -->
+    <string name="stock_link_shared_title">Связать с общим запасом</string>
+    <string name="stock_link_shared_desc">Связать с общим запасом лекарств семьи или дома</string>
+    <string name="stock_new_shared_btn">+ Новый общий запас</string>
+    <string name="stock_shared_dialog_title">Новый общий запас</string>
+    <string name="stock_shared_med_name_label">Название лекарства</string>
+    <string name="stock_shared_name_label">Название общего запаса</string>
+    <string name="stock_shared_default_name">Общий запас</string>
+    <string name="stock_shared_created_by">Создал(а): %1$s</string>
+    <string name="stock_shared_unknown_creator">Семья</string>
+    <string name="stock_shared_empty">Для %1$s пока нет общих запасов.</string>
+    <string name="stock_shared_empty_no_name">Сначала введите название лекарства, чтобы увидеть или создать общий запас.</string>
+    <string name="stock_shared_badge">Общий</string>
+    <string name="stock_shared_name_required">Введите название общего запаса</string>
+    <string name="stock_shared_stock_line">Запас: %1$s</string>
+    <string name="stock_shared_refill_line">Порог пополнения: %1$s</string>
 </resources>

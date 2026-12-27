@@ -15,14 +15,16 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.dosezy.data.converters.Converters
 import com.example.dosezy.data.dao.MedicineDao
 import com.example.dosezy.data.dao.ScheduleDao
+import com.example.dosezy.data.dao.SharedStockDao
 import com.example.dosezy.data.dao.UserDao
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.ScheduleEntry
+import com.example.dosezy.data.model.SharedStock
 import com.example.dosezy.data.model.User
 
 @Database(
-    entities = [User::class, Medicine::class, ScheduleEntry::class],
-    version = 28,
+    entities = [User::class, Medicine::class, ScheduleEntry::class, SharedStock::class],
+    version = 29,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -30,6 +32,7 @@ abstract class DosezyDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun medicineDao(): MedicineDao
     abstract fun scheduleDao(): ScheduleDao
+    abstract fun sharedStockDao(): SharedStockDao
 
     companion object {
         @Volatile
@@ -227,6 +230,64 @@ abstract class DosezyDatabase : RoomDatabase() {
             }
         }
 
+        // Guard: Migration 28->29 adds shared_stocks pool table and nullable sharedStockId FK (SET NULL) on medicines (#161)
+        // Guard: Explicitly disable foreign keys before rebuilding medicines table so schedule_entries are preserved
+        val MIGRATION_28_29 = object : Migration(28, 29) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `shared_stocks` (" +
+                        "`sharedStockId` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`medicationName` TEXT NOT NULL, " +
+                        "`normalizedMedicationName` TEXT NOT NULL, " +
+                        "`createdByUserId` TEXT, " +
+                        "`createdByName` TEXT NOT NULL, " +
+                        "`currentStock` REAL, " +
+                        "`refillThreshold` REAL, " +
+                        "`createdAtMillis` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`sharedStockId`)" +
+                        ")"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_shared_stocks_normalizedMedicationName` ON `shared_stocks` (`normalizedMedicationName`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_shared_stocks_createdByUserId` ON `shared_stocks` (`createdByUserId`)")
+
+                db.execSQL("PRAGMA foreign_keys = OFF")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `medicines_new` (" +
+                        "`medicineId` TEXT NOT NULL, `userId` TEXT NOT NULL, `medicationName` TEXT NOT NULL, " +
+                        "`dosage` REAL NOT NULL, `dosageUnit` TEXT NOT NULL, `timesPerDay` INTEGER NOT NULL, " +
+                        "`frequency` TEXT NOT NULL, `scheduledTimes` TEXT NOT NULL, `imageUri` TEXT, " +
+                        "`currentStock` REAL, `refillThreshold` REAL, `autoDeductOnTake` INTEGER NOT NULL, " +
+                        "`notes` TEXT, `pillShape` TEXT NOT NULL, `pillColor` TEXT NOT NULL, " +
+                        "`startDate` INTEGER, `endDate` INTEGER, `durationDays` INTEGER, " +
+                        "`isArchived` INTEGER NOT NULL, `customDosages` TEXT, `reminderType` TEXT, " +
+                        "`phases` TEXT, `medicationForm` TEXT, `weekendScheduledTimes` TEXT, `sharedStockId` TEXT, " +
+                        "PRIMARY KEY(`medicineId`), " +
+                        "FOREIGN KEY(`userId`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                        "FOREIGN KEY(`sharedStockId`) REFERENCES `shared_stocks`(`sharedStockId`) ON UPDATE NO ACTION ON DELETE SET NULL" +
+                        ")"
+                )
+                db.execSQL(
+                    "INSERT INTO `medicines_new` (" +
+                        "`medicineId`, `userId`, `medicationName`, `dosage`, `dosageUnit`, `timesPerDay`, " +
+                        "`frequency`, `scheduledTimes`, `imageUri`, `currentStock`, `refillThreshold`, `autoDeductOnTake`, " +
+                        "`notes`, `pillShape`, `pillColor`, `startDate`, `endDate`, `durationDays`, " +
+                        "`isArchived`, `customDosages`, `reminderType`, `phases`, `medicationForm`, `weekendScheduledTimes`, `sharedStockId`" +
+                        ") SELECT " +
+                        "`medicineId`, `userId`, `medicationName`, `dosage`, `dosageUnit`, `timesPerDay`, " +
+                        "`frequency`, `scheduledTimes`, `imageUri`, `currentStock`, `refillThreshold`, `autoDeductOnTake`, " +
+                        "`notes`, `pillShape`, `pillColor`, `startDate`, `endDate`, `durationDays`, " +
+                        "`isArchived`, `customDosages`, `reminderType`, `phases`, `medicationForm`, `weekendScheduledTimes`, NULL " +
+                        "FROM `medicines`"
+                )
+                db.execSQL("DROP TABLE `medicines`")
+                db.execSQL("ALTER TABLE `medicines_new` RENAME TO `medicines`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_medicines_userId` ON `medicines` (`userId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_medicines_sharedStockId` ON `medicines` (`sharedStockId`)")
+                db.execSQL("PRAGMA foreign_keys = ON")
+            }
+        }
+
         // Guard: Single authoritative migration list shared by DosezyDatabase.getInstance and cross-version migration tests
         internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_4_5,
@@ -252,7 +313,8 @@ abstract class DosezyDatabase : RoomDatabase() {
             MIGRATION_24_25,
             MIGRATION_25_26,
             MIGRATION_26_27,
-            MIGRATION_27_28
+            MIGRATION_27_28,
+            MIGRATION_28_29
         )
 
         // Guard: Visible for testing to inject in-memory database instance into broadcast receivers and static managers

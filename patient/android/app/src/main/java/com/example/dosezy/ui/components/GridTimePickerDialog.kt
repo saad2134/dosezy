@@ -21,8 +21,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +63,7 @@ import kotlin.math.roundToInt
  * - Quick-select minute chips (00, 15, 30, 45) plus fine slider adjustment
  * - Fully styled for Material 3 light/dark mode
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GridTimePickerDialog(
     initialTime: LocalTime,
@@ -302,12 +305,19 @@ fun GridTimePickerDialog(
                     }
                 }
 
+                // Guard: Material3 1.3+ SliderDefaults.Track draws a trailing stop-indicator dot at the end of the track unless drawStopIndicator is cleared
                 Slider(
                     value = selectedTimeState.minute.toFloat(),
                     onValueChange = { newMinute ->
                         selectedTimeState = selectedTimeState.withMinute(newMinute.roundToInt().coerceIn(0, 59))
                     },
-                    valueRange = 0f..59f
+                    valueRange = 0f..59f,
+                    track = { sliderState ->
+                        SliderDefaults.Track(
+                            sliderState = sliderState,
+                            drawStopIndicator = {}
+                        )
+                    }
                 )
             }
         },
@@ -329,21 +339,7 @@ fun GridTimePickerDialog(
             }
         },
         dismissButton = {
-            Surface(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                tonalElevation = 0.dp,
-                border = dosezyStrongBorder(width = 1.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.cancel),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                )
-            }
+            DialogCancelButton(onClick = onDismiss)
         }
     )
 }

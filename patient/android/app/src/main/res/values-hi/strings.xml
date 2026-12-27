@@ -1219,4 +1219,21 @@
     <string name="med_weekend_times_subtitle">सप्ताहांत के दिनों में अलग रिमाइंडर समय का उपयोग करें</string>
     <string name="med_weekend_time_add_btn">+ सप्ताहांत समय जोड़ें</string>
     <string name="alarm_sound_custom_load_failed">कस्टम ऑडियो फ़ाइल लोड करने में विफल</string>
+
+    <!-- Household Shared Stock (#161) -->
+    <string name="stock_link_shared_title">साझा स्टॉक से लिंक करें</string>
+    <string name="stock_link_shared_desc">परिवार या घर के साझा दवा स्टॉक से लिंक करें</string>
+    <string name="stock_new_shared_btn">+ नया साझा स्टॉक</string>
+    <string name="stock_shared_dialog_title">नया साझा स्टॉक</string>
+    <string name="stock_shared_med_name_label">दवा का नाम</string>
+    <string name="stock_shared_name_label">साझा स्टॉक का नाम</string>
+    <string name="stock_shared_default_name">साझा स्टॉक</string>
+    <string name="stock_shared_created_by">%1$s द्वारा बनाया गया</string>
+    <string name="stock_shared_unknown_creator">परिवार</string>
+    <string name="stock_shared_empty">%1$s के लिए अभी तक कोई साझा स्टॉक नहीं है।</string>
+    <string name="stock_shared_empty_no_name">साझा स्टॉक देखने या बनाने के लिए पहले दवा का नाम दर्ज करें।</string>
+    <string name="stock_shared_badge">साझा</string>
+    <string name="stock_shared_name_required">साझा स्टॉक का नाम दर्ज करें</string>
+    <string name="stock_shared_stock_line">स्टॉक: %1$s</string>
+    <string name="stock_shared_refill_line">रीफिल अलर्ट: %1$s</string>
 </resources>

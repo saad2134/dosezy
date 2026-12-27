@@ -291,9 +291,9 @@ fun MedicinesScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { medicineToPermanentlyDelete = null }) {
-                    Text(stringResource(com.example.dosezy.R.string.cancel))
-                }
+                com.example.dosezy.ui.components.DialogCancelButton(
+                    onClick = { medicineToPermanentlyDelete = null }
+                )
             }
         )
     }
@@ -1011,7 +1011,7 @@ fun ArchivedMedicineItem(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MedicineItem(
     medicine: Medicine,
@@ -1100,22 +1100,40 @@ fun MedicineItem(
                     }
 
                     val stock = medicine.currentStock
-                    if (stock != null) {
+                    if (stock != null || medicine.sharedStockId != null) {
                         Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        FlowRow(
+                            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            val doseAmount = medicine.getStockDeductionAmount(dateTime = java.time.LocalDateTime.now())
-                            MedicationStockBadge(
-                                currentStock = stock,
-                                doseAmount = doseAmount,
-                                refillThreshold = medicine.refillThreshold,
-                                isDarkTheme = isDark,
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 3.dp)
-                            )
+                            if (stock != null) {
+                                val doseAmount = medicine.getStockDeductionAmount(dateTime = java.time.LocalDateTime.now())
+                                MedicationStockBadge(
+                                    currentStock = stock,
+                                    doseAmount = doseAmount,
+                                    refillThreshold = medicine.refillThreshold,
+                                    isDarkTheme = isDark,
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
 
-                            if (onRefillClick != null) {
+                            if (medicine.sharedStockId != null) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.stock_shared_badge),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        fontSize = 11.sp,
+                                        lineHeight = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+
+                            if (onRefillClick != null && stock != null) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.primaryContainer,
                                     shape = RoundedCornerShape(8.dp),

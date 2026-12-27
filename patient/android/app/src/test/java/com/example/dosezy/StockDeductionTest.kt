@@ -4,6 +4,7 @@ import com.example.dosezy.data.model.DosageUnit
 import com.example.dosezy.data.model.Frequency
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.Medicine
+import com.example.dosezy.data.model.SharedStock
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalTime
@@ -92,5 +93,12 @@ class StockDeductionTest {
 
         val medFractionalLiquid = createMedicine(dosage = 2.5, unit = DosageUnit.ML, stock = 100.0)
         assertEquals(2.5, medFractionalLiquid.getStockDeductionAmount(), 0.001)
+    }
+
+    @Test
+    fun testSharedStockNormalizeMedicationName() {
+        assertEquals("metformin", SharedStock.normalizeMedicationName("  Metformin  "))
+        assertEquals("vitamin d3", SharedStock.normalizeMedicationName("Vitamin D3"))
+        assertEquals("", SharedStock.normalizeMedicationName("   "))
     }
 }

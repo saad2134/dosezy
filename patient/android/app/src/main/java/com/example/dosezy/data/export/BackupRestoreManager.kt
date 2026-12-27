@@ -221,6 +221,14 @@ class BackupRestoreManager(
                     zos.closeEntry()
                 }
             }
+
+            // 3. Export Household Shared Stocks (#161)
+            val sharedStocks = database.sharedStockDao().getAllSharedStocksDirect()
+            if (sharedStocks.isNotEmpty()) {
+                zos.putNextEntry(ZipEntry("shared_stocks.json"))
+                zos.write(gson.toJson(sharedStocks).toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+            }
         }
 
         return@withContext zipFile
@@ -359,6 +367,33 @@ class BackupRestoreManager(
 
             // Guard: Wrap all selected profiles' DB writes inside one atomic Room transaction; defer alarms, prefs, and old-asset deletion until commit (#BUG-MULTI-PROFILE-RESTORE-ATOMICITY)
             database.withTransaction {
+                // Guard: Restore SharedStock pools referenced by selected profiles before inserting child medicines so ForeignKey(sharedStockId) never fails (#161)
+                val sharedStocksFile = File(tempDir, "shared_stocks.json")
+                val importedSharedStocks = if (sharedStocksFile.exists()) {
+                    parseSharedStocksFromJson(sharedStocksFile.readText(Charsets.UTF_8))
+                } else emptyList()
+                val existingLocalSharedStocks = database.sharedStockDao().getAllSharedStocksDirect()
+                    .associateBy { it.sharedStockId }
+                val validSharedStocksById = existingLocalSharedStocks.toMutableMap()
+
+                if (importedSharedStocks.isNotEmpty()) {
+                    val selectedReferencedSharedIds = decisions
+                        .filter { it.isSelected && it.conflictStrategy != ConflictStrategy.SKIP }
+                        .flatMap { dec ->
+                            val medsFile = File(dec.summary.profileFolder, "medicines.json")
+                            if (medsFile.exists()) parseMedicinesFromJson(medsFile.readText(Charsets.UTF_8)) else emptyList()
+                        }
+                        .mapNotNull { it.sharedStockId }
+                        .toSet()
+
+                    importedSharedStocks
+                        .filter { it.sharedStockId in selectedReferencedSharedIds }
+                        .forEach { ss ->
+                            database.sharedStockDao().insertSharedStock(ss)
+                            validSharedStocksById[ss.sharedStockId] = ss
+                        }
+                }
+
                 for (decision in decisions) {
                     if (!decision.isSelected || decision.conflictStrategy == ConflictStrategy.SKIP) {
                         continue
@@ -444,10 +479,15 @@ class BackupRestoreManager(
                                     targetMedAsset.absolutePath
                                 } else null
 
+                                val linkedShared = med.sharedStockId?.let { validSharedStocksById[it] }
                                 val newMed = med.copy(
                                     medicineId = newMedId,
                                     userId = newUserId,
-                                    imageUri = finalImageUri
+                                    imageUri = finalImageUri,
+                                    // Guard: Nullify missing sharedStockId or sync live pool counts to prevent ForeignKey violation on partial/legacy backups (#161)
+                                    sharedStockId = linkedShared?.sharedStockId,
+                                    currentStock = if (linkedShared != null) linkedShared.currentStock else med.currentStock,
+                                    refillThreshold = if (linkedShared != null) linkedShared.refillThreshold else med.refillThreshold
                                 )
                                 newMedicines.add(newMed)
                             }
@@ -585,7 +625,15 @@ class BackupRestoreManager(
                                     targetMedAsset.absolutePath
                                 } else existingLocalMeds.firstOrNull { it.medicationName.trim().equals(med.medicationName.trim(), ignoreCase = true) }?.imageUri?.takeIf { File(it.removePrefix("file://")).exists() }
 
-                                val restoredMed = med.copy(medicineId = newMedId, userId = targetUserId, imageUri = finalImageUri)
+                                val linkedShared = med.sharedStockId?.let { validSharedStocksById[it] }
+                                val restoredMed = med.copy(
+                                    medicineId = newMedId,
+                                    userId = targetUserId,
+                                    imageUri = finalImageUri,
+                                    sharedStockId = linkedShared?.sharedStockId,
+                                    currentStock = if (linkedShared != null) linkedShared.currentStock else med.currentStock,
+                                    refillThreshold = if (linkedShared != null) linkedShared.refillThreshold else med.refillThreshold
+                                )
                                 restoredMedicines.add(restoredMed)
                             }
 
@@ -762,10 +810,14 @@ class BackupRestoreManager(
                                         targetMedAsset.absolutePath
                                     } else null
 
+                                    val linkedShared = med.sharedStockId?.let { validSharedStocksById[it] }
                                     val newMed = med.copy(
                                         medicineId = newMedId,
                                         userId = targetUserId,
-                                        imageUri = finalImageUri
+                                        imageUri = finalImageUri,
+                                        sharedStockId = linkedShared?.sharedStockId,
+                                        currentStock = if (linkedShared != null) linkedShared.currentStock else med.currentStock,
+                                        refillThreshold = if (linkedShared != null) linkedShared.refillThreshold else med.refillThreshold
                                     )
                                     newMedsToInsert.add(newMed)
                                 }
@@ -1184,6 +1236,7 @@ class BackupRestoreManager(
                 // Guard: Defensively parse stock amounts as finite non-negative Double to sanitize NaN or negative values (#BUG-BACKUP-NUMERIC-SANITIZATION)
                 currentStock = obj.get("currentStock")?.takeUnless { it.isJsonNull }?.runCatching { asDouble }?.getOrNull()?.takeIf { it.isFinite() && it >= 0.0 },
                 refillThreshold = obj.get("refillThreshold")?.takeUnless { it.isJsonNull }?.runCatching { asDouble }?.getOrNull()?.takeIf { it.isFinite() && it >= 0.0 },
+                sharedStockId = obj.get("sharedStockId")?.takeUnless { it.isJsonNull }?.asString?.takeIf { it.isNotBlank() },
                 autoDeductOnTake = obj.get("autoDeductOnTake")?.takeUnless { it.isJsonNull }?.runCatching { asBoolean }?.getOrNull() ?: true,
                 pillShape = pillShape,
                 pillColor = pillColor,
@@ -1214,6 +1267,38 @@ class BackupRestoreManager(
                 } else null
             )
             list.add(med)
+        }
+        return list
+    }
+
+    internal fun parseSharedStocksFromJson(jsonStr: String): List<SharedStock> {
+        val array = try { JsonParser.parseString(jsonStr).asJsonArray } catch (_: Exception) { return emptyList() }
+        val list = mutableListOf<SharedStock>()
+        for (elem in array) {
+            val obj = try { elem.asJsonObject } catch (_: Exception) { continue }
+            val sharedId = obj.get("sharedStockId")?.takeUnless { it.isJsonNull }?.asString?.takeIf { it.isNotBlank() } ?: continue
+            val medName = obj.get("medicationName")?.takeUnless { it.isJsonNull }?.asString?.takeIf { it.isNotBlank() } ?: continue
+            val stockName = obj.get("name")?.takeUnless { it.isJsonNull }?.asString?.takeIf { it.isNotBlank() } ?: "Shared Stock"
+            val normName = obj.get("normalizedMedicationName")?.takeUnless { it.isJsonNull }?.asString?.takeIf { it.isNotBlank() }
+                ?: SharedStock.normalizeMedicationName(medName)
+            val createdByUserId = obj.get("createdByUserId")?.takeUnless { it.isJsonNull }?.asString?.takeIf { it.isNotBlank() }
+            val createdByName = obj.get("createdByName")?.takeUnless { it.isJsonNull }?.asString ?: ""
+            val currentStock = obj.get("currentStock")?.takeUnless { it.isJsonNull }?.runCatching { asDouble }?.getOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+            val refillThreshold = obj.get("refillThreshold")?.takeUnless { it.isJsonNull }?.runCatching { asDouble }?.getOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+            val createdAt = obj.get("createdAtMillis")?.takeUnless { it.isJsonNull }?.runCatching { asLong }?.getOrNull() ?: System.currentTimeMillis()
+            list.add(
+                SharedStock(
+                    sharedStockId = sharedId,
+                    name = stockName,
+                    medicationName = medName,
+                    normalizedMedicationName = normName,
+                    createdByUserId = createdByUserId,
+                    createdByName = createdByName,
+                    currentStock = currentStock,
+                    refillThreshold = refillThreshold,
+                    createdAtMillis = createdAt
+                )
+            )
         }
         return list
     }

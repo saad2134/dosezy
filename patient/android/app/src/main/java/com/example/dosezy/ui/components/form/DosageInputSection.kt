@@ -143,7 +143,7 @@ fun DosageInputSection(
                 AppSwitch(
                     checked = hasDifferentDosages,
                     onCheckedChange = { onHasDifferentDosagesChange(it) },
-                    checkedTrackColor = Color(0xFF1193D4)
+                    checkedTrackColor = MaterialTheme.colorScheme.primary
                 )
             }
 
@@ -429,7 +429,7 @@ fun DosageInputSection(
                         }
                         onHasDayOfWeekDosagesChange(enabled)
                     },
-                    checkedTrackColor = Color(0xFF1193D4)
+                    checkedTrackColor = MaterialTheme.colorScheme.primary
                 )
             }
 

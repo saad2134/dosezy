@@ -20,9 +20,15 @@ import java.time.LocalTime
             parentColumns = ["userId"],
             childColumns = ["userId"],
             onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = SharedStock::class,
+            parentColumns = ["sharedStockId"],
+            childColumns = ["sharedStockId"],
+            onDelete = ForeignKey.SET_NULL
         )
     ],
-    indices = [Index("userId")]
+    indices = [Index("userId"), Index("sharedStockId")]
 )
 @TypeConverters(Converters::class)
 // Guard: Mark Immutable so Compose skips recomposing unchanged items in LazyColumn on slower devices
@@ -55,7 +61,9 @@ data class Medicine(
     // Guard: Optional medication form label (pill, tablet, capsule, gelcap, injection, inhalation, drops, etc.) (#189)
     val medicationForm: MedicationForm? = null,
     // Guard: Optional alternate scheduled times used on profile weekend days (#191)
-    val weekendScheduledTimes: List<LocalTime>? = null
+    val weekendScheduledTimes: List<LocalTime>? = null,
+    // Guard: Optional household shared stock pool ID so multiple profiles share one inventory counter (#161)
+    val sharedStockId: String? = null
 ) {
 
     companion object {

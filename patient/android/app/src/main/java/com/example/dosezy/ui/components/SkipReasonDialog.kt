@@ -120,15 +120,10 @@ fun SkipReasonDialog(
             }
         },
         dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.skip_dialog_cancel),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            DialogCancelButton(
+                text = stringResource(R.string.skip_dialog_cancel),
+                onClick = onDismiss
+            )
         }
     )
 }

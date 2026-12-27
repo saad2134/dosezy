@@ -740,11 +740,10 @@ fun HomeScreen(
                 }
             },
             dismissButton = {
-                TextButton(
+                com.example.dosezy.ui.components.DialogCancelButton(
+                    text = stringResource(android.R.string.cancel),
                     onClick = { medToLogConfirm = null }
-                ) {
-                    Text(stringResource(android.R.string.cancel))
-                }
+                )
             }
         )
     }
@@ -1009,11 +1008,10 @@ fun HomeScreen(
                 }
             },
             dismissButton = {
-                TextButton(
+                com.example.dosezy.ui.components.DialogCancelButton(
+                    text = stringResource(android.R.string.cancel),
                     onClick = { markAllConfirmSlot = null }
-                ) {
-                    Text(stringResource(android.R.string.cancel))
-                }
+                )
             }
         )
     }

@@ -552,15 +552,10 @@ fun ScheduleActionDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(
-                    text = if (isLocked) stringResource(R.string.close) else stringResource(R.string.cancel),
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+            DialogCancelButton(
+                text = if (isLocked) stringResource(R.string.close) else stringResource(R.string.cancel),
+                onClick = onDismiss
+            )
         }
     )
 }

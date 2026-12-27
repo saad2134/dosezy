@@ -179,15 +179,14 @@ fun AppPromptCoordinator(
                 }
             },
             dismissButton = {
-                TextButton(
+                DialogCancelButton(
+                    text = stringResource(R.string.dialog_later),
                     onClick = {
                         // Guard: Defer prompt for 7 days instead of permanently hiding on Later (#150)
                         coroutineScope.launch { prefsStore.setBatteryPromptDismissedAt(System.currentTimeMillis()) }
                         showBatteryPrompt = false
                     }
-                ) {
-                    Text(stringResource(R.string.dialog_later))
-                }
+                )
             },
             shape = RoundedCornerShape(20.dp),
             tonalElevation = 0.dp,
@@ -231,14 +230,13 @@ fun AppPromptCoordinator(
                 }
             },
             dismissButton = {
-                TextButton(
+                DialogCancelButton(
+                    text = stringResource(R.string.dialog_later),
                     onClick = {
                         coroutineScope.launch { prefsStore.setOverlayPromptDismissed(true) }
                         showOverlayPrompt = false
                     }
-                ) {
-                    Text(stringResource(R.string.dialog_later))
-                }
+                )
             },
             shape = RoundedCornerShape(20.dp),
             tonalElevation = 0.dp,
@@ -287,7 +285,8 @@ fun AppPromptCoordinator(
                 }
             },
             dismissButton = {
-                TextButton(
+                DialogCancelButton(
+                    text = stringResource(R.string.dialog_later),
                     onClick = {
                         try {
                             context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
@@ -295,9 +294,7 @@ fun AppPromptCoordinator(
                         } catch (_: Exception) {}
                         showFullScreenIntentPrompt = false
                     }
-                ) {
-                    Text(stringResource(R.string.dialog_later))
-                }
+                )
             },
             shape = RoundedCornerShape(20.dp),
             tonalElevation = 0.dp,

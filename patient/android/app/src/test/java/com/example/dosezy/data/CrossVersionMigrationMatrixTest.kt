@@ -56,7 +56,7 @@ class CrossVersionMigrationMatrixTest {
     companion object {
         // Every historical schema version exported from git release history
         val ALL_HISTORICAL_VERSIONS = listOf(
-            4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27
+            4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28
         )
 
         // Release-to-release upgrade hops: (oldDbVersion, targetDbVersion, releaseLabel)
@@ -65,24 +65,25 @@ class CrossVersionMigrationMatrixTest {
             Triple(16, 22, "v2.5.7 -> v2.5.13"),
             Triple(16, 23, "v2.5.7 -> v2.5.14"),
             Triple(16, 25, "v2.5.7 -> v2.5.15-dev"),
-            Triple(16, 28, "v2.5.7 -> v2.5.15"),
+            Triple(16, 29, "v2.5.7 -> v2.5.15"),
             Triple(17, 23, "v2.5.10 -> v2.5.14"),
             Triple(19, 22, "v2.5.11 -> v2.5.13"),
             Triple(19, 23, "v2.5.11 -> v2.5.14"),
             Triple(20, 23, "v2.5.12 -> v2.5.14"),
             Triple(22, 23, "v2.5.13 -> v2.5.14"),
-            Triple(23, 28, "v2.5.14 -> v2.5.15"),
-            Triple(24, 28, "v2.5.14+ -> v2.5.15"),
-            Triple(25, 28, "v2.5.15-alpha -> v2.5.15"),
-            Triple(26, 28, "v2.5.15-beta -> v2.5.15"),
-            Triple(27, 28, "v2.5.15-rc -> v2.5.15")
+            Triple(23, 29, "v2.5.14 -> v2.5.15"),
+            Triple(24, 29, "v2.5.14+ -> v2.5.15"),
+            Triple(25, 29, "v2.5.15-alpha -> v2.5.15"),
+            Triple(26, 29, "v2.5.15-beta -> v2.5.15"),
+            Triple(27, 29, "v2.5.15-rc -> v2.5.15"),
+            Triple(28, 29, "v2.5.15-v28 -> v2.5.15")
         )
     }
 
     @Test
-    fun upgradeAllHistoricalVersionsToV28_preservesAllDataAndForeignKeys() = runBlocking {
+    fun upgradeAllHistoricalVersionsToV29_preservesAllDataAndForeignKeys() = runBlocking {
         for (startVersion in ALL_HISTORICAL_VERSIONS) {
-            verifyUpgradePath(startVersion = startVersion, targetVersion = 28)
+            verifyUpgradePath(startVersion = startVersion, targetVersion = 29)
         }
     }
 
@@ -124,8 +125,8 @@ class CrossVersionMigrationMatrixTest {
                 assertEquals("Taken and pending schedule entries must survive v$startVersion -> v$targetVersion", 2, countRows(db, "schedule_entries"))
             }
 
-            // Step 3: When target is current schema (v28), open via real Room + DAOs + TypeConverters
-            if (targetVersion == 28) {
+            // Step 3: When target is current schema (v29), open via real Room + DAOs + TypeConverters
+            if (targetVersion == 29) {
                 val roomDb = Room.databaseBuilder(
                     instrumentation.targetContext,
                     DosezyDatabase::class.java,
@@ -175,9 +176,22 @@ class CrossVersionMigrationMatrixTest {
                     assertEquals(MedicationStatus.PENDING, pendingEntry!!.status)
 
                     val takenEntry = roomDb.scheduleDao().getScheduleEntryById("entry_taken")
-                    assertNotNull("Taken history entry missing after v$startVersion -> v23", takenEntry)
+                    assertNotNull("Taken history entry missing after v$startVersion -> v29", takenEntry)
                     assertEquals(MedicationStatus.TAKEN_ON_TIME, takenEntry!!.status)
                     assertNotNull(takenEntry.takenAt)
+
+                    val sharedPool = com.example.dosezy.data.model.SharedStock(
+                        sharedStockId = "mig_shared_${startVersion}",
+                        name = "Shared Stock",
+                        medicationName = activeMed.medicationName,
+                        createdByUserId = primaryUser.userId,
+                        createdByName = primaryUser.fullName,
+                        currentStock = 24.0,
+                        refillThreshold = 5.0
+                    )
+                    roomDb.sharedStockDao().insertSharedStock(sharedPool)
+                    roomDb.medicineDao().updateMedicine(activeMed.copy(sharedStockId = sharedPool.sharedStockId))
+                    assertEquals(sharedPool.sharedStockId, roomDb.medicineDao().getMedicineByIdDirect("med_active")!!.sharedStockId)
                 } finally {
                     roomDb.close()
                 }
@@ -231,6 +245,7 @@ class CrossVersionMigrationMatrixTest {
                 put("reminderType", "ALARM")
                 put("slotRollupEnabled", 0)
                 put("notificationIconStyle", "DEFAULT")
+                put("weekendDays", "SYSTEM")
             }
         )
 
@@ -272,6 +287,7 @@ class CrossVersionMigrationMatrixTest {
                 put("reminderType", "ALARM")
                 put("slotRollupEnabled", 0)
                 put("notificationIconStyle", "DEFAULT")
+                put("weekendDays", "SYSTEM")
             }
         )
 

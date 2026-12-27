@@ -898,9 +898,10 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                 ) { Text(stringResource(R.string.personal_contacts_save)) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showAddContactDialog = false }) {
-                    Text(stringResource(R.string.delete_contact_cancel))
-                }
+                com.example.dosezy.ui.components.DialogCancelButton(
+                    text = stringResource(R.string.delete_contact_cancel),
+                    onClick = { showAddContactDialog = false }
+                )
             }
         )
     }
@@ -941,14 +942,10 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                 }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(
+                com.example.dosezy.ui.components.DialogCancelButton(
+                    text = stringResource(R.string.delete_contact_cancel),
                     onClick = { contactIndexToDelete = null }
-                ) {
-                    Text(
-                        text = stringResource(R.string.delete_contact_cancel),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                )
             }
         )
     }

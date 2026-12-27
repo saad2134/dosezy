@@ -21,9 +21,9 @@ val NoteAmberLight = Color(0xFF9A4A00) // 5.6:1 - 6.2:1 against light surface/wh
 val NoteAmberDark = Color(0xFFFBBF24)  // 8.4:1 against dark surface
 
 // Guard: High-contrast switch colors complying with WCAG 2.2 AA (>= 3:1 graphical component contrast) (#F10)
-val SwitchThumbOffLight = Color(0xFF64748B)  // 5.6:1 against white
-val SwitchBorderOffLight = Color(0xFF64748B) // 5.6:1 against white
-val SwitchTrackOffLight = Color(0xFFE2E8F0)
+val SwitchThumbOffLight = Color(0xFF7B8B9E)  // 3.48:1 against white, 3.18:1 against #F1F5F9
+val SwitchBorderOffLight = Color(0xFF7B8B9E) // 3.48:1 against white
+val SwitchTrackOffLight = Color(0xFFF1F5F9)
 
 val SwitchThumbOffDark = Color(0xFFCBD5E1)   // 11.1:1 against #1E1E1E
 val SwitchBorderOffDark = Color(0xFF94A3B8)  // 6.5:1 against #1E1E1E

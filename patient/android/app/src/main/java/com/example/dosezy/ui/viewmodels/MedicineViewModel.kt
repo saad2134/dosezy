@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.dosezy.data.model.Medicine
 import com.example.dosezy.data.model.MedicineSortMode
+import com.example.dosezy.data.model.SharedStock
 import com.example.dosezy.data.repository.MedicineOrderPreferences
 import com.example.dosezy.data.repository.MedicineRepository
 import com.example.dosezy.data.repository.UserRepository
@@ -41,6 +42,9 @@ class MedicineViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private val _sharedStocks = MutableStateFlow<List<SharedStock>>(emptyList())
+    val sharedStocks: StateFlow<List<SharedStock>> = _sharedStocks.asStateFlow()
+
     private var medicinesJob: kotlinx.coroutines.Job? = null
     private var archivedMedicinesJob: kotlinx.coroutines.Job? = null
     // Guard: Avoid restarting Room observers on non-ID preference updates and flush stale lists on user switches
@@ -48,7 +52,38 @@ class MedicineViewModel @Inject constructor(
 
     init {
         loadCurrentUserAndMedicines()
+        observeSharedStocks()
     }
+
+    private fun observeSharedStocks() {
+        viewModelScope.launch {
+            try {
+                medicineRepository.getAllSharedStocks().collect { stocks ->
+                    _sharedStocks.value = stocks
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("MedicineViewModel", "Error loading shared stocks", e)
+            }
+        }
+    }
+
+    suspend fun createSharedStock(
+        name: String,
+        medicationName: String,
+        createdByUserId: String?,
+        createdByName: String,
+        currentStock: Double?,
+        refillThreshold: Double?
+    ): SharedStock = medicineRepository.createSharedStock(
+        name = name,
+        medicationName = medicationName,
+        createdByUserId = createdByUserId,
+        createdByName = createdByName,
+        currentStock = currentStock,
+        refillThreshold = refillThreshold
+    )
 
     private fun loadCurrentUserAndMedicines() {
         viewModelScope.launch {

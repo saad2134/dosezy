@@ -1756,12 +1756,7 @@ fun CustomPillColorDialog(
             }
         },
         dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(stringResource(com.example.dosezy.R.string.cancel))
-            }
+            DialogCancelButton(onClick = onDismiss)
         },
         confirmButton = {
             Button(

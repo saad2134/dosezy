@@ -324,7 +324,7 @@ fun MultiPhaseRegimenToggleRow(
         AppSwitch(
             checked = isMultiPhase,
             onCheckedChange = onIsMultiPhaseChange,
-            checkedTrackColor = Color(0xFF1193D4)
+            checkedTrackColor = MaterialTheme.colorScheme.primary
         )
     }
 }

@@ -307,7 +307,7 @@ fun FrequencyConfigSection(
                     AppSwitch(
                         checked = asNeededNotifyEligible,
                         onCheckedChange = onAsNeededNotifyEligibleChange,
-                        checkedTrackColor = Color(0xFF1193D4)
+                        checkedTrackColor = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -685,7 +685,7 @@ fun FrequencyConfigSection(
                 AppSwitch(
                     checked = isRollingInterval,
                     onCheckedChange = onRollingIntervalChange,
-                    checkedTrackColor = Color(0xFF1193D4)
+                    checkedTrackColor = MaterialTheme.colorScheme.primary
                 )
             }
         }

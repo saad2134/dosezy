@@ -1203,4 +1203,21 @@
     <string name="med_weekend_times_subtitle">استخدام أوقات تذكير مختلفة في أيام العطلة</string>
     <string name="med_weekend_time_add_btn">+ إضافة وقت للعطلة</string>
     <string name="alarm_sound_custom_load_failed">فشل تحميل ملف الصوت المخصص</string>
+
+    <!-- Household Shared Stock (#161) -->
+    <string name="stock_link_shared_title">الربط بمخزون مشترك</string>
+    <string name="stock_link_shared_desc">الربط بمخزون دواء مشترك مع العائلة أو المنزل</string>
+    <string name="stock_new_shared_btn">+ مخزون مشترك جديد</string>
+    <string name="stock_shared_dialog_title">مخزون مشترك جديد</string>
+    <string name="stock_shared_med_name_label">اسم الدواء</string>
+    <string name="stock_shared_name_label">اسم المخزون المشترك</string>
+    <string name="stock_shared_default_name">مخزون مشترك</string>
+    <string name="stock_shared_created_by">أنشئ بواسطة %1$s</string>
+    <string name="stock_shared_unknown_creator">العائلة</string>
+    <string name="stock_shared_empty">لا يوجد مخزون مشترك لـ %1$s حتى الآن.</string>
+    <string name="stock_shared_empty_no_name">أدخل اسم الدواء أولا لعرض مخزون مشترك أو إنشائه.</string>
+    <string name="stock_shared_badge">مشترك</string>
+    <string name="stock_shared_name_required">أدخل اسم المخزون المشترك</string>
+    <string name="stock_shared_stock_line">المخزون: %1$s</string>
+    <string name="stock_shared_refill_line">تنبيه إعادة التعبئة: %1$s</string>
 </resources>
