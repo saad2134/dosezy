@@ -48,7 +48,8 @@ val LightColorScheme = lightColorScheme(
     onBackground = Color.Black,
     surface = Color.White,
     onSurface = Color.Black,
-    surfaceTint = Color.Transparent,
+    // Guard: Match surfaceTint to surface so tonalElevation never blends black (from Color.Transparent) onto Light dialogs
+    surfaceTint = Color.White,
     inverseSurface = Color(0xFFFFFFFF),
     inverseOnSurface = Color(0xFF0F172A),
     inversePrimary = BrandPrimaryLight
@@ -75,7 +76,8 @@ val DarkColorScheme = darkColorScheme(
     onTertiary = Color.Black,
     error = Color(0xFFCF6679),
     onError = Color.Black,
-    surfaceTint = Color.Transparent,
+    // Guard: Match surfaceTint to surface so tonalElevation never shifts Dark dialog surfaces away from #1E1E1E
+    surfaceTint = Color(0xFF1E1E1E),
     inverseSurface = Color(0xFF24272E),
     inverseOnSurface = Color(0xFFF1F5F9),
     inversePrimary = BrandPrimaryDark

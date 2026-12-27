@@ -404,7 +404,8 @@ fun MenuScreen(navController: NavController) {
         Dialog(onDismissRequest = { showExportProgress = false }) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp
             ) {
                 Column(
                     modifier = Modifier.padding(32.dp),
@@ -456,7 +457,8 @@ fun MenuScreen(navController: NavController) {
         Dialog(onDismissRequest = { exportError = null }) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp
             ) {
                 Column(
                     modifier = Modifier.padding(32.dp),
@@ -807,7 +809,8 @@ fun ExportDataDialog(
         Surface(
             modifier = modifier,
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier.padding(32.dp),

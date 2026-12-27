@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -209,7 +210,7 @@ fun PreferencesScreen(navController: NavController) {
                 onValueChange = { searchQuery = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 0.dp)
                     .shadow(
                         elevation = if (LocalStrongBorders.current) 0.dp else 2.dp,
                         shape = RoundedCornerShape(12.dp)
@@ -257,7 +258,8 @@ fun PreferencesScreen(navController: NavController) {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .imePadding()
+                        .imePadding(),
+                    contentPadding = PaddingValues(top = 12.dp)
                 ) {
                     if (!hasMatches) {
                         item {
@@ -408,7 +410,7 @@ fun PreferencesScreen(navController: NavController) {
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .verticalScroll(rememberScrollState())
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Row(
@@ -453,15 +455,21 @@ fun PreferencesScreen(navController: NavController) {
                                         onClick = { selectedSection = PreferenceSection.DOSE_TRACKING }
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                ResetPreferencesCard(
-                                    section = null,
-                                    enabled = currentUser?.hasModifiedPreferences(null) == true,
-                                    onClick = {
-                                        resetTargetSection = null
-                                        showResetDialog = true
-                                    }
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    ResetPreferencesCard(
+                                        section = null,
+                                        enabled = currentUser?.hasModifiedPreferences(null) == true,
+                                        onClick = {
+                                            resetTargetSection = null
+                                            showResetDialog = true
+                                        }
+                                    )
+                                }
                                 Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                                 Spacer(modifier = Modifier.height(32.dp))
                             }

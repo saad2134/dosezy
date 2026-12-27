@@ -611,7 +611,8 @@ fun BackupRestoreScreen(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp
+                tonalElevation = 0.dp,
+                shadowElevation = 8.dp
             ) {
                 Row(
                     modifier = Modifier.padding(24.dp),
@@ -619,7 +620,7 @@ fun BackupRestoreScreen(
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     CircularProgressIndicator(
-                        color = Color(0xFF1193D4),
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(36.dp),
                         strokeWidth = 3.dp
                     )
@@ -640,7 +641,8 @@ fun BackupRestoreScreen(
         androidx.compose.ui.window.Dialog(onDismissRequest = { viewModel.dismissBackupSuccessDialog() }) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp
             ) {
                 Column(
                     modifier = Modifier

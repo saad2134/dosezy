@@ -38,7 +38,8 @@ fun ProfileDialog(
         Surface(
             modifier = modifier,
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),

@@ -33,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AlarmOff
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Insights
@@ -354,14 +355,21 @@ private fun AnalyticsEmptyStateCard() {
             verticalArrangement = Arrangement.Center
         ) {
             // Squircle empty state icon frame
+            val emptyIconBorder = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp)
             Box(
                 modifier = Modifier
                     .size(64.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xFF1193D4).copy(alpha = 0.15f)),
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                    .then(if (emptyIconBorder != null) Modifier.border(emptyIconBorder, RoundedCornerShape(18.dp)) else Modifier),
                 contentAlignment = Alignment.Center
             ) {
-                Text("📊", style = MaterialTheme.typography.headlineLarge)
+                Icon(
+                    imageVector = Icons.Default.BarChart,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(34.dp)
+                )
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text(

@@ -95,6 +95,7 @@ fun ProfileImportDialog(
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = dialogBg,
+            tonalElevation = 0.dp,
             shadowElevation = 8.dp,
             modifier = Modifier.fillMaxWidth()
         ) {

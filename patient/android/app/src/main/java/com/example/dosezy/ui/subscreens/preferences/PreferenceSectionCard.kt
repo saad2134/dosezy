@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.example.dosezy.ui.theme.dosezyStrongBorder
@@ -181,7 +182,7 @@ fun ResetPreferencesCard(
 
     Surface(
         modifier = modifier
-            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
             .clickable(enabled = enabled, onClick = onClick),
         shape = RoundedCornerShape(16.dp), // Guard: Strict squircle geometry (Rule 12)
         color = containerColor,
@@ -190,9 +191,7 @@ fun ResetPreferencesCard(
         border = border
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -218,7 +217,7 @@ fun ResetPreferencesCard(
                     )
                 }
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f, fill = false)) {
                 Text(
                     text = titleText,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -252,12 +251,18 @@ fun LazyListScope.preferenceSectionResetFooter(
 ) {
     item {
         Spacer(modifier = Modifier.height(10.dp))
-        ResetPreferencesCard(
-            section = section,
-            enabled = enabled,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-            onClick = onClick
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            ResetPreferencesCard(
+                section = section,
+                enabled = enabled,
+                onClick = onClick
+            )
+        }
         Spacer(modifier = Modifier.windowInsetsBottomHeight(androidx.compose.foundation.layout.WindowInsets.navigationBars))
         Spacer(modifier = Modifier.height(32.dp))
     }

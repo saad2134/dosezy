@@ -330,7 +330,8 @@ fun NewUserScreen(
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 8.dp
+                        tonalElevation = 0.dp,
+                        shadowElevation = 8.dp
                     ) {
                         Row(
                             modifier = Modifier.padding(24.dp),
@@ -338,7 +339,7 @@ fun NewUserScreen(
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             CircularProgressIndicator(
-                                color = Color(0xFF1193D4),
+                                color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(36.dp),
                                 strokeWidth = 3.dp
                             )

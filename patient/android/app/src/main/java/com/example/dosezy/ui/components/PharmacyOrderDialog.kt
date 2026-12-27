@@ -235,7 +235,7 @@ fun PharmacyOrderDialog(
                 .padding(vertical = 20.dp),
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
