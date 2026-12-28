@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -250,10 +251,12 @@ private fun ProfileListItem(
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                     if (isCurrentUser) {
+                        val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
                         Text(
                             text = stringResource(R.string.current_profile),
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF10B981),
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDarkTheme) Color(0xFF6EE7B7) else Color(0xFF065F46),
                             modifier = Modifier.padding(top = 2.dp)
                         )
                     }

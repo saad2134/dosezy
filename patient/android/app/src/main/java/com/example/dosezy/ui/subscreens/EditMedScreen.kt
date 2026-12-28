@@ -155,11 +155,26 @@ fun EditMedScreen(
     var refillThresholdText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var isSharedStockEnabled by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var selectedSharedStockId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var cachedCreatedSharedStock by remember { mutableStateOf<com.example.dosezy.data.model.SharedStock?>(null) }
+    var showSharedStockRequiredError by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
-    val matchingSharedStocks = remember(allSharedStocks, medicationName) {
+    val availableAllSharedStocks = remember(allSharedStocks, cachedCreatedSharedStock) {
+        val extra = cachedCreatedSharedStock
+        if (extra != null && allSharedStocks.none { it.sharedStockId == extra.sharedStockId }) {
+            allSharedStocks + extra
+        } else allSharedStocks
+    }
+    val matchingSharedStocks = remember(availableAllSharedStocks, medicationName) {
         val norm = com.example.dosezy.data.model.SharedStock.normalizeMedicationName(medicationName)
         if (norm.isBlank()) emptyList()
-        else allSharedStocks.filter { it.normalizedMedicationName == norm }
+        else availableAllSharedStocks.filter { it.normalizedMedicationName == norm }
+    }
+    // Guard: Clear selectedSharedStockId if the user renames medicationName away from the selected pool (#161)
+    androidx.compose.runtime.LaunchedEffect(matchingSharedStocks, availableAllSharedStocks) {
+        val sel = selectedSharedStockId
+        if (sel != null && availableAllSharedStocks.any { it.sharedStockId == sel } && matchingSharedStocks.none { it.sharedStockId == sel }) {
+            selectedSharedStockId = null
+        }
     }
 
     // Pill Visual, Notes, Course Duration & Interval
@@ -522,6 +537,14 @@ fun EditMedScreen(
                                     val activeSharedStock = if (isSharedStockEnabled) {
                                         matchingSharedStocks.firstOrNull { it.sharedStockId == selectedSharedStockId }
                                     } else null
+                                    // Guard: Require explicit SharedStock selection/creation when Link to Shared Stock is toggled ON (#161)
+                                    if (isSharedStockEnabled && activeSharedStock == null) {
+                                        showSharedStockRequiredError = true
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar(context.getString(R.string.stock_shared_select_required))
+                                        }
+                                        return@Button
+                                    }
 
                                     val updatedMedicine = Medicine(
                                         medicineId = medicineToEdit?.medicineId ?: UUID.randomUUID().toString(),
@@ -679,12 +702,10 @@ fun EditMedScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            OutlinedButton(
-                                onClick = { navController.popBackStackSafe() },
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Text(stringResource(R.string.btn_back))
-                            }
+                            com.example.dosezy.ui.components.DialogCancelButton(
+                                text = stringResource(R.string.btn_back),
+                                onClick = { navController.popBackStackSafe() }
+                            )
                         }
                     }
                 } else {
@@ -778,6 +799,10 @@ fun EditMedScreen(
                                 2 -> {
                                     // --- Step 2: When are you taking it? ---
                                     val applySingleDraft: (PhaseFormDraft) -> Unit = { d ->
+                                        // Guard: Promote collapsed single-slot per-time dosage back into Step 1 dosage when weekend times are turned OFF
+                                        if (!isMultiPhase && selectedDosageUnit != DosageUnit.NONE && d.dosage.isNotBlank() && d.dosage != singlePhaseDraft.dosage) {
+                                            dosage = d.dosage
+                                        }
                                         isFiniteCourse = d.isFiniteCourse
                                         selectedStartDate = d.startDate
                                         durationDaysText = d.durationDaysText
@@ -830,10 +855,10 @@ fun EditMedScreen(
                                         phases = phases,
                                         onPhasesChange = { updatedPhases ->
                                             phases = updatedPhases
-                                            // Guard: Mirror Phase 1 dosage back to Step 1 base dosage state so Step 1 stays in sync (#BUG-MULTIPHASE-STEP1-SYNC)
-                                            val phase1Dose = updatedPhases.firstOrNull()?.dosage
-                                            if (selectedDosageUnit != DosageUnit.NONE && !phase1Dose.isNullOrBlank()) {
-                                                dosage = phase1Dose
+                                            // Guard: Mirror Phase 1 dosage back to Step 1 base dosage state (including when cleared to blank) so Step 1 stays in sync (#BUG-MULTIPHASE-STEP1-SYNC)
+                                            val phase1 = updatedPhases.firstOrNull()
+                                            if (selectedDosageUnit != DosageUnit.NONE && phase1 != null && !phase1.hasDifferentDosages) {
+                                                dosage = phase1.dosage
                                             }
                                         },
                                         selectedPhaseIndex = selectedPhaseIndex,
@@ -872,10 +897,24 @@ fun EditMedScreen(
                                         onRefillThresholdChange = { refillThresholdText = it },
                                         medicationName = medicationName,
                                         isSharedStockEnabled = isSharedStockEnabled,
-                                        onSharedStockToggle = { enabled -> isSharedStockEnabled = enabled },
+                                        onSharedStockToggle = { enabled ->
+                                            if (!enabled && isSharedStockEnabled) {
+                                                matchingSharedStocks.firstOrNull { it.sharedStockId == selectedSharedStockId }?.let { linked ->
+                                                    currentStockText = linked.currentStock?.let { com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(it) } ?: ""
+                                                    refillThresholdText = linked.refillThreshold?.let { com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(it) } ?: ""
+                                                }
+                                                showSharedStockRequiredError = false
+                                            } else if (enabled && selectedSharedStockId == null && matchingSharedStocks.size == 1) {
+                                                selectedSharedStockId = matchingSharedStocks.first().sharedStockId
+                                            }
+                                            isSharedStockEnabled = enabled
+                                        },
                                         availableSharedStocks = matchingSharedStocks,
                                         selectedSharedStockId = selectedSharedStockId,
-                                        onSelectSharedStock = { stock -> selectedSharedStockId = stock.sharedStockId },
+                                        onSelectSharedStock = { stock ->
+                                            selectedSharedStockId = stock.sharedStockId
+                                            showSharedStockRequiredError = false
+                                        },
                                         onCreateSharedStock = { stockName, initStock, initThreshold ->
                                             coroutineScope.launch {
                                                 val created = medicineViewModel.createSharedStock(
@@ -886,9 +925,12 @@ fun EditMedScreen(
                                                     currentStock = initStock,
                                                     refillThreshold = initThreshold
                                                 )
+                                                cachedCreatedSharedStock = created
                                                 selectedSharedStockId = created.sharedStockId
+                                                showSharedStockRequiredError = false
                                             }
-                                        }
+                                        },
+                                        showSharedStockRequiredError = showSharedStockRequiredError
                                     )
 
                                     Spacer(modifier = Modifier.height(16.dp))

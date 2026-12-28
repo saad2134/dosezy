@@ -277,26 +277,26 @@ fun ProfileImportDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
+                    Surface(
                         onClick = onDismiss,
                         modifier = Modifier
                             .weight(0.35f)
                             .height(48.dp),
                         shape = RoundedCornerShape(12.dp),
-                        border = dosezyStrongBorder(),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        ),
-                        contentPadding = PaddingValues(horizontal = 4.dp)
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                        tonalElevation = 0.dp,
+                        border = dosezyStrongBorder(width = 1.dp)
                     ) {
-                        Text(
-                            text = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.cancel),
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp
-                        )
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                            Text(
+                                text = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.cancel),
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
 
                     val selectedCount = inspectionResult.profiles.count { selections[it.originalUserId] == true }

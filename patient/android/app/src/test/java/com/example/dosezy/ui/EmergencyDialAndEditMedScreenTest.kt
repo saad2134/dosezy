@@ -2245,6 +2245,52 @@ class EmergencyDialAndEditMedScreenTest {
             controller.destroy()
         }
     }
+
+    @Test
+    fun dosezyTheme_preservesLargeAccessibilityFontScaleAndTopBarRendersMainActions() {
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            var capturedFontScale = 0f
+            var mainActionComposed = false
+            activity.setContent {
+                val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                        density = baseDensity.density,
+                        fontScale = 1.6f
+                    )
+                ) {
+                    com.example.dosezy.ui.theme.DosezyTheme(darkTheme = false, strongBorders = false) {
+                        capturedFontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                        val navController = androidx.navigation.compose.rememberNavController()
+                        com.example.dosezy.ui.components.TopBar(
+                            navController = navController,
+                            title = "Today's Medications",
+                            showBackButton = false,
+                            actions = {
+                                mainActionComposed = true
+                            }
+                        )
+                    }
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            val decorView = activity.window.decorView
+            decorView.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY)
+            )
+            decorView.layout(0, 0, 1080, 2400)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+            assertTrue("DosezyTheme must preserve OS accessibility fontScale > 1.0f", capturedFontScale >= 1.5f)
+            assertTrue("TopBar must invoke actions() on main screens when showBackButton == false", mainActionComposed)
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller.destroy()
+        }
+    }
 }
 
 

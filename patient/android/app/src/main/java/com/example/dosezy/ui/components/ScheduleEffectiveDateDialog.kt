@@ -50,7 +50,9 @@ fun ScheduleEffectiveDateDialog(
     onDismiss: () -> Unit,
     onConfirm: (ScheduleEffectiveDate) -> Unit
 ) {
-    var selectedChoice by remember { mutableStateOf(initialChoice) }
+    var selectedChoice by androidx.compose.runtime.saveable.rememberSaveable(
+        stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(initialChoice)
+    ) { mutableStateOf(initialChoice) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

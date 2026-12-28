@@ -587,7 +587,8 @@ fun AlarmScreenContent(
                         trackColor = Color(0xFFF59E0B),
                         thumbColor = Color(0xFFF59E0B),
                         slideToLeft = true,
-                        onConfirmed = { if (actionsEnabled) onSnoozeAction(selectedSnoozeMinutes) }
+                        onConfirmed = { if (actionsEnabled) onSnoozeAction(selectedSnoozeMinutes) },
+                        resetKey = slideResetTrigger
                     )
                 } else {
                     Button(

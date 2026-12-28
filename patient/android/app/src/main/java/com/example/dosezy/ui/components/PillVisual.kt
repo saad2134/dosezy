@@ -1190,11 +1190,10 @@ fun PillShapeSelector(
                         Surface(
                             shape = RoundedCornerShape(14.dp), // Squircle per Rule 12
                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            border = if (isSelected) {
-                                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-                            } else {
-                                com.example.dosezy.ui.theme.dosezyStrongBorder(width = 1.dp)
-                            },
+                            border = if (com.example.dosezy.ui.theme.LocalStrongBorders.current) {
+                                if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                                else com.example.dosezy.ui.theme.dosezyStrongBorder(width = 1.dp)
+                            } else null,
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable { onShapeSelected(shape) }
@@ -1984,7 +1983,7 @@ fun PillVisualDialog(
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                        border = com.example.dosezy.ui.theme.dosezyStrongBorder(width = 1.dp),
                         modifier = Modifier.size(88.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {

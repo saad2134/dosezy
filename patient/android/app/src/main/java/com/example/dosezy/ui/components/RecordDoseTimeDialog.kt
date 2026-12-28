@@ -199,11 +199,13 @@ fun RecordDoseTimeDialog(
                     } else {
                         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
                     },
-                    border = if (selectedMode == DoseTimeSelectionMode.CUSTOM_TIME) {
-                        androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-                    } else {
-                        dosezyStrongBorder(width = 1.dp)
-                    },
+                    border = if (com.example.dosezy.ui.theme.LocalStrongBorders.current) {
+                        if (selectedMode == DoseTimeSelectionMode.CUSTOM_TIME) {
+                            androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                        } else {
+                            dosezyStrongBorder(width = 1.dp)
+                        }
+                    } else null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { selectedMode = DoseTimeSelectionMode.CUSTOM_TIME }
@@ -415,11 +417,13 @@ private fun DoseTimeOptionCard(
         } else {
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
         },
-        border = if (isSelected) {
-            androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            dosezyStrongBorder(width = 1.dp)
-        },
+        border = if (com.example.dosezy.ui.theme.LocalStrongBorders.current) {
+            if (isSelected) {
+                androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+            } else {
+                dosezyStrongBorder(width = 1.dp)
+            }
+        } else null,
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
@@ -544,7 +548,9 @@ fun DoseAmountAdjusterPanel(
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surface,
-                        border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else dosezyStrongBorder(width = 1.dp),
+                        border = if (com.example.dosezy.ui.theme.LocalStrongBorders.current) {
+                            if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else dosezyStrongBorder(width = 1.dp)
+                        } else null,
                         modifier = Modifier
                             .weight(1f)
                             .height(34.dp)

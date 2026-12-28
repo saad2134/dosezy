@@ -125,9 +125,16 @@ fun FaqScreen(navController: NavController) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
 
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf(FaqCategory.ALL) }
-    var expandedIds by remember { mutableStateOf(setOf<String>()) }
+    var searchQuery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var selectedCategory by androidx.compose.runtime.saveable.rememberSaveable(
+        stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(FaqCategory.ALL)
+    ) { mutableStateOf(FaqCategory.ALL) }
+    var expandedIds by androidx.compose.runtime.saveable.rememberSaveable(
+        stateSaver = androidx.compose.runtime.saveable.listSaver<Set<String>, String>(
+            save = { it.toList() },
+            restore = { it.toSet() }
+        )
+    ) { mutableStateOf(setOf<String>()) }
 
     // Resolve localized strings for fast querying
     val localizedFaqs = remember(DEFAULT_OFFLINE_FAQS) {

@@ -77,6 +77,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -184,35 +188,42 @@ fun MedicinesScreen(
             if (isLoading && medicines.isEmpty() && archivedMedicines.isEmpty()) {
                 com.example.dosezy.ui.components.MedicineListSkeleton(count = 4)
             } else {
-                MedicinesContent(
-                    medicines = medicines,
-                    archivedMedicines = archivedMedicines,
-                    onMedicineClick = { medicine ->
-                        navController.navigate("edit_med/${medicine.medicineId}")
-                    },
-                    onHistoryClick = { medicine ->
-                        navController.navigate("medicine_history/${medicine.medicineId}")
-                    },
-                    onRefillClick = { medicine ->
-                        medicineToRefill = medicine
-                    },
-                    onReactivateClick = { medicine ->
-                        medicineViewModel.unarchiveMedicine(medicine)
-                    },
-                    onPermanentDeleteClick = { medicine ->
-                        medicineToPermanentlyDelete = medicine
-                    },
-                    onAddMedicineClick = {
-                        navController.navigate("add_med")
-                    },
-                    currentUser = currentUser,
-                    historyByMedicineId = historyByMedicineId,
-                    sortMode = sortMode,
-                    onSortModeChange = { medicineViewModel.setSortMode(it) },
-                    onMoveUp = { medicineViewModel.moveMedicineUp(it) },
-                    onMoveDown = { medicineViewModel.moveMedicineDown(it) },
-                    modifier = Modifier.fillMaxSize()
-                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                ) {
+                    MedicinesContent(
+                        medicines = medicines,
+                        archivedMedicines = archivedMedicines,
+                        onMedicineClick = { medicine ->
+                            navController.navigate("edit_med/${medicine.medicineId}")
+                        },
+                        onHistoryClick = { medicine ->
+                            navController.navigate("medicine_history/${medicine.medicineId}")
+                        },
+                        onRefillClick = { medicine ->
+                            medicineToRefill = medicine
+                        },
+                        onReactivateClick = { medicine ->
+                            medicineViewModel.unarchiveMedicine(medicine)
+                        },
+                        onPermanentDeleteClick = { medicine ->
+                            medicineToPermanentlyDelete = medicine
+                        },
+                        onAddMedicineClick = {
+                            navController.navigate("add_med")
+                        },
+                        currentUser = currentUser,
+                        historyByMedicineId = historyByMedicineId,
+                        sortMode = sortMode,
+                        onSortModeChange = { medicineViewModel.setSortMode(it) },
+                        onMoveUp = { medicineViewModel.moveMedicineUp(it) },
+                        onMoveDown = { medicineViewModel.moveMedicineDown(it) },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
     }

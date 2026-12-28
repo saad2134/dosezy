@@ -12,10 +12,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -117,6 +121,7 @@ fun HomeScreen(
     val medicineViewModel: MedicineViewModel = sharedMedicineViewModel()
 
     val userMedicines by medicineViewModel.medicines.collectAsState()
+    val isMedicinesLoading by medicineViewModel.isLoading.collectAsState()
     val currentUser by userViewModel.currentUser.collectAsState()
     val rawTodayEntries by scheduleViewModel.todayScheduleWithMedicine.collectAsState()
     val isTodayLoading by scheduleViewModel.isTodayLoading.collectAsState()
@@ -500,7 +505,8 @@ fun HomeScreen(
                 }
             )
 
-            if (effectiveIsTodayLoading && !hasMedications) {
+            // Guard: Wait for both schedule and medicine repositories before settling empty state so profile switches never flash NoMedicationsState
+            if ((effectiveIsTodayLoading || (isMedicinesLoading && userMedicines.isEmpty())) && !hasMedications) {
                 HomeSkeletonView()
             } else {
                 // Main content with virtualized scrolling
@@ -509,7 +515,8 @@ fun HomeScreen(
                     state = listState,
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                     contentPadding = PaddingValues(16.dp)
                 ) {
                     if (hasMedications) {

@@ -2795,5 +2795,131 @@ class DatabaseRestoreTransactionAndMigrationTest {
             backupZip.delete()
         }
     }
+
+    @Test
+    fun sharedStock_mergeCreateNewConflictAndDeleteLast_preservesLivePoolsAndCleansOrphans() = runBlocking {
+        val medRepo = MedicineRepository(db, scheduleRepository, context)
+        val userLive = User(userId = "u_live", fullName = "Alice Household", age = 32, gender = Gender.FEMALE, contactNumber = "+1", isCurrentUser = true)
+        db.userDao().insertUser(userLive)
+
+        val liveShared = medRepo.createSharedStock(
+            name = "Live Home Pool",
+            medicationName = "Metformin",
+            createdByUserId = userLive.userId,
+            createdByName = userLive.fullName,
+            currentStock = 8.0,
+            refillThreshold = 3.0
+        )
+        val liveMed = Medicine(
+            medicineId = "med_live",
+            userId = userLive.userId,
+            medicationName = "Metformin",
+            dosage = 500.0,
+            dosageUnit = DosageUnit.MG,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            currentStock = 8.0,
+            refillThreshold = 3.0,
+            sharedStockId = liveShared.sharedStockId
+        )
+        medRepo.insertMedicine(liveMed)
+
+        val tempDir = File(context.cacheDir, "test_ss_conflict_${System.currentTimeMillis()}")
+        val profileFolder = File(tempDir, "profiles/u_bkp").apply { mkdirs() }
+        File(profileFolder, "profile.json").writeText(testGson.toJson(userLive))
+        // Backup has stale stock = 30.0 for the same sharedStockId plus an extra matched-med sharedStockId
+        val staleShared = liveShared.copy(currentStock = 30.0)
+        val unusedMergeShared = SharedStock(
+            sharedStockId = "unused_merge_ss",
+            name = "Unused Backup Pool",
+            medicationName = "Metformin",
+            createdByUserId = userLive.userId,
+            createdByName = userLive.fullName,
+            currentStock = 60.0,
+            refillThreshold = 10.0
+        )
+        File(tempDir, "shared_stocks.json").writeText(testGson.toJson(listOf(staleShared, unusedMergeShared)))
+        File(profileFolder, "medicines.json").writeText(
+            testGson.toJson(listOf(liveMed.copy(sharedStockId = unusedMergeShared.sharedStockId, currentStock = 60.0)))
+        )
+
+        try {
+            // 1. MERGE onto existing matched medicine must NOT insert unused_merge_ss as an orphan
+            val mergeDecision = ProfileImportDecision(
+                summary = ImportableProfileSummary(
+                    originalUserId = userLive.userId,
+                    name = userLive.fullName,
+                    age = userLive.age,
+                    gender = userLive.gender.name,
+                    medicineCount = 1,
+                    scheduleCount = 0,
+                    avatarTempPath = null,
+                    isConflict = true,
+                    existingLocalUserId = userLive.userId,
+                    profileFolder = profileFolder
+                ),
+                isSelected = true,
+                conflictStrategy = ConflictStrategy.MERGE
+            )
+            assertTrue(backupManager.executeSelectiveRestore(tempDir, listOf(mergeDecision)).success)
+            assertNull(
+                "Matched MERGE medicine must not leave unreferenced SharedStock row",
+                db.sharedStockDao().getSharedStockByIdDirect("unused_merge_ss")
+            )
+            assertEquals(8.0, db.sharedStockDao().getSharedStockByIdDirect(liveShared.sharedStockId)!!.currentStock!!, 0.001)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+
+        // 2. Conflicting CREATE_NEW must remap colliding sharedStockId so live local pool stays isolated
+        val tempDir2 = File(context.cacheDir, "test_ss_conflict2_${System.currentTimeMillis()}")
+        val profileFolder2 = File(tempDir2, "profiles/u_bkp").apply { mkdirs() }
+        File(profileFolder2, "profile.json").writeText(testGson.toJson(userLive))
+        File(tempDir2, "shared_stocks.json").writeText(testGson.toJson(listOf(staleShared)))
+        File(profileFolder2, "medicines.json").writeText(
+            testGson.toJson(listOf(liveMed.copy(medicineId = "m_bkp_dup", sharedStockId = liveShared.sharedStockId, currentStock = 30.0)))
+        )
+        try {
+            val createNewDecision = ProfileImportDecision(
+                summary = ImportableProfileSummary(
+                    originalUserId = userLive.userId,
+                    name = userLive.fullName,
+                    age = userLive.age,
+                    gender = userLive.gender.name,
+                    medicineCount = 1,
+                    scheduleCount = 0,
+                    avatarTempPath = null,
+                    isConflict = true,
+                    existingLocalUserId = userLive.userId,
+                    profileFolder = profileFolder2
+                ),
+                isSelected = true,
+                conflictStrategy = ConflictStrategy.CREATE_NEW
+            )
+            assertTrue(backupManager.executeSelectiveRestore(tempDir2, listOf(createNewDecision)).success)
+            assertEquals(
+                "Live local pool count must remain untouched by conflicting CREATE_NEW import",
+                8.0,
+                db.sharedStockDao().getSharedStockByIdDirect(liveShared.sharedStockId)!!.currentStock!!,
+                0.001
+            )
+            val dupUser = db.userDao().getAllUsersDirect().first { it.userId != userLive.userId }
+            val dupMed = db.medicineDao().getMedicinesByUserDirect(dupUser.userId).single()
+            assertTrue(
+                "Conflicting CREATE_NEW duplicate must isolate its SharedStock ID from existing local pool",
+                dupMed.sharedStockId != null && dupMed.sharedStockId != liveShared.sharedStockId
+            )
+
+            // 3. Deleting the last medicine referencing liveShared deletes the SharedStock row cleanly
+            medRepo.deleteMedicinePermanently(liveMed)
+            assertNull(
+                "SharedStock row must be cleaned up when final linked medicine is permanently deleted",
+                db.sharedStockDao().getSharedStockByIdDirect(liveShared.sharedStockId)
+            )
+        } finally {
+            tempDir2.deleteRecursively()
+        }
+    }
 }
 

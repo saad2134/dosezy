@@ -874,4 +874,25 @@ class MedicineFormValidationTest {
         assertEquals("2", normalizeCustomDosageTimeKey("8:00").let { draft.perTimeDosages[it] })
         assertEquals("1.5", draft.perTimeDosages["09:05"])
     }
+
+    @Test
+    fun collapsePerTimeDosageIfSingleSlot_weekendTurnedOff_promotesRemainingWeekdaySlotDose() {
+        val draft = com.example.dosezy.ui.components.form.PhaseFormDraft(
+            dosage = "1",
+            scheduledTimesList = listOf(LocalTime.of(8, 0)),
+            weekendScheduledTimesList = listOf(LocalTime.of(10, 0)),
+            hasDifferentDosages = true,
+            perTimeDosages = mapOf("08:00" to "2.5", "10:00" to "1")
+        )
+
+        val collapsed = com.example.dosezy.ui.components.form.collapsePerTimeDosageIfSingleSlot(
+            draft = draft,
+            nextTimes = draft.scheduledTimesList,
+            nextWeekendTimes = emptyList()
+        )
+
+        assertFalse("hasDifferentDosages must clear when collapsing back to 1 slot", collapsed.hasDifferentDosages)
+        assertEquals("Remaining weekday per-time dosage must be promoted to base dosage", "2.5", collapsed.dosage)
+        assertTrue(collapsed.weekendScheduledTimesList.isEmpty())
+    }
 }

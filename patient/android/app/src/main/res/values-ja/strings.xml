@@ -1220,4 +1220,5 @@
     <string name="stock_shared_name_required">共有在庫名を入力してください</string>
     <string name="stock_shared_stock_line">在庫: %1$s</string>
     <string name="stock_shared_refill_line">補充アラート: %1$s</string>
+    <string name="stock_shared_select_required">既存の共有在庫を選択するか、+ 新しい共有在庫をタップしてください</string>
 </resources>

@@ -548,6 +548,34 @@ class UserViewModelProfileAlarmTest {
     }
 
     @Test
+    fun setCurrentUserById_synchronouslyMarksSwitchingAndSettlesToTargetWithoutEmittingPriorUser() = runTest(testDispatcher) {
+        userRepository.insertUser(testUser.copy(isCurrentUser = true))
+        userRepository.insertUser(secondUser.copy(isCurrentUser = false))
+
+        val userViewModel = UserViewModel(userRepository, medicineRepository, scheduleRepository, medicineNotificationManager)
+        // Call setCurrentUserById immediately before loadAllUsers' initial Room collection settles (cold-start switch_to_user_id)
+        userViewModel.setCurrentUserById(secondUser.userId)
+        assertTrue(
+            "Cold-start switch must hold isLoading == true synchronously so DosezyApp never mounts old profile prematurely",
+            userViewModel.isLoading.value
+        )
+
+        try {
+            awaitCondition(timeoutMs = 3000) {
+                !userViewModel.isLoading.value && userViewModel.currentUser.value?.userId == secondUser.userId
+            }
+        } catch (t: AssertionError) {
+            throw AssertionError(
+                "Timed out: isLoading=${userViewModel.isLoading.value}, currentUser=${userViewModel.currentUser.value?.userId}, " +
+                "dbUsers=${userRepository.getAllUsersList().map { it.userId to it.isCurrentUser }}",
+                t
+            )
+        }
+        assertEquals(secondUser.userId, userViewModel.currentUser.value?.userId)
+        assertFalse(userViewModel.isLoading.value)
+    }
+
+    @Test
     fun testDeleteUser_dismissesShadeNotificationsAndCancelsIntakeSafeguard() = runTest(testDispatcher) {
         val userViewModel = UserViewModel(userRepository, medicineRepository, scheduleRepository, medicineNotificationManager)
         userViewModel.addUser(testUser)
@@ -1327,6 +1355,19 @@ class UserViewModelProfileAlarmTest {
         }
         assertEquals("medicines", navController.currentDestination?.route)
         assertEquals(listOf("home", "medicines"), navController.currentBackStack.value.mapNotNull { it.destination.route })
+
+        // Clearing saved tab back stacks on profile switch prevents restoring stale nested routes across profiles
+        navController.clearBackStack("schedule")
+        navController.clearBackStack("medicines")
+        navController.navigate("home") {
+            popUpTo(navController.graph.findStartDestination().id) {
+                inclusive = false
+                saveState = false
+            }
+            launchSingleTop = true
+            restoreState = false
+        }
+        assertEquals("home", navController.currentDestination?.route)
     }
 }
 

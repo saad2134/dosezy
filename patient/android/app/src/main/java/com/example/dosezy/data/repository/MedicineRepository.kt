@@ -145,11 +145,20 @@ class MedicineRepository @Inject constructor(
         // Guard: Dismiss active refill warning notification from shade when stock is replenished above refill threshold
         val currentStock = preResolved.currentStock
         val threshold = preResolved.refillThreshold ?: 0.0
+        val nManager = this.context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
         if (currentStock != null && currentStock > threshold) {
-            val nManager = this.context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
             nManager?.cancel((preResolved.medicineId + "_refill").hashCode())
             preResolved.sharedStockId?.let { sharedId ->
                 nManager?.cancel((sharedId + "_shared_refill").hashCode())
+            }
+        }
+        // Guard: Cancel orphaned shared refill alert if this medicine was unlinked from a SharedStock that now has no active linked medicines (#161)
+        val previousSharedId = oldMedicine?.sharedStockId
+        if (previousSharedId != null && previousSharedId != preResolved.sharedStockId) {
+            val otherActiveExists = database.medicineDao().getMedicinesBySharedStockDirect(previousSharedId)
+                .any { !it.isArchived && it.medicineId != preResolved.medicineId }
+            if (!otherActiveExists) {
+                nManager?.cancel((previousSharedId + "_shared_refill").hashCode())
             }
         }
 
@@ -498,9 +507,18 @@ class MedicineRepository @Inject constructor(
         nManager?.cancel((medicine.medicineId + "_refill").hashCode())
         // Guard: Atomically delete future pending entries and update archived status in a single Room transaction
         val nowMillis = java.time.LocalDateTime.now().atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        var dismissSharedRefillId: String? = null
         database.withTransaction {
             database.scheduleDao().deleteFuturePendingScheduleEntries(medicine.medicineId, nowMillis)
             database.medicineDao().setArchivedStatus(medicine.medicineId, true)
+            medicine.sharedStockId?.let { sharedId ->
+                if (database.medicineDao().getMedicinesBySharedStockDirect(sharedId).none { !it.isArchived }) {
+                    dismissSharedRefillId = sharedId
+                }
+            }
+        }
+        dismissSharedRefillId?.let { sharedId ->
+            nManager?.cancel((sharedId + "_shared_refill").hashCode())
         }
         // 4. Reschedule remaining active alarms and restore surviving due cohort shade notifications
         scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
@@ -575,10 +593,23 @@ class MedicineRepository @Inject constructor(
         // Guard: Dismiss active refill warning notification from shade when medicine is permanently deleted
         val nManager = this.context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
         nManager?.cancel((medicine.medicineId + "_refill").hashCode())
-        // Guard: Atomically delete schedule entries and medicine entity in a single Room transaction to prevent orphaned records
+        // Guard: Atomically delete schedule entries, medicine entity, and orphaned SharedStock row when last linked medicine is removed (#161)
+        var dismissSharedRefillId: String? = null
         database.withTransaction {
             database.scheduleDao().deleteScheduleEntriesByMedicine(medicine.medicineId)
             database.medicineDao().deleteMedicine(medicine)
+            medicine.sharedStockId?.let { sharedId ->
+                val remaining = database.medicineDao().getMedicinesBySharedStockDirect(sharedId)
+                if (remaining.isEmpty()) {
+                    database.sharedStockDao().deleteSharedStockById(sharedId)
+                    dismissSharedRefillId = sharedId
+                } else if (remaining.none { !it.isArchived }) {
+                    dismissSharedRefillId = sharedId
+                }
+            }
+        }
+        dismissSharedRefillId?.let { sharedId ->
+            nManager?.cancel((sharedId + "_shared_refill").hashCode())
         }
 
         // Guard: Prune deleted medicine ID from custom order sequence to prevent orphaned preference leaks in storage (#BUG-MED-REPO-DELETE-ORDER)
@@ -611,6 +642,31 @@ class MedicineRepository @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun deleteMedicine(medicine: Medicine) {
         deleteMedicinePermanently(medicine)
+    }
+
+    /**
+     * Cleans up unreferenced SharedStock rows and shade notifications after a user profile deletion.
+     */
+    suspend fun cleanupSharedStocksAfterDeletion(sharedStockIds: Collection<String>) {
+        if (sharedStockIds.isEmpty()) return
+        val nManager = this.context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+        val sharedIdsToDismiss = mutableListOf<String>()
+        database.withTransaction {
+            sharedStockIds.distinct().forEach { sharedId ->
+                val remaining = database.medicineDao().getMedicinesBySharedStockDirect(sharedId)
+                if (remaining.isEmpty()) {
+                    database.sharedStockDao().deleteSharedStockById(sharedId)
+                    sharedIdsToDismiss.add(sharedId)
+                } else if (remaining.none { !it.isArchived }) {
+                    sharedIdsToDismiss.add(sharedId)
+                }
+            }
+        }
+        sharedIdsToDismiss.forEach { sharedId ->
+            try {
+                nManager?.cancel((sharedId + "_shared_refill").hashCode())
+            } catch (_: Exception) {}
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.O)

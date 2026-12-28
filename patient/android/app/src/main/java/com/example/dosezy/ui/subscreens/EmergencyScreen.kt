@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -305,11 +306,13 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                         .size(20.dp)
                 )
                 Column {
+                    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                    val warningTitleRed = if (isDarkTheme) Color(0xFFF87171) else Color(0xFFB91C1C)
                     Text(
                         text = stringResource(com.example.dosezy.R.string.emergency_dispatch_warning_title),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = Color(0xFFEF4444)
+                        color = warningTitleRed
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -329,7 +332,9 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
             val branchColor = lerp(MaterialTheme.colorScheme.surface, Color(0xFFEF4444), 0.45f)
             val hasPhone = user.contactNumber.isNotBlank()
             val hasAllergies = !user.allergies.isNullOrBlank()
-            val allergyAccent = if (hasAllergies) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
+            val isDarkEmergency = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            val emergencyRedText = if (isDarkEmergency) Color(0xFFF87171) else Color(0xFFB91C1C)
+            val allergyAccent = if (hasAllergies) emergencyRedText else MaterialTheme.colorScheme.onSurfaceVariant
             val hasConditions = !user.medicalConditions.isNullOrBlank()
             val condAccent = if (hasConditions) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -547,13 +552,13 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                                 text = stringResource(com.example.dosezy.R.string.profile_allergies),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (hasAllergies) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (hasAllergies) emergencyRedText else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 text = if (hasAllergies) user.allergies!! else stringResource(com.example.dosezy.R.string.emergency_no_allergies),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (hasAllergies) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (hasAllergies) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (hasAllergies) emergencyRedText else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

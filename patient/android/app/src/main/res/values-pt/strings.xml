@@ -1219,4 +1219,5 @@ Deseja continuar?</string>
     <string name="stock_shared_name_required">Digite um nome para o estoque compartilhado</string>
     <string name="stock_shared_stock_line">Estoque: %1$s</string>
     <string name="stock_shared_refill_line">Alerta de reposição: %1$s</string>
+    <string name="stock_shared_select_required">Selecione um estoque compartilhado existente ou toque em + Novo estoque compartilhado</string>
 </resources>

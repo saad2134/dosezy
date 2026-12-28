@@ -771,30 +771,11 @@ fun BackupRestoreScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     // Close Button
-                    OutlinedButton(
+                    com.example.dosezy.ui.components.DialogCancelButton(
                         onClick = { viewModel.dismissBackupSuccessDialog() },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        border = dosezyStrongBorder(),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.close),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                        text = stringResource(R.string.close),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }

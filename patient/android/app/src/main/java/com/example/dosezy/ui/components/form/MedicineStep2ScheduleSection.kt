@@ -193,7 +193,15 @@ fun MedicineStep2ScheduleSection(
             selectedDaysOfMonth = activeDraft.selectedDaysOfMonth,
             onDaysOfMonthChange = { dom -> transformActiveDraft { it.copy(selectedDaysOfMonth = dom) } },
             scheduledTimesList = activeDraft.scheduledTimesList,
-            onScheduledTimesChange = { times -> transformActiveDraft { it.copy(scheduledTimesList = times) } },
+            onScheduledTimesChange = { times ->
+                transformActiveDraft { draft ->
+                    collapsePerTimeDosageIfSingleSlot(
+                        draft = draft,
+                        nextTimes = times,
+                        nextWeekendTimes = draft.weekendScheduledTimesList
+                    )
+                }
+            },
             selectedDosePreset = activeDraft.selectedDosePreset,
             onDosePresetChange = { preset -> transformActiveDraft { it.copy(selectedDosePreset = preset) } },
             hasDifferentDosages = activeDraft.hasDifferentDosages,
@@ -231,7 +239,15 @@ fun MedicineStep2ScheduleSection(
             phaseHeaderLabel = if (isMultiPhase) stringResource(R.string.phase_tab_title, safePhaseIndex + 1) else null,
             stateKey = if (isMultiPhase) activeDraft.phaseId else "single",
             weekendScheduledTimesList = activeDraft.weekendScheduledTimesList,
-            onWeekendScheduledTimesChange = { wkTimes -> transformActiveDraft { it.copy(weekendScheduledTimesList = wkTimes) } },
+            onWeekendScheduledTimesChange = { wkTimes ->
+                transformActiveDraft { draft ->
+                    collapsePerTimeDosageIfSingleSlot(
+                        draft = draft,
+                        nextTimes = draft.scheduledTimesList,
+                        nextWeekendTimes = wkTimes
+                    )
+                }
+            },
             onOpenWeekendTimePicker = onOpenWeekendTimePicker,
             resolvedWeekendDaysOption = resolvedWeekendDaysOption
         )
@@ -279,4 +295,35 @@ fun MedicineStep2ScheduleSection(
         Spacer(modifier = Modifier.height(16.dp))
         renderDurationCard()
     }
+}
+
+/**
+ * Promotes the remaining slot's per-time dosage into base [PhaseFormDraft.dosage] and clears
+ * [PhaseFormDraft.hasDifferentDosages] when scheduled + weekend distinct times collapse to 1 slot.
+ */
+internal fun collapsePerTimeDosageIfSingleSlot(
+    draft: PhaseFormDraft,
+    nextTimes: List<LocalTime>,
+    nextWeekendTimes: List<LocalTime>
+): PhaseFormDraft {
+    val mergedDistinct = (nextTimes + nextWeekendTimes).distinct()
+    if (!draft.hasDifferentDosages || mergedDistinct.size > 1) {
+        return draft.copy(
+            scheduledTimesList = nextTimes,
+            weekendScheduledTimesList = nextWeekendTimes
+        )
+    }
+    val remaining = mergedDistinct.firstOrNull()
+    val key = remaining?.let { String.format(java.util.Locale.US, "%02d:%02d", it.hour, it.minute) }
+    val promotedDose = key?.let { k ->
+        draft.perTimeDosages[k] ?: draft.perTimeDosages.entries.firstOrNull { (ek, _) ->
+            normalizeCustomDosageTimeKey(ek) == k
+        }?.value
+    }?.takeIf { it.isNotBlank() } ?: draft.dosage
+    return draft.copy(
+        scheduledTimesList = nextTimes,
+        weekendScheduledTimesList = nextWeekendTimes,
+        dosage = promotedDose,
+        hasDifferentDosages = false
+    )
 }

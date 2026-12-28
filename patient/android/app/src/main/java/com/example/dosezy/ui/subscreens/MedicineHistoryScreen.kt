@@ -58,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -258,7 +259,8 @@ fun MedicineConsumptionSummaryCard(
                             color = if (medicine.isArchived) {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             } else {
-                                Color(0xFF059669)
+                                val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                                if (isDarkTheme) Color(0xFF34D399) else Color(0xFF047857)
                             },
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
@@ -300,15 +302,16 @@ fun MedicineConsumptionSummaryCard(
                         )
                     }
                     summary.adherenceRate?.let { rate ->
-                        val rateColor = when {
-                            rate >= 80 -> Color(0xFF10B981)
-                            rate >= 50 -> Color(0xFFF59E0B)
-                            else -> Color(0xFFEF4444)
+                        val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                        val (rateBg, rateText) = when {
+                            rate >= 80 -> Color(0xFF10B981).copy(alpha = 0.14f) to (if (isDarkTheme) Color(0xFF34D399) else Color(0xFF047857))
+                            rate >= 50 -> Color(0xFFF59E0B).copy(alpha = 0.14f) to (if (isDarkTheme) Color(0xFFFBBF24) else Color(0xFF9A3412))
+                            else -> Color(0xFFEF4444).copy(alpha = 0.14f) to (if (isDarkTheme) Color(0xFFF87171) else Color(0xFFB91C1C))
                         }
                         HistoryMetricChip(
                             text = "$rate%",
-                            containerColor = rateColor.copy(alpha = 0.14f),
-                            contentColor = rateColor
+                            containerColor = rateBg,
+                            contentColor = rateText
                         )
                     }
                 }
@@ -764,12 +767,33 @@ private fun DoseHistoryLogCard(
     timeFormat: com.example.dosezy.data.model.TimeFormat,
     context: android.content.Context
 ) {
-    val (statusLabelRes, statusColor) = when (item.effectiveStatus) {
-        MedicationStatus.TAKEN_ON_TIME -> R.string.analytics_taken_on_time to Color(0xFF10B981)
-        MedicationStatus.TAKEN_LATE -> R.string.analytics_taken_late to Color(0xFFF59E0B)
-        MedicationStatus.MISSED -> R.string.status_missed to Color(0xFFEF4444)
-        MedicationStatus.SKIPPED -> R.string.status_skipped to Color(0xFF6B7280)
-        MedicationStatus.PENDING -> R.string.status_pending to MaterialTheme.colorScheme.primary
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val (statusLabelRes, statusColor, statusTextColor) = when (item.effectiveStatus) {
+        MedicationStatus.TAKEN_ON_TIME -> Triple(
+            R.string.analytics_taken_on_time,
+            Color(0xFF10B981),
+            if (isDarkTheme) Color(0xFF34D399) else Color(0xFF047857)
+        )
+        MedicationStatus.TAKEN_LATE -> Triple(
+            R.string.analytics_taken_late,
+            Color(0xFFF59E0B),
+            if (isDarkTheme) Color(0xFFFBBF24) else Color(0xFF9A3412)
+        )
+        MedicationStatus.MISSED -> Triple(
+            R.string.status_missed,
+            Color(0xFFEF4444),
+            if (isDarkTheme) Color(0xFFF87171) else Color(0xFFB91C1C)
+        )
+        MedicationStatus.SKIPPED -> Triple(
+            R.string.status_skipped,
+            Color(0xFF6B7280),
+            MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        MedicationStatus.PENDING -> Triple(
+            R.string.status_pending,
+            MaterialTheme.colorScheme.primary,
+            MaterialTheme.colorScheme.primary
+        )
     }
 
     val displayDateTime = item.takenAt ?: item.scheduledDateTime
@@ -850,7 +874,7 @@ private fun DoseHistoryLogCard(
                         text = stringResource(statusLabelRes),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = statusColor,
+                        color = statusTextColor,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }

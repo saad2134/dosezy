@@ -55,7 +55,7 @@ fun ImportSourceDialog(
     val textPrimary = MaterialTheme.colorScheme.onSurface
     val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
 
-    var selectedTabIndex by remember { mutableStateOf(1) } // Default to Local File tab
+    var selectedTabIndex by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(1) } // Default to Local File tab
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -243,7 +243,7 @@ fun ImportSourceDialog(
                                         .height(48.dp),
                                     shape = RoundedCornerShape(14.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFFF59E0B),
+                                        containerColor = Color(0xFFB45309),
                                         contentColor = Color.White
                                     )
                                 ) {
@@ -259,18 +259,11 @@ fun ImportSourceDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Close Button
-                OutlinedButton(
+                DialogCancelButton(
                     onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    border = dosezyStrongBorder(),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                ) {
-                    Text(stringResource(R.string.close))
-                }
+                    text = stringResource(R.string.close),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

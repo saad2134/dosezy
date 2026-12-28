@@ -43,7 +43,8 @@ fun QuickRefillDialog(
     onConfirmRefill: (addedQuantity: Double) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var quantityText by remember { mutableStateOf("30") }
+    var quantityText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("30") }
+    val strongBorders = com.example.dosezy.ui.theme.LocalStrongBorders.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -81,12 +82,33 @@ fun QuickRefillDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf("30", "60", "90").forEach { preset ->
-                        FilterChip(
-                            selected = quantityText == preset,
+                        val isSelected = quantityText == preset
+                        androidx.compose.material3.Surface(
                             onClick = { quantityText = preset },
-                            label = { Text("+$preset") },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            },
+                            border = if (strongBorders) {
+                                if (isSelected) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                else com.example.dosezy.ui.theme.dosezyStrongBorder(width = 1.dp)
+                            } else null,
                             modifier = Modifier.weight(1f)
-                        )
+                        ) {
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                contentAlignment = androidx.compose.ui.Alignment.Center
+                            ) {
+                                Text(
+                                    text = "+$preset",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
 

@@ -1257,4 +1257,5 @@ Do you want to continue?</string>
     <string name="stock_shared_name_required">Enter a shared stock name</string>
     <string name="stock_shared_stock_line">Stock: %1$s</string>
     <string name="stock_shared_refill_line">Refill alert: %1$s</string>
+    <string name="stock_shared_select_required">Select an existing shared stock or tap + New Shared Stock</string>
 </resources>

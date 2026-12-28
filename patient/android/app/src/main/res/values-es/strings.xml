@@ -1237,4 +1237,5 @@
     <string name="stock_shared_name_required">Ingresa un nombre para el stock compartido</string>
     <string name="stock_shared_stock_line">Stock: %1$s</string>
     <string name="stock_shared_refill_line">Alerta de reposición: %1$s</string>
+    <string name="stock_shared_select_required">Selecciona un stock compartido existente o toca + Nuevo stock compartido</string>
 </resources>

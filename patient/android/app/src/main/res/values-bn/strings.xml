@@ -1219,4 +1219,5 @@
     <string name="stock_shared_name_required">শেয়ার করা স্টকের নাম লিখুন</string>
     <string name="stock_shared_stock_line">স্টক: %1$s</string>
     <string name="stock_shared_refill_line">রিফিল সতর্কতা: %1$s</string>
+    <string name="stock_shared_select_required">বিদ্যমান শেয়ার করা স্টক নির্বাচন করুন বা + নতুন শেয়ার করা স্টক ট্যাপ করুন</string>
 </resources>

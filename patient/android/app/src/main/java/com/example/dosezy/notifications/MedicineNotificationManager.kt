@@ -92,6 +92,11 @@ class MedicineNotificationManager @Inject constructor(
                     nManager?.cancel((med.medicineId + "_refill").hashCode())
                     nManager?.cancel((med.medicineId + "_prn_eligible").hashCode())
                 }
+                userMeds.mapNotNull { it.sharedStockId }.distinct().forEach { sharedId ->
+                    if (database.medicineDao().getMedicinesBySharedStockDirect(sharedId).none { !it.isArchived && it.userId != userId }) {
+                        nManager?.cancel((sharedId + "_shared_refill").hashCode())
+                    }
+                }
             } catch (_: Exception) {}
 
             // Guard: Dismiss active ADHD intake countdown notification if active countdown references cancelled user or entries

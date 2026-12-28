@@ -1951,6 +1951,76 @@ class AlarmAndNotificationRegressionTest {
     }
 
     @Test
+    @Config(sdk = [34])
+    fun alarmActivity_unlockGenerationCounter_invalidatesApi26CallbacksOnReset() {
+        val controller = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java)
+        val activity = controller.get()
+
+        val genField = AlarmActivity::class.java.getDeclaredField("unlockRequestGeneration").apply { isAccessible = true }
+        val genCounter = genField.get(activity) as java.util.concurrent.atomic.AtomicLong
+        val initialGen = genCounter.get()
+
+        activity.requestDeviceUnlock {}
+        val afterRequestGen = genCounter.get()
+        assertTrue("requestDeviceUnlock must advance unlockRequestGeneration", afterRequestGen > initialGen)
+
+        activity.resetLegacyUnlockState()
+        assertTrue("resetLegacyUnlockState must invalidate previous API 26+ unlock generation", genCounter.get() > afterRequestGen)
+    }
+
+    @Test
+    fun sharedStockRefillNotification_dismissedWhenLastActiveLinkedMedicineArchived() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val sharedId = "shared_pool_notif_test"
+            val user = User(userId = "u_ss_1", fullName = "Alice", age = 30, gender = Gender.FEMALE, contactNumber = "", isCurrentUser = true)
+            db.userDao().insertUser(user)
+            db.sharedStockDao().insertSharedStock(
+                com.example.dosezy.data.model.SharedStock(
+                    sharedStockId = sharedId,
+                    name = "Shared Stock",
+                    medicationName = "Vitamin D",
+                    createdByUserId = user.userId,
+                    createdByName = user.fullName,
+                    currentStock = 2.0,
+                    refillThreshold = 5.0
+                )
+            )
+            val med = com.example.dosezy.data.model.Medicine(
+                medicineId = "med_ss_only",
+                userId = user.userId,
+                medicationName = "Vitamin D",
+                dosage = 1.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+                scheduledTimes = listOf(java.time.LocalTime.of(8, 0)),
+                currentStock = 2.0,
+                refillThreshold = 5.0,
+                sharedStockId = sharedId
+            )
+            db.medicineDao().insertMedicine(med)
+
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            val notifId = ("${sharedId}_shared_refill").hashCode()
+            nm.notify(notifId, androidx.core.app.NotificationCompat.Builder(context, "refill").setContentTitle("Low").build())
+            val shadowNm = org.robolectric.Shadows.shadowOf(nm)
+            assertNotNull(shadowNm.getNotification(notifId))
+
+            val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+            val medRepo = com.example.dosezy.data.repository.MedicineRepository(db, scheduleRepo, context)
+            medRepo.archiveMedicine(med)
+
+            assertNull("Archiving the final active linked medicine must dismiss shared refill notification", shadowNm.getNotification(notifId))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun updateCohortNotification_oneMinuteApartEntries_neverCollideActionPendingIntents() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val id1 = "medX_2026_12_02_08_00"

@@ -464,6 +464,29 @@ private fun MainNavAppHost(
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = currentBackStackEntry?.destination
     val currentUser by userViewModel.currentUser.collectAsState()
+    var lastObservedUserId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+
+    // Guard: Clear saved per-tab nested back stacks whenever switching profiles so Profile A's nested routes never reopen under Profile B
+    LaunchedEffect(currentUser?.userId) {
+        val activeUserId = currentUser?.userId ?: return@LaunchedEffect
+        val previousUserId = lastObservedUserId
+        if (previousUserId != null && previousUserId != activeUserId) {
+            listOf("home", "schedule", "medicines", "menu").forEach { tabRoute ->
+                runCatching { navController.clearBackStack(tabRoute) }
+            }
+            if (navController.currentDestination?.route != "home") {
+                navController.navigate("home") {
+                    popUpTo("home") {
+                        inclusive = false
+                        saveState = false
+                    }
+                    restoreState = false
+                    launchSingleTop = true
+                }
+            }
+        }
+        lastObservedUserId = activeUserId
+    }
 
     // Guard: Render AppPromptCoordinator only inside MainNavAppHost after active profile exists so POST_NOTIFICATIONS never fires over loading skeleton or onboarding
     if (currentUser != null) {
@@ -473,19 +496,20 @@ private fun MainNavAppHost(
         )
     }
 
-    // Guard: Navigate to target screen on cold-start deep links or foreground notification taps onto the "home"-rooted graph (#137)
-    LaunchedEffect(pendingRouteState.value, currentUser?.userId) {
+    // Guard: Wait until any pending switch_to_user_id matches currentUser, and navigate cleanly without restoring stale nested tab routes (#137)
+    LaunchedEffect(pendingRouteState.value, pendingTargetUserIdState.value, currentUser?.userId) {
         val target = pendingRouteState.value
-        if (target != null && currentUser != null) {
+        val awaitedUserId = pendingTargetUserIdState.value
+        val activeUser = currentUser
+        if (target != null && activeUser != null && (awaitedUserId == null || awaitedUserId == activeUser.userId)) {
             onRouteConsumed()
             if (target in listOf("home", "schedule", "medicines")) {
                 navController.navigate(target) {
-                    if (target == "home") {
-                        popUpTo("home") { inclusive = false }
-                    } else {
-                        popUpTo("home") { saveState = true }
-                        restoreState = true
+                    popUpTo("home") {
+                        inclusive = false
+                        saveState = false
                     }
+                    restoreState = false
                     launchSingleTop = true
                 }
             }

@@ -367,31 +367,66 @@ class BackupRestoreManager(
 
             // Guard: Wrap all selected profiles' DB writes inside one atomic Room transaction; defer alarms, prefs, and old-asset deletion until commit (#BUG-MULTI-PROFILE-RESTORE-ATOMICITY)
             database.withTransaction {
-                // Guard: Restore SharedStock pools referenced by selected profiles before inserting child medicines so ForeignKey(sharedStockId) never fails (#161)
+                // Guard: Handle SharedStock pools per conflict strategy (isolate CREATE_NEW conflicts, preserve live pools on MERGE, sync linked profiles on OVERWRITE) (#161)
                 val sharedStocksFile = File(tempDir, "shared_stocks.json")
-                val importedSharedStocks = if (sharedStocksFile.exists()) {
-                    parseSharedStocksFromJson(sharedStocksFile.readText(Charsets.UTF_8))
-                } else emptyList()
+                val importedSharedStocksById = if (sharedStocksFile.exists()) {
+                    parseSharedStocksFromJson(sharedStocksFile.readText(Charsets.UTF_8)).associateBy { it.sharedStockId }
+                } else emptyMap()
                 val existingLocalSharedStocks = database.sharedStockDao().getAllSharedStocksDirect()
                     .associateBy { it.sharedStockId }
                 val validSharedStocksById = existingLocalSharedStocks.toMutableMap()
+                val remappedCreateNewSharedStocks = mutableMapOf<String, SharedStock>()
+                val overwrittenUserIds = decisions
+                    .filter { it.isSelected && it.conflictStrategy == ConflictStrategy.OVERWRITE }
+                    .mapNotNull { it.summary.existingLocalUserId }
+                    .toSet()
 
-                if (importedSharedStocks.isNotEmpty()) {
-                    val selectedReferencedSharedIds = decisions
-                        .filter { it.isSelected && it.conflictStrategy != ConflictStrategy.SKIP }
-                        .flatMap { dec ->
-                            val medsFile = File(dec.summary.profileFolder, "medicines.json")
-                            if (medsFile.exists()) parseMedicinesFromJson(medsFile.readText(Charsets.UTF_8)) else emptyList()
+                suspend fun resolveSharedStockForMedicine(
+                    rawSharedStockId: String?,
+                    strategy: ConflictStrategy,
+                    isConflict: Boolean
+                ): SharedStock? {
+                    if (rawSharedStockId.isNullOrBlank()) return null
+                    val imported = importedSharedStocksById[rawSharedStockId]
+                    val existingLocal = existingLocalSharedStocks[rawSharedStockId]
+                    return when (strategy) {
+                        ConflictStrategy.CREATE_NEW -> {
+                            // Guard: If creating a duplicate profile while local household already owns rawSharedStockId (and isn't overwritten), remap to an isolated pool for the imported batch
+                            if (existingLocal != null && isConflict && existingLocal.createdByUserId !in overwrittenUserIds) {
+                                remappedCreateNewSharedStocks.getOrPut(rawSharedStockId) {
+                                    val newId = UUID.randomUUID().toString()
+                                    val cloned = (imported ?: existingLocal).copy(sharedStockId = newId)
+                                    database.sharedStockDao().insertSharedStock(cloned)
+                                    validSharedStocksById[newId] = cloned
+                                    cloned
+                                }
+                            } else if (existingLocal != null) {
+                                existingLocal
+                            } else if (imported != null) {
+                                validSharedStocksById[rawSharedStockId] ?: imported.also {
+                                    database.sharedStockDao().insertSharedStock(it)
+                                    validSharedStocksById[rawSharedStockId] = it
+                                }
+                            } else null
                         }
-                        .mapNotNull { it.sharedStockId }
-                        .toSet()
-
-                    importedSharedStocks
-                        .filter { it.sharedStockId in selectedReferencedSharedIds }
-                        .forEach { ss ->
-                            database.sharedStockDao().insertSharedStock(ss)
-                            validSharedStocksById[ss.sharedStockId] = ss
+                        ConflictStrategy.OVERWRITE -> {
+                            if (imported != null) {
+                                database.sharedStockDao().insertSharedStock(imported)
+                                validSharedStocksById[rawSharedStockId] = imported
+                                // Guard: Sync any sibling local profiles pointing to the overwritten SharedStock pool so counts never diverge
+                                database.medicineDao().syncLinkedSharedStockValues(imported.sharedStockId, imported.currentStock, imported.refillThreshold)
+                                imported
+                            } else existingLocal
                         }
+                        ConflictStrategy.MERGE -> {
+                            // Guard: In MERGE mode preserve live local SharedStock counts and only insert new imported pools when an unmatched medicine actually links to them
+                            existingLocal ?: validSharedStocksById[rawSharedStockId] ?: imported?.also {
+                                database.sharedStockDao().insertSharedStock(it)
+                                validSharedStocksById[rawSharedStockId] = it
+                            }
+                        }
+                        ConflictStrategy.SKIP -> null
+                    }
                 }
 
                 for (decision in decisions) {
@@ -479,7 +514,7 @@ class BackupRestoreManager(
                                     targetMedAsset.absolutePath
                                 } else null
 
-                                val linkedShared = med.sharedStockId?.let { validSharedStocksById[it] }
+                                val linkedShared = resolveSharedStockForMedicine(med.sharedStockId, ConflictStrategy.CREATE_NEW, decision.summary.isConflict)
                                 val newMed = med.copy(
                                     medicineId = newMedId,
                                     userId = newUserId,
@@ -625,7 +660,7 @@ class BackupRestoreManager(
                                     targetMedAsset.absolutePath
                                 } else existingLocalMeds.firstOrNull { it.medicationName.trim().equals(med.medicationName.trim(), ignoreCase = true) }?.imageUri?.takeIf { File(it.removePrefix("file://")).exists() }
 
-                                val linkedShared = med.sharedStockId?.let { validSharedStocksById[it] }
+                                val linkedShared = resolveSharedStockForMedicine(med.sharedStockId, ConflictStrategy.OVERWRITE, decision.summary.isConflict)
                                 val restoredMed = med.copy(
                                     medicineId = newMedId,
                                     userId = targetUserId,
@@ -665,6 +700,13 @@ class BackupRestoreManager(
                             totalSchedules += restoredSchedules.size
                             postCommitRescheduleUserIds.add(targetUserId)
 
+                            val inactiveLocalSharedIdsAfterOverwrite = existingLocalMeds
+                                .mapNotNull { it.sharedStockId }
+                                .distinct()
+                                .filter { sid ->
+                                    database.medicineDao().getMedicinesBySharedStockDirect(sid).none { !it.isArchived }
+                                }
+
                             // Guard: Cancel overwritten profile's previous alarms and notifications ONLY after Room transaction commits so rollback never strands a profile with 0 alarms
                             postCommitAlarmCancelOps.add {
                                 try {
@@ -684,6 +726,9 @@ class BackupRestoreManager(
                                         // Guard: Cancel PRN next-dose eligible alarms and notifications when OVERWRITE wipes local medications
                                         alarmScheduler.cancelPrnEligibleNotification(med.medicineId)
                                         notifManager?.cancel((med.medicineId + "_prn_eligible").hashCode())
+                                    }
+                                    inactiveLocalSharedIdsAfterOverwrite.forEach { sharedId ->
+                                        notifManager?.cancel((sharedId + "_shared_refill").hashCode())
                                     }
                                     val activeCountdown = com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
                                     if (activeCountdown != null && existingSchedulesBefore.any { it.entryId == activeCountdown.entryId || activeCountdown.entryIds.contains(it.entryId) }) {
@@ -810,7 +855,7 @@ class BackupRestoreManager(
                                         targetMedAsset.absolutePath
                                     } else null
 
-                                    val linkedShared = med.sharedStockId?.let { validSharedStocksById[it] }
+                                    val linkedShared = resolveSharedStockForMedicine(med.sharedStockId, ConflictStrategy.MERGE, decision.summary.isConflict)
                                     val newMed = med.copy(
                                         medicineId = newMedId,
                                         userId = targetUserId,

@@ -100,7 +100,7 @@ fun IntakeSafeguardBanner(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
             shadowElevation = 6.dp,
-            tonalElevation = 2.dp,
+            tonalElevation = 0.dp,
             border = dosezyStrongBorder(),
             modifier = Modifier
                 .fillMaxWidth()
@@ -174,24 +174,10 @@ fun IntakeSafeguardBanner(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    OutlinedButton(
+                    DialogCancelButton(
                         onClick = onCancel,
-                        shape = RoundedCornerShape(12.dp),
-                        border = dosezyStrongBorder(width = 1.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 38.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.home_intake_cancel),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1
-                        )
-                    }
+                        text = stringResource(R.string.home_intake_cancel)
+                    )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton(

@@ -408,7 +408,7 @@ fun LazyListScope.notificationAlarmPreferencesSection(
                                             )
                                         }
                                         Text(
-                                            text = stringResource(R.string.minutes_format, currentUser?.naggingIntervalMinutes ?: 10),
+                                            text = stringResource(R.string.minutes_format, currentUser?.naggingIntervalMinutes ?: 5),
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.primary

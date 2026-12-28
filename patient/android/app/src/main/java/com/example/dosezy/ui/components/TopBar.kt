@@ -9,15 +9,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -102,8 +107,8 @@ fun TopBar(
     actions: @Composable () -> Unit = {}
 ) {
     val resolvedTitleColor = if (titleColor == Color.Unspecified) MaterialTheme.colorScheme.onSurface else titleColor
-    var showProfileDialog by remember { mutableStateOf(false) }
-    var showNotificationDialog by remember { mutableStateOf(false) }
+    var showProfileDialog by rememberSaveable { mutableStateOf(false) }
+    var showNotificationDialog by rememberSaveable { mutableStateOf(false) }
     var notifRefreshTrigger by remember { mutableStateOf(0) }
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -133,6 +138,12 @@ fun TopBar(
                 .fillMaxWidth()
                 .windowInsetsTopHeight(WindowInsets.statusBars)
         )
+        // Guard: Inset interactive header content from landscape horizontal navigation bars and punch-hole cutouts while keeping TopBar surface edge-to-edge
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+        ) {
         if (showBackButton) {
             // Single-row sleek header for subscreens (Preferences, Emergency, Analytics, Backup, etc.)
             Row(
@@ -198,7 +209,7 @@ fun TopBar(
                 val useSingleRow = shouldUseSingleRowMainTopBar(availableWidth.value)
                 if (useSingleRow) {
                     val innerWidth = (availableWidth - 32.dp).coerceAtLeast(320.dp)
-                    val centerMaxWidth = innerWidth * 0.36f
+                    val centerMaxWidth = innerWidth * 0.32f
                     val sideMaxWidth = ((innerWidth - centerMaxWidth) / 2f - 12.dp).coerceAtLeast(120.dp)
                     Box(
                         modifier = Modifier
@@ -240,17 +251,23 @@ fun TopBar(
                             }
                         }
 
-                        if (showNotificationStatus) {
-                            NotificationStatusButton(
-                                refreshTrigger = notifRefreshTrigger,
-                                onClick = { showNotificationDialog = true },
-                                modifier = Modifier.align(Alignment.CenterEnd)
-                            )
+                        // Guard: Render screen actions alongside NotificationStatusButton on wide/landscape main screens
+                        Row(
+                            modifier = Modifier.align(Alignment.CenterEnd),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            actions()
+                            if (showNotificationStatus) {
+                                NotificationStatusButton(
+                                    refreshTrigger = notifRefreshTrigger,
+                                    onClick = { showNotificationDialog = true }
+                                )
+                            }
                         }
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        // First Row: Profile info and Notification button
+                        // First Row: Profile info, screen actions, and Notification button
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -264,14 +281,16 @@ fun TopBar(
                                 modifier = Modifier.weight(1f)
                             )
 
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
 
-                            // Right: Notification Status Button
-                            if (showNotificationStatus) {
-                                NotificationStatusButton(
-                                    refreshTrigger = notifRefreshTrigger,
-                                    onClick = { showNotificationDialog = true }
-                                )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                actions()
+                                if (showNotificationStatus) {
+                                    NotificationStatusButton(
+                                        refreshTrigger = notifRefreshTrigger,
+                                        onClick = { showNotificationDialog = true }
+                                    )
+                                }
                             }
                         }
 
@@ -299,6 +318,7 @@ fun TopBar(
                     }
                 }
             }
+        }
         }
 
         // Dialogs

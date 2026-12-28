@@ -1220,4 +1220,5 @@ Voulez-vous continuer ?</string>
     <string name="stock_shared_name_required">Saisissez un nom pour le stock partagé</string>
     <string name="stock_shared_stock_line">Stock : %1$s</string>
     <string name="stock_shared_refill_line">Alerte de renouvellement : %1$s</string>
+    <string name="stock_shared_select_required">Sélectionnez un stock partagé existant ou appuyez sur + Nouveau stock partagé</string>
 </resources>

@@ -62,7 +62,7 @@ fun MedicalDisclaimerDialog(
     onAccept: () -> Unit
 ) {
     val context = LocalContext.current
-    var isChecked by remember { mutableStateOf(false) }
+    var isChecked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
     // Guard: Modal dialog non-dismissible without explicit acceptance to ensure contractual assent

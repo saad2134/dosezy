@@ -1220,4 +1220,5 @@ Möchten Sie fortfahren?</string>
     <string name="stock_shared_name_required">Namen für den gemeinsamen Bestand eingeben</string>
     <string name="stock_shared_stock_line">Bestand: %1$s</string>
     <string name="stock_shared_refill_line">Nachfüll-Hinweis: %1$s</string>
+    <string name="stock_shared_select_required">Wählen Sie einen bestehenden gemeinsamen Bestand oder tippen Sie auf + Neuer gemeinsamer Bestand</string>
 </resources>

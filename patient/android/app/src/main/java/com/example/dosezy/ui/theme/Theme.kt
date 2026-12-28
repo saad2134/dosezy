@@ -94,7 +94,8 @@ fun DosezyTheme(
     val customDensity = remember(currentDensity, scaleFactor) {
         Density(
             density = currentDensity.density * scaleFactor,
-            fontScale = minOf(currentDensity.fontScale, 1.0f)
+            // Guard: Respect OS accessibility fontScale (with 0.85f lower bound) so low-vision users get large text scaling
+            fontScale = currentDensity.fontScale.coerceAtLeast(0.85f)
         )
     }
 

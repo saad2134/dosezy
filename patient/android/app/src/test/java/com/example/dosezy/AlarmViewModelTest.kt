@@ -488,4 +488,34 @@ class AlarmViewModelTest {
             inMemoryDb.close()
         }
     }
+
+    @Test
+    fun confirmTakeWithSafeguardOrComplete_deduplicatesMedicineNamesInCohort() = runTest(testDispatcher) {
+        val safeguardUser = testUser.copy(intakeSafeguardEnabled = true, intakeCountdownSeconds = 90)
+        val slot2Entry = testEntry.copy(entryId = "entry_456")
+        coEvery { scheduleDao.getScheduleEntryById("entry_123") } returns testEntry
+        coEvery { scheduleDao.getScheduleEntryById("entry_456") } returns slot2Entry
+        coEvery { medicineDao.getMedicineByIdDirect("med_123") } returns testMedicine
+        coEvery { userDao.getUserByIdDirect("user_123") } returns safeguardUser
+
+        com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+        val viewModel = AlarmViewModel(database, scheduleRepository, context, testDispatcher)
+        viewModel.loadCohort(listOf("entry_123", "entry_456"))
+        advanceUntilIdle()
+
+        var started = false
+        viewModel.confirmTakeWithSafeguardOrComplete(
+            entryIds = listOf("entry_123", "entry_456"),
+            fallbackMedName = "Aspirin",
+            scheduledTime = "08:00 AM"
+        ) { started = it }
+        advanceUntilIdle()
+
+        assertTrue(started)
+        val active = com.example.dosezy.notifications.IntakeSafeguardManager.activeCountdown.value
+        assertNotNull(active)
+        assertEquals("Aspirin", active!!.medicineName)
+        assertEquals(listOf("Aspirin"), active.medicineNames)
+        com.example.dosezy.notifications.IntakeSafeguardManager.cancelCountdown(context)
+    }
 }

@@ -96,7 +96,7 @@ fun ManageProfileScreen(navController: NavController) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val focusManager = LocalFocusManager.current
 
-    var showDeleteDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     // Guard: Persist form state across Activity recreation / camera process death (#BUG-FORM-STATE-LOSS)
     var fullName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }

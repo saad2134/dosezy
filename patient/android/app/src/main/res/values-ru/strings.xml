@@ -1220,4 +1220,5 @@
     <string name="stock_shared_name_required">Введите название общего запаса</string>
     <string name="stock_shared_stock_line">Запас: %1$s</string>
     <string name="stock_shared_refill_line">Порог пополнения: %1$s</string>
+    <string name="stock_shared_select_required">Выберите существующий общий запас или нажмите + Новый общий запас</string>
 </resources>

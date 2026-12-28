@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AlarmOff
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Language
@@ -106,5 +107,6 @@ private fun getIconVector(iconName: String) = when (iconName) {
     "alarm_duration", "duration" -> Icons.Default.Timer
     "language" -> Icons.Default.Language
     "notification_icon", "notifications" -> Icons.Default.Notifications
+    "calendar_today" -> Icons.Default.CalendarMonth
     else -> Icons.Default.Settings
 }

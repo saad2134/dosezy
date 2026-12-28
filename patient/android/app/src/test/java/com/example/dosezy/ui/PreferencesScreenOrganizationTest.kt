@@ -316,4 +316,16 @@ class PreferencesScreenOrganizationTest {
         assertFalse(modifiedNotifications.hasModifiedPreferences(PreferenceSection.APPEARANCE))
         assertFalse(modifiedNotifications.hasModifiedPreferences(PreferenceSection.DOSE_TRACKING))
     }
+
+    @Test
+    fun testDefaultNaggingIntervalIsFiveMinutes() {
+        val defaultUser = User(
+            userId = "u_nag_default",
+            fullName = "Default User",
+            age = 30,
+            gender = Gender.MALE,
+            contactNumber = ""
+        )
+        assertEquals(5, defaultUser.naggingIntervalMinutes)
+    }
 }

@@ -636,7 +636,7 @@ fun PreferencesScreen(navController: NavController) {
             com.example.dosezy.ui.components.SelectionDialog(
                 title = stringResource(R.string.pref_nagging_interval),
                 options = options,
-                currentSelection = currentUser?.naggingIntervalMinutes ?: 10,
+                currentSelection = currentUser?.naggingIntervalMinutes ?: 5,
                 onOptionSelected = { mins ->
                     userViewModel.updateCurrentUser { it.copy(naggingIntervalMinutes = mins) }
                     showNaggingIntervalDialog = false

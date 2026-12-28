@@ -1220,4 +1220,5 @@ Vuoi continuare?</string>
     <string name="stock_shared_name_required">Inserisci un nome per la scorta condivisa</string>
     <string name="stock_shared_stock_line">Scorta: %1$s</string>
     <string name="stock_shared_refill_line">Avviso ricarica: %1$s</string>
+    <string name="stock_shared_select_required">Seleziona una scorta condivisa esistente o tocca + Nuova scorta condivisa</string>
 </resources>

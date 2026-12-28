@@ -366,8 +366,8 @@ fun PharmacyOrderScreen(
                     ) {
                         allUsers.forEach { profile ->
                             val isSelected = profile.userId in selectedUserIds
-                            FilterChip(
-                                selected = isSelected,
+                            val strongBorders = com.example.dosezy.ui.theme.LocalStrongBorders.current
+                            Surface(
                                 onClick = {
                                     if (isSelected) {
                                         if (selectedUserIds.size > 1) {
@@ -378,27 +378,38 @@ fun PharmacyOrderScreen(
                                     }
                                 },
                                 shape = RoundedCornerShape(10.dp), // Squircle per Rule 12
-                                label = {
-                                    Text(
-                                        text = profile.fullName,
-                                        fontSize = 12.sp,
-                                        maxLines = 1
-                                    )
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                                 },
-                                leadingIcon = if (isSelected) {
-                                    {
+                                border = if (strongBorders) {
+                                    if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                                    else dosezyStrongBorder(width = 1.dp)
+                                } else null
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (isSelected) {
                                         Icon(
                                             imageVector = Icons.Default.Check,
                                             contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
-                                } else null,
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            )
+                                    Text(
+                                        text = profile.fullName,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.height(14.dp))

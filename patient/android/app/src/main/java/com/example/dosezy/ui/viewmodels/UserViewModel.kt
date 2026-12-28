@@ -75,6 +75,10 @@ class UserViewModel @Inject constructor(
 
     // Guard: Serialize profile switches, insertions, updates, and deletions so concurrent coroutines never interleave DB/prefs/alarm state
     private val profileMutationMutex = Mutex()
+    // Guard: Prevent loadAllUsers() Room emissions from overwriting _currentUser or clearing _isLoading while an explicit switchToProfile is in flight
+    private val activeProfileSwitches = java.util.concurrent.atomic.AtomicInteger(0)
+    // Guard: Monotonic epoch incremented on profile mutations so stale in-flight Room emissions re-read fresh SQLite state instead of reverting _currentUser
+    private val profileSwitchEpoch = java.util.concurrent.atomic.AtomicLong(0L)
 
     init {
         loadAllUsers()
@@ -83,31 +87,47 @@ class UserViewModel @Inject constructor(
     private fun loadAllUsers() {
         viewModelScope.launch {
             _isLoading.value = true
+            var handledEpoch = 0L
             try {
                 userRepository.getAllUsers()
                     .distinctUntilChanged()
                     .collect { userList ->
-                        _users.value = userList
-
-                        // Find current user
-                        var current = userList.firstOrNull { it.isCurrentUser }
-                        // Guard: Serialize fallback auto-promotion under profileMutationMutex with atomic setCurrentUser so concurrent onboarding/switching never leaves two active profiles
-                        if (current == null && userList.isNotEmpty()) {
-                            current = profileMutationMutex.withLock {
-                                val freshList = withContext(Dispatchers.IO) { userRepository.getAllUsersList() }
-                                val freshActive = freshList.firstOrNull { it.isCurrentUser }
-                                if (freshActive != null) {
-                                    freshActive
+                        val resolved = profileMutationMutex.withLock {
+                            if (activeProfileSwitches.get() > 0) {
+                                null
+                            } else {
+                                // Guard: Refresh from SQLite if a profile switch/mutation ran so a stale queued Room query never reverts _currentUser
+                                val latestEpoch = profileSwitchEpoch.get()
+                                val authoritativeList = if (handledEpoch != latestEpoch) {
+                                    handledEpoch = latestEpoch
+                                    withContext(Dispatchers.IO) { userRepository.getAllUsersList() }
                                 } else {
-                                    val candidate = freshList.firstOrNull()
-                                    if (candidate != null) {
-                                        withContext(Dispatchers.IO) { userRepository.setCurrentUser(candidate.userId) }
-                                        candidate.copy(isCurrentUser = true)
-                                    } else null
+                                    userList
                                 }
+                                _users.value = authoritativeList
+
+                                var current = authoritativeList.firstOrNull { it.isCurrentUser }
+                                // Guard: Serialize fallback auto-promotion under profileMutationMutex with atomic setCurrentUser so concurrent onboarding/switching never leaves two active profiles
+                                if (current == null && authoritativeList.isNotEmpty()) {
+                                    val freshList = withContext(Dispatchers.IO) { userRepository.getAllUsersList() }
+                                    val freshActive = freshList.firstOrNull { it.isCurrentUser }
+                                    current = if (freshActive != null) {
+                                        freshActive
+                                    } else {
+                                        val candidate = freshList.firstOrNull()
+                                        if (candidate != null) {
+                                            withContext(Dispatchers.IO) { userRepository.setCurrentUser(candidate.userId) }
+                                            candidate.copy(isCurrentUser = true)
+                                        } else null
+                                    }
+                                }
+                                _currentUser.value = current
+                                Pair(authoritativeList.isEmpty(), current)
                             }
                         }
-                        _currentUser.value = current
+
+                        if (resolved == null) return@collect
+                        val (isEmptyUsers, current) = resolved
                         if (current != null) {
                             try {
                                 // Guard: Persist lock screen privacy and icon style off the Main thread to prevent ANR/StrictMode fsync jank (#BUG-MAIN-COMMIT, #184)
@@ -120,7 +140,7 @@ class UserViewModel @Inject constructor(
                                 com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileTheme(context, current.userId, current.theme.name.lowercase(), isCurrentProfile = true)
                                 com.example.dosezy.widget.DosezyWidgetPrefs.saveWidgetProfileStrongBorders(context, current.userId, current.thickerCalendarDayHighlight, isCurrentProfile = true)
                             } catch (_: Exception) {}
-                        } else if (userList.isEmpty()) {
+                        } else if (isEmptyUsers) {
                             try {
                                 withContext(Dispatchers.IO) {
                                     syncActiveProfileSystemPrefs(null)
@@ -128,10 +148,14 @@ class UserViewModel @Inject constructor(
                             } catch (_: Exception) {}
                         }
 
-                        _isLoading.value = false
+                        if (activeProfileSwitches.get() == 0) {
+                            _isLoading.value = false
+                        }
                     }
             } catch (e: Exception) {
-                _isLoading.value = false
+                if (activeProfileSwitches.get() == 0) {
+                    _isLoading.value = false
+                }
 
                 // Log error
                 android.util.Log.e("UserViewModel", "Error loading users", e)
@@ -153,6 +177,9 @@ class UserViewModel @Inject constructor(
         fallbackUser: User?,
         onUserNotFound: (() -> Unit)?
     ) {
+        activeProfileSwitches.incrementAndGet()
+        profileSwitchEpoch.incrementAndGet()
+        _isLoading.value = true
         viewModelScope.launch {
             var switchedUser: User? = null
             var userMissing = false
@@ -165,6 +192,13 @@ class UserViewModel @Inject constructor(
                     }
                     if (freshUser == null) {
                         userMissing = true
+                        // Guard: Hydrate existing active user if targetUserId was deleted before switching so UI is never stranded on null
+                        val fallbackActive = withContext(Dispatchers.IO) {
+                            userRepository.getAllUsersList().let { list ->
+                                list.firstOrNull { it.isCurrentUser } ?: list.firstOrNull()
+                            }
+                        }
+                        fallbackActive?.let { _currentUser.value = it }
                     } else {
                         val updatedUser = withContext(Dispatchers.IO) {
                             userRepository.setCurrentUser(freshUser.userId)
@@ -179,7 +213,10 @@ class UserViewModel @Inject constructor(
                 } catch (e: Exception) {
                     android.util.Log.e("UserViewModel", "Error setting current user", e)
                 } finally {
-                    _isLoading.value = false
+                    if (activeProfileSwitches.decrementAndGet() == 0) {
+                        _isLoading.value = false
+                    }
+                    Unit
                 }
             }
             if (userMissing) {
@@ -229,6 +266,7 @@ class UserViewModel @Inject constructor(
                         _currentUser.value = resultPair.first
                         currentInsertedUser = resultPair.first
                     }
+                    profileSwitchEpoch.incrementAndGet()
                     _isLoading.value = false
                     onComplete?.invoke()
                 } catch (e: Exception) {
@@ -402,8 +440,8 @@ class UserViewModel @Inject constructor(
                         // Guard: Unlink custom alarm sound from internal storage upon profile deletion to prevent disk leakage
                         com.example.dosezy.utils.SoundUtils.deleteCustomAudio(context, user.customAlarmSoundPath)
 
-                        // Clean up associated medicine images before database cascade deletion
-                        try {
+                        // Clean up associated medicine images and collect SharedStock candidates before database cascade deletion
+                        val sharedStockCandidates = try {
                             val meds = medicineRepository.getMedicinesByUserDirect(user.userId)
                             val filesDir = context.filesDir
                             meds.forEach { med ->
@@ -415,7 +453,8 @@ class UserViewModel @Inject constructor(
                                     }
                                 }
                             }
-                        } catch (_: Exception) {}
+                            meds.mapNotNull { it.sharedStockId }.distinct()
+                        } catch (_: Exception) { emptyList() }
 
                         // Guard: Scrub orphaned emergency contacts, emergency preferences, and widget profile preferences for the deleted profile to prevent SharedPreferences leakage
                         try {
@@ -445,6 +484,10 @@ class UserViewModel @Inject constructor(
                         } else null
                         // Guard: Atomic delete + active profile promotion prevents Room from emitting a 0-active-user list mid-deletion
                         userRepository.deleteUserAndPromoteNext(user, promoteCandidate?.userId)
+                        // Guard: Remove now-unreferenced SharedStock rows and clear inactive shared refill shade notifications after CASCADE deletion (#161)
+                        try {
+                            medicineRepository.cleanupSharedStocksAfterDeletion(sharedStockCandidates)
+                        } catch (_: Exception) {}
 
                         if (promoteCandidate != null) {
                             // Guard: Synchronize lockscreen privacy and notification icon style to app_prefs for promoted active profile (#BUG-USER-DELETE-LOCKSCREEN-SYNC, #184)
@@ -472,6 +515,7 @@ class UserViewModel @Inject constructor(
                     }
 
                     val (promoteCandidate, isEmpty, _) = resultTriple
+                    profileSwitchEpoch.incrementAndGet()
                     noUsersLeft = isEmpty
                     if (promoteCandidate != null) {
                         promotedForSideEffects = promoteCandidate

@@ -198,9 +198,12 @@ class AlarmActivity : ComponentActivity() {
     private var pendingUnlockAction: (() -> Unit)? = null
     private var awaitingLegacyUnlock: Boolean = false
     private var legacyUnlockFocusLost: Boolean = false
+    // Guard: Monotonic generation invalidates in-flight API 26+ KeyguardDismissCallback instances across onNewIntent or prompt cancellations
+    private val unlockRequestGeneration = java.util.concurrent.atomic.AtomicLong(0L)
 
     internal fun resetLegacyUnlockState() {
-        // Guard: Clear deferred API 24-25 unlock callback from prior alarm before checkKeyguardState() runs (#BUG-NEWINTENT-LEGACY-UNLOCK)
+        // Guard: Clear deferred API 24-25 unlock callback and invalidate API 26+ KeyguardDismissCallback from prior alarm before checkKeyguardState() runs (#BUG-NEWINTENT-LEGACY-UNLOCK)
+        unlockRequestGeneration.incrementAndGet()
         pendingUnlockAction = null
         awaitingLegacyUnlock = false
         legacyUnlockFocusLost = false
@@ -232,27 +235,33 @@ class AlarmActivity : ComponentActivity() {
     fun requestDeviceUnlock(onSuccess: (() -> Unit)? = null) {
         val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val expectedGeneration = unlockRequestGeneration.incrementAndGet()
             keyguardManager?.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
                 override fun onDismissSucceeded() {
                     super.onDismissSucceeded()
+                    if (unlockRequestGeneration.get() != expectedGeneration) return
                     isKeyguardLockedState.value = false
                     onSuccess?.invoke()
                 }
 
                 override fun onDismissCancelled() {
                     super.onDismissCancelled()
+                    if (unlockRequestGeneration.get() != expectedGeneration) return
                     unlockResetCounterState.value += 1
                     checkKeyguardState()
                 }
 
                 override fun onDismissError() {
                     super.onDismissError()
+                    if (unlockRequestGeneration.get() != expectedGeneration) return
                     unlockResetCounterState.value += 1
                     checkKeyguardState()
                 }
             }) ?: run {
-                isKeyguardLockedState.value = false
-                onSuccess?.invoke()
+                if (unlockRequestGeneration.get() == expectedGeneration) {
+                    isKeyguardLockedState.value = false
+                    onSuccess?.invoke()
+                }
             }
         } else {
             // Guard: On Android 7.0/7.1 (API 24-25), only invoke callback immediately if keyguard is unlocked; otherwise defer until onResume/onWindowFocusChanged verifies unlock
@@ -595,7 +604,7 @@ class AlarmActivity : ComponentActivity() {
                             isDarkTheme = isDark,
                             isDetailsMasked = isDetailsMasked,
                             isIntakeReAlert = currentIsIntakeReAlert,
-                            slideResetTrigger = unlockResetCounter,
+                            slideResetTrigger = unlockResetCounter + alarmSessionCounterState.value,
                             actionsEnabled = !isActionSubmitting,
                             onUnlockRequest = { callback -> requestDeviceUnlock(callback) },
                             onTakeAction = handleTakeAction,

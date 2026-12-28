@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,9 +76,10 @@ fun MedicineStockInventoryCard(
     availableSharedStocks: List<SharedStock> = emptyList(),
     selectedSharedStockId: String? = null,
     onSelectSharedStock: ((SharedStock) -> Unit)? = null,
-    onCreateSharedStock: ((name: String, currentStock: Double?, refillThreshold: Double?) -> Unit)? = null
+    onCreateSharedStock: ((name: String, currentStock: Double?, refillThreshold: Double?) -> Unit)? = null,
+    showSharedStockRequiredError: Boolean = false
 ) {
-    var showCreateSharedDialog by remember { mutableStateOf(false) }
+    var showCreateSharedDialog by rememberSaveable { mutableStateOf(false) }
     val strongBorders = LocalStrongBorders.current
 
     Surface(
@@ -372,6 +374,16 @@ fun MedicineStockInventoryCard(
                         }
                     }
 
+                    if (showSharedStockRequiredError && trimmedMedName.isNotEmpty() && availableSharedStocks.none { it.sharedStockId == selectedSharedStockId }) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.stock_shared_select_required),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+
                     if (onCreateSharedStock != null) {
                         Spacer(modifier = Modifier.height(10.dp))
                         // Guard: Support non-border mode (border = null when LocalStrongBorders is false) and avoid duplicate + icon alongside "+ New Shared Stock"
@@ -419,10 +431,10 @@ fun MedicineStockInventoryCard(
 
     if (showCreateSharedDialog && onCreateSharedStock != null) {
         val defaultStockName = stringResource(R.string.stock_shared_default_name)
-        var stockNameText by remember { mutableStateOf(defaultStockName) }
-        var newCurrentStockText by remember { mutableStateOf(currentStockText) }
-        var newRefillThresholdText by remember { mutableStateOf(refillThresholdText) }
-        var showNameError by remember { mutableStateOf(false) }
+        var stockNameText by rememberSaveable { mutableStateOf(defaultStockName) }
+        var newCurrentStockText by rememberSaveable { mutableStateOf(currentStockText) }
+        var newRefillThresholdText by rememberSaveable { mutableStateOf(refillThresholdText) }
+        var showNameError by rememberSaveable { mutableStateOf(false) }
 
         AlertDialog(
             onDismissRequest = { showCreateSharedDialog = false },

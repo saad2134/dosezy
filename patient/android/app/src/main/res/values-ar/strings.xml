@@ -1220,4 +1220,5 @@
     <string name="stock_shared_name_required">أدخل اسم المخزون المشترك</string>
     <string name="stock_shared_stock_line">المخزون: %1$s</string>
     <string name="stock_shared_refill_line">تنبيه إعادة التعبئة: %1$s</string>
+    <string name="stock_shared_select_required">اختر مخزونا مشتركا موجودا أو اضغط على + مخزون مشترك جديد</string>
 </resources>

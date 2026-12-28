@@ -47,7 +47,7 @@ fun SkipReasonDialog(
         stringResource(R.string.skip_reason_other)
     )
 
-    var selectedReason by remember { mutableStateOf(reasons.first()) }
+    var selectedReason by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(reasons.first()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

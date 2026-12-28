@@ -80,8 +80,12 @@ fun ExportDialog(
     onShareDirectly: (ExportFormat) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedFormat by remember { mutableStateOf(ExportFormat.CSV) }
-    var saveLocation by remember { mutableStateOf(SaveLocation.DEVICE_STORAGE) }
+    var selectedFormat by androidx.compose.runtime.saveable.rememberSaveable(
+        stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(ExportFormat.CSV)
+    ) { mutableStateOf(ExportFormat.CSV) }
+    var saveLocation by androidx.compose.runtime.saveable.rememberSaveable(
+        stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(SaveLocation.DEVICE_STORAGE)
+    ) { mutableStateOf(SaveLocation.DEVICE_STORAGE) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -253,22 +257,7 @@ fun ExportDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        border = dosezyStrongBorder(),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(R.string.cancel),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
+                    DialogCancelButton(onClick = onDismiss)
 
                     Button(
                         onClick = {
@@ -390,29 +379,34 @@ fun ExportSuccessDialog(
                             )
                         }
 
-                        OutlinedButton(
+                        Surface(
                             onClick = { onViewInFolder(file) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp),
                             shape = RoundedCornerShape(12.dp),
-                            border = dosezyStrongBorder(),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                            border = dosezyStrongBorder(width = 1.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Folder,
-                                contentDescription = "View in Folder",
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.export_device_storage),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Folder,
+                                    contentDescription = "View in Folder",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.export_device_storage),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
 

@@ -419,7 +419,8 @@ fun MedicineStockInventoryCard(
     availableSharedStocks: List<com.example.dosezy.data.model.SharedStock> = emptyList(),
     selectedSharedStockId: String? = null,
     onSelectSharedStock: ((com.example.dosezy.data.model.SharedStock) -> Unit)? = null,
-    onCreateSharedStock: ((name: String, currentStock: Double?, refillThreshold: Double?) -> Unit)? = null
+    onCreateSharedStock: ((name: String, currentStock: Double?, refillThreshold: Double?) -> Unit)? = null,
+    showSharedStockRequiredError: Boolean = false
 ) = com.example.dosezy.ui.components.form.MedicineStockInventoryCard(
     currentStockText = currentStockText,
     onCurrentStockChange = onCurrentStockChange,
@@ -432,7 +433,8 @@ fun MedicineStockInventoryCard(
     availableSharedStocks = availableSharedStocks,
     selectedSharedStockId = selectedSharedStockId,
     onSelectSharedStock = onSelectSharedStock,
-    onCreateSharedStock = onCreateSharedStock
+    onCreateSharedStock = onCreateSharedStock,
+    showSharedStockRequiredError = showSharedStockRequiredError
 )
 
 @Composable

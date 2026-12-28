@@ -158,6 +158,11 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         if (fromTimestamp == null) {
             // Guard: Dismiss any active refill alert notification for deleted/archived medicine
             nManager?.cancel((medicineId + "_refill").hashCode())
+            database.medicineDao().getMedicineByIdDirect(medicineId)?.sharedStockId?.let { sharedId ->
+                if (database.medicineDao().getMedicinesBySharedStockDirect(sharedId).none { !it.isArchived && it.medicineId != medicineId }) {
+                    nManager?.cancel((sharedId + "_shared_refill").hashCode())
+                }
+            }
             // Guard: Cancel PRN next dose eligible alarm and dismiss shade notification for deleted/archived medicine (#142)
             alarmScheduler.cancelPrnEligibleNotification(medicineId)
             nManager?.cancel((medicineId + "_prn_eligible").hashCode())

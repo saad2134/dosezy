@@ -1236,4 +1236,5 @@
     <string name="stock_shared_name_required">请输入共享库存名称</string>
     <string name="stock_shared_stock_line">库存：%1$s</string>
     <string name="stock_shared_refill_line">补货提醒：%1$s</string>
+    <string name="stock_shared_select_required">请选择现有的共享库存或点击 + 新建共享库存</string>
 </resources>

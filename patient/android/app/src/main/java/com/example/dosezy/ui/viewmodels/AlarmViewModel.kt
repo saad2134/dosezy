@@ -248,19 +248,19 @@ class AlarmViewModel @Inject constructor(
             // Guard: Swiping Take on a safeguard re-alert restarts the countdown instead of recording intake, so intake is only ever recorded by explicit confirmation
             val countdownStarted = resolvedUser != null && resolvedUser.intakeSafeguardEnabled
             if (resolvedUser != null && resolvedUser.intakeSafeguardEnabled) {
-                val medNames = state.medicinesList.map { it.second.medicationName }.ifEmpty {
+                val distinctMedNames = state.medicinesList.map { it.second.medicationName }.ifEmpty {
                     allTargetIds.mapNotNull { id ->
                         val e = database.scheduleDao().getScheduleEntryById(id)
                         e?.let { database.medicineDao().getMedicineByIdDirect(it.medicineId)?.medicationName }
                     }.ifEmpty { listOf(fallbackMedName) }
-                }
-                val compositeMedName = if (medNames.size > 1) medNames.joinToString(", ") else (medNames.firstOrNull() ?: fallbackMedName)
+                }.distinct()
+                val compositeMedName = if (distinctMedNames.size > 1) distinctMedNames.joinToString(", ") else (distinctMedNames.firstOrNull() ?: fallbackMedName)
                 com.example.dosezy.notifications.IntakeSafeguardManager.startCountdown(
                     context = context.applicationContext,
                     entryId = allTargetIds.firstOrNull() ?: "",
                     entryIds = allTargetIds,
                     medicineName = compositeMedName,
-                    medicineNames = medNames,
+                    medicineNames = distinctMedNames,
                     scheduledTime = scheduledTime,
                     durationSeconds = resolvedUser.intakeCountdownSeconds,
                     userId = resolvedUser.userId
