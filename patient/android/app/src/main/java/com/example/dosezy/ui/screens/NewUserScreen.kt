@@ -10,12 +10,21 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -27,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,10 +68,36 @@ import com.example.dosezy.ui.screens.newuser.ExistingProfilesModal
 import com.example.dosezy.ui.screens.newuser.FeaturesPage
 import com.example.dosezy.ui.screens.newuser.NewUserBottomBar
 import com.example.dosezy.ui.screens.newuser.ProfileSetupPage
+import com.example.dosezy.ui.screens.newuser.ProgressDot
+import com.example.dosezy.ui.screens.newuser.SetupAlarmsStep
+import com.example.dosezy.ui.screens.newuser.SetupAppearanceStep
+import com.example.dosezy.ui.screens.newuser.SetupHabitsStep
 import com.example.dosezy.ui.screens.newuser.WelcomePage
 import com.example.dosezy.ui.viewmodels.NewUserViewModel
 import com.example.dosezy.ui.viewmodels.UserViewModel
 import com.example.dosezy.utils.sharedUserViewModel
+
+internal const val ONBOARDING_TOTAL_STEPS_FIRST_USER = 6
+internal const val ONBOARDING_TOTAL_STEPS_SECONDARY_PROFILE = 3
+
+internal enum class OnboardingSkipAction {
+    NONE,
+    JUMP_TO_PROFILE,
+    COMPLETE_ONBOARDING
+}
+
+internal fun resolveOnboardingTotalSteps(isCreatingNewProfile: Boolean): Int =
+    if (isCreatingNewProfile) ONBOARDING_TOTAL_STEPS_SECONDARY_PROFILE else ONBOARDING_TOTAL_STEPS_FIRST_USER
+
+internal fun resolveOnboardingSkipAction(
+    currentFrame: Int,
+    isCreatingNewProfile: Boolean,
+    hasSavedUser: Boolean
+): OnboardingSkipAction {
+    if (isCreatingNewProfile) return OnboardingSkipAction.NONE
+    if (hasSavedUser) return OnboardingSkipAction.COMPLETE_ONBOARDING
+    return if (currentFrame in 1..2) OnboardingSkipAction.JUMP_TO_PROFILE else OnboardingSkipAction.NONE
+}
 
 // Guard: Exit nested "onboarding" graph atomically without popping root NavGraph(id=0), updating startDestination to "home" synchronously (#BUG-ONBOARDING-ROOT-POP)
 internal fun NavController.exitOnboardingTo(targetRoute: String = "home") {
@@ -83,7 +119,7 @@ fun NewUserScreen(
     navController: NavController,
     currentFrame: Int,
     onNext: (Int) -> Unit,
-    @Suppress("UNUSED_PARAMETER") onSkip: () -> Unit = {},
+    onSkip: () -> Unit = {},
     onCompleteOnboarding: (() -> Unit)? = null,
     isCreatingNewProfile: Boolean = false,
     // Guard: Use activity-scoped sharedUserViewModel() so onboarding and profile creation mutations sync immediately across the entire app
@@ -92,6 +128,13 @@ fun NewUserScreen(
 ) {
     val context = LocalContext.current
     val users by userViewModel.users.collectAsState()
+    val currentUser by userViewModel.currentUser.collectAsState()
+    val totalSteps = resolveOnboardingTotalSteps(isCreatingNewProfile)
+    val skipAction = resolveOnboardingSkipAction(
+        currentFrame = currentFrame,
+        isCreatingNewProfile = isCreatingNewProfile,
+        hasSavedUser = !isCreatingNewProfile && currentUser != null
+    )
 
     val database = remember { DosezyDatabase.getInstance(context) }
     val scheduleRepository = remember { ScheduleRepository(database) }
@@ -156,6 +199,8 @@ fun NewUserScreen(
             NewUserBottomBar(
                 currentFrame = currentFrame,
                 existingUsers = users,
+                totalSteps = totalSteps,
+                isCreatingNewProfile = isCreatingNewProfile,
                 onBack = {
                     if (currentFrame > 1) {
                         navController.popBackStack()
@@ -185,50 +230,131 @@ fun NewUserScreen(
                 .statusBarsPadding()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            when (currentFrame) {
-                1 -> WelcomePage(
-                    onImportBackup = { showImportSourceDialog = true }
-                )
-                2 -> FeaturesPage()
-                3 -> ProfileSetupPage(
-                    isDefaultUser = !isCreatingNewProfile && (users.isEmpty() || users.none { it.isCurrentUser }),
-                    onComplete = { user ->
-                        // Guard: Persist via activity-scoped UserViewModel and await completion before popping NavBackStackEntry so NewUserViewModel scope cancellation and double-inserts cannot occur
-                        if (!isSavingProfile) {
-                            isSavingProfile = true
-                            userViewModel.addUser(
-                                user = user,
-                                onComplete = {
-                                    isSavingProfile = false
-                                    if (isCreatingNewProfile) {
-                                        navController.popBackStack("switch_profile", false)
-                                    } else {
-                                        // Guard: Switch out of dedicated OnboardingHost cleanly when hosted separately, or pop nested onboarding graph as fallback (#BUG-ONBOARDING-SETGRAPH-RESET)
-                                        onCompleteOnboarding?.invoke() ?: navController.exitOnboardingTo("home")
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Unified animated step progress bar + Skip action (#162)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        for (step in 1..totalSteps) {
+                            ProgressDot(active = step == currentFrame)
+                        }
+                        Text(
+                            text = stringResource(R.string.setup_step_progress_format, currentFrame, totalSteps),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp)
+                        )
+                    }
+
+                    if (skipAction != OnboardingSkipAction.NONE) {
+                        TextButton(
+                            onClick = {
+                                when (skipAction) {
+                                    OnboardingSkipAction.JUMP_TO_PROFILE -> onNext(3)
+                                    OnboardingSkipAction.COMPLETE_ONBOARDING -> {
+                                        onSkip()
+                                        if (onCompleteOnboarding == null) {
+                                            navController.exitOnboardingTo("home")
+                                        }
                                     }
-                                },
-                                onError = {
-                                    // Guard: Unlock Save button and surface error if DB write fails
-                                    isSavingProfile = false
-                                    coroutineScope.launch {
-                                        snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
-                                    }
+                                    OnboardingSkipAction.NONE -> Unit
                                 }
+                            },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.setup_skip),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
-                    },
-                    onValidationChange = { isValid ->
-                        newUserViewModel.setProfileValid(isValid)
-                    },
-                    onValidationError = {
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                    }
+                }
+
+                AnimatedContent(
+                    targetState = currentFrame,
+                    modifier = Modifier.weight(1f),
+                    transitionSpec = {
+                        val forward = targetState >= initialState
+                        if (forward) {
+                            (slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(220)))
+                                .togetherWith(slideOutHorizontally(tween(240)) { -it / 4 } + fadeOut(tween(180)))
+                        } else {
+                            (slideInHorizontally(tween(240)) { -it / 4 } + fadeIn(tween(220)))
+                                .togetherWith(slideOutHorizontally(tween(240)) { it / 4 } + fadeOut(tween(180)))
                         }
                     },
-                    setCompleteAction = { action ->
-                        completeProfileSetup = action
+                    label = "onboarding_step_transition"
+                ) { frame ->
+                    when (frame) {
+                        1 -> WelcomePage(
+                            onImportBackup = { showImportSourceDialog = true }
+                        )
+                        2 -> FeaturesPage()
+                        3 -> ProfileSetupPage(
+                            isDefaultUser = !isCreatingNewProfile && (users.isEmpty() || users.none { it.isCurrentUser }),
+                            existingUser = if (!isCreatingNewProfile) currentUser else null,
+                            onComplete = { user ->
+                                // Guard: Persist via activity-scoped UserViewModel and await completion before advancing so NewUserViewModel scope cancellation and double-inserts cannot occur
+                                if (!isSavingProfile) {
+                                    isSavingProfile = true
+                                    val onSaved: () -> Unit = {
+                                        isSavingProfile = false
+                                        if (isCreatingNewProfile) {
+                                            navController.popBackStack("switch_profile", false)
+                                        } else {
+                                            onNext(4)
+                                        }
+                                    }
+                                    val onSaveErr: (Throwable) -> Unit = {
+                                        // Guard: Unlock Save button and surface error if DB write fails
+                                        isSavingProfile = false
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                                        }
+                                    }
+                                    if (!isCreatingNewProfile && currentUser != null) {
+                                        userViewModel.updateUser(user = user, onComplete = onSaved, onError = onSaveErr)
+                                    } else {
+                                        userViewModel.addUser(user = user, onComplete = onSaved, onError = onSaveErr)
+                                    }
+                                }
+                            },
+                            onValidationChange = { isValid ->
+                                newUserViewModel.setProfileValid(isValid)
+                            },
+                            onValidationError = {
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+                                }
+                            },
+                            setCompleteAction = { action ->
+                                completeProfileSetup = action
+                            }
+                        )
+                        4 -> SetupAlarmsStep(
+                            currentUser = currentUser,
+                            onUpdateUser = { transform -> userViewModel.updateCurrentUser(transform = transform) }
+                        )
+                        5 -> SetupAppearanceStep(
+                            currentUser = currentUser,
+                            onUpdateUser = { transform -> userViewModel.updateCurrentUser(transform = transform) }
+                        )
+                        else -> SetupHabitsStep(
+                            currentUser = currentUser,
+                            onUpdateUser = { transform -> userViewModel.updateCurrentUser(transform = transform) }
+                        )
                     }
-                )
+                }
             }
             if (!isDisclaimerAccepted) {
                 // Guard: Require explicit legal and medical disclaimer acceptance before user creates health profile (#FDA, #MDR)

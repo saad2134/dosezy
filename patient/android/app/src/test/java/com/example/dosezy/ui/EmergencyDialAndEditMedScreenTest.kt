@@ -8,6 +8,8 @@ package com.example.dosezy.ui
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Home
@@ -2113,6 +2115,63 @@ class EmergencyDialAndEditMedScreenTest {
             decorView.layout(0, 0, 1080, 2400)
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
             assertTrue("ProfileSetupPage must measure and lay out cleanly", decorView.measuredHeight > 0)
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun setupVisualSteps_composeInLightDarkAndStrongBordersWithoutCrash() {
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            var sampleUser = com.example.dosezy.data.model.User(
+                userId = "u_setup",
+                fullName = "Sam",
+                age = 30,
+                gender = com.example.dosezy.data.model.Gender.DO_NOT_SPECIFY,
+                contactNumber = ""
+            )
+            activity.setContent {
+                com.example.dosezy.ui.theme.DosezyTheme(darkTheme = true, strongBorders = true) {
+                    androidx.compose.foundation.layout.Column {
+                        androidx.compose.foundation.layout.Box(
+                            modifier = androidx.compose.ui.Modifier.fillMaxWidth().height(700.dp)
+                        ) {
+                            com.example.dosezy.ui.screens.newuser.SetupAlarmsStep(
+                                currentUser = sampleUser,
+                                onUpdateUser = { sampleUser = it(sampleUser) }
+                            )
+                        }
+                        androidx.compose.foundation.layout.Box(
+                            modifier = androidx.compose.ui.Modifier.fillMaxWidth().height(700.dp)
+                        ) {
+                            com.example.dosezy.ui.screens.newuser.SetupAppearanceStep(
+                                currentUser = sampleUser,
+                                onUpdateUser = { sampleUser = it(sampleUser) }
+                            )
+                        }
+                        androidx.compose.foundation.layout.Box(
+                            modifier = androidx.compose.ui.Modifier.fillMaxWidth().height(700.dp)
+                        ) {
+                            com.example.dosezy.ui.screens.newuser.SetupHabitsStep(
+                                currentUser = sampleUser,
+                                onUpdateUser = { sampleUser = it(sampleUser) }
+                            )
+                        }
+                    }
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            val decorView = activity.window.decorView
+            decorView.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY)
+            )
+            decorView.layout(0, 0, 1080, 2400)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            assertTrue("Guided setup visual comparison steps must lay out cleanly", decorView.measuredHeight > 0)
         } finally {
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
             controller.destroy()

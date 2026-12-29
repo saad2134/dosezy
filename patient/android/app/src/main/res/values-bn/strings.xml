@@ -1229,4 +1229,47 @@
     <string name="record_dose_edit_time_confirm">সময় সংরক্ষণ করুন</string>
     <string name="schedule_action_edit_time">গ্রহণের সময় সম্পাদনা করুন</string>
     <string name="prn_time_updated_success">%1$s-এর গ্রহণের সময় আপডেট করা হয়েছে</string>
+
+    <!-- Guided First-User Setup Flow (#162) -->
+    <string name="setup_feat4_title">১০০% অফলাইন ও ব্যক্তিগত</string>
+    <string name="setup_feat4_desc">আপনার প্রেসক্রিপশন ও ব্যাকআপ ১২টি ভাষায় আপনার ডিভাইসেই এনক্রিপ্টেড থাকে।</string>
+    <string name="setup_step_progress_format">ধাপ %1$d / %2$d</string>
+    <string name="setup_skip">এড়িয়ে যান</string>
+    <string name="setup_finish">শেষ করুন</string>
+    <string name="setup_alarms_title">অ্যালার্ম যেভাবে কাজ করে</string>
+    <string name="setup_alarms_sub">রিমাইন্ডারের ধরন বেছে নিন এবং ডিভাইসের অনুমতি পরীক্ষা করুন যাতে অ্যালার্ম ঠিক সময়ে বাজে।</string>
+    <string name="setup_alarm_fullscreen_hint">ফুল-স্ক্রিন রিংসহ স্ক্রিন চালু করে</string>
+    <string name="setup_alarm_notif_hint">নোটিফিকেশন বারে শান্ত ব্যানার</string>
+    <string name="setup_lockscreen_sub">বন্ধ থাকলে লক স্ক্রিনে ওষুধের নাম লুকিয়ে রাখে</string>
+    <string name="setup_lockscreen_masked_title">ওষুধের রিমাইন্ডার</string>
+    <string name="setup_lockscreen_masked_body">ফোন আনলক না করা পর্যন্ত তথ্য লুকানো থাকবে</string>
+    <string name="setup_lockscreen_visible_title">আইবুপ্রোফেন ৪০০ মি.গ্রা.</string>
+    <string name="setup_lockscreen_visible_body">সকাল ৮:০০ টায় ১টি ট্যাবলেট</string>
+    <string name="setup_alarm_readiness_title">অ্যালার্ম নির্ভরযোগ্যতা পরীক্ষা</string>
+    <string name="setup_alarm_readiness_desc">রিমাইন্ডার যেন বন্ধ না হয় সেজন্য লাল আইটেমগুলোতে ট্যাপ করে অনুমতি দিন।</string>
+    <string name="setup_appearance_title">চেহারা ও বিন্যাস</string>
+    <string name="setup_appearance_sub">ভিজ্যুয়াল স্টাইলগুলো সরাসরি তুলনা করুন।</string>
+    <string name="setup_borders_title">কার্ড বর্ডার</string>
+    <string name="setup_borders_soft">পরিচ্ছন্ন ও মসৃণ</string>
+    <string name="setup_borders_soft_desc">ভারী বর্ডার ছাড়াই হালকা শ্যাডো</string>
+    <string name="setup_borders_strong">স্পষ্ট বর্ডার</string>
+    <string name="setup_borders_strong_desc">উচ্চ-কনট্রাস্ট স্পষ্ট আউটলাইন</string>
+    <string name="setup_layout_slots">সময় গ্রুপ</string>
+    <string name="setup_layout_slots_desc">সময় অনুযায়ী গোছানো কার্ড</string>
+    <string name="setup_layout_timeline">টাইমলাইন ভিউ</string>
+    <string name="setup_layout_timeline_desc">উল্লম্ব দৈনিক টাইমলাইন</string>
+    <string name="setup_habits_title">দৈনিক ট্র্যাকিং ধরন</string>
+    <string name="setup_habits_sub">আপনি কীভাবে ডোজ নিশ্চিত করতে চান তা বেছে নিন।</string>
+    <string name="setup_gesture_slide">স্লাইড করে নিন</string>
+    <string name="setup_gesture_slide_desc">অ্যালার্মে ভুল ট্যাপ প্রতিরোধ করে</string>
+    <string name="setup_gesture_tap">১-ট্যাপ বোতাম</string>
+    <string name="setup_gesture_tap_desc">দ্রুত এক ট্যাপেই সম্পন্ন করুন</string>
+    <string name="setup_time_instant">তাৎক্ষণিক (এখন)</string>
+    <string name="setup_time_instant_desc">ট্যাপ করার সঠিক সময় সংরক্ষণ করে</string>
+    <string name="setup_time_badge_now">এখন</string>
+    <string name="setup_time_custom">কাস্টম সময় জিজ্ঞাসা</string>
+    <string name="setup_time_custom_desc">ওষুধ খাওয়ার আসল তারিখ ও সময় দিন</string>
+    <string name="setup_safeguard_sub">নিন ট্যাপ করার পর একটি সংক্ষিপ্ত নিরাপত্তা টাইমার শুরু করে যাতে মনোযোগ সরে গেলেও ভুল না হয়।</string>
+    <string name="setup_more_in_prefs_title">আরও কাস্টমাইজেশন চান?</string>
+    <string name="setup_more_in_prefs_desc">আপনি মেনু &gt; পছন্দসমূহ থেকে যেকোনো সময় অ্যালার্ম সাউন্ড, নোট, আনডু এবং আরও অনেক কিছু পরিবর্তন করতে পারবেন।</string>
 </resources>

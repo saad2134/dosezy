@@ -1230,4 +1230,47 @@ Vuoi continuare?</string>
     <string name="record_dose_edit_time_confirm">Salva ora</string>
     <string name="schedule_action_edit_time">Modifica ora di assunzione</string>
     <string name="prn_time_updated_success">Ora di assunzione aggiornata per %1$s</string>
+
+    <!-- Guided First-User Setup Flow (#162) -->
+    <string name="setup_feat4_title">100% offline e privato</string>
+    <string name="setup_feat4_desc">Le tue prescrizioni e i backup restano crittografati sul dispositivo in 12 lingue.</string>
+    <string name="setup_step_progress_format">Passaggio %1$d di %2$d</string>
+    <string name="setup_skip">Salta</string>
+    <string name="setup_finish">Fine</string>
+    <string name="setup_alarms_title">Come funzionano le sveglie</string>
+    <string name="setup_alarms_sub">Scegli lo stile dei promemoria e verifica i permessi per avvisi sempre puntuali.</string>
+    <string name="setup_alarm_fullscreen_hint">Accende lo schermo con suoneria a tutto schermo</string>
+    <string name="setup_alarm_notif_hint">Banner discreto nell\'area notifiche</string>
+    <string name="setup_lockscreen_sub">Nasconde i nomi dei farmaci sulla schermata di blocco se disattivato</string>
+    <string name="setup_lockscreen_masked_title">Promemoria farmaco</string>
+    <string name="setup_lockscreen_masked_body">Dettagli nascosti finché il telefono è bloccato</string>
+    <string name="setup_lockscreen_visible_title">Ibuprofene 400mg</string>
+    <string name="setup_lockscreen_visible_body">1 compressa alle 8:00</string>
+    <string name="setup_alarm_readiness_title">Controllo affidabilità sveglia</string>
+    <string name="setup_alarm_readiness_desc">Tocca qualsiasi voce rossa per concedere i permessi ed evitare ritardi.</string>
+    <string name="setup_appearance_title">Aspetto e layout</string>
+    <string name="setup_appearance_sub">Confronta gli stili dal vivo. Ogni scelta si applica subito.</string>
+    <string name="setup_borders_title">Bordi delle schede</string>
+    <string name="setup_borders_soft">Pulito e morbido</string>
+    <string name="setup_borders_soft_desc">Schede con ombra senza bordi marcati</string>
+    <string name="setup_borders_strong">Bordi forti</string>
+    <string name="setup_borders_strong_desc">Contorni nitidi ad alto contrasto</string>
+    <string name="setup_layout_slots">Fasce orarie</string>
+    <string name="setup_layout_slots_desc">Schede compatte raggruppate per orario</string>
+    <string name="setup_layout_timeline">Vista cronologica</string>
+    <string name="setup_layout_timeline_desc">Linea temporale giornaliera verticale</string>
+    <string name="setup_habits_title">Stile di monitoraggio</string>
+    <string name="setup_habits_sub">Scegli come confermare le dosi ogni giorno.</string>
+    <string name="setup_gesture_slide">Scorri per prendere</string>
+    <string name="setup_gesture_slide_desc">Evita tocchi involontari sulle sveglie</string>
+    <string name="setup_gesture_tap">Pulsante a 1 tocco</string>
+    <string name="setup_gesture_tap_desc">Conferma rapida con un tocco</string>
+    <string name="setup_time_instant">Istantaneo (Ora)</string>
+    <string name="setup_time_instant_desc">Registra l\'ora esatta del tocco</string>
+    <string name="setup_time_badge_now">Ora</string>
+    <string name="setup_time_custom">Chiedi ora reale</string>
+    <string name="setup_time_custom_desc">Scegli data e ora effettive di assunzione</string>
+    <string name="setup_safeguard_sub">Avvia un breve timer di sicurezza dopo aver toccato Assumi per evitare distrazioni.</string>
+    <string name="setup_more_in_prefs_title">Cerchi altre opzioni?</string>
+    <string name="setup_more_in_prefs_desc">Puoi personalizzare suonerie, ripetizioni, note, annullamento e molto altro in Menu &gt; Preferenze.</string>
 </resources>

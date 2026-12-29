@@ -84,21 +84,42 @@ fun validateProfileForm(
 fun ProfileSetupPage(
     onComplete: (User) -> Unit,
     isDefaultUser: Boolean = false,
+    existingUser: User? = null,
+    showEmbeddedProgress: Boolean = false,
     onValidationChange: (Boolean) -> Unit = {},
     onValidationError: (() -> Unit)? = null,
     setCompleteAction: (() -> Unit) -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     // Guard: Persist onboarding form inputs and draft avatar paths across Activity recreation (#BUG-ONBOARDING-STATE-LOSS)
-    var fullName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    var age by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    var gender by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.example.dosezy.utils.FormStateSavers.nullableEnumSaver<Gender>()) { mutableStateOf<Gender?>(null) }
-    var contactNumber by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    var allergies by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    var medicalConditions by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    var profilePicPath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    var avatarIcon by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    var avatarColor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var fullName by androidx.compose.runtime.saveable.rememberSaveable(existingUser?.userId) {
+        mutableStateOf(existingUser?.fullName ?: "")
+    }
+    var age by androidx.compose.runtime.saveable.rememberSaveable(existingUser?.userId) {
+        mutableStateOf(existingUser?.age?.takeIf { it > 0 }?.toString() ?: "")
+    }
+    var gender by androidx.compose.runtime.saveable.rememberSaveable(
+        existingUser?.userId,
+        stateSaver = com.example.dosezy.utils.FormStateSavers.nullableEnumSaver<Gender>()
+    ) { mutableStateOf<Gender?>(existingUser?.gender) }
+    var contactNumber by androidx.compose.runtime.saveable.rememberSaveable(existingUser?.userId) {
+        mutableStateOf(existingUser?.contactNumber ?: "")
+    }
+    var allergies by androidx.compose.runtime.saveable.rememberSaveable(existingUser?.userId) {
+        mutableStateOf(existingUser?.allergies ?: "")
+    }
+    var medicalConditions by androidx.compose.runtime.saveable.rememberSaveable(existingUser?.userId) {
+        mutableStateOf(existingUser?.medicalConditions ?: "")
+    }
+    var profilePicPath by androidx.compose.runtime.saveable.rememberSaveable(existingUser?.userId) {
+        mutableStateOf<String?>(existingUser?.profilePicPath)
+    }
+    var avatarIcon by androidx.compose.runtime.saveable.rememberSaveable(existingUser?.userId) {
+        mutableStateOf<String?>(existingUser?.avatarIcon)
+    }
+    var avatarColor by androidx.compose.runtime.saveable.rememberSaveable(existingUser?.userId) {
+        mutableStateOf<String?>(existingUser?.avatarColor)
+    }
     val createdDraftImages = androidx.compose.runtime.saveable.rememberSaveable(saver = com.example.dosezy.utils.FormStateSavers.StringSnapshotListSaver) { androidx.compose.runtime.mutableStateListOf<String>() }
     var isSaved by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showGenderDropdown by remember { mutableStateOf(false) }
@@ -149,18 +170,20 @@ fun ProfileSetupPage(
                 focusManager.clearFocus()
             }
             .verticalScroll(scrollState)
-            .padding(24.dp)
+            .padding(horizontal = 24.dp, vertical = 12.dp)
     ) {
-        // Progress Indicators
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 24.dp, bottom = 32.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
-        ) {
-            ProgressDot(active = false)
-            ProgressDot(active = false)
-            ProgressDot(active = true)
+        if (showEmbeddedProgress) {
+            // Progress Indicators
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+            ) {
+                ProgressDot(active = false)
+                ProgressDot(active = false)
+                ProgressDot(active = true)
+            }
         }
 
         // Header
@@ -379,7 +402,14 @@ fun ProfileSetupPage(
             }
         } else {
             isSaved = true
-            val user = User(
+            // Guard: Update saved first profile in-place when revisiting Step 3 instead of creating duplicate profiles (#162)
+            val baseUser = existingUser ?: User(
+                fullName = fullName.trim(),
+                age = parsedAge,
+                gender = gender!!,
+                contactNumber = contactNumber.normalizeArabicDigits().trim()
+            )
+            val user = baseUser.copy(
                 profilePicPath = profilePicPath,
                 avatarIcon = avatarIcon,
                 avatarColor = avatarColor,
@@ -390,7 +420,7 @@ fun ProfileSetupPage(
                 contactNumber = contactNumber.normalizeArabicDigits().trim(),
                 allergies = allergies.trim().ifBlank { null },
                 medicalConditions = medicalConditions.trim().ifBlank { null },
-                isCurrentUser = isDefaultUser
+                isCurrentUser = existingUser?.isCurrentUser ?: isDefaultUser
             )
             onComplete(user)
         }

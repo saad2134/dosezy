@@ -419,7 +419,8 @@ private fun OnboardingNavHost(
                     navController = navController,
                     currentFrame = frame,
                     onNext = { nextFrame ->
-                        if (nextFrame <= 3) {
+                        val totalSteps = com.example.dosezy.ui.screens.resolveOnboardingTotalSteps(isCreatingNewProfile = false)
+                        if (nextFrame <= totalSteps) {
                             navController.navigate("newuser/$nextFrame")
                         } else {
                             onOnboardingComplete()

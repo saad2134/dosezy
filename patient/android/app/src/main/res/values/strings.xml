@@ -1267,4 +1267,47 @@ Do you want to continue?</string>
     <string name="record_dose_edit_time_confirm">Save Time</string>
     <string name="schedule_action_edit_time">Edit Intake Time</string>
     <string name="prn_time_updated_success">Updated intake time for %1$s</string>
+
+    <!-- Guided First-User Setup Flow (#162) -->
+    <string name="setup_feat4_title">100% Offline &amp; Private</string>
+    <string name="setup_feat4_desc">Your prescriptions and backups stay encrypted on your device across 12 languages.</string>
+    <string name="setup_step_progress_format">Step %1$d of %2$d</string>
+    <string name="setup_skip">Skip</string>
+    <string name="setup_finish">Finish</string>
+    <string name="setup_alarms_title">How Alarms Work</string>
+    <string name="setup_alarms_sub">Choose your reminder style and check device permissions so alerts always ring on time.</string>
+    <string name="setup_alarm_fullscreen_hint">Wakes screen with full-screen ring</string>
+    <string name="setup_alarm_notif_hint">Quiet banner in notification shade</string>
+    <string name="setup_lockscreen_sub">Hide medicine names on lock screen when toggled off</string>
+    <string name="setup_lockscreen_masked_title">Medication Reminder</string>
+    <string name="setup_lockscreen_masked_body">Details hidden until phone is unlocked</string>
+    <string name="setup_lockscreen_visible_title">Ibuprofen 400mg</string>
+    <string name="setup_lockscreen_visible_body">1 tablet due at 8:00 AM</string>
+    <string name="setup_alarm_readiness_title">Alarm Reliability Check</string>
+    <string name="setup_alarm_readiness_desc">Tap any red item to grant access so your phone does not silence or delay reminders.</string>
+    <string name="setup_appearance_title">Look &amp; Layout</string>
+    <string name="setup_appearance_sub">Compare visual styles live. Every option updates right away.</string>
+    <string name="setup_borders_title">Card Borders</string>
+    <string name="setup_borders_soft">Clean &amp; Soft</string>
+    <string name="setup_borders_soft_desc">Elevated cards without heavy outlines</string>
+    <string name="setup_borders_strong">Strong Borders</string>
+    <string name="setup_borders_strong_desc">Crisp high-contrast frame outlines</string>
+    <string name="setup_layout_slots">Time Groups</string>
+    <string name="setup_layout_slots_desc">Compact cards grouped by dose time</string>
+    <string name="setup_layout_timeline">Timeline View</string>
+    <string name="setup_layout_timeline_desc">Vertical daily timeline with rail</string>
+    <string name="setup_habits_title">Daily Tracking Style</string>
+    <string name="setup_habits_sub">Pick how you confirm doses day to day.</string>
+    <string name="setup_gesture_slide">Slide to Take</string>
+    <string name="setup_gesture_slide_desc">Prevents accidental taps on alarms</string>
+    <string name="setup_gesture_tap">1-Tap Button</string>
+    <string name="setup_gesture_tap_desc">Fast single tap to mark taken</string>
+    <string name="setup_time_instant">Instant (Now)</string>
+    <string name="setup_time_instant_desc">Records the exact tap time</string>
+    <string name="setup_time_badge_now">Now</string>
+    <string name="setup_time_custom">Ask Custom Time</string>
+    <string name="setup_time_custom_desc">Pick actual intake date and time</string>
+    <string name="setup_safeguard_sub">Starts a brief safety timer after tapping Take so distractions never cause a skipped pill.</string>
+    <string name="setup_more_in_prefs_title">Need more customization?</string>
+    <string name="setup_more_in_prefs_desc">You can adjust alarm sounds, nagging repeats, dose notes, undo, weekends, and more anytime in Menu &gt; Preferences.</string>
 </resources>

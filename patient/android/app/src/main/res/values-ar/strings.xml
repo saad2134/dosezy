@@ -1230,4 +1230,47 @@
     <string name="record_dose_edit_time_confirm">حفظ الوقت</string>
     <string name="schedule_action_edit_time">تعديل وقت التناول</string>
     <string name="prn_time_updated_success">تم تحديث وقت التناول لـ %1$s</string>
+
+    <!-- Guided First-User Setup Flow (#162) -->
+    <string name="setup_feat4_title">100% دون اتصال وبخصوصية تامة</string>
+    <string name="setup_feat4_desc">تبقى وصفاتك ونسخك الاحتياطية مشفرة على جهازك عبر 12 لغة.</string>
+    <string name="setup_step_progress_format">الخطوة %1$d من %2$d</string>
+    <string name="setup_skip">تخطي</string>
+    <string name="setup_finish">إنهاء</string>
+    <string name="setup_alarms_title">كيف تعمل التنبيهات</string>
+    <string name="setup_alarms_sub">اختر نمط التذكير وتحقق من أذونات الجهاز لتعمل التنبيهات في وقتها دائما.</string>
+    <string name="setup_alarm_fullscreen_hint">يوقظ الشاشة برنين بملء الشاشة</string>
+    <string name="setup_alarm_notif_hint">شريط هادئ في قائمة الإشعارات</string>
+    <string name="setup_lockscreen_sub">إخفاء أسماء الأدوية على شاشة القفل عند الإيقاف</string>
+    <string name="setup_lockscreen_masked_title">تذكير بالدواء</string>
+    <string name="setup_lockscreen_masked_body">التفاصيل مخفية حتى فتح قفل الهاتف</string>
+    <string name="setup_lockscreen_visible_title">إيبوبروفين 400 ملغ</string>
+    <string name="setup_lockscreen_visible_body">قرص واحد مستحق الساعة 8:00 ص</string>
+    <string name="setup_alarm_readiness_title">فحص موثوقية التنبيه</string>
+    <string name="setup_alarm_readiness_desc">اضغط على أي عنصر أحمر لمنح الإذن حتى لا يكتم الهاتف التذكيرات.</string>
+    <string name="setup_appearance_title">المظهر والتخطيط</string>
+    <string name="setup_appearance_sub">قارن الأنماط مباشرة. كل خيار ينعكس فورا.</string>
+    <string name="setup_borders_title">حدود البطاقات</string>
+    <string name="setup_borders_soft">ناعم وبسيط</string>
+    <string name="setup_borders_soft_desc">بطاقات بظل ناعم دون حدود ثقيلة</string>
+    <string name="setup_borders_strong">حدود واضحة</string>
+    <string name="setup_borders_strong_desc">إطارات عالية التباين لوضوح أكبر</string>
+    <string name="setup_layout_slots">مجموعات الوقت</string>
+    <string name="setup_layout_slots_desc">بطاقات مدمجة مجمعة حسب موعد الجرعة</string>
+    <string name="setup_layout_timeline">عرض الجدول الزمني</string>
+    <string name="setup_layout_timeline_desc">مسار يومي عمودي متصل</string>
+    <string name="setup_habits_title">أسلوب المتابعة اليومي</string>
+    <string name="setup_habits_sub">اختر طريقة تأكيد الجرعات يوميا.</string>
+    <string name="setup_gesture_slide">اسحب للأخذ</string>
+    <string name="setup_gesture_slide_desc">يمنع اللمس غير المقصود على المنبهات</string>
+    <string name="setup_gesture_tap">زر بلمسة واحدة</string>
+    <string name="setup_gesture_tap_desc">ضغطة سريعة لتسجيل أخذ الجرعة</string>
+    <string name="setup_time_instant">فوري (الآن)</string>
+    <string name="setup_time_instant_desc">يسجل وقت الضغط الدقيق مباشرة</string>
+    <string name="setup_time_badge_now">الآن</string>
+    <string name="setup_time_custom">تحديد وقت مخصص</string>
+    <string name="setup_time_custom_desc">اختر تاريخ ووقت التناول الفعلي</string>
+    <string name="setup_safeguard_sub">يبدأ مؤقت أمان قصير بعد الضغط على أخذ الجرعة لمنع النسيان عند التشتت.</string>
+    <string name="setup_more_in_prefs_title">هل تريد تخصيصا أدق؟</string>
+    <string name="setup_more_in_prefs_desc">يمكنك تعديل نغمات المنبه والتكرار والملاحظات والتراجع وعطلة نهاية الأسبوع والمزيد في القائمة &gt; التفضيلات.</string>
 </resources>

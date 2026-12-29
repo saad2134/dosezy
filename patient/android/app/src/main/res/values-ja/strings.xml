@@ -1230,4 +1230,47 @@
     <string name="record_dose_edit_time_confirm">時刻を保存</string>
     <string name="schedule_action_edit_time">服用時刻を編集</string>
     <string name="prn_time_updated_success">%1$s の服用時刻を更新しました</string>
+
+    <!-- Guided First-User Setup Flow (#162) -->
+    <string name="setup_feat4_title">100% オフライン＆プライバシー保護</string>
+    <string name="setup_feat4_desc">処方内容とバックアップは12言語対応で端末内に暗号化保存されます。</string>
+    <string name="setup_step_progress_format">ステップ %1$d / %2$d</string>
+    <string name="setup_skip">スキップ</string>
+    <string name="setup_finish">完了</string>
+    <string name="setup_alarms_title">アラームの仕組み</string>
+    <string name="setup_alarms_sub">通知スタイルを選び、アラームが確実に鳴るように端末の権限を確認します。</string>
+    <string name="setup_alarm_fullscreen_hint">画面を点灯して全画面で鳴動</string>
+    <string name="setup_alarm_notif_hint">通知バーに静かなバナーを表示</string>
+    <string name="setup_lockscreen_sub">オフにするとロック画面で薬名を非表示にします</string>
+    <string name="setup_lockscreen_masked_title">服薬リマインダー</string>
+    <string name="setup_lockscreen_masked_body">ロック解除まで詳細を非表示</string>
+    <string name="setup_lockscreen_visible_title">イブプロフェン 400mg</string>
+    <string name="setup_lockscreen_visible_body">8:00 に 1錠</string>
+    <string name="setup_alarm_readiness_title">アラーム信頼性チェック</string>
+    <string name="setup_alarm_readiness_desc">赤い項目をタップして権限を許可すると通知遅延を防げます。</string>
+    <string name="setup_appearance_title">外観とレイアウト</string>
+    <string name="setup_appearance_sub">スタイルを並べて比較できます。選択は即座に反映されます。</string>
+    <string name="setup_borders_title">カードの枠線</string>
+    <string name="setup_borders_soft">シンプル＆ソフト</string>
+    <string name="setup_borders_soft_desc">太い枠線のない柔らかいカード</string>
+    <string name="setup_borders_strong">強調枠線</string>
+    <string name="setup_borders_strong_desc">高コントラストのはっきりした枠線</string>
+    <string name="setup_layout_slots">時間グループ</string>
+    <string name="setup_layout_slots_desc">服用時刻ごとに整理されたカード</string>
+    <string name="setup_layout_timeline">タイムライン表示</string>
+    <string name="setup_layout_timeline_desc">縦方向のデイリータイムライン</string>
+    <string name="setup_habits_title">毎日の記録スタイル</string>
+    <string name="setup_habits_sub">日々の服用確認方法を選びます。</string>
+    <string name="setup_gesture_slide">スライドで服用</string>
+    <string name="setup_gesture_slide_desc">アラーム誤タップを防止します</string>
+    <string name="setup_gesture_tap">1タップボタン</string>
+    <string name="setup_gesture_tap_desc">ワンタップですばやく記録</string>
+    <string name="setup_time_instant">即時記録（現在時刻）</string>
+    <string name="setup_time_instant_desc">タップした時刻をそのまま記録</string>
+    <string name="setup_time_badge_now">現在</string>
+    <string name="setup_time_custom">時刻を選択</string>
+    <string name="setup_time_custom_desc">実際に飲んだ日付と時刻を指定</string>
+    <string name="setup_safeguard_sub">「服用」を押した後に短い確認タイマーを開始し、気そらしによる飲み忘れを防ぎます。</string>
+    <string name="setup_more_in_prefs_title">さらに細かく設定したい場合は？</string>
+    <string name="setup_more_in_prefs_desc">アラーム音、再通知、メモ、取り消しなどはいつでも メニュー &gt; 設定 から調整できます。</string>
 </resources>

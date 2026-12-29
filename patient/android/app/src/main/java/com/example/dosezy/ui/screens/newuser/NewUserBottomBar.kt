@@ -37,6 +37,8 @@ import com.example.dosezy.data.model.User
 fun NewUserBottomBar(
     currentFrame: Int,
     existingUsers: List<User>,
+    totalSteps: Int = 3,
+    isCreatingNewProfile: Boolean = false,
     onBack: () -> Unit,
     onNext: () -> Unit,
     onCompleteProfileSetup: () -> Unit = {}
@@ -53,8 +55,8 @@ fun NewUserBottomBar(
             Column(
                 modifier = Modifier.padding(16.dp)
             ) {
-            when (currentFrame) {
-                1 -> {
+            when {
+                currentFrame == 1 -> {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -76,7 +78,7 @@ fun NewUserBottomBar(
                             )
                         }
 
-                        val showLeftButton = existingUsers.isNotEmpty()
+                        val showLeftButton = existingUsers.isNotEmpty() && isCreatingNewProfile
 
                         if (showLeftButton) {
                             Button(
@@ -99,7 +101,7 @@ fun NewUserBottomBar(
                         }
                     }
                 }
-                2 -> {
+                else -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -122,8 +124,15 @@ fun NewUserBottomBar(
                             )
                         }
 
+                        val primaryAction = if (currentFrame == 3) onCompleteProfileSetup else onNext
+                        val primaryLabel = when {
+                            currentFrame == 3 && !isCreatingNewProfile && totalSteps > 3 -> stringResource(R.string.setup_next)
+                            currentFrame == 3 -> stringResource(R.string.save)
+                            currentFrame >= totalSteps -> stringResource(R.string.setup_finish)
+                            else -> stringResource(R.string.setup_next)
+                        }
                         Button(
-                            onClick = onNext,
+                            onClick = primaryAction,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(56.dp),
@@ -133,51 +142,7 @@ fun NewUserBottomBar(
                             )
                         ) {
                             Text(
-                                text = stringResource(R.string.setup_next),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-                3 -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Button(
-                            onClick = onBack,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(56.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Text(
-                                text = stringResource(R.string.btn_back),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        Button(
-                            onClick = onCompleteProfileSetup,
-                            enabled = true,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(56.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                                disabledContentColor = Color.White.copy(alpha = 0.6f)
-                            )
-                        ) {
-                            Text(
-                                text = stringResource(R.string.save),
+                                text = primaryLabel,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold
                             )

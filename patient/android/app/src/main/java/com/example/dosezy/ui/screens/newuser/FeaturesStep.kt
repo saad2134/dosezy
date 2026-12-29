@@ -5,6 +5,10 @@
 
 package com.example.dosezy.ui.screens.newuser
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,12 +26,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.ManageHistory
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +51,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.dosezy.R
+import com.example.dosezy.ui.theme.LocalStrongBorders
+import com.example.dosezy.ui.theme.dosezyStrongBorder
+import kotlinx.coroutines.delay
 
 @Composable
 fun FeatureItem(icon: ImageVector, title: String, description: String) {
@@ -88,23 +103,35 @@ fun FeatureItem(icon: ImageVector, title: String, description: String) {
 }
 
 @Composable
-fun FeaturesPage() {
+fun FeaturesPage(
+    showEmbeddedProgress: Boolean = false
+) {
+    var visibleCount by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        for (idx in 1..4) {
+            delay(80L)
+            visibleCount = idx
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(horizontal = 24.dp, vertical = 12.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        // Progress Indicators
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 24.dp, bottom = 32.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
-        ) {
-            ProgressDot(active = false)
-            ProgressDot(active = true)
-            ProgressDot(active = false)
+        if (showEmbeddedProgress) {
+            // Progress Indicators
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+            ) {
+                ProgressDot(active = false)
+                ProgressDot(active = true)
+                ProgressDot(active = false)
+            }
         }
 
         // Header
@@ -127,29 +154,38 @@ fun FeaturesPage() {
                 .padding(top = 8.dp)
         )
 
-        Spacer(modifier = Modifier.height(48.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
-        // Features List
-        FeatureItem(
-            icon = Icons.Filled.Notifications,
-            title = stringResource(R.string.setup_feat1_title),
-            description = stringResource(R.string.setup_feat1_desc)
+        val items = listOf(
+            Triple(Icons.Filled.Notifications, R.string.setup_feat1_title, R.string.setup_feat1_desc),
+            Triple(Icons.Filled.ManageHistory, R.string.setup_feat2_title, R.string.setup_feat2_desc),
+            Triple(Icons.Filled.Lock, R.string.setup_feat3_title, R.string.setup_feat3_desc),
+            Triple(Icons.Filled.Translate, R.string.setup_feat4_title, R.string.setup_feat4_desc)
         )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        FeatureItem(
-            icon = Icons.Filled.ManageHistory,
-            title = stringResource(R.string.setup_feat2_title),
-            description = stringResource(R.string.setup_feat2_desc)
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        FeatureItem(
-            icon = Icons.Filled.Info,
-            title = stringResource(R.string.setup_feat3_title),
-            description = stringResource(R.string.setup_feat3_desc)
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            items.forEachIndexed { idx, (icon, titleRes, descRes) ->
+                AnimatedVisibility(
+                    visible = visibleCount > idx,
+                    enter = fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 3 }
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp,
+                        shadowElevation = if (LocalStrongBorders.current) 0.dp else 2.dp,
+                        border = dosezyStrongBorder(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Box(modifier = Modifier.padding(14.dp)) {
+                            FeatureItem(
+                                icon = icon,
+                                title = stringResource(titleRes),
+                                description = stringResource(descRes)
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }

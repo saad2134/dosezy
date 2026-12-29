@@ -1246,4 +1246,47 @@
     <string name="record_dose_edit_time_confirm">समय सहेजें</string>
     <string name="schedule_action_edit_time">सेवन का समय संपादित करें</string>
     <string name="prn_time_updated_success">%1$s के सेवन का समय अपडेट किया गया</string>
+
+    <!-- Guided First-User Setup Flow (#162) -->
+    <string name="setup_feat4_title">100% ऑफलाइन और निजी</string>
+    <string name="setup_feat4_desc">आपके नुस्खे और बैकअप 12 भाषाओं में आपके डिवाइस पर एन्क्रिप्टेड रहते हैं।</string>
+    <string name="setup_step_progress_format">चरण %1$d / %2$d</string>
+    <string name="setup_skip">छोड़ें</string>
+    <string name="setup_finish">पूरा करें</string>
+    <string name="setup_alarms_title">अलार्म कैसे काम करते हैं</string>
+    <string name="setup_alarms_sub">अपनी रिमाइंडर शैली चुनें और अनुमतियां जांचें ताकि अलर्ट हमेशा समय पर बजें।</string>
+    <string name="setup_alarm_fullscreen_hint">फुल-स्क्रीन रिंग के साथ स्क्रीन जगाता है</string>
+    <string name="setup_alarm_notif_hint">नोटिफिकेशन शेड में शांत बैनर</string>
+    <string name="setup_lockscreen_sub">बंद करने पर लॉक स्क्रीन पर दवाओं के नाम छिपाएं</string>
+    <string name="setup_lockscreen_masked_title">दवा रिमाइंडर</string>
+    <string name="setup_lockscreen_masked_body">फोन अनलॉक होने तक विवरण छिपा रहता है</string>
+    <string name="setup_lockscreen_visible_title">इबुप्रोफेन 400mg</string>
+    <string name="setup_lockscreen_visible_body">सुबह 8:00 बजे 1 गोली</string>
+    <string name="setup_alarm_readiness_title">अलार्म विश्वसनीयता जांच</string>
+    <string name="setup_alarm_readiness_desc">रिमाइंडर समय पर पाने के लिए किसी भी लाल आइटम पर टैप करके अनुमति दें।</string>
+    <string name="setup_appearance_title">रूप और लेआउट</string>
+    <string name="setup_appearance_sub">लाइव विज़ुअल तुलना देखें। हर बदलाव तुरंत लागू होता है।</string>
+    <string name="setup_borders_title">कार्ड बॉर्डर</string>
+    <string name="setup_borders_soft">साफ और सौम्य</string>
+    <string name="setup_borders_soft_desc">बिना गहरे बॉर्डर वाले शैडो कार्ड</string>
+    <string name="setup_borders_strong">स्पष्ट बॉर्डर</string>
+    <string name="setup_borders_strong_desc">उच्च-कंट्रास्ट स्पष्ट रूपरेखा</string>
+    <string name="setup_layout_slots">समय समूह</string>
+    <string name="setup_layout_slots_desc">खुराक के समय के अनुसार कार्ड</string>
+    <string name="setup_layout_timeline">टाइमलाइन दृश्य</string>
+    <string name="setup_layout_timeline_desc">सीधी दैनिक टाइमलाइन</string>
+    <string name="setup_habits_title">दैनिक ट्रैकिंग शैली</string>
+    <string name="setup_habits_sub">चुनें कि आप रोज़ खुराक कैसे कन्फर्म करना चाहते हैं।</string>
+    <string name="setup_gesture_slide">स्लाइड करके लें</string>
+    <string name="setup_gesture_slide_desc">अलार्म पर गलती से टैप होने से बचाता है</string>
+    <string name="setup_gesture_tap">1-टैप बटन</string>
+    <string name="setup_gesture_tap_desc">एक टैप में तुरंत रिकॉर्ड करें</string>
+    <string name="setup_time_instant">तुरंत (अभी)</string>
+    <string name="setup_time_instant_desc">टैप करने का सटीक समय दर्ज करता है</string>
+    <string name="setup_time_badge_now">अभी</string>
+    <string name="setup_time_custom">कस्टम समय पूछें</string>
+    <string name="setup_time_custom_desc">दवा लेने की सही तारीख और समय चुनें</string>
+    <string name="setup_safeguard_sub">लें दबाने के बाद छोटा सुरक्षा टाइमर शुरू करता है ताकि ध्यान भटकने पर खुराक न छूटे।</string>
+    <string name="setup_more_in_prefs_title">और विकल्प चाहिए?</string>
+    <string name="setup_more_in_prefs_desc">आप मेनू &gt; प्राथमिकताएं में अलार्म ध्वनि, रिपीट, नोट्स, अनडू आदि कभी भी बदल सकते हैं।</string>
 </resources>

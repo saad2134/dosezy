@@ -1230,4 +1230,47 @@
     <string name="record_dose_edit_time_confirm">Сохранить время</string>
     <string name="schedule_action_edit_time">Изменить время приема</string>
     <string name="prn_time_updated_success">Время приема для %1$s обновлено</string>
+
+    <!-- Guided First-User Setup Flow (#162) -->
+    <string name="setup_feat4_title">100% офлайн и приватно</string>
+    <string name="setup_feat4_desc">Рецепты и резервные копии хранятся в зашифрованном виде на устройстве на 12 языках.</string>
+    <string name="setup_step_progress_format">Шаг %1$d из %2$d</string>
+    <string name="setup_skip">Пропустить</string>
+    <string name="setup_finish">Готово</string>
+    <string name="setup_alarms_title">Как работают будильники</string>
+    <string name="setup_alarms_sub">Выберите стиль напоминаний и проверьте разрешения, чтобы сигналы срабатывали вовремя.</string>
+    <string name="setup_alarm_fullscreen_hint">Будит экран и звонит на весь экран</string>
+    <string name="setup_alarm_notif_hint">Тихий баннер в шторке уведомлений</string>
+    <string name="setup_lockscreen_sub">Скрывает названия лекарств на экране блокировки, если выключено</string>
+    <string name="setup_lockscreen_masked_title">Напоминание о лекарстве</string>
+    <string name="setup_lockscreen_masked_body">Детали скрыты до разблокировки экрана</string>
+    <string name="setup_lockscreen_visible_title">Ибупрофен 400 мг</string>
+    <string name="setup_lockscreen_visible_body">1 таблетка в 8:00</string>
+    <string name="setup_alarm_readiness_title">Проверка надежности</string>
+    <string name="setup_alarm_readiness_desc">Нажмите на любой красный пункт, чтобы выдать разрешение без задержек.</string>
+    <string name="setup_appearance_title">Оформление и вид</string>
+    <string name="setup_appearance_sub">Сравните варианты в реальном времени.</string>
+    <string name="setup_borders_title">Рамки карточек</string>
+    <string name="setup_borders_soft">Мягкий стиль</string>
+    <string name="setup_borders_soft_desc">Карточки с тенью без ярких рамок</string>
+    <string name="setup_borders_strong">Четкие рамки</string>
+    <string name="setup_borders_strong_desc">Высококонтрастные контуры карточек</string>
+    <string name="setup_layout_slots">Группы по времени</string>
+    <string name="setup_layout_slots_desc">Компактные карточки по часам приема</string>
+    <string name="setup_layout_timeline">Лента времени</string>
+    <string name="setup_layout_timeline_desc">Вертикальная дневная шкала</string>
+    <string name="setup_habits_title">Ежедневный учет</string>
+    <string name="setup_habits_sub">Выберите удобный способ отмечать прием лекарств.</string>
+    <string name="setup_gesture_slide">Свайп для приема</string>
+    <string name="setup_gesture_slide_desc">Защита от случайных нажатий на будильник</string>
+    <string name="setup_gesture_tap">Кнопка в 1 нажатие</string>
+    <string name="setup_gesture_tap_desc">Быстрая отметка одним касанием</string>
+    <string name="setup_time_instant">Сразу (Сейчас)</string>
+    <string name="setup_time_instant_desc">Фиксирует точное время нажатия</string>
+    <string name="setup_time_badge_now">Сейчас</string>
+    <string name="setup_time_custom">Указывать время</string>
+    <string name="setup_time_custom_desc">Выбор фактической даты и времени приема</string>
+    <string name="setup_safeguard_sub">Запускает короткий таймер защиты после нажатия, чтобы отвлечение не привело к пропуску.</string>
+    <string name="setup_more_in_prefs_title">Нужна более тонкая настройка?</string>
+    <string name="setup_more_in_prefs_desc">Мелодии, повторы, заметки, отмена действия, выходные и прочее всегда доступны в Меню &gt; Настройки.</string>
 </resources>

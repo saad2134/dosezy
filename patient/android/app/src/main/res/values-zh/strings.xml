@@ -1246,4 +1246,47 @@
     <string name="record_dose_edit_time_confirm">保存时间</string>
     <string name="schedule_action_edit_time">编辑服药时间</string>
     <string name="prn_time_updated_success">已更新 %1$s 的服药时间</string>
+
+    <!-- Guided First-User Setup Flow (#162) -->
+    <string name="setup_feat4_title">100% 离线与隐私保护</string>
+    <string name="setup_feat4_desc">您的处方和备份在本地加密保存，支持 12 种语言。</string>
+    <string name="setup_step_progress_format">第 %1$d / %2$d 步</string>
+    <string name="setup_skip">跳过</string>
+    <string name="setup_finish">完成</string>
+    <string name="setup_alarms_title">闹钟工作原理</string>
+    <string name="setup_alarms_sub">选择提醒方式并检查系统权限，确保每次用药提醒都能准时响起。</string>
+    <string name="setup_alarm_fullscreen_hint">亮屏并弹出全屏响铃</string>
+    <string name="setup_alarm_notif_hint">状态栏安静通知横幅</string>
+    <string name="setup_lockscreen_sub">关闭后将在锁屏界面隐藏药物名称</string>
+    <string name="setup_lockscreen_masked_title">用药提醒</string>
+    <string name="setup_lockscreen_masked_body">解锁手机前隐藏具体详情</string>
+    <string name="setup_lockscreen_visible_title">布洛芬 400mg</string>
+    <string name="setup_lockscreen_visible_body">上午 8:00 应服 1 片</string>
+    <string name="setup_alarm_readiness_title">闹钟可靠性检查</string>
+    <string name="setup_alarm_readiness_desc">点击任意红色项授予权限，避免系统延迟或静音提醒。</string>
+    <string name="setup_appearance_title">外观与布局</string>
+    <string name="setup_appearance_sub">实时对比不同视觉样式，点击即可即时生效。</string>
+    <string name="setup_borders_title">卡片边框</string>
+    <string name="setup_borders_soft">简洁柔和</string>
+    <string name="setup_borders_soft_desc">无粗边框的轻量阴影卡片</string>
+    <string name="setup_borders_strong">高对比度边框</string>
+    <string name="setup_borders_strong_desc">清晰醒目的高对比度外框</string>
+    <string name="setup_layout_slots">按时间分组</string>
+    <string name="setup_layout_slots_desc">按服药时间聚合的紧凑卡片</string>
+    <string name="setup_layout_timeline">时间轴视图</string>
+    <string name="setup_layout_timeline_desc">带连接线的纵向每日时间轴</string>
+    <string name="setup_habits_title">日常记录方式</string>
+    <string name="setup_habits_sub">选择您每天确认服药的交互方式。</string>
+    <string name="setup_gesture_slide">滑动确认服药</string>
+    <string name="setup_gesture_slide_desc">防止闹钟响起时误触</string>
+    <string name="setup_gesture_tap">一键点击按钮</string>
+    <string name="setup_gesture_tap_desc">单击即可快速标记已服用</string>
+    <string name="setup_time_instant">即时记录（现在）</string>
+    <string name="setup_time_instant_desc">直接记录点击按钮的当前时间</string>
+    <string name="setup_time_badge_now">现在</string>
+    <string name="setup_time_custom">询问实际时间</string>
+    <string name="setup_time_custom_desc">自由选择实际服药日期和时间</string>
+    <string name="setup_safeguard_sub">点击服药后启动简短安全倒计时，避免分心导致漏服。</string>
+    <string name="setup_more_in_prefs_title">需要更多精细设置？</string>
+    <string name="setup_more_in_prefs_desc">您可随时在 菜单 &gt; 偏好设置 中调整铃声、重复提醒、备注、撤销和周末时间等。</string>
 </resources>

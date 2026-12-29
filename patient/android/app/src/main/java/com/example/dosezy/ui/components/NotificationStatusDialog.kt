@@ -229,8 +229,8 @@ fun NotificationStatusDialog(
     }
 }
 
-// Non-composable function to create notification statuses
-private fun createNotificationStatuses(
+// Non-composable helper shared with guided onboarding to evaluate OS notification and alarm readiness (#162)
+internal fun createNotificationStatuses(
     context: Context
 ): List<NotificationStatus> {
     val notificationPermStatus = NotificationUtils.hasNotificationPermission(context)

@@ -1230,4 +1230,47 @@ Möchten Sie fortfahren?</string>
     <string name="record_dose_edit_time_confirm">Zeit speichern</string>
     <string name="schedule_action_edit_time">Einnahmezeit bearbeiten</string>
     <string name="prn_time_updated_success">Einnahmezeit für %1$s aktualisiert</string>
+
+    <!-- Guided First-User Setup Flow (#162) -->
+    <string name="setup_feat4_title">100 % offline &amp; privat</string>
+    <string name="setup_feat4_desc">Rezepte und Backups bleiben in 12 Sprachen verschlüsselt auf deinem Gerät.</string>
+    <string name="setup_step_progress_format">Schritt %1$d von %2$d</string>
+    <string name="setup_skip">Überspringen</string>
+    <string name="setup_finish">Fertig</string>
+    <string name="setup_alarms_title">So funktionieren Wecker</string>
+    <string name="setup_alarms_sub">Wähle deinen Erinnerungsstil und prüfe Berechtigungen für zuverlässige Alarme.</string>
+    <string name="setup_alarm_fullscreen_hint">Weckt den Bildschirm mit Vollbild-Alarm</string>
+    <string name="setup_alarm_notif_hint">Ruhiges Banner in der Benachrichtigungsleiste</string>
+    <string name="setup_lockscreen_sub">Medikamentennamen auf dem Sperrbildschirm ausblenden, wenn deaktiviert</string>
+    <string name="setup_lockscreen_masked_title">Medikamenten-Erinnerung</string>
+    <string name="setup_lockscreen_masked_body">Details bis zum Entsperren verborgen</string>
+    <string name="setup_lockscreen_visible_title">Ibuprofen 400 mg</string>
+    <string name="setup_lockscreen_visible_body">1 Tablette fällig um 08:00 Uhr</string>
+    <string name="setup_alarm_readiness_title">Alarm-Zuverlässigkeitsprüfung</string>
+    <string name="setup_alarm_readiness_desc">Tippe auf rote Einträge, damit das System Erinnerungen nicht verzögert.</string>
+    <string name="setup_appearance_title">Aussehen &amp; Layout</string>
+    <string name="setup_appearance_sub">Vergleiche Stile direkt nebeneinander mit Live-Vorschau.</string>
+    <string name="setup_borders_title">Kartenrahmen</string>
+    <string name="setup_borders_soft">Schlicht &amp; weich</string>
+    <string name="setup_borders_soft_desc">Karten mit Schatten ohne starke Konturen</string>
+    <string name="setup_borders_strong">Starke Rahmen</string>
+    <string name="setup_borders_strong_desc">Kontrastreiche klare Umrandungen</string>
+    <string name="setup_layout_slots">Zeitgruppen</string>
+    <string name="setup_layout_slots_desc">Kompakte Karten nach Einnahmezeit</string>
+    <string name="setup_layout_timeline">Zeitleisten-Ansicht</string>
+    <string name="setup_layout_timeline_desc">Vertikale Tageszeitleiste</string>
+    <string name="setup_habits_title">Tägliche Erfassung</string>
+    <string name="setup_habits_sub">Wähle, wie du Einnahmen im Alltag bestätigst.</string>
+    <string name="setup_gesture_slide">Wischen zur Einnahme</string>
+    <string name="setup_gesture_slide_desc">Verhindert versehentliches Tippen bei Alarmen</string>
+    <string name="setup_gesture_tap">1-Tipp-Taste</string>
+    <string name="setup_gesture_tap_desc">Schnell per einzelnem Tippen abhaken</string>
+    <string name="setup_time_instant">Sofort (Jetzt)</string>
+    <string name="setup_time_instant_desc">Speichert genau die Tipp-Uhrzeit</string>
+    <string name="setup_time_badge_now">Jetzt</string>
+    <string name="setup_time_custom">Zeit abfragen</string>
+    <string name="setup_time_custom_desc">Tatsächliches Datum und Uhrzeit wählen</string>
+    <string name="setup_safeguard_sub">Startet nach dem Tippen auf Nehmen einen kurzen Sicherheitstimer gegen Ablenkung.</string>
+    <string name="setup_more_in_prefs_title">Weitere Einstellungen gewünscht?</string>
+    <string name="setup_more_in_prefs_desc">Alarmtöne, Wiederholungen, Notizen, Rückgängig und mehr kannst du jederzeit unter Menü &gt; Einstellungen anpassen.</string>
 </resources>

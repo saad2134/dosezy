@@ -1230,4 +1230,47 @@ Voulez-vous continuer ?</string>
     <string name="record_dose_edit_time_confirm">Enregistrer l\'heure</string>
     <string name="schedule_action_edit_time">Modifier l\'heure de prise</string>
     <string name="prn_time_updated_success">Heure de prise mise à jour pour %1$s</string>
+
+    <!-- Guided First-User Setup Flow (#162) -->
+    <string name="setup_feat4_title">100 % hors ligne et privé</string>
+    <string name="setup_feat4_desc">Vos ordonnances et sauvegardes restent chiffrées sur votre appareil en 12 langues.</string>
+    <string name="setup_step_progress_format">Étape %1$d sur %2$d</string>
+    <string name="setup_skip">Passer</string>
+    <string name="setup_finish">Terminer</string>
+    <string name="setup_alarms_title">Fonctionnement des alarmes</string>
+    <string name="setup_alarms_sub">Choisissez votre style de rappel et vérifiez les autorisations pour ne manquer aucune alerte.</string>
+    <string name="setup_alarm_fullscreen_hint">Allume l\'écran avec une alarme plein écran</string>
+    <string name="setup_alarm_notif_hint">Bannière discrète dans les notifications</string>
+    <string name="setup_lockscreen_sub">Masque les noms des médicaments sur l\'écran verrouillé si désactivé</string>
+    <string name="setup_lockscreen_masked_title">Rappel de médicament</string>
+    <string name="setup_lockscreen_masked_body">Détails masqués jusqu\'au déverrouillage</string>
+    <string name="setup_lockscreen_visible_title">Ibuprofène 400mg</string>
+    <string name="setup_lockscreen_visible_body">1 comprimé prévu à 8:00</string>
+    <string name="setup_alarm_readiness_title">Vérification de fiabilité</string>
+    <string name="setup_alarm_readiness_desc">Touchez un élément rouge pour autoriser l\'application afin d\'éviter les retards.</string>
+    <string name="setup_appearance_title">Apparence et disposition</string>
+    <string name="setup_appearance_sub">Comparez les styles en direct. Chaque choix s\'applique aussitôt.</string>
+    <string name="setup_borders_title">Bordures des cartes</string>
+    <string name="setup_borders_soft">Épuré et doux</string>
+    <string name="setup_borders_soft_desc">Cartes avec ombre sans contours marqués</string>
+    <string name="setup_borders_strong">Bordures marquées</string>
+    <string name="setup_borders_strong_desc">Contours nets à contraste élevé</string>
+    <string name="setup_layout_slots">Groupes horaires</string>
+    <string name="setup_layout_slots_desc">Cartes compactes regroupées par heure</string>
+    <string name="setup_layout_timeline">Chronologie</string>
+    <string name="setup_layout_timeline_desc">Ligne du temps verticale continue</string>
+    <string name="setup_habits_title">Suivi quotidien</string>
+    <string name="setup_habits_sub">Choisissez comment valider vos prises chaque jour.</string>
+    <string name="setup_gesture_slide">Glisser pour prendre</string>
+    <string name="setup_gesture_slide_desc">Évite les appuis accidentels sur l\'alarme</string>
+    <string name="setup_gesture_tap">Bouton 1 appui</string>
+    <string name="setup_gesture_tap_desc">Validation rapide d\'un seul geste</string>
+    <string name="setup_time_instant">Instantané (Maintenant)</string>
+    <string name="setup_time_instant_desc">Enregistre l\'heure exacte de l\'appui</string>
+    <string name="setup_time_badge_now">Maintenant</string>
+    <string name="setup_time_custom">Saisir l\'heure réelle</string>
+    <string name="setup_time_custom_desc">Choisir la date et l\'heure exactes</string>
+    <string name="setup_safeguard_sub">Lance un court minuteur de sécurité après avoir appuyé sur Prendre pour éviter les distractions.</string>
+    <string name="setup_more_in_prefs_title">Besoin de plus d\'options ?</string>
+    <string name="setup_more_in_prefs_desc">Réglez les sons, rappels insistants, notes, annulation et bien plus dans Menu &gt; Préférences.</string>
 </resources>

@@ -6,7 +6,10 @@
 package com.example.dosezy
 
 import com.example.dosezy.data.model.Gender
+import com.example.dosezy.ui.screens.OnboardingSkipAction
 import com.example.dosezy.ui.screens.newuser.validateProfileForm
+import com.example.dosezy.ui.screens.resolveOnboardingSkipAction
+import com.example.dosezy.ui.screens.resolveOnboardingTotalSteps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -95,6 +98,42 @@ class ProfileFormValidationTest {
         assertFalse("Name should be invalid", result.isNameValid)
         assertFalse("Age should be invalid", result.isAgeValid)
         assertFalse("Gender should be invalid", result.isGenderValid)
+    }
+
+    @Test
+    fun testGuidedOnboardingStepCount_andSkipActionRouting() {
+        assertEquals(6, resolveOnboardingTotalSteps(isCreatingNewProfile = false))
+        assertEquals(3, resolveOnboardingTotalSteps(isCreatingNewProfile = true))
+
+        // Secondary profile creation never uses Skip button (uses Cancel on frame 1)
+        assertEquals(
+            OnboardingSkipAction.NONE,
+            resolveOnboardingSkipAction(currentFrame = 1, isCreatingNewProfile = true, hasSavedUser = true)
+        )
+
+        // Initial intro steps jump directly to Profile Creation when no user exists yet
+        assertEquals(
+            OnboardingSkipAction.JUMP_TO_PROFILE,
+            resolveOnboardingSkipAction(currentFrame = 1, isCreatingNewProfile = false, hasSavedUser = false)
+        )
+        assertEquals(
+            OnboardingSkipAction.JUMP_TO_PROFILE,
+            resolveOnboardingSkipAction(currentFrame = 2, isCreatingNewProfile = false, hasSavedUser = false)
+        )
+
+        // Frame 3 requires creating a profile before entering the app
+        assertEquals(
+            OnboardingSkipAction.NONE,
+            resolveOnboardingSkipAction(currentFrame = 3, isCreatingNewProfile = false, hasSavedUser = false)
+        )
+
+        // Post-profile guided setup steps (4..6) skip straight to Home
+        for (frame in 4..6) {
+            assertEquals(
+                OnboardingSkipAction.COMPLETE_ONBOARDING,
+                resolveOnboardingSkipAction(currentFrame = frame, isCreatingNewProfile = false, hasSavedUser = true)
+            )
+        }
     }
 }
 

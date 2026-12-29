@@ -5,7 +5,9 @@
 
 package com.example.dosezy.ui.screens.newuser
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,11 +47,15 @@ import com.example.dosezy.ui.theme.dosezyStrongBorder
 
 @Composable
 fun ProgressDot(active: Boolean) {
-    // Squircle progress indicator
+    // Animated squircle progress indicator
+    val width by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (active) 28.dp else 10.dp,
+        label = "progress_dot_width"
+    )
     Box(
         modifier = Modifier
-            .height(12.dp)
-            .width(if (active) 32.dp else 12.dp)
+            .height(10.dp)
+            .width(width)
             .clip(RoundedCornerShape(4.dp))
             .background(
                 if (active) LightBlue40
@@ -60,7 +66,8 @@ fun ProgressDot(active: Boolean) {
 
 @Composable
 fun WelcomePage(
-    onImportBackup: () -> Unit = {}
+    onImportBackup: () -> Unit = {},
+    showEmbeddedProgress: Boolean = false
 ) {
     Column(
         modifier = Modifier
@@ -130,16 +137,18 @@ fun WelcomePage(
             }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        if (showEmbeddedProgress) {
+            Spacer(modifier = Modifier.height(32.dp))
 
-        // Progress Indicators
-        Row(
-            modifier = Modifier.padding(bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
-        ) {
-            ProgressDot(active = true)
-            ProgressDot(active = false)
-            ProgressDot(active = false)
+            // Progress Indicators
+            Row(
+                modifier = Modifier.padding(bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+            ) {
+                ProgressDot(active = true)
+                ProgressDot(active = false)
+                ProgressDot(active = false)
+            }
         }
     }
 }
