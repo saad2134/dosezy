@@ -1221,4 +1221,13 @@
     <string name="stock_shared_stock_line">Запас: %1$s</string>
     <string name="stock_shared_refill_line">Порог пополнения: %1$s</string>
     <string name="stock_shared_select_required">Выберите существующий общий запас или нажмите + Новый общий запас</string>
+
+    <!-- PRN Custom Time & Backdating (#199) -->
+    <string name="record_dose_time_custom_datetime">Другое время (%1$s, %2$s)</string>
+    <string name="record_dose_date_pick">Выбрать дату</string>
+    <string name="record_dose_time_future_error">Выбранное время не может быть в будущем.</string>
+    <string name="record_dose_edit_time_title">Изменить время приема</string>
+    <string name="record_dose_edit_time_confirm">Сохранить время</string>
+    <string name="schedule_action_edit_time">Изменить время приема</string>
+    <string name="prn_time_updated_success">Время приема для %1$s обновлено</string>
 </resources>

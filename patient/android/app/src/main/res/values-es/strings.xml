@@ -1238,4 +1238,13 @@
     <string name="stock_shared_stock_line">Stock: %1$s</string>
     <string name="stock_shared_refill_line">Alerta de reposición: %1$s</string>
     <string name="stock_shared_select_required">Selecciona un stock compartido existente o toca + Nuevo stock compartido</string>
+
+    <!-- PRN Custom Time & Backdating (#199) -->
+    <string name="record_dose_time_custom_datetime">Personalizada (%1$s, %2$s)</string>
+    <string name="record_dose_date_pick">Elegir fecha</string>
+    <string name="record_dose_time_future_error">La hora seleccionada no puede estar en el futuro.</string>
+    <string name="record_dose_edit_time_title">Editar hora de toma</string>
+    <string name="record_dose_edit_time_confirm">Guardar hora</string>
+    <string name="schedule_action_edit_time">Editar hora de toma</string>
+    <string name="prn_time_updated_success">Hora de toma actualizada para %1$s</string>
 </resources>

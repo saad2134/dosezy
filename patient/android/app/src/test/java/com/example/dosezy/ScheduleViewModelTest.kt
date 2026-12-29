@@ -610,5 +610,82 @@ class ScheduleViewModelTest {
             scheduleRepository.logAsNeededDose(testMedicine, "user_123", any(), context)
         }
     }
+
+    @Test
+    fun logAsNeededDose_customBackdatedTimeNotesAndDosage_delegatesToRepository() = runTest {
+        val viewModel = createViewModel()
+        val lastNight = LocalDateTime.now().minusHours(7)
+        coEvery { scheduleRepository.logAsNeededDose(any(), any(), any(), any(), any(), any()) } returns Unit
+
+        viewModel.logAsNeededDose(
+            medicine = testMedicine,
+            takenAt = lastNight,
+            notes = "Took during night",
+            dosageOverride = 0.5
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            scheduleRepository.logAsNeededDose(
+                medicine = testMedicine,
+                userId = "user_123",
+                dateTime = lastNight,
+                context = context,
+                notes = "Took during night",
+                dosageOverride = 0.5
+            )
+        }
+    }
+
+    @Test
+    fun logAsNeededDose_futureTimestamp_isClampedToNow() = runTest {
+        val viewModel = createViewModel()
+        val futureTime = LocalDateTime.now().plusHours(4)
+        coEvery { scheduleRepository.logAsNeededDose(any(), any(), any(), any()) } returns Unit
+
+        val beforeCall = LocalDateTime.now()
+        viewModel.logAsNeededDose(testMedicine, takenAt = futureTime)
+        testDispatcher.scheduler.advanceUntilIdle()
+        val afterCall = LocalDateTime.now()
+
+        coVerify(exactly = 1) {
+            scheduleRepository.logAsNeededDose(
+                testMedicine,
+                "user_123",
+                match { dt -> !dt.isAfter(afterCall) && !dt.isBefore(beforeCall.minusSeconds(5)) },
+                context
+            )
+        }
+    }
+
+    @Test
+    fun updatePrnDoseDateTime_updatesPrnEntryAndRefreshesSchedule() = runTest {
+        val viewModel = createViewModel()
+        val editedTime = LocalDateTime.now().minusHours(3)
+        coEvery { scheduleRepository.updatePrnDoseDateTime(any(), any(), any()) } returns true
+
+        viewModel.updatePrnDoseDateTime("PRN_med1_12345", editedTime)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            scheduleRepository.updatePrnDoseDateTime("PRN_med1_12345", editedTime, context)
+        }
+        verify(atLeast = 1) {
+            scheduleRepository.getScheduleForUser("user_123")
+        }
+    }
+
+    @Test
+    fun updatePrnDoseDateTime_ignoresNonPrnEntry() = runTest {
+        val viewModel = createViewModel()
+        val editedTime = LocalDateTime.now().minusHours(2)
+
+        viewModel.updatePrnDoseDateTime("med1_2026_12_29_08_00", editedTime)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 0) {
+            scheduleRepository.updatePrnDoseDateTime(any(), any(), any())
+        }
+    }
 }
 

@@ -1221,4 +1221,13 @@
     <string name="stock_shared_stock_line">المخزون: %1$s</string>
     <string name="stock_shared_refill_line">تنبيه إعادة التعبئة: %1$s</string>
     <string name="stock_shared_select_required">اختر مخزونا مشتركا موجودا أو اضغط على + مخزون مشترك جديد</string>
+
+    <!-- PRN Custom Time & Backdating (#199) -->
+    <string name="record_dose_time_custom_datetime">مخصص (%1$s، %2$s)</string>
+    <string name="record_dose_date_pick">اختر التاريخ</string>
+    <string name="record_dose_time_future_error">لا يمكن أن يكون الوقت المحدد في المستقبل.</string>
+    <string name="record_dose_edit_time_title">تعديل وقت التناول</string>
+    <string name="record_dose_edit_time_confirm">حفظ الوقت</string>
+    <string name="schedule_action_edit_time">تعديل وقت التناول</string>
+    <string name="prn_time_updated_success">تم تحديث وقت التناول لـ %1$s</string>
 </resources>

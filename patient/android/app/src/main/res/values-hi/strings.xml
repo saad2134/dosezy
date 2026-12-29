@@ -1237,4 +1237,13 @@
     <string name="stock_shared_stock_line">स्टॉक: %1$s</string>
     <string name="stock_shared_refill_line">रीफिल अलर्ट: %1$s</string>
     <string name="stock_shared_select_required">मौजूदा साझा स्टॉक चुनें या + नया साझा स्टॉक पर टैप करें</string>
+
+    <!-- PRN Custom Time & Backdating (#199) -->
+    <string name="record_dose_time_custom_datetime">कस्टम (%1$s, %2$s)</string>
+    <string name="record_dose_date_pick">तारीख चुनें</string>
+    <string name="record_dose_time_future_error">चुना गया समय भविष्य में नहीं हो सकता।</string>
+    <string name="record_dose_edit_time_title">सेवन का समय संपादित करें</string>
+    <string name="record_dose_edit_time_confirm">समय सहेजें</string>
+    <string name="schedule_action_edit_time">सेवन का समय संपादित करें</string>
+    <string name="prn_time_updated_success">%1$s के सेवन का समय अपडेट किया गया</string>
 </resources>

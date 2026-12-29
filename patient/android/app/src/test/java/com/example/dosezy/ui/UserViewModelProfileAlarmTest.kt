@@ -1369,5 +1369,132 @@ class UserViewModelProfileAlarmTest {
         }
         assertEquals("home", navController.currentDestination?.route)
     }
+
+    @Test
+    fun testLogAsNeededDose_backdatedWithNotesAndOverride_persistsTimestampAndResyncsPrnAlarm() = runTest(testDispatcher) {
+        userRepository.insertUser(testUser)
+
+        val prnMed = Medicine(
+            medicineId = "med_prn_backdate",
+            userId = testUser.userId,
+            medicationName = "Ibuprofen",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 0,
+            frequency = Frequency(
+                pattern = FrequencyPattern.AS_NEEDED,
+                asNeededIntervalHours = 6,
+                asNeededNotifyEligible = true
+            ),
+            scheduledTimes = emptyList(),
+            currentStock = 2.0,
+            autoDeductOnTake = true
+        )
+        medicineRepository.insertMedicine(prnMed)
+        advanceUntilIdle()
+
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val shadowAlarmManager = org.robolectric.Shadows.shadowOf(alarmManager)
+
+        // 1. Log a newer morning dose (1 hour ago -> eligible in 5 hours)
+        val morningTime = java.time.LocalDateTime.now().minusHours(1).withSecond(0).withNano(0)
+        scheduleRepository.logAsNeededDose(
+            medicine = prnMed,
+            userId = testUser.userId,
+            dateTime = morningTime,
+            context = context,
+            notes = "Morning headache",
+            dosageOverride = 1.5
+        )
+        val expectedMorningTrigger = morningTime.plusHours(6)
+            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val alarmAfterMorning = shadowAlarmManager.scheduledAlarms.lastOrNull()
+        assertNotNull("Expected future PRN eligibility alarm after morning dose", alarmAfterMorning)
+        assertEquals(expectedMorningTrigger, alarmAfterMorning!!.triggerAtTime)
+
+        // 2. Backdate an earlier overnight dose (4 hours ago -> 4h ago + 6h = +2h from now).
+        // Must NOT overwrite the newer morning dose's +5h eligibility alarm.
+        val nightTime = java.time.LocalDateTime.now().minusHours(4).withSecond(0).withNano(0)
+        scheduleRepository.logAsNeededDose(
+            medicine = prnMed,
+            userId = testUser.userId,
+            dateTime = nightTime,
+            context = context,
+            notes = "Overnight dose",
+            dosageOverride = 1.0
+        )
+
+        val alarmAfterBackdate = shadowAlarmManager.scheduledAlarms.lastOrNull()
+        assertNotNull(alarmAfterBackdate)
+        assertEquals(
+            "Backdating an earlier PRN dose must keep PRN eligible alarm anchored to the latest PRN intake",
+            expectedMorningTrigger,
+            alarmAfterBackdate!!.triggerAtTime
+        )
+
+        val prnEntries = scheduleRepository.getSchedulesByUserSync(testUser.userId)
+            .filter { it.entryId.startsWith("PRN_") }
+        assertEquals(2, prnEntries.size)
+        val nightEntry = prnEntries.minByOrNull { it.takenAt!! }!!
+        assertEquals(nightTime, nightEntry.scheduledDateTime)
+        assertEquals(nightTime, nightEntry.takenAt)
+        assertTrue(nightEntry.doseNotes!!.contains("Overnight dose"))
+        assertTrue(nightEntry.doseNotes!!.contains("[Partial Stock: Took 0.5 of 1]"))
+        assertEquals(0.0, db.medicineDao().getMedicineByIdDirect("med_prn_backdate")!!.currentStock!!, 0.001)
+    }
+
+    @Test
+    fun testUpdatePrnDoseDateTime_updatesTimestampAndCancelsFutureAlarmWhenMovedToPast() = runTest(testDispatcher) {
+        userRepository.insertUser(testUser)
+
+        val prnMed = Medicine(
+            medicineId = "med_prn_edit_time",
+            userId = testUser.userId,
+            medicationName = "Paracetamol",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 0,
+            frequency = Frequency(
+                pattern = FrequencyPattern.AS_NEEDED,
+                asNeededIntervalHours = 4,
+                asNeededNotifyEligible = true
+            ),
+            scheduledTimes = emptyList()
+        )
+        medicineRepository.insertMedicine(prnMed)
+        advanceUntilIdle()
+
+        val recentTime = java.time.LocalDateTime.now().minusMinutes(10).withSecond(0).withNano(0)
+        scheduleRepository.logAsNeededDose(
+            medicine = prnMed,
+            userId = testUser.userId,
+            dateTime = recentTime,
+            context = context,
+            notes = "With water",
+            dosageOverride = null
+        )
+
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val shadowAlarmManager = org.robolectric.Shadows.shadowOf(alarmManager)
+        assertTrue("Expected PRN eligible alarm before backdating edit", shadowAlarmManager.scheduledAlarms.isNotEmpty())
+
+        val prnEntry = scheduleRepository.getSchedulesByUserSync(testUser.userId)
+            .single { it.entryId.startsWith("PRN_") }
+        val lastNightTime = java.time.LocalDateTime.now().minusHours(10).withSecond(0).withNano(0)
+
+        val updated = scheduleRepository.updatePrnDoseDateTime(prnEntry.entryId, lastNightTime, context)
+        assertTrue(updated)
+
+        val reloaded = db.scheduleDao().getScheduleEntryById(prnEntry.entryId)!!
+        assertEquals(lastNightTime, reloaded.scheduledDateTime)
+        assertEquals(lastNightTime, reloaded.takenAt)
+        assertEquals("With water", reloaded.doseNotes)
+        assertTrue(
+            "Moving sole PRN intake >4h into the past must cancel pending PRN eligibility alarm",
+            shadowAlarmManager.scheduledAlarms.isEmpty()
+        )
+
+        assertFalse(scheduleRepository.updatePrnDoseDateTime("scheduled_non_prn_id", lastNightTime, context))
+    }
 }
 

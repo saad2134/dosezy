@@ -458,24 +458,65 @@ class ScheduleViewModel @Inject constructor(
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    fun logAsNeededDose(medicine: com.example.dosezy.data.model.Medicine) {
+    fun logAsNeededDose(
+        medicine: com.example.dosezy.data.model.Medicine,
+        takenAt: LocalDateTime = LocalDateTime.now(),
+        notes: String? = null,
+        dosageOverride: Double? = null
+    ) {
         // Guard: Deduplicate rapid double-taps on PRN confirmation using medicine-scoped in-flight lock
         val prnKey = "PRN_${medicine.medicineId}"
         if (!inFlightEntryIds.add(prnKey)) return
         viewModelScope.launch {
             try {
+                // Guard: Clamp retrospective PRN intake to current time so accidental clock skew never records a future PRN dose (#199)
+                val now = LocalDateTime.now()
+                val effectiveTime = if (takenAt.isAfter(now)) now else takenAt
                 // Guard: Invalidate cached calendar user ID so month-wide calendar indicators re-query and reflect logged PRN doses
                 currentCalendarUserId = null
                 _currentUserId.value?.let { userId ->
                     // Guard: Reject cross-profile PRN logging if medicine belongs to a different user after profile switch
                     if (medicine.userId.isNotBlank() && medicine.userId != userId) return@launch
-                    scheduleRepository.logAsNeededDose(medicine, userId, LocalDateTime.now(), context)
+                    val cleanNote = notes?.trim()?.takeIf { it.isNotBlank() }
+                    val validOverride = dosageOverride?.takeIf { it.isFinite() && it > 0.0 }
+                    if (cleanNote == null && validOverride == null) {
+                        scheduleRepository.logAsNeededDose(medicine, userId, effectiveTime, context)
+                    } else {
+                        scheduleRepository.logAsNeededDose(
+                            medicine = medicine,
+                            userId = userId,
+                            dateTime = effectiveTime,
+                            context = context,
+                            notes = cleanNote,
+                            dosageOverride = validOverride
+                        )
+                    }
                     loadScheduleForDate(userId, _selectedDate.value)
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error logging as-needed dose", e)
             } finally {
                 inFlightEntryIds.remove(prnKey)
+            }
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun updatePrnDoseDateTime(entryId: String, newDateTime: LocalDateTime) {
+        if (!entryId.startsWith("PRN_") || !inFlightEntryIds.add(entryId)) return
+        viewModelScope.launch {
+            try {
+                val now = LocalDateTime.now()
+                val effectiveTime = if (newDateTime.isAfter(now)) now else newDateTime
+                currentCalendarUserId = null
+                scheduleRepository.updatePrnDoseDateTime(entryId, effectiveTime, context)
+                _currentUserId.value?.let { userId ->
+                    loadScheduleForDate(userId, _selectedDate.value)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error updating PRN intake time", e)
+            } finally {
+                inFlightEntryIds.remove(entryId)
             }
         }
     }

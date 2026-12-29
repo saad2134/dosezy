@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +24,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.ui.text.input.KeyboardType
@@ -68,6 +71,7 @@ enum class DoseTimeSelectionMode {
     CUSTOM_TIME
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun RecordDoseTimeDialog(
@@ -78,6 +82,9 @@ fun RecordDoseTimeDialog(
     allowDoseAdjustment: Boolean = false,
     scheduledDosage: Double? = null,
     dosageUnit: DosageUnit? = null,
+    isPrnMode: Boolean = false,
+    isEditingTimestamp: Boolean = false,
+    initialCustomDateTime: LocalDateTime? = null,
     onConfirmWithDosage: ((LocalDateTime, String?, Double?) -> Unit)? = null,
     onDismiss: () -> Unit,
     onConfirm: (LocalDateTime, String?) -> Unit = { _, _ -> }
@@ -86,15 +93,21 @@ fun RecordDoseTimeDialog(
         runCatching { LocalDateTime.parse(it) }.getOrDefault(LocalDateTime.now())
     }
     val scheduledTime = entry.scheduledDateTime
-    // Guard: Past entries default to scheduled time rather than current time to prevent accidental distortion of historical records (#109)
-    val isPastEntry = remember(entry.entryId) { scheduledTime.toLocalDate().isBefore(java.time.LocalDate.now()) }
+    // Guard: Past scheduled entries default to scheduled time; PRN logging/editing always allows Just Now and Custom Date/Time (#109, #199)
+    val isPastEntry = remember(entry.entryId, isPrnMode) { !isPrnMode && scheduledTime.toLocalDate().isBefore(java.time.LocalDate.now()) }
+    val today = remember(entry.entryId) { java.time.LocalDate.now() }
+    val yesterday = remember(today) { today.minusDays(1) }
 
     var selectedMode by androidx.compose.runtime.saveable.rememberSaveable(
         entry.entryId,
         stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(DoseTimeSelectionMode.JUST_NOW)
     ) {
         mutableStateOf(
-            if (isPastEntry) DoseTimeSelectionMode.SCHEDULED_TIME else DoseTimeSelectionMode.JUST_NOW
+            when {
+                isEditingTimestamp || initialCustomDateTime != null -> DoseTimeSelectionMode.CUSTOM_TIME
+                isPastEntry -> DoseTimeSelectionMode.SCHEDULED_TIME
+                else -> DoseTimeSelectionMode.JUST_NOW
+            }
         )
     }
     var doseNote by androidx.compose.runtime.saveable.rememberSaveable(entry.entryId) { mutableStateOf("") }
@@ -103,12 +116,21 @@ fun RecordDoseTimeDialog(
         mutableStateOf(scheduledDosage?.let { DosageFormatUtils.formatStockQuantity(it) } ?: "")
     }
 
+    var customDate by androidx.compose.runtime.saveable.rememberSaveable(
+        entry.entryId,
+        stateSaver = com.example.dosezy.utils.FormStateSavers.LocalDateSaver
+    ) {
+        mutableStateOf(initialCustomDateTime?.toLocalDate() ?: if (isPrnMode) today else scheduledTime.toLocalDate())
+    }
+
     var customTime by androidx.compose.runtime.saveable.rememberSaveable(
         entry.entryId,
         stateSaver = com.example.dosezy.utils.FormStateSavers.LocalTimeSaver
     ) {
         mutableStateOf(
-            if (scheduledTime.isBefore(now)) scheduledTime.toLocalTime() else now.toLocalTime()
+            initialCustomDateTime?.toLocalTime()
+                ?: if (isPrnMode) now.toLocalTime()
+                else if (scheduledTime.isBefore(now)) scheduledTime.toLocalTime() else now.toLocalTime()
         )
     }
 
@@ -126,6 +148,19 @@ fun RecordDoseTimeDialog(
     val formattedNow = TimeFormatUtils.formatTime(now, resolvedTimeFormat, activeLocale, context)
     val formattedScheduled = TimeFormatUtils.formatTime(scheduledTime, resolvedTimeFormat, activeLocale, context)
     val formattedCustom = TimeFormatUtils.formatLocalTime(customTime, resolvedTimeFormat, activeLocale, context)
+    val customDateLabel = when (customDate) {
+        today -> stringResource(R.string.btn_jump_to_today)
+        yesterday -> stringResource(R.string.home_yesterday_badge)
+        else -> TimeFormatUtils.formatStandardDate(customDate, activeLocale, includeYear = customDate.year != today.year)
+    }
+    val customOptionTitle = if (isPrnMode) {
+        stringResource(R.string.record_dose_time_custom_datetime, customDateLabel, formattedCustom)
+    } else {
+        stringResource(R.string.record_dose_time_custom, formattedCustom)
+    }
+    val isFuturePrnSelection = isPrnMode &&
+        selectedMode == DoseTimeSelectionMode.CUSTOM_TIME &&
+        com.example.dosezy.utils.FormStateSavers.isFuturePrnDateTime(customDate.atTime(customTime))
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -155,7 +190,9 @@ fun RecordDoseTimeDialog(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = stringResource(R.string.record_dose_time_title),
+                        text = stringResource(
+                            if (isEditingTimestamp) R.string.record_dose_edit_time_title else R.string.record_dose_time_title
+                        ),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -175,7 +212,7 @@ fun RecordDoseTimeDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Option 1: Just Now (only valid for current/today's doses)
+                // Option 1: Just Now (valid for today's scheduled doses and PRN intake/edits)
                 if (!isPastEntry) {
                     DoseTimeOptionCard(
                         title = stringResource(R.string.record_dose_time_just_now, formattedNow),
@@ -184,14 +221,16 @@ fun RecordDoseTimeDialog(
                     )
                 }
 
-                // Option 2: Scheduled Time
-                DoseTimeOptionCard(
-                    title = stringResource(R.string.record_dose_time_scheduled, formattedScheduled),
-                    isSelected = selectedMode == DoseTimeSelectionMode.SCHEDULED_TIME,
-                    onClick = { selectedMode = DoseTimeSelectionMode.SCHEDULED_TIME }
-                )
+                // Option 2: Scheduled Time (omitted for ad-hoc PRN doses)
+                if (!isPrnMode) {
+                    DoseTimeOptionCard(
+                        title = stringResource(R.string.record_dose_time_scheduled, formattedScheduled),
+                        isSelected = selectedMode == DoseTimeSelectionMode.SCHEDULED_TIME,
+                        onClick = { selectedMode = DoseTimeSelectionMode.SCHEDULED_TIME }
+                    )
+                }
 
-                // Option 3: Custom Time
+                // Option 3: Custom Time (with Date selection for PRN backdating #199)
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = if (selectedMode == DoseTimeSelectionMode.CUSTOM_TIME) {
@@ -210,52 +249,114 @@ fun RecordDoseTimeDialog(
                         .fillMaxWidth()
                         .clickable { selectedMode = DoseTimeSelectionMode.CUSTOM_TIME }
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            RadioButton(
-                                selected = selectedMode == DoseTimeSelectionMode.CUSTOM_TIME,
-                                onClick = { selectedMode = DoseTimeSelectionMode.CUSTOM_TIME }
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.record_dose_time_custom, formattedCustom),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (selectedMode == DoseTimeSelectionMode.CUSTOM_TIME) FontWeight.SemiBold else FontWeight.Normal,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                RadioButton(
+                                    selected = selectedMode == DoseTimeSelectionMode.CUSTOM_TIME,
+                                    onClick = { selectedMode = DoseTimeSelectionMode.CUSTOM_TIME }
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = customOptionTitle,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (selectedMode == DoseTimeSelectionMode.CUSTOM_TIME) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+
+                            TextButton(
+                                onClick = { showTimePicker() },
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.primary
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.record_dose_time_select),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
 
-                        TextButton(
-                            onClick = { showTimePicker() },
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.primary
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.record_dose_time_select),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                        if (isPrnMode) {
+                            val isOtherDate = customDate != today && customDate != yesterday
+                            FlowRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                PrnDatePresetChip(
+                                    label = stringResource(R.string.btn_jump_to_today),
+                                    isSelected = selectedMode == DoseTimeSelectionMode.CUSTOM_TIME && customDate == today,
+                                    onClick = {
+                                        customDate = today
+                                        selectedMode = DoseTimeSelectionMode.CUSTOM_TIME
+                                    }
+                                )
+                                PrnDatePresetChip(
+                                    label = stringResource(R.string.home_yesterday_badge),
+                                    isSelected = selectedMode == DoseTimeSelectionMode.CUSTOM_TIME && customDate == yesterday,
+                                    onClick = {
+                                        customDate = yesterday
+                                        selectedMode = DoseTimeSelectionMode.CUSTOM_TIME
+                                    }
+                                )
+                                PrnDatePresetChip(
+                                    label = stringResource(R.string.record_dose_date_pick),
+                                    icon = Icons.Default.CalendarMonth,
+                                    isSelected = selectedMode == DoseTimeSelectionMode.CUSTOM_TIME && isOtherDate,
+                                    onClick = {
+                                        val picker = android.app.DatePickerDialog(
+                                            context,
+                                            { _, y, m, d ->
+                                                customDate = java.time.LocalDate.of(y, m + 1, d)
+                                                selectedMode = DoseTimeSelectionMode.CUSTOM_TIME
+                                            },
+                                            customDate.year,
+                                            customDate.monthValue - 1,
+                                            customDate.dayOfMonth
+                                        )
+                                        // Guard: Prevent picking future dates for retrospective PRN logging (#199)
+                                        picker.datePicker.maxDate = System.currentTimeMillis()
+                                        picker.show()
+                                    }
+                                )
+                            }
                         }
                     }
                 }
 
-                if (allowDoseAdjustment && scheduledDosage != null && scheduledDosage > 0.0 && dosageUnit != null && dosageUnit != DosageUnit.NONE) {
+                if (isFuturePrnSelection) {
+                    Text(
+                        text = stringResource(R.string.record_dose_time_future_error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
+
+                if (!isEditingTimestamp && allowDoseAdjustment && scheduledDosage != null && scheduledDosage > 0.0 && dosageUnit != null && dosageUnit != DosageUnit.NONE) {
                     Spacer(modifier = Modifier.height(6.dp))
                     if (!isAdjustingDose) {
                         val plannedFormatted = DosageFormatUtils.formatLocalizedDosageDisplay(scheduledDosage, dosageUnit)
@@ -310,7 +411,7 @@ fun RecordDoseTimeDialog(
                     }
                 }
 
-                if (allowDoseNotes) {
+                if (!isEditingTimestamp && allowDoseNotes) {
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = doseNote,
@@ -335,12 +436,12 @@ fun RecordDoseTimeDialog(
             }
         },
         confirmButton = {
-            val parsedAdjusted = if (isAdjustingDose && scheduledDosage != null) {
+            val parsedAdjusted = if (!isEditingTimestamp && isAdjustingDose && scheduledDosage != null) {
                 adjustedDoseText.normalizeArabicDigits().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
             } else {
                 scheduledDosage
             }
-            val canConfirmDose = !isAdjustingDose || parsedAdjusted != null
+            val canConfirmDose = (!isAdjustingDose || isEditingTimestamp || parsedAdjusted != null) && !isFuturePrnSelection
             Button(
                 enabled = canConfirmDose,
                 onClick = {
@@ -348,16 +449,21 @@ fun RecordDoseTimeDialog(
                         DoseTimeSelectionMode.JUST_NOW -> LocalDateTime.now()
                         DoseTimeSelectionMode.SCHEDULED_TIME -> entry.scheduledDateTime
                         DoseTimeSelectionMode.CUSTOM_TIME -> {
-                            // Guard: Resolve post-midnight late intake cleanly onto today's date rather than backdating ~24h (#BUG-CUSTOM-MIDNIGHT)
-                            com.example.dosezy.utils.FormStateSavers.resolveCustomDoseDateTime(
-                                scheduledDateTime = entry.scheduledDateTime,
-                                customTime = customTime,
-                                now = now
-                            )
+                            if (isPrnMode) {
+                                customDate.atTime(customTime)
+                            } else {
+                                // Guard: Resolve post-midnight late intake cleanly onto today's date rather than backdating ~24h (#BUG-CUSTOM-MIDNIGHT)
+                                com.example.dosezy.utils.FormStateSavers.resolveCustomDoseDateTime(
+                                    scheduledDateTime = entry.scheduledDateTime,
+                                    customTime = customTime,
+                                    now = now
+                                )
+                            }
                         }
                     }
-                    val trimmedNote = doseNote.trim().takeIf { it.isNotBlank() }
+                    val trimmedNote = if (isEditingTimestamp) null else doseNote.trim().takeIf { it.isNotBlank() }
                     val doseOverride = if (
+                        !isEditingTimestamp &&
                         isAdjustingDose &&
                         scheduledDosage != null &&
                         parsedAdjusted != null &&
@@ -380,7 +486,9 @@ fun RecordDoseTimeDialog(
                 )
             ) {
                 Text(
-                    text = stringResource(R.string.record_dose_time_confirm),
+                    text = stringResource(
+                        if (isEditingTimestamp) R.string.record_dose_edit_time_confirm else R.string.record_dose_time_confirm
+                    ),
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -401,6 +509,52 @@ fun RecordDoseTimeDialog(
             },
             onDismiss = { showGridTimePicker = false }
         )
+    }
+}
+
+@Composable
+private fun PrnDatePresetChip(
+    label: String,
+    isSelected: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
+        color = if (isSelected) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = if (com.example.dosezy.ui.theme.LocalStrongBorders.current) {
+            if (isSelected) {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+            } else {
+                dosezyStrongBorder(width = 1.dp)
+            }
+        } else null
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }
 

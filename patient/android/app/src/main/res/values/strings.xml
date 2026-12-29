@@ -1258,4 +1258,13 @@ Do you want to continue?</string>
     <string name="stock_shared_stock_line">Stock: %1$s</string>
     <string name="stock_shared_refill_line">Refill alert: %1$s</string>
     <string name="stock_shared_select_required">Select an existing shared stock or tap + New Shared Stock</string>
+
+    <!-- PRN Custom Time & Backdating (#199) -->
+    <string name="record_dose_time_custom_datetime">Custom (%1$s, %2$s)</string>
+    <string name="record_dose_date_pick">Pick Date</string>
+    <string name="record_dose_time_future_error">Selected time cannot be in the future.</string>
+    <string name="record_dose_edit_time_title">Edit Intake Time</string>
+    <string name="record_dose_edit_time_confirm">Save Time</string>
+    <string name="schedule_action_edit_time">Edit Intake Time</string>
+    <string name="prn_time_updated_success">Updated intake time for %1$s</string>
 </resources>

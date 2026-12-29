@@ -1180,11 +1180,29 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         userId: String,
         dateTime: LocalDateTime = LocalDateTime.now(),
         context: Context? = null
+    ) = logAsNeededDose(
+        medicine = medicine,
+        userId = userId,
+        dateTime = dateTime,
+        context = context,
+        notes = null,
+        dosageOverride = null
+    )
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    suspend fun logAsNeededDose(
+        medicine: com.example.dosezy.data.model.Medicine,
+        userId: String,
+        dateTime: LocalDateTime = LocalDateTime.now(),
+        context: Context? = null,
+        notes: String?,
+        dosageOverride: Double?
     ) {
         // Guard: Append random UUID suffix to prevent primary key collision and silent record overwrite on rapid PRN logging
         val entryId = "PRN_${medicine.medicineId}_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}"
-        // Guard: Use date-aware getDosageForDateTime so DOW_ and phase dosages apply to PRN logs (#132)
-        val resolvedDosage = medicine.getDosageForDateTime(dateTime)
+        // Guard: Honor ad-hoc dosage override or use date-aware getDosageForDateTime so DOW_ and phase dosages apply to PRN logs (#132, #199)
+        val validOverride = dosageOverride?.takeIf { it.isFinite() && it > 0.0 }
+        val resolvedDosage = validOverride ?: medicine.getDosageForDateTime(dateTime)
         val entry = ScheduleEntry(
             entryId = entryId,
             userId = userId,
@@ -1205,6 +1223,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             val preStock = if (sharedStock != null) sharedStock.currentStock else fresh.currentStock
             val preThreshold = if (sharedStock != null) sharedStock.refillThreshold else fresh.refillThreshold
             var computedStock: Double? = null
+            var partialTag: String? = null
             if (preStock != null && fresh.autoDeductOnTake) {
                 val deductAmount = fresh.getStockDeductionAmount(dateTime.toLocalTime(), dosageOverride = resolvedDosage, dateTime = dateTime)
                 val actualDeducted = minOf(deductAmount, preStock)
@@ -1223,9 +1242,12 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                 if (actualDeducted < deductAmount) {
                     val dFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(actualDeducted)
                     val totalFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(deductAmount)
-                    val partialTag = "[Partial Stock: Took $dFmt of $totalFmt]"
-                    database.scheduleDao().updateDoseNotes(entryId, partialTag)
+                    partialTag = "[Partial Stock: Took $dFmt of $totalFmt]"
                 }
+            }
+            val combinedNotes = mergeAuditTags(partialTag, notes)
+            if (combinedNotes != null) {
+                database.scheduleDao().updateDoseNotes(entryId, combinedNotes)
             }
             Pair(fresh.copy(currentStock = preStock, refillThreshold = preThreshold), computedStock)
         }
@@ -1279,27 +1301,8 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             }
         }
 
-        // Guard: If active phase on dateTime is as-needed with a minimum interval configured, schedule eligible alert when timestamp is in future (#142, #132)
-        val activeFreq = freshMedicine.effectiveFrequency(dateTime.toLocalDate())
-        if (context != null && activeFreq.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED) {
-            val intervalHours = activeFreq.asNeededIntervalHours
-            if (intervalHours != null && intervalHours > 0 && activeFreq.asNeededNotifyEligible) {
-                val triggerEpochMillis = dateTime.plusHours(intervalHours.toLong())
-                    .atZone(java.time.ZoneId.systemDefault())
-                    .toInstant()
-                    .toEpochMilli()
-                if (triggerEpochMillis > System.currentTimeMillis()) {
-                    com.example.dosezy.notifications.AlarmScheduler(context)
-                        .schedulePrnEligibleNotification(
-                            medicineId = freshMedicine.medicineId,
-                            medicineName = freshMedicine.medicationName,
-                            triggerEpochMillis = triggerEpochMillis,
-                            intervalHours = intervalHours,
-                            userId = userId
-                        )
-                }
-            }
-        }
+        // Guard: Resolve PRN eligible alert against latest recorded PRN intake so backdated logs never overwrite a newer dose's active timer (#142, #199)
+        resyncPrnEligibleNotification(freshMedicine, context)
 
         if (context != null) {
             try {
@@ -1307,6 +1310,75 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             } catch (_: Exception) {}
             // Guard: Record successfully logged PRN dose to satisfy minimum engagement thresholds for review prompts (#146)
             com.example.dosezy.utils.ReviewPreferences.incrementCompletedDoses(context)
+        }
+    }
+
+    /**
+     * Updates the intake timestamp of an already-logged PRN dose so users can adjust or backdate
+     * as-needed entries after logging (#199).
+     */
+    @RequiresApi(Build.VERSION_CODES.O)
+    suspend fun updatePrnDoseDateTime(
+        entryId: String,
+        newDateTime: LocalDateTime,
+        context: Context? = null
+    ): Boolean {
+        if (!entryId.startsWith("PRN_")) return false
+        val targetMillis = newDateTime.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        val medicine = database.withTransaction {
+            val existing = database.scheduleDao().getScheduleEntryById(entryId) ?: return@withTransaction null
+            database.scheduleDao().updatePrnDoseTimestamp(entryId, targetMillis, targetMillis)
+            database.medicineDao().getMedicineByIdDirect(existing.medicineId)
+        } ?: return false
+
+        resyncPrnEligibleNotification(medicine, context)
+        if (context != null) {
+            try {
+                com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)
+            } catch (_: Exception) {}
+        }
+        return true
+    }
+
+    // Guard: Derive PRN next-dose eligibility alarm solely from the latest PRN intake so retrospective logs and timestamp edits stay accurate (#199)
+    @RequiresApi(Build.VERSION_CODES.O)
+    internal suspend fun resyncPrnEligibleNotification(
+        medicine: com.example.dosezy.data.model.Medicine,
+        context: Context?
+    ) {
+        if (context == null) return
+        val alarmScheduler = com.example.dosezy.notifications.AlarmScheduler(context)
+        alarmScheduler.cancelPrnEligibleNotification(medicine.medicineId)
+        try {
+            val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+            nManager?.cancel((medicine.medicineId + "_prn_eligible").hashCode())
+        } catch (_: Exception) {}
+
+        if (medicine.isArchived) return
+
+        val latestPrnTime = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
+            .filter { it.entryId.startsWith("PRN_") }
+            .mapNotNull { it.takenAt ?: it.scheduledDateTime }
+            .maxOrNull() ?: return
+
+        val activeFreq = medicine.effectiveFrequency(latestPrnTime.toLocalDate())
+        if (activeFreq.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED) {
+            val intervalHours = activeFreq.asNeededIntervalHours
+            if (intervalHours != null && intervalHours > 0 && activeFreq.asNeededNotifyEligible) {
+                val triggerEpochMillis = latestPrnTime.plusHours(intervalHours.toLong())
+                    .atZone(java.time.ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+                if (triggerEpochMillis > System.currentTimeMillis()) {
+                    alarmScheduler.schedulePrnEligibleNotification(
+                        medicineId = medicine.medicineId,
+                        medicineName = medicine.medicationName,
+                        triggerEpochMillis = triggerEpochMillis,
+                        intervalHours = intervalHours,
+                        userId = medicine.userId
+                    )
+                }
+            }
         }
     }
 

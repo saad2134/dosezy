@@ -1237,4 +1237,13 @@
     <string name="stock_shared_stock_line">库存：%1$s</string>
     <string name="stock_shared_refill_line">补货提醒：%1$s</string>
     <string name="stock_shared_select_required">请选择现有的共享库存或点击 + 新建共享库存</string>
+
+    <!-- PRN Custom Time & Backdating (#199) -->
+    <string name="record_dose_time_custom_datetime">自定义 (%1$s %2$s)</string>
+    <string name="record_dose_date_pick">选择日期</string>
+    <string name="record_dose_time_future_error">所选时间不能晚于当前时间。</string>
+    <string name="record_dose_edit_time_title">编辑服药时间</string>
+    <string name="record_dose_edit_time_confirm">保存时间</string>
+    <string name="schedule_action_edit_time">编辑服药时间</string>
+    <string name="prn_time_updated_success">已更新 %1$s 的服药时间</string>
 </resources>

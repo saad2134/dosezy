@@ -175,6 +175,7 @@ fun HomeScreen(
     var medToLogConfirm by remember(activeUserIdKey) { mutableStateOf<Medicine?>(null) }
     var skippingEntryId by remember(activeUserIdKey) { mutableStateOf<String?>(null) }
     var manualRecordEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var prnTimeEditEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
     var undoConfirmTarget by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
     var notePromptEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
     var noteEditEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
@@ -703,55 +704,67 @@ fun HomeScreen(
 
     if (medToLogConfirm != null) {
         val med = medToLogConfirm!!
-        AlertDialog(
-            onDismissRequest = { medToLogConfirm = null },
-            tonalElevation = 0.dp,
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = {
-                Text(
-                    text = stringResource(R.string.prn_confirm_log_title),
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(
-                        R.string.prn_confirm_log_msg,
-                        med.medicationName,
-                        med.getLocalizedDosageDisplay(dateTime = currentTime)
+        val prnDraftEntry = remember(med.medicineId) {
+            com.example.dosezy.data.model.ScheduleEntry(
+                entryId = "PRN_LOG_${med.medicineId}",
+                userId = med.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = currentTime,
+                status = com.example.dosezy.data.model.MedicationStatus.PENDING
+            )
+        }
+        val plannedDosage = med.getDosageForDateTime(currentTime)
+        RecordDoseTimeDialog(
+            entry = prnDraftEntry,
+            medicineName = med.medicationName,
+            timeFormat = timeFormat,
+            allowDoseNotes = currentUser?.allowDoseNotes == true,
+            allowDoseAdjustment = currentUser?.allowDoseAdjustment == true,
+            scheduledDosage = plannedDosage,
+            dosageUnit = med.dosageUnit,
+            isPrnMode = true,
+            onConfirmWithDosage = { resolvedDateTime, note, dosageOverride ->
+                // Guard: Clear medToLogConfirm upfront so same-frame double-taps cannot log duplicate PRN doses
+                val activeMed = medToLogConfirm ?: return@RecordDoseTimeDialog
+                medToLogConfirm = null
+                val medName = activeMed.medicationName
+                scheduleViewModel.logAsNeededDose(activeMed, resolvedDateTime, note, dosageOverride)
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.prn_logged_success, medName),
+                        duration = SnackbarDuration.Short
                     )
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        // Guard: Clear medToLogConfirm upfront so same-frame double-taps cannot log duplicate PRN doses
-                        val activeMed = medToLogConfirm ?: return@Button
-                        medToLogConfirm = null
-                        val medName = activeMed.medicationName
-                        scheduleViewModel.logAsNeededDose(activeMed)
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar(
-                                message = context.getString(R.string.prn_logged_success, medName),
-                                duration = SnackbarDuration.Short
-                            )
-                        }
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Text(stringResource(R.string.btn_log_prn_dose))
                 }
             },
-            dismissButton = {
-                com.example.dosezy.ui.components.DialogCancelButton(
-                    text = stringResource(android.R.string.cancel),
-                    onClick = { medToLogConfirm = null }
-                )
-            }
+            onDismiss = { medToLogConfirm = null }
+        )
+    }
+
+    if (prnTimeEditEntry != null) {
+        val target = prnTimeEditEntry!!
+        val medName = target.medicine?.medicationName ?: ""
+        RecordDoseTimeDialog(
+            entry = target.scheduleEntry,
+            medicineName = medName,
+            timeFormat = timeFormat,
+            isPrnMode = true,
+            isEditingTimestamp = true,
+            initialCustomDateTime = target.scheduleEntry.takenAt ?: target.scheduleEntry.scheduledDateTime,
+            onConfirmWithDosage = { resolvedDateTime, _, _ ->
+                prnTimeEditEntry = null
+                scheduleViewModel.updatePrnDoseDateTime(target.scheduleEntry.entryId, resolvedDateTime)
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = if (medName.isNotBlank()) {
+                            context.getString(R.string.prn_time_updated_success, medName)
+                        } else {
+                            context.getString(R.string.home_action_taken)
+                        },
+                        duration = SnackbarDuration.Short
+                    )
+                }
+            },
+            onDismiss = { prnTimeEditEntry = null }
         )
     }
 
@@ -778,6 +791,12 @@ fun HomeScreen(
                 actionDialogEntry = null
                 skippingEntryId = targetSwm.scheduleEntry.entryId
             },
+            onEditTime = if (targetSwm.scheduleEntry.entryId.startsWith("PRN_")) {
+                {
+                    actionDialogEntry = null
+                    prnTimeEditEntry = targetSwm
+                }
+            } else null,
             onEditNote = {
                 actionDialogEntry = null
                 noteEditEntry = targetSwm

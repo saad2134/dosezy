@@ -107,6 +107,7 @@ fun ScheduleScreen(navController: NavController) {
     val activeUserIdKey = currentUser?.userId
     var actionDialogEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
     var manualRecordEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var prnTimeEditEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
     var skippingEntryId by remember(activeUserIdKey) { mutableStateOf<String?>(null) }
     var notePromptEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
     var noteEditEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
@@ -453,6 +454,13 @@ fun ScheduleScreen(navController: NavController) {
                 actionDialogEntry = null
                 skippingEntryId = swm.scheduleEntry.entryId
             },
+            onEditTime = if (targetSwm.scheduleEntry.entryId.startsWith("PRN_")) {
+                {
+                    val swm = targetSwm
+                    actionDialogEntry = null
+                    prnTimeEditEntry = swm
+                }
+            } else null,
             onEditNote = {
                 val swm = targetSwm
                 actionDialogEntry = null
@@ -465,6 +473,35 @@ fun ScheduleScreen(navController: NavController) {
             },
             onDismiss = {
                 actionDialogEntry = null
+            }
+        )
+    }
+
+    // Edit Intake Time Dialog for already-logged PRN entries (#199)
+    if (prnTimeEditEntry != null) {
+        val target = prnTimeEditEntry!!
+        val medName = target.medicine?.medicationName ?: ""
+        RecordDoseTimeDialog(
+            entry = target.scheduleEntry,
+            medicineName = medName,
+            timeFormat = timeFormat,
+            isPrnMode = true,
+            isEditingTimestamp = true,
+            initialCustomDateTime = target.scheduleEntry.takenAt ?: target.scheduleEntry.scheduledDateTime,
+            onDismiss = { prnTimeEditEntry = null },
+            onConfirmWithDosage = { resolvedDateTime, _, _ ->
+                prnTimeEditEntry = null
+                scheduleViewModel.updatePrnDoseDateTime(target.scheduleEntry.entryId, resolvedDateTime)
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = if (medName.isNotBlank()) {
+                            context.getString(R.string.prn_time_updated_success, medName)
+                        } else {
+                            context.getString(R.string.home_action_taken)
+                        },
+                        duration = SnackbarDuration.Short
+                    )
+                }
             }
         )
     }

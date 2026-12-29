@@ -1158,6 +1158,47 @@ class EmergencyDialAndEditMedScreenTest {
     }
 
     @Test
+    fun isFuturePrnDateTime_allowsCurrentMinuteOnTodayAndRejectsFutureMinutesOrDates() {
+        val now = java.time.LocalDateTime.of(2026, 12, 29, 9, 15, 20)
+
+        assertFalse(
+            "Current hour:minute (09:15:00) selected via minute-precision picker must be accepted",
+            com.example.dosezy.utils.FormStateSavers.isFuturePrnDateTime(
+                java.time.LocalDateTime.of(2026, 12, 29, 9, 15, 0),
+                now
+            )
+        )
+        assertFalse(
+            "Same minute with later second inside active minute must stay valid",
+            com.example.dosezy.utils.FormStateSavers.isFuturePrnDateTime(
+                java.time.LocalDateTime.of(2026, 12, 29, 9, 15, 45),
+                now
+            )
+        )
+        assertFalse(
+            "Previous night backdated dose must be accepted",
+            com.example.dosezy.utils.FormStateSavers.isFuturePrnDateTime(
+                java.time.LocalDateTime.of(2026, 12, 28, 23, 30, 0),
+                now
+            )
+        )
+        assertTrue(
+            "Even 1 minute after current minute (09:16) must be rejected as future",
+            com.example.dosezy.utils.FormStateSavers.isFuturePrnDateTime(
+                java.time.LocalDateTime.of(2026, 12, 29, 9, 16, 0),
+                now
+            )
+        )
+        assertTrue(
+            "Tomorrow's date must be rejected as future",
+            com.example.dosezy.utils.FormStateSavers.isFuturePrnDateTime(
+                java.time.LocalDateTime.of(2026, 12, 30, 8, 0, 0),
+                now
+            )
+        )
+    }
+
+    @Test
     fun emergencyContactPhone_dialableValidationRejectsNonDialablePunctuation() {
         val validInputs = listOf("911", "+1 (555) 123-4567", "٠٥٥١٢٣", "*911#")
         val invalidInputs = listOf("", "   ", "---", "Call Mom", "( ) -")

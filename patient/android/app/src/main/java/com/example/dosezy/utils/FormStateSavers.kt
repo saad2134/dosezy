@@ -208,4 +208,13 @@ object FormStateSavers {
         }
         return scheduledDate.atTime(customTime)
     }
+
+    /**
+     * Validates PRN custom intake timestamps using minute precision for the current minute so
+     * selecting the active clock minute on today's date stays valid while future minutes are rejected (#199).
+     */
+    fun isFuturePrnDateTime(
+        candidate: LocalDateTime,
+        now: LocalDateTime = LocalDateTime.now()
+    ): Boolean = candidate.isAfter(now.withSecond(59).withNano(999_999_999))
 }

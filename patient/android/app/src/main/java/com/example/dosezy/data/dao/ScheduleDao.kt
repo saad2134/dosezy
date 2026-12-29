@@ -57,6 +57,10 @@ interface ScheduleDao {
     @Query("UPDATE schedule_entries SET dosage = :dosage WHERE entryId = :entryId")
     suspend fun updateScheduleEntryDosage(entryId: String, dosage: Double?)
 
+    // Guard: Update both scheduledDateTime and takenAt atomically for backdated or edited PRN entries so Schedule, Home, and History match (#199)
+    @Query("UPDATE schedule_entries SET scheduledDateTime = :scheduledDateTimeMillis, takenAt = :takenAtMillis WHERE entryId = :entryId")
+    suspend fun updatePrnDoseTimestamp(entryId: String, scheduledDateTimeMillis: Long, takenAtMillis: Long)
+
     @Query("UPDATE schedule_entries SET status = :status, takenAt = :takenAt, skipReason = :skipReason WHERE entryId = :entryId")
     suspend fun updateMedicationStatusWithReason(entryId: String, status: String, takenAt: Long?, skipReason: String?)
 

@@ -1220,4 +1220,13 @@
     <string name="stock_shared_stock_line">স্টক: %1$s</string>
     <string name="stock_shared_refill_line">রিফিল সতর্কতা: %1$s</string>
     <string name="stock_shared_select_required">বিদ্যমান শেয়ার করা স্টক নির্বাচন করুন বা + নতুন শেয়ার করা স্টক ট্যাপ করুন</string>
+
+    <!-- PRN Custom Time & Backdating (#199) -->
+    <string name="record_dose_time_custom_datetime">কাস্টম (%1$s, %2$s)</string>
+    <string name="record_dose_date_pick">তারিখ বাছুন</string>
+    <string name="record_dose_time_future_error">নির্বাচিত সময় ভবিষ্যতে হতে পারে না।</string>
+    <string name="record_dose_edit_time_title">গ্রহণের সময় সম্পাদনা করুন</string>
+    <string name="record_dose_edit_time_confirm">সময় সংরক্ষণ করুন</string>
+    <string name="schedule_action_edit_time">গ্রহণের সময় সম্পাদনা করুন</string>
+    <string name="prn_time_updated_success">%1$s-এর গ্রহণের সময় আপডেট করা হয়েছে</string>
 </resources>

@@ -91,6 +91,7 @@ fun ScheduleActionDialog(
     onTakeDose: () -> Unit,
     onTakeAdjustedDose: ((Double) -> Unit)? = null,
     onSkipDose: () -> Unit,
+    onEditTime: (() -> Unit)? = null,
     onEditNote: () -> Unit,
     onUndoDose: () -> Unit,
     onDismiss: () -> Unit
@@ -493,6 +494,32 @@ fun ScheduleActionDialog(
                             }
                         } else {
                             // Doses Already Taken or Skipped
+                            if (isTaken && onEditTime != null) {
+                                Button(
+                                    onClick = onEditTime,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                        contentColor = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    border = dosezyStrongBorder(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Schedule,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = stringResource(R.string.schedule_action_edit_time),
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+
                             if (currentUser?.allowDoseNotes == true) {
                                 Button(
                                     onClick = onEditNote,

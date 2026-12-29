@@ -1221,4 +1221,13 @@ Vuoi continuare?</string>
     <string name="stock_shared_stock_line">Scorta: %1$s</string>
     <string name="stock_shared_refill_line">Avviso ricarica: %1$s</string>
     <string name="stock_shared_select_required">Seleziona una scorta condivisa esistente o tocca + Nuova scorta condivisa</string>
+
+    <!-- PRN Custom Time & Backdating (#199) -->
+    <string name="record_dose_time_custom_datetime">Personalizzata (%1$s, %2$s)</string>
+    <string name="record_dose_date_pick">Scegli data</string>
+    <string name="record_dose_time_future_error">L\'ora selezionata non può essere nel futuro.</string>
+    <string name="record_dose_edit_time_title">Modifica ora di assunzione</string>
+    <string name="record_dose_edit_time_confirm">Salva ora</string>
+    <string name="schedule_action_edit_time">Modifica ora di assunzione</string>
+    <string name="prn_time_updated_success">Ora di assunzione aggiornata per %1$s</string>
 </resources>
