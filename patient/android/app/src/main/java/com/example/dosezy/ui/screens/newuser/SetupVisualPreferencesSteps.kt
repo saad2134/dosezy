@@ -24,8 +24,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -148,7 +150,9 @@ fun SetupAlarmsStep(
         SetupSectionLabel(text = stringResource(R.string.pref_reminder_type_title))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             VisualChoiceCard(
@@ -156,7 +160,9 @@ fun SetupAlarmsStep(
                 subtitle = stringResource(R.string.setup_alarm_fullscreen_hint),
                 isSelected = reminderType == ReminderType.ALARM,
                 onClick = { onUpdateUser { it.copy(reminderType = ReminderType.ALARM) } },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             ) {
                 Box(
                     modifier = Modifier
@@ -217,7 +223,9 @@ fun SetupAlarmsStep(
                 subtitle = stringResource(R.string.setup_alarm_notif_hint),
                 isSelected = reminderType == ReminderType.NOTIFICATION,
                 onClick = { onUpdateUser { it.copy(reminderType = ReminderType.NOTIFICATION) } },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             ) {
                 Box(
                     modifier = Modifier
@@ -389,9 +397,14 @@ fun SetupAlarmsStep(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        val coreStatuses = statuses.take(5)
+        // Show ALL OS alarm reliability checks ordered with Needs Fixing first (#162)
+        val orderedStatuses = remember(statuses) {
+            val needsFixing = statuses.filter { !it.isPassed || it.isWarning }
+            val allGood = statuses.filter { it.isPassed && !it.isWarning }
+            needsFixing + allGood
+        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            coreStatuses.forEach { status ->
+            orderedStatuses.forEach { status ->
                 NotificationStatusItem(
                     status = status,
                     onClick = { status.onFixClick?.invoke() }
@@ -441,7 +454,9 @@ fun SetupAppearanceStep(
         // 1. Theme Comparison (System / Light / Dark)
         SetupSectionLabel(text = stringResource(R.string.pref_theme))
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             ThemePreviewCard(
@@ -449,28 +464,36 @@ fun SetupAppearanceStep(
                 isSelected = activeTheme == Theme.SYSTEM,
                 mode = Theme.SYSTEM,
                 onClick = { onUpdateUser { it.copy(theme = Theme.SYSTEM) } },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
             ThemePreviewCard(
                 label = stringResource(R.string.theme_light),
                 isSelected = activeTheme == Theme.LIGHT,
                 mode = Theme.LIGHT,
                 onClick = { onUpdateUser { it.copy(theme = Theme.LIGHT) } },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
             ThemePreviewCard(
                 label = stringResource(R.string.theme_dark),
                 isSelected = activeTheme == Theme.DARK,
                 mode = Theme.DARK,
                 onClick = { onUpdateUser { it.copy(theme = Theme.DARK) } },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
         }
 
         // 2. UI Borders Visual Comparison (Soft Shadow vs High-Contrast Strong Borders)
         SetupSectionLabel(text = stringResource(R.string.setup_borders_title))
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             VisualChoiceCard(
@@ -478,7 +501,9 @@ fun SetupAppearanceStep(
                 subtitle = stringResource(R.string.setup_borders_soft_desc),
                 isSelected = !useStrongBorders,
                 onClick = { onUpdateUser { it.copy(thickerCalendarDayHighlight = false) } },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             ) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -486,7 +511,7 @@ fun SetupAppearanceStep(
                     shadowElevation = 4.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(4.dp)
+                        .height(54.dp)
                 ) {
                     MiniDoseCardGraphic(hasBorder = false)
                 }
@@ -497,7 +522,9 @@ fun SetupAppearanceStep(
                 subtitle = stringResource(R.string.setup_borders_strong_desc),
                 isSelected = useStrongBorders,
                 onClick = { onUpdateUser { it.copy(thickerCalendarDayHighlight = true) } },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             ) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -506,7 +533,7 @@ fun SetupAppearanceStep(
                     border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(4.dp)
+                        .height(54.dp)
                 ) {
                     MiniDoseCardGraphic(hasBorder = true)
                 }
@@ -516,7 +543,9 @@ fun SetupAppearanceStep(
         // 3. Home View Layout Comparison (Grouped Slots vs Vertical Timeline)
         SetupSectionLabel(text = stringResource(R.string.pref_timeline_mode_title))
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             VisualChoiceCard(
@@ -524,24 +553,34 @@ fun SetupAppearanceStep(
                 subtitle = stringResource(R.string.setup_layout_slots_desc),
                 isSelected = !useTimeline,
                 onClick = { onUpdateUser { it.copy(timelineModeEnabled = false) } },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             ) {
-                Column(
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .height(64.dp)
                 ) {
-                    Box(
+                    Column(
                         modifier = Modifier
-                            .width(42.dp)
-                            .height(10.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
-                    )
-                    MiniBarCard(widthFraction = 1f)
-                    MiniBarCard(widthFraction = 1f)
+                            .fillMaxSize()
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(42.dp)
+                                .height(10.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+                        )
+                        MiniBarCard(widthFraction = 1f)
+                        MiniBarCard(widthFraction = 1f)
+                    }
                 }
             }
 
@@ -550,47 +589,57 @@ fun SetupAppearanceStep(
                 subtitle = stringResource(R.string.setup_layout_timeline_desc),
                 isSelected = useTimeline,
                 onClick = { onUpdateUser { it.copy(timelineModeEnabled = true) } },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             ) {
-                Row(
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .height(64.dp)
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val activeDot = if (railHighlight < 0.5f) 0 else 1
-                        repeat(2) { idx ->
-                            val dotColor by animateColorAsState(
-                                targetValue = if (idx == activeDot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                label = "rail_dot"
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(9.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(dotColor)
-                            )
-                            if (idx == 0) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            val activeDot = if (railHighlight < 0.5f) 0 else 1
+                            repeat(2) { idx ->
+                                val dotColor by animateColorAsState(
+                                    targetValue = if (idx == activeDot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                    label = "rail_dot"
+                                )
                                 Box(
                                     modifier = Modifier
-                                        .width(2.dp)
-                                        .height(12.dp)
-                                        .background(MaterialTheme.colorScheme.outlineVariant)
+                                        .size(9.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(dotColor)
                                 )
+                                if (idx == 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(2.dp)
+                                            .height(10.dp)
+                                            .background(MaterialTheme.colorScheme.outlineVariant)
+                                    )
+                                }
                             }
                         }
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        MiniBarCard(widthFraction = 1f)
-                        MiniBarCard(widthFraction = 0.85f)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            MiniBarCard(widthFraction = 1f)
+                            MiniBarCard(widthFraction = 0.85f)
+                        }
                     }
                 }
             }
@@ -648,7 +697,9 @@ fun SetupHabitsStep(
         // 1. Slide to Take vs 1-Tap Button
         SetupSectionLabel(text = stringResource(R.string.pref_slide_actions_title))
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             VisualChoiceCard(
@@ -656,32 +707,42 @@ fun SetupHabitsStep(
                 subtitle = stringResource(R.string.setup_gesture_slide_desc),
                 isSelected = useSlide,
                 onClick = { onUpdateUser { it.copy(slideActionsEnabled = true) } },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             ) {
-                Box(
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(42.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF10B981).copy(alpha = 0.14f))
-                        .padding(horizontal = 6.dp),
-                    contentAlignment = Alignment.CenterStart
+                        .height(50.dp)
                 ) {
-                    val offsetX = ((if (useSlide) slideProgress else 0.2f) * 64f).dp
                     Box(
                         modifier = Modifier
-                            .offset(x = offsetX)
-                            .size(28.dp)
+                            .fillMaxSize()
+                            .padding(6.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF10B981)),
-                        contentAlignment = Alignment.Center
+                            .background(Color(0xFF10B981).copy(alpha = 0.14f))
+                            .padding(horizontal = 5.dp),
+                        contentAlignment = Alignment.CenterStart
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Swipe,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        val offsetX = ((if (useSlide) slideProgress else 0.2f) * 60f).dp
+                        Box(
+                            modifier = Modifier
+                                .offset(x = offsetX)
+                                .size(26.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(Color(0xFF10B981)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Swipe,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -691,41 +752,51 @@ fun SetupHabitsStep(
                 subtitle = stringResource(R.string.setup_gesture_tap_desc),
                 isSelected = !useSlide,
                 onClick = { onUpdateUser { it.copy(slideActionsEnabled = false) } },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             ) {
-                Box(
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(42.dp),
-                    contentAlignment = Alignment.Center
+                        .height(50.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primary,
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(34.dp)
+                            .fillMaxSize()
+                            .padding(6.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp)
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(34.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.TouchApp,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.home_action_take),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.TouchApp,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.home_action_take),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -735,7 +806,9 @@ fun SetupHabitsStep(
         // 2. Manual Dose Time Recording Comparison
         SetupSectionLabel(text = stringResource(R.string.pref_manually_record_dose_time_title))
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             VisualChoiceCard(
@@ -743,28 +816,36 @@ fun SetupHabitsStep(
                 subtitle = stringResource(R.string.setup_time_instant_desc),
                 isSelected = !allowCustomTime,
                 onClick = { onUpdateUser { it.copy(allowCustomDoseTime = false) } },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             ) {
-                Row(
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                        .height(44.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = Color(0xFF10B981),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.setup_time_badge_now),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = Color(0xFF10B981),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.setup_time_badge_now),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
             }
 
@@ -773,28 +854,36 @@ fun SetupHabitsStep(
                 subtitle = stringResource(R.string.setup_time_custom_desc),
                 isSelected = allowCustomTime,
                 onClick = { onUpdateUser { it.copy(allowCustomDoseTime = true) } },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             ) {
-                Row(
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                        .height(44.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.AccessTime,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "08:15",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AccessTime,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "08:15",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }
@@ -963,22 +1052,30 @@ private fun VisualChoiceCard(
     previewContent: @Composable () -> Unit
 ) {
     val strongBorders = LocalStrongBorders.current
-    val borderWidth by animateDpAsState(
-        targetValue = if (isSelected) 2.dp else 1.dp,
-        label = "choice_border"
-    )
+    // Guard: Dual border mode styling: bright primary fill with border=null in non-border mode; primary outline in strong-border mode (#162, Rule 13)
     val bgColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (strongBorders) 0.35f else 0.55f)
-        } else {
-            MaterialTheme.colorScheme.surface
+        targetValue = when {
+            isSelected && !strongBorders -> MaterialTheme.colorScheme.primary
+            isSelected && strongBorders -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+            else -> MaterialTheme.colorScheme.surface
         },
         label = "choice_bg"
     )
-    val borderStroke = when {
-        isSelected -> BorderStroke(borderWidth, MaterialTheme.colorScheme.primary)
-        strongBorders -> dosezyStrongBorder(width = 1.dp)
-        else -> null
+    val borderStroke = if (strongBorders) {
+        if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+        else dosezyStrongBorder(width = 1.dp)
+    } else {
+        null
+    }
+    val titleColor = when {
+        isSelected && !strongBorders -> MaterialTheme.colorScheme.onPrimary
+        isSelected && strongBorders -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val subtitleColor = if (isSelected && !strongBorders) {
+        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     Surface(
@@ -991,7 +1088,9 @@ private fun VisualChoiceCard(
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             previewContent()
@@ -1000,14 +1099,14 @@ private fun VisualChoiceCard(
                     text = title,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    color = titleColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = subtitleColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1025,10 +1124,16 @@ private fun ThemePreviewCard(
     modifier: Modifier = Modifier
 ) {
     val strongBorders = LocalStrongBorders.current
-    val bgColor = if (isSelected) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (strongBorders) 0.35f else 0.55f)
-    } else {
-        MaterialTheme.colorScheme.surface
+    // Guard: Dual border mode styling: bright primary fill with border=null in non-border mode; primary outline in strong-border mode (#162, Rule 13)
+    val bgColor = when {
+        isSelected && !strongBorders -> MaterialTheme.colorScheme.primary
+        isSelected && strongBorders -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val labelColor = when {
+        isSelected && !strongBorders -> MaterialTheme.colorScheme.onPrimary
+        isSelected && strongBorders -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurface
     }
     Surface(
         onClick = onClick,
@@ -1036,15 +1141,18 @@ private fun ThemePreviewCard(
         color = bgColor,
         tonalElevation = 0.dp,
         shadowElevation = if (!strongBorders && !isSelected) 2.dp else 0.dp,
-        border = when {
-            isSelected -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-            strongBorders -> dosezyStrongBorder(width = 1.dp)
-            else -> null
+        border = if (strongBorders) {
+            if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            else dosezyStrongBorder(width = 1.dp)
+        } else {
+            null
         },
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -1109,7 +1217,7 @@ private fun ThemePreviewCard(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                color = labelColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

@@ -2134,7 +2134,7 @@ class EmergencyDialAndEditMedScreenTest {
                 contactNumber = ""
             )
             activity.setContent {
-                com.example.dosezy.ui.theme.DosezyTheme(darkTheme = true, strongBorders = true) {
+                com.example.dosezy.ui.theme.DosezyTheme(darkTheme = false, strongBorders = false) {
                     androidx.compose.foundation.layout.Column {
                         androidx.compose.foundation.layout.Box(
                             modifier = androidx.compose.ui.Modifier.fillMaxWidth().height(700.dp)

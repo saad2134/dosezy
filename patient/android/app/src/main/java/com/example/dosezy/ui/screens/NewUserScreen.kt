@@ -22,12 +22,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,7 +44,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -227,58 +240,27 @@ fun NewUserScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .statusBarsPadding()
                 .background(MaterialTheme.colorScheme.background)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Unified animated step progress bar + Skip action (#162)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        for (step in 1..totalSteps) {
-                            ProgressDot(active = step == currentFrame)
-                        }
-                        Text(
-                            text = stringResource(R.string.setup_step_progress_format, currentFrame, totalSteps),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 4.dp)
-                        )
-                    }
-
-                    if (skipAction != OnboardingSkipAction.NONE) {
-                        TextButton(
-                            onClick = {
-                                when (skipAction) {
-                                    OnboardingSkipAction.JUMP_TO_PROFILE -> onNext(3)
-                                    OnboardingSkipAction.COMPLETE_ONBOARDING -> {
-                                        onSkip()
-                                        if (onCompleteOnboarding == null) {
-                                            navController.exitOnboardingTo("home")
-                                        }
-                                    }
-                                    OnboardingSkipAction.NONE -> Unit
+                // Dedicated OnboardingTopBar matching main pages' TopBar geometry, with fixed row height and squircle Skip frame (#162)
+                OnboardingTopBar(
+                    currentFrame = currentFrame,
+                    totalSteps = totalSteps,
+                    skipAction = skipAction,
+                    onSkipClick = {
+                        when (skipAction) {
+                            OnboardingSkipAction.JUMP_TO_PROFILE -> onNext(3)
+                            OnboardingSkipAction.COMPLETE_ONBOARDING -> {
+                                onSkip()
+                                if (onCompleteOnboarding == null) {
+                                    navController.exitOnboardingTo("home")
                                 }
-                            },
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.setup_skip),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            }
+                            OnboardingSkipAction.NONE -> Unit
                         }
                     }
-                }
+                )
 
                 AnimatedContent(
                     targetState = currentFrame,
@@ -476,6 +458,95 @@ fun NewUserScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingTopBar(
+    currentFrame: Int,
+    totalSteps: Int,
+    skipAction: OnboardingSkipAction,
+    onSkipClick: () -> Unit
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val borderColor = if (isDark) Color(0xFF303235) else Color(0xFFD1D5DB)
+    val shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .drawBehind {
+                val strokeWidth = 1.dp.toPx()
+                val r = 16.dp.toPx()
+                val path = Path().apply {
+                    moveTo(0f, size.height - r)
+                    arcTo(Rect(0f, size.height - r * 2, r * 2, size.height), startAngleDegrees = 180f, sweepAngleDegrees = -90f, forceMoveTo = false)
+                    lineTo(size.width - r, size.height)
+                    arcTo(Rect(size.width - r * 2, size.height - r * 2, size.width, size.height), startAngleDegrees = 90f, sweepAngleDegrees = -90f, forceMoveTo = false)
+                    lineTo(size.width, size.height - r)
+                }
+                drawPath(path = path, color = borderColor, style = Stroke(width = strokeWidth))
+            }
+    ) {
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .height(56.dp)
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                for (step in 1..totalSteps) {
+                    ProgressDot(active = step == currentFrame)
+                }
+                Text(
+                    text = stringResource(R.string.setup_step_progress_format, currentFrame, totalSteps),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
+
+            if (skipAction != OnboardingSkipAction.NONE) {
+                // Guard: Framed squircle Skip button matching Today button geometry while keeping 56.dp TopBar height fixed (#162)
+                Surface(
+                    onClick = onSkipClick,
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    border = com.example.dosezy.ui.theme.dosezyStrongBorder(
+                        color = MaterialTheme.colorScheme.primary,
+                        width = 1.dp,
+                        alpha = 0.45f
+                    ),
+                    modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.setup_skip),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }
