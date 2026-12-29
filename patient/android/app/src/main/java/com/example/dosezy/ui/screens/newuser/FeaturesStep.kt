@@ -117,15 +117,15 @@ fun FeaturesPage(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 12.dp)
             .verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 20.dp)
     ) {
         if (showEmbeddedProgress) {
             // Progress Indicators
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 12.dp, bottom = 24.dp),
+                    .padding(top = 8.dp, bottom = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
             ) {
                 ProgressDot(active = false)
@@ -154,7 +154,7 @@ fun FeaturesPage(
                 .padding(top = 8.dp)
         )
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(22.dp))
 
         val items = listOf(
             Triple(Icons.Filled.Notifications, R.string.setup_feat1_title, R.string.setup_feat1_desc),
@@ -162,7 +162,7 @@ fun FeaturesPage(
             Triple(Icons.Filled.Lock, R.string.setup_feat3_title, R.string.setup_feat3_desc),
             Triple(Icons.Filled.Translate, R.string.setup_feat4_title, R.string.setup_feat4_desc)
         )
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items.forEachIndexed { idx, (icon, titleRes, descRes) ->
                 AnimatedVisibility(
                     visible = visibleCount > idx,

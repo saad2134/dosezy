@@ -170,7 +170,7 @@ fun ProfileSetupPage(
                 focusManager.clearFocus()
             }
             .verticalScroll(scrollState)
-            .padding(horizontal = 24.dp, vertical = 12.dp)
+            .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)
     ) {
         if (showEmbeddedProgress) {
             // Progress Indicators
