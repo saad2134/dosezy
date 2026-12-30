@@ -475,7 +475,7 @@ fun PhaseSelectorTabStrip(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                border = com.example.dosezy.ui.theme.dosezyStrongBorder(color = MaterialTheme.colorScheme.error, width = 1.dp, alpha = 0.5f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(

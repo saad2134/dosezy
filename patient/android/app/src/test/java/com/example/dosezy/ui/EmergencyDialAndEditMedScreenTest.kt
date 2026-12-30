@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
 import com.example.dosezy.data.model.DosageUnit
+import com.example.dosezy.ui.components.form.toDraft
 import com.example.dosezy.data.model.Frequency
 import com.example.dosezy.data.model.FrequencyPattern
 import com.example.dosezy.data.model.Gender
@@ -2554,6 +2555,55 @@ class EmergencyDialAndEditMedScreenTest {
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
             controller.destroy()
         }
+    }
+
+    @Test
+    fun phaseFormDraft_noneUnitHydratesBlank_applyPickedTimeCollapsesSlot_andDistinctTakenAt() {
+        val nonePhase = com.example.dosezy.data.model.MedicationPhase(
+            phaseId = "p_none",
+            phaseNumber = 1,
+            startDate = java.time.LocalDate.of(2026, 8, 1),
+            frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+            scheduledTimes = listOf(java.time.LocalTime.of(8, 0)),
+            timesPerDay = 1,
+            dosage = 0.0
+        )
+        val draftFromNone = nonePhase.toDraft()
+        assertEquals(
+            "Dosage <= 0.0 (DosageUnit.NONE) must hydrate dosage field as blank rather than '0'",
+            "",
+            draftFromNone.dosage
+        )
+
+        val twoSlotDraft = com.example.dosezy.ui.components.form.PhaseFormDraft(
+            phaseId = "d1",
+            scheduledTimesList = listOf(java.time.LocalTime.of(8, 0), java.time.LocalTime.of(20, 0)),
+            hasDifferentDosages = true,
+            perTimeDosages = mapOf("08:00" to "1", "20:00" to "2")
+        )
+        val mergedDraft = com.example.dosezy.ui.components.form.applyPickedTimeToDraft(
+            draft = twoSlotDraft,
+            cleanTime = java.time.LocalTime.of(8, 0),
+            editingTimeIndex = 1,
+            isEditingWeekendTime = false
+        )
+        assertEquals(listOf(java.time.LocalTime.of(8, 0)), mergedDraft.scheduledTimesList)
+        assertEquals(
+            "Collapsing down to 1 time slot must promote surviving slot dosage into base dosage",
+            "1",
+            mergedDraft.dosage
+        )
+        assertFalse("Collapsing down to 1 time slot must disable hasDifferentDosages", mergedDraft.hasDifferentDosages)
+
+        val scheduled = java.time.LocalDateTime.of(2026, 8, 1, 8, 0)
+        assertFalse(
+            "Within < 1 minute on same date must not show redundant Taken at badge",
+            com.example.dosezy.utils.TimeFormatUtils.hasDistinctTakenAt(scheduled, scheduled.plusSeconds(30))
+        )
+        assertTrue(
+            "Taken >= 1 minute later must report distinct takenAt",
+            com.example.dosezy.utils.TimeFormatUtils.hasDistinctTakenAt(scheduled, scheduled.plusMinutes(1))
+        )
     }
 }
 

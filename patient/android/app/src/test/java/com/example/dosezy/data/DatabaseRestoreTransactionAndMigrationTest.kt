@@ -3123,5 +3123,91 @@ class DatabaseRestoreTransactionAndMigrationTest {
             db.sharedStockDao().getSharedStockByIdDirect(pool.sharedStockId)
         )
     }
+
+    @Test
+    fun executeSelectiveRestore_mixedOverwriteAndCreateNewSharedStock_andOrphanCleanup() = runBlocking {
+        // Test 1: OVERWRITE cleans orphaned SharedStock when previous linked medicines are wiped
+        val user1 = User(userId = "u_over_1", fullName = "Alice", age = 30, gender = Gender.FEMALE, contactNumber = "+1", isCurrentUser = true)
+        val user2 = User(userId = "u_over_2", fullName = "Bob", age = 32, gender = Gender.MALE, contactNumber = "+2", isCurrentUser = false)
+        db.userDao().insertUser(user1)
+        db.userDao().insertUser(user2)
+        val sharedPool = SharedStock(
+            sharedStockId = "pool_mixed_1",
+            name = "Backup Bottle",
+            medicationName = "Vitamin C",
+            createdByUserId = user1.userId,
+            createdByName = user1.fullName,
+            currentStock = 60.0,
+            refillThreshold = 10.0
+        )
+        db.sharedStockDao().insertSharedStock(sharedPool)
+        val baseMed = Medicine(
+            medicineId = "m_u1_vc",
+            userId = user1.userId,
+            medicationName = "Vitamin C",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.TABLET,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            currentStock = 60.0,
+            refillThreshold = 10.0,
+            sharedStockId = sharedPool.sharedStockId
+        )
+        db.medicineDao().insertMedicine(baseMed)
+        db.medicineDao().insertMedicine(baseMed.copy(medicineId = "m_u2_vc", userId = user2.userId))
+
+        val backupZip = backupManager.createFullBackupZip()
+        try {
+            // Mutate live DB: Alice has stale stock 12.0 on pool_mixed_1 AND an extra live orphan pool referenced only by Alice's overwritten profile
+            val staleOrphanPool = SharedStock(
+                sharedStockId = "pool_orphan_live",
+                name = "Old Orphan Pool",
+                medicationName = "Zinc",
+                createdByUserId = user1.userId,
+                createdByName = user1.fullName,
+                currentStock = 5.0,
+                refillThreshold = 2.0
+            )
+            db.sharedStockDao().insertSharedStock(staleOrphanPool)
+            db.medicineDao().insertMedicine(
+                baseMed.copy(
+                    medicineId = "m_u1_zinc",
+                    medicationName = "Zinc",
+                    currentStock = 5.0,
+                    sharedStockId = staleOrphanPool.sharedStockId
+                )
+            )
+            db.sharedStockDao().insertSharedStock(sharedPool.copy(currentStock = 12.0))
+            db.medicineDao().deleteMedicinesByUser(user2.userId)
+            db.userDao().deleteUserById(user2.userId)
+
+            val inspect = backupManager.inspectBackupZip(android.net.Uri.fromFile(backupZip))
+            assertTrue(inspect.success)
+            val decisions = inspect.profiles.map { summary ->
+                val strategy = if (summary.originalUserId == user1.userId) {
+                    ConflictStrategy.OVERWRITE
+                } else {
+                    ConflictStrategy.CREATE_NEW
+                }
+                ProfileImportDecision(summary = summary, isSelected = true, conflictStrategy = strategy)
+            }
+            val result = backupManager.executeSelectiveRestore(inspect.tempDir!!, decisions)
+            assertTrue(result.success)
+
+            assertNull(
+                "Orphaned SharedStock from overwritten profile must be deleted at transaction end",
+                db.sharedStockDao().getSharedStockByIdDirect("pool_orphan_live")
+            )
+            val syncedPool = db.sharedStockDao().getSharedStockByIdDirect("pool_mixed_1")
+            assertNotNull(syncedPool)
+            assertEquals(60.0, syncedPool!!.currentStock!!, 0.001)
+            val allMeds = db.userDao().getAllUsersDirect().flatMap { db.medicineDao().getMedicinesByUserDirect(it.userId) }
+            assertEquals(2, allMeds.size)
+            assertTrue("Both OVERWRITE and CREATE_NEW medicines must link to overwritten pool_mixed_1", allMeds.all { it.sharedStockId == "pool_mixed_1" })
+        } finally {
+            backupZip.delete()
+        }
+    }
 }
 

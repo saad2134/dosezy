@@ -878,7 +878,8 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                             errorBorderColor = MaterialTheme.colorScheme.error
                         )
                     )
-                    val hasDialableChar = contactPhone.normalizeArabicDigits().any { it in '0'..'9' || it in "*#+" }
+                    // Guard: Require at least one numeric digit so punctuation-only inputs like "+" are not saved as uncallable contacts
+                    val hasDialableChar = contactPhone.normalizeArabicDigits().any { it in '0'..'9' }
                     OutlinedTextField(
                         value = contactPhone,
                         onValueChange = {
@@ -902,8 +903,9 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                 }
             },
             confirmButton = {
-                val hasDialableChar = contactPhone.normalizeArabicDigits().any { it in '0'..'9' || it in "*#+" }
-                androidx.compose.material3.TextButton(
+                val hasDialableChar = contactPhone.normalizeArabicDigits().any { it in '0'..'9' }
+                // Guard: Squircle filled primary CTA matches app-wide confirmation dialog hierarchy (#BUG-EMERGENCY-DIALOG-CTA)
+                androidx.compose.material3.Button(
                     onClick = {
                         if (contactName.isNotBlank() && hasDialableChar) {
                             // Guard: Normalize Arabic/Indic numerals when saving contact phone to maintain consistent ASCII digit representation
@@ -912,7 +914,12 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                             showAddContactDialog = false
                         }
                     },
-                    enabled = contactName.isNotBlank() && hasDialableChar
+                    enabled = contactName.isNotBlank() && hasDialableChar,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 ) { Text(stringResource(R.string.personal_contacts_save)) }
             },
             dismissButton = {
@@ -944,18 +951,23 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                 )
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(
+                androidx.compose.material3.Button(
                     onClick = {
                         if (index < customContacts.size) {
                             customContacts.removeAt(index)
                             saveContacts()
                         }
                         contactIndexToDelete = null
-                    }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFEF4444),
+                        contentColor = Color.White
+                    )
                 ) {
                     Text(
                         text = stringResource(R.string.delete_contact_confirm),
-                        color = Color(0xFFEF4444)
+                        fontWeight = FontWeight.Bold
                     )
                 }
             },

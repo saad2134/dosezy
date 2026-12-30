@@ -179,9 +179,9 @@ object DosageFormatUtils {
         }
     }
 
-    // Guard: Keep SPRAY distinct from DROPS even when PillShape.DROPS is set so spray rows display "spray(s)" rather than "bottle(s)"
+    // Guard: Restrict bottle container wording to DROP or NONE+DROPS, matching Medicine.calculateRefillQuantity so IU/MG/ML drops report doses/units rather than bottles
     fun isBottleOrderContainer(unit: DosageUnit, shape: PillShape): Boolean =
-        unit == DosageUnit.DROP || (unit != DosageUnit.SPRAY && shape == PillShape.DROPS)
+        unit == DosageUnit.DROP || (unit == DosageUnit.NONE && shape == PillShape.DROPS)
 
     fun isSprayOrderContainer(unit: DosageUnit, shape: PillShape): Boolean =
         unit == DosageUnit.SPRAY || (unit != DosageUnit.DROP && shape == PillShape.SPRAY)

@@ -3,6 +3,7 @@ package com.example.dosezy.ui.subscreens
 import androidx.compose.material3.MaterialTheme
 import com.example.dosezy.R
 import com.example.dosezy.ui.components.mirrorInRtl
+import com.example.dosezy.ui.components.navigateSafely
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -100,7 +101,7 @@ fun HelpSupportContent(navController: NavController) {
             title = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.help_faqs_title),
             description = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.help_faqs_desc),
             onClick = {
-                navController.navigate("faq")
+                navController.navigateSafely("faq")
             },
             isExternal = false
         )
@@ -161,7 +162,7 @@ fun HelpSupportContent(navController: NavController) {
             title = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.about_title),
             description = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.about_tagline),
             onClick = {
-                navController.navigate("about")
+                navController.navigateSafely("about")
             },
             isExternal = false
         )

@@ -23,6 +23,7 @@ import androidx.navigation.NavController
 import com.example.dosezy.R
 import com.example.dosezy.ui.components.NoConnectedInstancesCard
 import com.example.dosezy.ui.components.TopBar
+import com.example.dosezy.ui.components.navigateSafely
 import com.example.dosezy.utils.sharedUserViewModel
 
 @Composable
@@ -51,7 +52,7 @@ fun CaregiverSharingScreen(navController: NavController) {
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 NoConnectedInstancesCard(
-                    onConnectClick = { navController.navigate("cloud_setup") }
+                    onConnectClick = { navController.navigateSafely("cloud_setup") }
                 )
 
                 Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))

@@ -74,7 +74,7 @@ fun LazyListScope.generalPreferencesSection(
             timeFormatTitle.contains(query, ignoreCase = true) ||
             timeFormatValue.contains(query, ignoreCase = true)
 
-        val userLocale = LocaleHelper.getLocale(currentUser?.language ?: Language.SYSTEM)
+        val userLocale = LocaleHelper.getLocale(currentUser?.language ?: Language.SYSTEM, context)
         val sysWeekendPair = when (TimeFormatUtils.resolveWeekendDaysOption(WeekendDays.SYSTEM, userLocale)) {
             WeekendDays.FRI_SAT -> stringResource(R.string.weekend_days_fri_sat_short)
             else -> stringResource(R.string.weekend_days_sat_sun_short)

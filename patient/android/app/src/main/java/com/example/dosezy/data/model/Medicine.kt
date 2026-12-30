@@ -342,10 +342,15 @@ data class Medicine(
         if (!phases.isNullOrEmpty()) {
             val anchorStart = maxOf(LocalDate.now(), phases.minOf { it.startDate })
             var totalUnits = 0.0
+            val prnDaysByDosage = mutableMapOf<Double, Int>()
             for (offset in 0 until days) {
                 val d = anchorStart.plusDays(offset.toLong())
                 val phase = resolvePhaseForDate(d) ?: continue
-                if (phase.frequency.pattern == FrequencyPattern.AS_NEEDED) continue
+                if (phase.frequency.pattern == FrequencyPattern.AS_NEEDED) {
+                    // Guard: Accumulate PRN phase days for 1-per-3-days fallback estimation matching single-phase AS_NEEDED math
+                    prnDaysByDosage[phase.dosage] = (prnDaysByDosage[phase.dosage] ?: 0) + 1
+                    continue
+                }
                 if (phase.frequency.pattern == FrequencyPattern.EVERY_X_HOURS) {
                     val intervalMins = phase.frequency.effectiveIntervalMinutes().toLong()
                     val firstTime = (phase.scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0)).withSecond(0).withNano(0)
@@ -388,6 +393,10 @@ data class Medicine(
                     }
                 }
             }
+            prnDaysByDosage.forEach { (prnDosage, prnDays) ->
+                val estimatedPrnDoses = kotlin.math.ceil(prnDays.toDouble() / 3.0).coerceAtLeast(1.0)
+                totalUnits += estimatedPrnDoses * unitConsumptionForSlot(prnDosage, isDrop)
+            }
             return if (isDrop) {
                 kotlin.math.ceil(totalUnits / 100.0).toInt().coerceAtLeast(1)
             } else {
@@ -401,7 +410,8 @@ data class Medicine(
             val windowStart = maxOf(today, startDate ?: today)
             if (frequency.pattern == FrequencyPattern.EVERY_X_HOURS) {
                 val intervalMins = frequency.effectiveIntervalMinutes().toLong()
-                var cursor = (startDate ?: today).atTime(scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0))
+                // Guard: Anchor EVERY_X_HOURS timeline at canonical 2020-01-01 fallback when startDate is null, matching ScheduleRecurrenceEngine
+                var cursor = (startDate ?: LocalDate.of(2020, 1, 1)).atTime(scheduledTimes.firstOrNull() ?: LocalTime.of(8, 0))
                 val windowStartDt = windowStart.atStartOfDay()
                 if (cursor.isBefore(windowStartDt)) {
                     val diffMins = java.time.Duration.between(cursor, windowStartDt).toMinutes()
@@ -420,8 +430,8 @@ data class Medicine(
                     kotlin.math.ceil(totalUnits).toInt().coerceAtLeast(1)
                 }
             } else {
-                // Guard: Keep evalMed anchored at true startDate so CYCLICAL/EVERY_X_DAYS phase alignment is preserved across [windowStart, windowStart + days)
-                val evalMed = copy(startDate = startDate ?: windowStart, endDate = null)
+                // Guard: Preserve null startDate in evalMed so CYCLICAL/EVERY_X_DAYS/CUSTOM anchor identically to ScheduleRecurrenceEngine (#BUG-REFILL-NULL-ANCHOR)
+                val evalMed = copy(endDate = null)
                 var totalUnits = 0.0
                 for (offset in 0 until days) {
                     val d = windowStart.plusDays(offset.toLong())

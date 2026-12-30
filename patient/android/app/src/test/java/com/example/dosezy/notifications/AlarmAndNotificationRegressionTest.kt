@@ -2929,6 +2929,90 @@ class AlarmAndNotificationRegressionTest {
             SystemBootAlarmReceiver.ALLOWED_SYSTEM_ACTIONS.contains(Intent.ACTION_DATE_CHANGED)
         )
     }
+
+    @Test
+    fun alarmActivity_stopActiveAlarmIfMatches_silencesHeadsUpFallbackWhenUnrelatedActivityOpen() {
+        val instanceField = AlarmActivity::class.java.getDeclaredField("activeInstance")
+        instanceField.isAccessible = true
+        try {
+            val activity = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java).get()
+            val entryIdsField = AlarmActivity::class.java.getDeclaredField("activeEntryIdsState")
+            entryIdsField.isAccessible = true
+            @Suppress("UNCHECKED_CAST")
+            val state = entryIdsField.get(activity) as androidx.compose.runtime.MutableState<List<String>>
+            state.value = listOf("open_alarm_entry")
+            instanceField.set(null, java.lang.ref.WeakReference(activity))
+
+            AlarmActivity.activeAudioEntryIds = setOf("heads_up_entry")
+
+            assertFalse(
+                "Unknown entry must not silence heads-up audio or unrelated AlarmActivity",
+                AlarmActivity.stopActiveAlarmIfMatches(listOf("unrelated_entry"))
+            )
+            assertEquals(setOf("heads_up_entry"), AlarmActivity.activeAudioEntryIds)
+
+            assertTrue(
+                "Dismissing heads-up entry must silence fallback audio even while unrelated AlarmActivity is visible",
+                AlarmActivity.stopActiveAlarmIfMatches(listOf("heads_up_entry"))
+            )
+            assertTrue(AlarmActivity.activeAudioEntryIds.isEmpty())
+            assertFalse(activity.isFinishing)
+        } finally {
+            AlarmActivity.stopActiveAlarm()
+            instanceField.set(null, null)
+        }
+    }
+
+    @Test
+    fun showPrnEligibleNotification_masksDetailsOnLockscreenWhenDisabled() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val user = User(
+                userId = "u_prn_lock",
+                fullName = "Private Patient",
+                age = 40,
+                gender = Gender.MALE,
+                contactNumber = "+100",
+                isCurrentUser = true,
+                lockscreenDetailsEnabled = false
+            )
+            db.userDao().insertUser(user)
+            DosezyDatabase.setInstance(db)
+            try {
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+                nm.cancelAll()
+
+                MedicineAlarmReceiver().showPrnEligibleNotification(
+                    context = context,
+                    medicineId = "m_prn_secret",
+                    medicineName = "SecretMed 50mg",
+                    intervalHours = 6,
+                    userId = user.userId
+                )
+
+                val notifications = org.robolectric.Shadows.shadowOf(nm).allNotifications
+                assertTrue("PRN eligible notification should be posted", notifications.isNotEmpty())
+                val posted = notifications.last()
+                assertEquals(
+                    "Lockscreen details disabled must enforce VISIBILITY_PRIVATE on PRN eligibility notification",
+                    androidx.core.app.NotificationCompat.VISIBILITY_PRIVATE,
+                    posted.visibility
+                )
+                assertNotNull("Redacted publicVersion must be attached when lockscreenDetailsEnabled is false", posted.publicVersion)
+                assertFalse(
+                    "Redacted publicVersion must never expose medicine name on lockscreen",
+                    posted.publicVersion.extras.toString().contains("SecretMed")
+                )
+            } finally {
+                DosezyDatabase.setInstance(null)
+            }
+        } finally {
+            db.close()
+        }
+    }
 }
 
 

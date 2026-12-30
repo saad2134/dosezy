@@ -77,6 +77,7 @@ import com.example.dosezy.domain.MedicineConsumptionSummary
 import com.example.dosezy.domain.MedicineDoseHistoryItem
 import com.example.dosezy.ui.components.TopBar
 import com.example.dosezy.ui.components.mirrorInRtl
+import com.example.dosezy.ui.components.navigateSafely
 import com.example.dosezy.ui.screens.MedicineImage
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.ui.viewmodels.AnalyticsViewModel
@@ -382,7 +383,7 @@ fun MedicineHistoryScreen(
         uiState.medicineHistories.find { it.medicine.medicineId == medicineId }
     }
     val currentLang = currentUser?.language ?: LocaleHelper.getSavedLanguage(context)
-    val activeLocale = remember(currentLang) { LocaleHelper.getLocale(currentLang) }
+    val activeLocale = remember(currentLang, context) { LocaleHelper.getLocale(currentLang, context) }
     val timeFormat = TimeFormatUtils.resolve(currentUser?.timeFormat, context, activeLocale)
 
     var selectedStatusFilter by remember(medicineId) { mutableStateOf(DoseHistoryStatusFilter.ALL) }
@@ -400,7 +401,7 @@ fun MedicineHistoryScreen(
                 actions = {
                     if (summary != null) {
                         Surface(
-                            onClick = { navController.navigate("edit_med/${summary.medicine.medicineId}") },
+                            onClick = { navController.navigateSafely("edit_med/${summary.medicine.medicineId}") },
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                             border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
@@ -849,9 +850,10 @@ private fun DoseHistoryLogCard(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         val scheduledStr = TimeFormatUtils.formatTime(item.scheduledDateTime, timeFormat, activeLocale, context)
+                        // Guard: Compare truncated minute+date precision via hasDistinctTakenAt instead of sub-minute LocalTime inequality
                         val detailLine = when {
                             item.isPrn -> listOfNotNull(doseStr, stringResource(R.string.freq_as_needed)).joinToString(" • ")
-                            item.takenAt != null && item.takenAt.toLocalTime() != item.scheduledDateTime.toLocalTime() ->
+                            TimeFormatUtils.hasDistinctTakenAt(item.scheduledDateTime, item.takenAt) ->
                                 listOfNotNull(doseStr, stringResource(R.string.history_scheduled_at, scheduledStr)).joinToString(" • ")
                             else -> doseStr.orEmpty()
                         }

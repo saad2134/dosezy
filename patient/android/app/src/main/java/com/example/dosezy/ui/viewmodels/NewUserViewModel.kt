@@ -44,6 +44,50 @@ class NewUserViewModel @Inject constructor(
     private val _isProfileValid = MutableStateFlow(false)
     val isProfileValid: StateFlow<Boolean> = _isProfileValid.asStateFlow()
 
+    sealed interface RestoreOutcome {
+        data class Done(val success: Boolean, val message: String, val targetUser: User?) : RestoreOutcome
+    }
+
+    sealed interface ProfileSaveOutcome {
+        data object Saved : ProfileSaveOutcome
+        data class Failed(val error: Throwable) : ProfileSaveOutcome
+    }
+
+    private val _restoreOutcome = MutableStateFlow<RestoreOutcome?>(null)
+    val restoreOutcome: StateFlow<RestoreOutcome?> = _restoreOutcome.asStateFlow()
+
+    private val _isSavingProfile = MutableStateFlow(false)
+    val isSavingProfile: StateFlow<Boolean> = _isSavingProfile.asStateFlow()
+
+    private val _profileSaveOutcome = MutableStateFlow<ProfileSaveOutcome?>(null)
+    val profileSaveOutcome: StateFlow<ProfileSaveOutcome?> = _profileSaveOutcome.asStateFlow()
+
+    fun consumeRestoreOutcome() {
+        _restoreOutcome.value = null
+    }
+
+    fun consumeProfileSaveOutcome() {
+        _profileSaveOutcome.value = null
+    }
+
+    fun submitProfile(userViewModel: UserViewModel, user: User, updateExisting: Boolean) {
+        if (_isSavingProfile.value) return
+        _isSavingProfile.value = true
+        val onSaved: () -> Unit = {
+            _isSavingProfile.value = false
+            _profileSaveOutcome.value = ProfileSaveOutcome.Saved
+        }
+        val onError: (Throwable) -> Unit = { err ->
+            _isSavingProfile.value = false
+            _profileSaveOutcome.value = ProfileSaveOutcome.Failed(err)
+        }
+        if (updateExisting) {
+            userViewModel.updateUser(user = user, onComplete = onSaved, onError = onError)
+        } else {
+            userViewModel.addUser(user = user, onComplete = onSaved, onError = onError)
+        }
+    }
+
     fun setProfileValid(valid: Boolean) {
         _isProfileValid.value = valid
     }
@@ -97,7 +141,7 @@ class NewUserViewModel @Inject constructor(
         decisions: List<ProfileImportDecision>,
         backupManager: BackupRestoreManager,
         restoringMessage: String,
-        onComplete: (Boolean, String, User?) -> Unit
+        onComplete: ((Boolean, String, User?) -> Unit)? = null
     ) {
         viewModelScope.launch {
             _isImporting.value = true
@@ -117,7 +161,9 @@ class NewUserViewModel @Inject constructor(
             _isImporting.value = false
             _loadingMessage.value = null
 
-            onComplete(result.success, result.message, targetUser)
+            // Guard: Emit StateFlow event so recreated NewUserScreen receives restore navigation outcome across Activity rotation
+            _restoreOutcome.value = RestoreOutcome.Done(result.success, result.message, targetUser)
+            onComplete?.invoke(result.success, result.message, targetUser)
         }
     }
 

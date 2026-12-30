@@ -139,13 +139,14 @@ fun ProfileSetupPage(
 
     // Validation state
     var showValidationErrors by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val latestExistingUser by androidx.compose.runtime.rememberUpdatedState(existingUser)
 
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose {
             // Guard: Skip cleanup across Activity configuration changes so saved avatar drafts survive recreation (#BUG-ONBOARDING-STATE-LOSS)
             if (com.example.dosezy.utils.findActivityOrNull(context)?.isChangingConfigurations == true) return@onDispose
-            // Guard: Always protect existingUser?.profilePicPath so selecting an unsaved draft after returning from Step 4 and backing out cannot delete the committed avatar
-            val persistedPath = existingUser?.profilePicPath
+            // Guard: Read latestExistingUser so stepping Step 3 -> Step 4 -> Step 3 -> draft -> Step 2 never uses stale initial null and deletes committed avatar
+            val persistedPath = latestExistingUser?.profilePicPath
             val keepPath = if (isSaved) profilePicPath else persistedPath
             createdDraftImages.forEach { draft ->
                 if (draft != keepPath && draft != persistedPath) {

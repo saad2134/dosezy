@@ -2596,6 +2596,63 @@ class IntakeSafeguardManagerLifecycleTest {
         assertEquals(listOf(e2.entryId), state?.entryIds)
         IntakeSafeguardManager.cancelCountdown(context)
     }
+
+    @Test
+    fun initialize_passesPersistedTargetTimestamp_forConsistentExpirationDedup() = runBlocking {
+        val uniqueEntryId = "entry_init_ts_${System.nanoTime()}"
+        val entry = ScheduleEntry(
+            entryId = uniqueEntryId,
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = LocalDateTime.now().minusMinutes(5),
+            status = MedicationStatus.PENDING
+        )
+        database.scheduleDao().insertScheduleEntry(entry)
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancelAll()
+
+        val persistedTarget = System.currentTimeMillis() - 10_000L
+        val prefs = context.getSharedPreferences("dosezy_intake_safeguard", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("entry_id", entry.entryId)
+            .putString("entry_ids", entry.entryId)
+            .putString("med_name", testMedicine.medicationName)
+            .putString("med_names", testMedicine.medicationName)
+            .putString("scheduled_time", "08:00 AM")
+            .putLong("start_time", persistedTarget - 30_000L)
+            .putLong("target_time", persistedTarget)
+            .putInt("duration_sec", 30)
+            .putString("user_id", testUser.userId)
+            .commit()
+
+        IntakeSafeguardManager.initialize(context, forceExpiredExecution = false)
+        assertNull("Expired persisted countdown must clear _activeCountdown", IntakeSafeguardManager.activeCountdown.value)
+
+        val sigField = IntakeSafeguardManager::class.java.getDeclaredField("lastExpiredSignature")
+        sigField.isAccessible = true
+        assertEquals(
+            "initialize() must record persisted targetTimestamp in deduplication signature instead of 0L",
+            "${entry.entryId}|08:00 AM|${testUser.userId}|$persistedTarget",
+            sigField.get(IntakeSafeguardManager) as? String
+        )
+
+        // Wait for initialize()'s Dispatchers.IO expiration coroutine to finish cleanly via matching signature callback
+        val latchSame = java.util.concurrent.CountDownLatch(1)
+        IntakeSafeguardManager.handleCountdownExpired(
+            context = context,
+            entryId = entry.entryId,
+            medicineName = testMedicine.medicationName,
+            entryIds = listOf(entry.entryId),
+            medicineNames = listOf(testMedicine.medicationName),
+            scheduledTime = "08:00 AM",
+            userId = testUser.userId,
+            targetTimestamp = persistedTarget,
+            onComplete = { latchSame.countDown() }
+        )
+        assertTrue(latchSame.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        AlarmAudioPlayer.stop()
+    }
 }
 
 

@@ -1590,21 +1590,30 @@ fun CustomPillColorDialog(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        val strongBorders = LocalStrongBorders.current
+                        val previewLum = currentColor.luminance()
+                        val previewNeedsContrastRim = (!isDarkTheme && previewLum > 0.75f) || (isDarkTheme && previewLum < 0.14f)
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(currentColor)
-                                .border(
-                                    width = 1.dp,
-                                    color = resolveSwatchBorderColor(
-                                        swatchColor = currentColor,
-                                        isSelected = false,
-                                        isDarkTheme = isDarkTheme,
-                                        selectedColor = MaterialTheme.colorScheme.onSurface,
-                                        outlineColor = MaterialTheme.colorScheme.outline
-                                    ),
-                                    shape = RoundedCornerShape(10.dp)
+                                .then(
+                                    if (strongBorders || previewNeedsContrastRim) {
+                                        Modifier.border(
+                                            width = 1.dp,
+                                            color = resolveSwatchBorderColor(
+                                                swatchColor = currentColor,
+                                                isSelected = false,
+                                                isDarkTheme = isDarkTheme,
+                                                selectedColor = MaterialTheme.colorScheme.onSurface,
+                                                outlineColor = MaterialTheme.colorScheme.outline
+                                            ),
+                                            shape = RoundedCornerShape(10.dp)
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
                                 )
                         )
                     }

@@ -29,11 +29,11 @@ class GenerateSchedulesUseCase @Inject constructor(
         private const val TAG = "GenerateSchedulesUseCase"
     }
 
-    suspend fun autoExtendSchedules(userId: String) {
+    suspend fun autoExtendSchedules(userId: String, context: android.content.Context? = null) {
         try {
             // Guard: Use getActiveMedicinesByUserDirect to avoid Flow InvalidationTracker observer overhead in autoExtendSchedules
             val user = database.userDao().getUserByIdDirect(userId)
-            val userLocale = user?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language) }
+            val userLocale = user?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language, context) }
                 ?: java.util.Locale.getDefault()
             val weekendDays = com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDayOfWeeks(user?.weekendDays, userLocale)
             val medicines = database.medicineDao().getActiveMedicinesByUserDirect(userId)
@@ -128,10 +128,14 @@ class GenerateSchedulesUseCase @Inject constructor(
         }
     }
 
-    suspend fun generateInitialSchedules(medicine: Medicine, daysCount: Int = 30): List<ScheduleEntry> {
+    suspend fun generateInitialSchedules(
+        medicine: Medicine,
+        daysCount: Int = 30,
+        context: android.content.Context? = null
+    ): List<ScheduleEntry> {
         val today = LocalDate.now()
         val user = database.userDao().getUserByIdDirect(medicine.userId)
-        val userLocale = user?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language) }
+        val userLocale = user?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language, context) }
             ?: java.util.Locale.getDefault()
         val weekendDays = com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDayOfWeeks(user?.weekendDays, userLocale)
         // Guard: Anchor initial schedule generation to today if startDate is backdated to prevent generating stale historical PENDING entries

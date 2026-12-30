@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.dosezy.R
 import com.example.dosezy.ui.components.TopBar
+import com.example.dosezy.ui.components.navigateSafely
 import com.example.dosezy.ui.viewmodels.AdherenceRange
 import com.example.dosezy.ui.viewmodels.AnalyticsViewModel
 import com.example.dosezy.ui.viewmodels.DayStat
@@ -97,8 +98,9 @@ fun AnalyticsScreen(
     val selectedData = uiState.selectedData
     val breakdown = uiState.breakdown
 
-    val currentLang = currentUser?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(androidx.compose.ui.platform.LocalContext.current)
-    val activeLocale = remember(currentLang) { com.example.dosezy.utils.LocaleHelper.getLocale(currentLang) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val currentLang = currentUser?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
+    val activeLocale = remember(currentLang, context) { com.example.dosezy.utils.LocaleHelper.getLocale(currentLang, context) }
 
     // Guard: Format earliest date using user's active in-app language locale instead of device system default
     val sinceString = if (uiState.earliestDate != null) {
@@ -325,7 +327,7 @@ fun AnalyticsScreen(
                                 summary = summary,
                                 activeLocale = activeLocale,
                                 onClick = {
-                                    navController.navigate("medicine_history/${summary.medicine.medicineId}")
+                                    navController.navigateSafely("medicine_history/${summary.medicine.medicineId}")
                                 }
                             )
                         }

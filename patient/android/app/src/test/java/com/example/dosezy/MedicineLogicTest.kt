@@ -1038,4 +1038,56 @@ class MedicineLogicTest {
         assertEquals("3 times per week", weeklySelectedOnly.getFrequencyDisplay())
         assertEquals("2 times per month", monthlySelectedOnly.getFrequencyDisplay())
     }
+
+    @Test
+    fun calculateRefillQuantity_multiPhaseAsNeededAndNullStartDateCyclical() {
+        val today = LocalDate.now()
+        val multiPhaseWithPrn = med(
+            dosage = 1.0,
+            unit = DosageUnit.TABLET,
+            freq = Frequency(FrequencyPattern.DAILY),
+            times = listOf(LocalTime.of(8, 0))
+        ).copy(
+            startDate = today,
+            phases = listOf(
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p1",
+                    phaseNumber = 1,
+                    startDate = today,
+                    endDate = today.plusDays(4),
+                    durationDays = 5,
+                    frequency = Frequency(FrequencyPattern.DAILY),
+                    scheduledTimes = listOf(LocalTime.of(8, 0)),
+                    timesPerDay = 1,
+                    dosage = 1.0
+                ),
+                com.example.dosezy.data.model.MedicationPhase(
+                    phaseId = "p2",
+                    phaseNumber = 2,
+                    startDate = today.plusDays(5),
+                    endDate = today.plusDays(10),
+                    durationDays = 6,
+                    frequency = Frequency(FrequencyPattern.AS_NEEDED),
+                    scheduledTimes = emptyList(),
+                    timesPerDay = 0,
+                    dosage = 2.0
+                )
+            )
+        )
+
+        val refill = multiPhaseWithPrn.calculateRefillQuantity(supplyDays = 11)
+        assertTrue(
+            "Multi-phase AS_NEEDED phase must contribute PRN units on top of Phase 1 fixed units (got $refill)",
+            refill > 5
+        )
+
+        val cyclicalNullStart = med(
+            dosage = 1.0,
+            unit = DosageUnit.TABLET,
+            freq = Frequency(FrequencyPattern.CYCLICAL, cycleActiveDays = 21, cycleRestDays = 7),
+            times = listOf(LocalTime.of(9, 0))
+        ).copy(startDate = null)
+        val cyclicalRefill = cyclicalNullStart.calculateRefillQuantity(supplyDays = 7)
+        assertTrue("Null startDate cyclical medicine must compute non-zero refill demand", cyclicalRefill > 0)
+    }
 }

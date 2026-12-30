@@ -137,6 +137,7 @@ fun MedicinesScreen(
     val medicines by medicineViewModel.medicines.collectAsState()
     val archivedMedicines by medicineViewModel.archivedMedicines.collectAsState()
     val isLoading by medicineViewModel.isLoading.collectAsState()
+    val loadedUserId by medicineViewModel.loadedUserId.collectAsState()
     val sortMode by medicineViewModel.sortMode.collectAsState()
     val analyticsViewModel = com.example.dosezy.utils.sharedAnalyticsViewModel()
     val analyticsUiState by analyticsViewModel.uiState.collectAsState()
@@ -151,10 +152,10 @@ fun MedicinesScreen(
     }
 
 
-    // Guard: Key refill and delete confirmation dialogs on active userId to prevent cross-profile modal leakage
+    // Guard: Persist refill and delete target IDs across Activity recreation while keying by active userId to prevent cross-profile modal leakage
     val activeUserIdKey = currentUser?.userId
-    var medicineToRefill by remember(activeUserIdKey) { mutableStateOf<Medicine?>(null) }
-    var medicineToPermanentlyDelete by remember(activeUserIdKey) { mutableStateOf<Medicine?>(null) }
+    var medicineToRefillId by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var medicineToPermanentlyDeleteId by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -186,7 +187,8 @@ fun MedicinesScreen(
                 title = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.medicines_title)
             )
 
-            if (isLoading && medicines.isEmpty() && archivedMedicines.isEmpty()) {
+            val isSwitchingProfile = currentUser?.userId != null && loadedUserId != currentUser?.userId
+            if (isSwitchingProfile || (isLoading && medicines.isEmpty() && archivedMedicines.isEmpty())) {
                 com.example.dosezy.ui.components.MedicineListSkeleton(count = 4)
             } else {
                 Box(
@@ -205,16 +207,16 @@ fun MedicinesScreen(
                             navController.navigateSafely("medicine_history/${medicine.medicineId}")
                         },
                         onRefillClick = { medicine ->
-                            medicineToRefill = medicine
+                            medicineToRefillId = medicine.medicineId
                         },
                         onReactivateClick = { medicine ->
                             medicineViewModel.unarchiveMedicine(medicine)
                         },
                         onPermanentDeleteClick = { medicine ->
-                            medicineToPermanentlyDelete = medicine
+                            medicineToPermanentlyDeleteId = medicine.medicineId
                         },
                         onAddMedicineClick = {
-                            navController.navigate("add_med")
+                            navController.navigateSafely("add_med")
                         },
                         currentUser = currentUser,
                         historyByMedicineId = historyByMedicineId,
@@ -230,7 +232,8 @@ fun MedicinesScreen(
     }
 
     // Quick Refill Dialog
-    val medToRefill = medicineToRefill
+    val allUserMedicines = remember(medicines, archivedMedicines) { medicines + archivedMedicines }
+    val medToRefill = medicineToRefillId?.let { id -> allUserMedicines.find { it.medicineId == id } }
     if (medToRefill != null) {
         com.example.dosezy.ui.components.QuickRefillDialog(
             medicine = medToRefill,
@@ -248,14 +251,14 @@ fun MedicinesScreen(
                         )
                     }
                 }
-                medicineToRefill = null
+                medicineToRefillId = null
             },
-            onDismiss = { medicineToRefill = null }
+            onDismiss = { medicineToRefillId = null }
         )
     }
 
     // Permanent Delete Confirmation Dialog
-    val medToDelete = medicineToPermanentlyDelete
+    val medToDelete = medicineToPermanentlyDeleteId?.let { id -> allUserMedicines.find { it.medicineId == id } }
     if (medToDelete != null) {
         var deleteCountdown by remember(medToDelete) { mutableStateOf(5) }
         LaunchedEffect(medToDelete) {
@@ -266,7 +269,7 @@ fun MedicinesScreen(
             }
         }
         AlertDialog(
-            onDismissRequest = { medicineToPermanentlyDelete = null },
+            onDismissRequest = { medicineToPermanentlyDeleteId = null },
             tonalElevation = 0.dp,
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
@@ -282,7 +285,7 @@ fun MedicinesScreen(
                 Button(
                     onClick = {
                         medicineViewModel.deleteMedicinePermanently(medToDelete)
-                        medicineToPermanentlyDelete = null
+                        medicineToPermanentlyDeleteId = null
                     },
                     enabled = deleteCountdown == 0,
                     shape = RoundedCornerShape(12.dp),
@@ -304,7 +307,7 @@ fun MedicinesScreen(
             },
             dismissButton = {
                 com.example.dosezy.ui.components.DialogCancelButton(
-                    onClick = { medicineToPermanentlyDelete = null }
+                    onClick = { medicineToPermanentlyDeleteId = null }
                 )
             }
         )
@@ -352,15 +355,15 @@ fun MedicinesContent(
     onMoveDown: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    // Guard: Key search, filter, sort menu, and reorder modal state on active userId so profile switches never leak another user's query
+    // Guard: Persist search, filter, and modal flags across recreation while keying on active userId so profile switches stay isolated
     val activeUserIdKey = currentUser?.userId
-    var isArchivedExpanded by remember(activeUserIdKey) { mutableStateOf(false) }
-    var preSearchArchivedExpanded by remember(activeUserIdKey) { mutableStateOf(false) }
-    var wasSearchActive by remember(activeUserIdKey) { mutableStateOf(false) }
-    var autoExpandedForActiveSearch by remember(activeUserIdKey) { mutableStateOf(false) }
-    var searchQuery by remember(activeUserIdKey) { mutableStateOf("") }
+    var isArchivedExpanded by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf(false) }
+    var preSearchArchivedExpanded by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf(false) }
+    var wasSearchActive by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf(false) }
+    var autoExpandedForActiveSearch by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf(false) }
+    var searchQuery by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf("") }
     var isSortMenuExpanded by remember(activeUserIdKey) { mutableStateOf(false) }
-    var showReorderDialog by remember(activeUserIdKey) { mutableStateOf(false) }
+    var showReorderDialog by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf(false) }
 
     val filteredMedicines = remember(medicines, searchQuery) {
         filterMedicinesByQuery(medicines, searchQuery)

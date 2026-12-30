@@ -102,14 +102,17 @@ fun MenuScreen(navController: NavController) {
     val userViewModel: UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
     val users by userViewModel.users.collectAsState()
     val currentUser by userViewModel.currentUser.collectAsState()
-    var showExportFormatDialog by remember { mutableStateOf(false) }
-    var selectedExportFormat by remember { mutableStateOf(com.example.dosezy.ui.components.ExportFormat.CSV) }
-    var shouldShareDirectly by remember { mutableStateOf(false) }
-    var showExportDialog by remember { mutableStateOf(false) }
+    var showExportFormatDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var selectedExportFormat by androidx.compose.runtime.saveable.rememberSaveable(
+        stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(com.example.dosezy.ui.components.ExportFormat.CSV)
+    ) { mutableStateOf(com.example.dosezy.ui.components.ExportFormat.CSV) }
+    var shouldShareDirectly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showExportDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showExportProgress by remember { mutableStateOf(false) }
-    var showExportScopeDialog by remember { mutableStateOf(false) }
-    var exportFile by remember { mutableStateOf<File?>(null) }
-    var exportError by remember { mutableStateOf<String?>(null) }
+    var showExportScopeDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var exportFilePath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var exportError by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val exportFile = exportFilePath?.let { File(it) }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -129,7 +132,7 @@ fun MenuScreen(navController: NavController) {
             try {
                 val targetUid = if (exportAll) null else currentUser?.userId
                 val file = dataExporter.exportUserData(targetUid, format)
-                exportFile = file
+                exportFilePath = file.absolutePath
                 showExportProgress = false
                 if (shareDirectly) {
                     dataExporter.shareFile(file)
@@ -404,9 +407,15 @@ fun MenuScreen(navController: NavController) {
         )
     }
 
-    // Export Progress Dialog
+    // Export Progress Dialog (non-dismissible while IO export runs)
     if (showExportProgress) {
-        Dialog(onDismissRequest = { showExportProgress = false }) {
+        Dialog(
+            onDismissRequest = {},
+            properties = androidx.compose.ui.window.DialogProperties(
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false
+            )
+        ) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surface,

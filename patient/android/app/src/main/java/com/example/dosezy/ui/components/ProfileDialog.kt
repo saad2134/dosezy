@@ -49,7 +49,7 @@ fun ProfileDialog(
                 Button(
                     onClick = {
                         onDismiss()
-                        navController.navigate("manage_profile")
+                        navController.navigateSafely("manage_profile")
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -83,7 +83,7 @@ fun ProfileDialog(
                 Button(
                     onClick = {
                         onDismiss()
-                        navController.navigate("switch_profile")
+                        navController.navigateSafely("switch_profile")
                     },
                     modifier = Modifier
                         .fillMaxWidth()

@@ -8,7 +8,9 @@ import com.example.dosezy.utils.DosageFormatUtils
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DosageFormatUtilsTest {
@@ -369,5 +371,42 @@ class DosageFormatUtilsTest {
 
         val noneMed = med.copy(dosageUnit = DosageUnit.NONE, medicationForm = null, phases = null)
         assertEquals("", DosageFormatUtils.formatLocalizedPharmacyItemMeta(context, noneMed, date = today))
+    }
+
+    @Test
+    fun isBottleOrderContainer_doesNotTreatMgOrMlOrIuDropsShapeAsBottle() {
+        assertTrue(
+            DosageFormatUtils.isBottleOrderContainer(
+                com.example.dosezy.data.model.DosageUnit.DROP,
+                com.example.dosezy.data.model.PillShape.ROUND
+            )
+        )
+        assertTrue(
+            DosageFormatUtils.isBottleOrderContainer(
+                com.example.dosezy.data.model.DosageUnit.NONE,
+                com.example.dosezy.data.model.PillShape.DROPS
+            )
+        )
+        assertFalse(
+            "IU drops (e.g. Vitamin D) with DROPS shape should not coerce to bottle unit",
+            DosageFormatUtils.isBottleOrderContainer(
+                com.example.dosezy.data.model.DosageUnit.IU,
+                com.example.dosezy.data.model.PillShape.DROPS
+            )
+        )
+        assertFalse(
+            "MG dosage with DROPS shape should preserve mg calculation instead of bottle container",
+            DosageFormatUtils.isBottleOrderContainer(
+                com.example.dosezy.data.model.DosageUnit.MG,
+                com.example.dosezy.data.model.PillShape.DROPS
+            )
+        )
+        assertFalse(
+            "ML dosage with DROPS shape should sum mL instead of bottles",
+            DosageFormatUtils.isBottleOrderContainer(
+                com.example.dosezy.data.model.DosageUnit.ML,
+                com.example.dosezy.data.model.PillShape.DROPS
+            )
+        )
     }
 }

@@ -86,6 +86,12 @@ class AlarmActivity : ComponentActivity() {
                     stopActiveAlarm()
                     return true
                 }
+                // Guard: Stop heads-up fallback audio when a dismissed/handled alert differs from an unrelated open AlarmActivity
+                if (activeAudioEntryIds.any { it in dismissedEntryIds }) {
+                    AlarmAudioPlayer.stop()
+                    activeAudioEntryIds = emptySet()
+                    return true
+                }
                 return false
             }
             // Guard: Stop audio when no activeEntryIds were tracked (headless/legacy callers) OR when dismissedEntryIds matches activeAudioEntryIds
@@ -361,14 +367,16 @@ class AlarmActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Guard: Preserve active ADHD countdown mode across Activity recreation so alarm sound does not restart
+        outState.putBoolean("countdown_mode", isCountdownModeState.value)
+        outState.putStringArrayList("countdown_entry_ids", ArrayList(countdownEntryIdsState.value))
+    }
+
     override fun onStop() {
         super.onStop()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && awaitingLegacyUnlock) {
-            val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-            if (keyguardManager?.isKeyguardLocked == true) {
-                cancelLegacyUnlockPrompt()
-            }
-        }
+        // Note: Do not cancel pending API 24-25 unlock prompts in onStop(), since clearing FLAG_SHOW_WHEN_LOCKED places the activity behind the keyguard while the user unlocks
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
@@ -398,8 +406,21 @@ class AlarmActivity : ComponentActivity() {
         activeUserIdState.value = initialUserId
         isIntakeReAlertState.value = intent.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_INTAKE_REALERT, false)
 
-        // Start playback and load medication cohort via ViewModel
-        alarmViewModel.startPlaybackIfNeeded(entryId)
+        val activeSafeguard = IntakeSafeguardManager.activeCountdown.value ?: IntakeSafeguardManager.getPersistedState(this)
+        val savedCountdownIds = savedInstanceState?.getStringArrayList("countdown_entry_ids").orEmpty()
+        val restoredCountdownIds = if (savedCountdownIds.isNotEmpty()) savedCountdownIds else distinctIds
+        val restoreCountdown = savedInstanceState?.getBoolean("countdown_mode", false) == true &&
+            activeSafeguard != null &&
+            restoredCountdownIds.any { it == activeSafeguard.entryId || activeSafeguard.entryIds.contains(it) }
+        if (restoreCountdown) {
+            countdownEntryIdsState.value = restoredCountdownIds
+            isCountdownModeState.value = true
+        }
+
+        // Start playback and load medication cohort via ViewModel (skip playback when restoring active countdown)
+        if (!restoreCountdown) {
+            alarmViewModel.startPlaybackIfNeeded(entryId)
+        }
         alarmViewModel.loadCohort(distinctIds)
 
         setContent {

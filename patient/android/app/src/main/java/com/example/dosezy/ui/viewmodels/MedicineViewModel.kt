@@ -39,6 +39,8 @@ class MedicineViewModel @Inject constructor(
     val customOrder: StateFlow<List<String>> = _customOrder.asStateFlow()
 
     private val _currentUserId = MutableStateFlow<String?>(null)
+    private val _loadedUserId = MutableStateFlow<String?>(null)
+    val loadedUserId: StateFlow<String?> = _loadedUserId.asStateFlow()
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
@@ -101,6 +103,7 @@ class MedicineViewModel @Inject constructor(
                     } else {
                         // Guard: Cancel observation jobs and flush cached StateFlow lists when no active user exists to prevent stale patient data leakage across profile lifecycles
                         lastLoadedUserId = null
+                        _loadedUserId.value = null
                         medicinesJob?.cancel()
                         archivedMedicinesJob?.cancel()
                         _medicines.value = emptyList()
@@ -133,6 +136,7 @@ class MedicineViewModel @Inject constructor(
         medicinesJob?.cancel()
         archivedMedicinesJob?.cancel()
         // Guard: Flush prior profile lists immediately before launching new user's Room queries to avoid cross-profile data flash
+        _loadedUserId.value = null
         _medicines.value = emptyList()
         _rawMedicines.value = emptyList()
         _rawArchivedMedicines.value = emptyList()
@@ -151,6 +155,7 @@ class MedicineViewModel @Inject constructor(
             if (active) activeReady = true
             if (archived) archivedReady = true
             if (activeReady && archivedReady) {
+                _loadedUserId.value = userId
                 _isLoading.value = false
             }
         }

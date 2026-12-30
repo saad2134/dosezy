@@ -98,20 +98,20 @@ fun ScheduleScreen(navController: NavController) {
     }
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    // Guard: Derive locale from currentUser?.language so date headers, list times, and dialogs dynamically update on profile or language switch (#BUG-SCHEDULE-LOCALE)
-    val currentLocale = remember(currentUser?.language) {
-        com.example.dosezy.utils.LocaleHelper.getLocale(currentUser?.language ?: com.example.dosezy.data.model.Language.SYSTEM)
+    // Guard: Derive locale from currentUser?.language with Context so Android 13+ LocaleManager is queried and date headers update dynamically
+    val currentLocale = remember(currentUser?.language, context) {
+        com.example.dosezy.utils.LocaleHelper.getLocale(currentUser?.language ?: com.example.dosezy.data.model.Language.SYSTEM, context)
     }
 
-    // Guard: Key transient dialog states on active userId so profile switches never expose or mutate another patient's schedule entries
+    // Guard: Persist transient dialog target IDs across recreation while keying by active userId so profile switches stay isolated
     val activeUserIdKey = currentUser?.userId
-    var actionDialogEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var manualRecordEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var prnTimeEditEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var skippingEntryId by remember(activeUserIdKey) { mutableStateOf<String?>(null) }
-    var notePromptEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var noteEditEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var undoConfirmTarget by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var actionDialogEntryId by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var manualRecordEntryId by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var prnTimeEditEntryId by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var skippingEntryId by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var notePromptEntryId by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var noteEditEntryId by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var undoConfirmTargetId by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
 
     // Get user's resolved time format preference (honors TimeFormat.SYSTEM via OS 24h setting)
     val timeFormat = TimeFormatUtils.resolve(currentUser?.timeFormat, context)
@@ -341,7 +341,7 @@ fun ScheduleScreen(navController: NavController) {
                                 missedAfter = considerMissedAfter,
                                 now = currentTime,
                                 onClick = {
-                                    actionDialogEntry = swm
+                                    actionDialogEntryId = swm.scheduleEntry.entryId
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -426,8 +426,9 @@ fun ScheduleScreen(navController: NavController) {
     }
 
     // Modal dialog to manage dose and retrospectively update missed items (#109)
+    val actionDialogEntry = actionDialogEntryId?.let { id -> scheduleWithMedicine.find { it.scheduleEntry.entryId == id } }
     if (actionDialogEntry != null) {
-        val targetSwm = actionDialogEntry!!
+        val targetSwm = actionDialogEntry
         ScheduleActionDialog(
             scheduleWithMedicine = targetSwm,
             currentUser = currentUser,
@@ -435,11 +436,11 @@ fun ScheduleScreen(navController: NavController) {
             targetLocale = currentLocale,
             onTakeDose = {
                 val swm = targetSwm
-                actionDialogEntry = null
+                actionDialogEntryId = null
                 if (currentUser?.allowCustomDoseTime == true) {
-                    manualRecordEntry = swm
+                    manualRecordEntryId = swm.scheduleEntry.entryId
                 } else if (currentUser?.promptDoseNotes == true && currentUser?.allowDoseNotes == true) {
-                    notePromptEntry = swm
+                    notePromptEntryId = swm.scheduleEntry.entryId
                 } else {
                     executeTakeScheduleDose(swm, resolveDefaultDoseTime(swm), null)
                 }
@@ -447,41 +448,42 @@ fun ScheduleScreen(navController: NavController) {
             onTakeAdjustedDose = if (currentUser?.allowDoseAdjustment == true) {
                 { adjustedDose ->
                     val swm = targetSwm
-                    actionDialogEntry = null
+                    actionDialogEntryId = null
                     executeTakeScheduleDose(swm, resolveDefaultDoseTime(swm), null, dosageOverride = adjustedDose)
                 }
             } else null,
             onSkipDose = {
                 val swm = targetSwm
-                actionDialogEntry = null
+                actionDialogEntryId = null
                 skippingEntryId = swm.scheduleEntry.entryId
             },
             onEditTime = if (targetSwm.scheduleEntry.entryId.startsWith("PRN_")) {
                 {
                     val swm = targetSwm
-                    actionDialogEntry = null
-                    prnTimeEditEntry = swm
+                    actionDialogEntryId = null
+                    prnTimeEditEntryId = swm.scheduleEntry.entryId
                 }
             } else null,
             onEditNote = {
                 val swm = targetSwm
-                actionDialogEntry = null
-                noteEditEntry = swm
+                actionDialogEntryId = null
+                noteEditEntryId = swm.scheduleEntry.entryId
             },
             onUndoDose = {
                 val swm = targetSwm
-                actionDialogEntry = null
-                undoConfirmTarget = swm
+                actionDialogEntryId = null
+                undoConfirmTargetId = swm.scheduleEntry.entryId
             },
             onDismiss = {
-                actionDialogEntry = null
+                actionDialogEntryId = null
             }
         )
     }
 
     // Edit Intake Time Dialog for already-logged PRN entries (#199)
+    val prnTimeEditEntry = prnTimeEditEntryId?.let { id -> scheduleWithMedicine.find { it.scheduleEntry.entryId == id } }
     if (prnTimeEditEntry != null) {
-        val target = prnTimeEditEntry!!
+        val target = prnTimeEditEntry
         val medName = target.medicine?.medicationName ?: ""
         RecordDoseTimeDialog(
             entry = target.scheduleEntry,
@@ -490,9 +492,9 @@ fun ScheduleScreen(navController: NavController) {
             isPrnMode = true,
             isEditingTimestamp = true,
             initialCustomDateTime = target.scheduleEntry.takenAt ?: target.scheduleEntry.scheduledDateTime,
-            onDismiss = { prnTimeEditEntry = null },
+            onDismiss = { prnTimeEditEntryId = null },
             onConfirmWithDosage = { resolvedDateTime, _, _ ->
-                prnTimeEditEntry = null
+                prnTimeEditEntryId = null
                 scheduleViewModel.updatePrnDoseDateTime(target.scheduleEntry.entryId, resolvedDateTime)
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar(
@@ -509,8 +511,9 @@ fun ScheduleScreen(navController: NavController) {
     }
 
     // Record Dose Time Dialog for manual timestamp and notes (#109, #132)
+    val manualRecordEntry = manualRecordEntryId?.let { id -> scheduleWithMedicine.find { it.scheduleEntry.entryId == id } }
     if (manualRecordEntry != null) {
-        val target = manualRecordEntry!!
+        val target = manualRecordEntry
         val scheduledBaseline = target.scheduleEntry.dosage ?: target.medicine?.getDosageForDateTime(target.scheduleEntry.scheduledDateTime)
         RecordDoseTimeDialog(
             entry = target.scheduleEntry,
@@ -520,9 +523,9 @@ fun ScheduleScreen(navController: NavController) {
             allowDoseAdjustment = currentUser?.allowDoseAdjustment == true,
             scheduledDosage = scheduledBaseline,
             dosageUnit = target.medicine?.dosageUnit,
-            onDismiss = { manualRecordEntry = null },
+            onDismiss = { manualRecordEntryId = null },
             onConfirmWithDosage = { resolvedDateTime, note, dosageOverride ->
-                manualRecordEntry = null
+                manualRecordEntryId = null
                 executeTakeScheduleDose(target, resolvedDateTime, note, dosageOverride = dosageOverride, customTakenAt = resolvedDateTime)
             }
         )
@@ -553,52 +556,55 @@ fun ScheduleScreen(navController: NavController) {
     }
 
     // Dose Note Dialog for prompt on take
+    val notePromptEntry = notePromptEntryId?.let { id -> scheduleWithMedicine.find { it.scheduleEntry.entryId == id } }
     if (notePromptEntry != null) {
-        val target = notePromptEntry!!
+        val target = notePromptEntry
         DoseNoteDialog(
             medicationName = target.medicine?.medicationName ?: "",
             isEditing = false,
             onConfirm = { note ->
-                notePromptEntry = null
+                notePromptEntryId = null
                 executeTakeScheduleDose(target, resolveDefaultDoseTime(target), note.takeIf { it.isNotBlank() })
             },
             onSkip = {
-                notePromptEntry = null
+                notePromptEntryId = null
                 executeTakeScheduleDose(target, resolveDefaultDoseTime(target), null)
             },
             onDismiss = {
-                notePromptEntry = null
+                notePromptEntryId = null
             }
         )
     }
 
     // Dose Note Dialog for editing existing note
+    val noteEditEntry = noteEditEntryId?.let { id -> scheduleWithMedicine.find { it.scheduleEntry.entryId == id } }
     if (noteEditEntry != null) {
-        val target = noteEditEntry!!
+        val target = noteEditEntry
         DoseNoteDialog(
             medicationName = target.medicine?.medicationName ?: "",
             initialNote = com.example.dosezy.utils.DosageFormatUtils.extractUserNote(target.scheduleEntry.doseNotes),
             isEditing = true,
             onConfirm = { note ->
                 val entryId = target.scheduleEntry.entryId
-                noteEditEntry = null
+                noteEditEntryId = null
                 scheduleViewModel.updateDoseNotes(entryId, note.takeIf { it.isNotBlank() })
             },
             onDismiss = {
-                noteEditEntry = null
+                noteEditEntryId = null
             }
         )
     }
 
     // Undo Confirmation Dialog for reverting doses
+    val undoConfirmTarget = undoConfirmTargetId?.let { id -> scheduleWithMedicine.find { it.scheduleEntry.entryId == id } }
     if (undoConfirmTarget != null) {
-        val target = undoConfirmTarget!!
+        val target = undoConfirmTarget
         val medName = target.medicine?.medicationName ?: ""
         val entryId = target.scheduleEntry.entryId
         UndoConfirmationDialog(
             medicationName = medName,
             onConfirm = {
-                undoConfirmTarget = null
+                undoConfirmTargetId = null
                 scheduleViewModel.undoDoseTaken(entryId)
                 coroutineScope.launch {
                     val message = if (medName.isNotBlank()) {
@@ -610,7 +616,7 @@ fun ScheduleScreen(navController: NavController) {
                 }
             },
             onDismiss = {
-                undoConfirmTarget = null
+                undoConfirmTargetId = null
             }
         )
     }

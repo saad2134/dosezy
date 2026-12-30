@@ -301,6 +301,39 @@ fun MedicineStep2ScheduleSection(
  * Promotes the remaining slot's per-time dosage into base [PhaseFormDraft.dosage] and clears
  * [PhaseFormDraft.hasDifferentDosages] when scheduled + weekend distinct times collapse to 1 slot.
  */
+internal fun applyPickedTimeToDraft(
+    draft: PhaseFormDraft,
+    cleanTime: LocalTime,
+    editingTimeIndex: Int?,
+    isEditingWeekendTime: Boolean
+): PhaseFormDraft {
+    val targetList = if (isEditingWeekendTime) draft.weekendScheduledTimesList else draft.scheduledTimesList
+    val otherList = if (isEditingWeekendTime) draft.scheduledTimesList else draft.weekendScheduledTimesList
+    val (nextTimes, nextDosages) = applyPickedTimeToSchedule(
+        cleanTime = cleanTime,
+        editingTimeIndex = editingTimeIndex,
+        scheduledTimesList = targetList,
+        perTimeDosages = draft.perTimeDosages,
+        dosageText = draft.dosage,
+        otherScheduleTimes = otherList
+    )
+    val baseNext = if (isEditingWeekendTime) {
+        draft.copy(weekendScheduledTimesList = nextTimes, perTimeDosages = nextDosages)
+    } else {
+        draft.copy(
+            scheduledTimesList = nextTimes,
+            perTimeDosages = nextDosages,
+            selectedDosePreset = "Custom"
+        )
+    }
+    // Guard: Collapse hasDifferentDosages and promote surviving slot dosage when merging slots shrinks distinct count to 1
+    return collapsePerTimeDosageIfSingleSlot(
+        draft = baseNext,
+        nextTimes = baseNext.scheduledTimesList,
+        nextWeekendTimes = baseNext.weekendScheduledTimesList
+    )
+}
+
 internal fun collapsePerTimeDosageIfSingleSlot(
     draft: PhaseFormDraft,
     nextTimes: List<LocalTime>,

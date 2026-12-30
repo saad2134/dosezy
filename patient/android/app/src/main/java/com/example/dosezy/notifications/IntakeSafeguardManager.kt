@@ -111,6 +111,9 @@ object IntakeSafeguardManager {
             if (now >= state.targetTimestamp) {
                 // Guard: Execute immediately on boot/package-replace/system reschedule even within 5s window since AlarmManager alarms may be cleared
                 if (forceExpiredExecution || now - state.targetTimestamp >= 5_000L) {
+                    // Guard: Align in-memory active state with persisted state before expiring so superseded-check uses authoritative disk targetTimestamp
+                    _activeCountdown.value = state
+                    // Guard: Pass persisted targetTimestamp so cold-start initialize() and Receiver broadcast share the same deduplication signature
                     handleCountdownExpired(
                         context = context,
                         entryId = state.entryId,
@@ -118,7 +121,8 @@ object IntakeSafeguardManager {
                         entryIds = state.entryIds,
                         medicineNames = state.medicineNames,
                         scheduledTime = state.scheduledTime,
-                        userId = state.userId
+                        userId = state.userId,
+                        targetTimestamp = state.targetTimestamp
                     )
                 } else {
                     // Guard: Keep in-memory countdown populated during <5s AlarmManager delivery slack so HomeScreen countdown card stays visible (#BUG-SAFEGUARD-SLACK)

@@ -97,7 +97,7 @@ class MedicineRepository @Inject constructor(
 
     private suspend fun resolveUserWeekendDays(userId: String): Set<java.time.DayOfWeek> {
         val user = database.userDao().getUserByIdDirect(userId)
-        val locale = user?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language) }
+        val locale = user?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language, this.context) }
             ?: java.util.Locale.getDefault()
         return com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDayOfWeeks(user?.weekendDays, locale)
     }
@@ -142,12 +142,14 @@ class MedicineRepository @Inject constructor(
         val oldMedicine = database.medicineDao().getMedicineByIdDirect(medicine.medicineId)
         val preResolved = hydrateMedicineFromSharedStock(medicine)
 
-        // Guard: Dismiss active refill warning notification from shade when stock is replenished above refill threshold
+        // Guard: Dismiss stale per-medicine refill alert when stock rises above threshold, is cleared, auto-deduct is disabled, or medicine links to SharedStock
         val currentStock = preResolved.currentStock
         val threshold = preResolved.refillThreshold ?: 0.0
         val nManager = this.context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
-        if (currentStock != null && currentStock > threshold) {
+        if (preResolved.sharedStockId != null || currentStock == null || !preResolved.autoDeductOnTake || currentStock > threshold) {
             nManager?.cancel((preResolved.medicineId + "_refill").hashCode())
+        }
+        if (currentStock != null && currentStock > threshold) {
             preResolved.sharedStockId?.let { sharedId ->
                 nManager?.cancel((sharedId + "_shared_refill").hashCode())
             }

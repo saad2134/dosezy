@@ -731,7 +731,7 @@ fun AddMedScreen(
                                 hasDayOfWeekDosages = d.hasDayOfWeekDosages
                                 perDayDosages = d.perDayDosages
                             }
-                            val userLocale = com.example.dosezy.utils.LocaleHelper.getLocale(currentUser?.language ?: com.example.dosezy.data.model.Language.SYSTEM)
+                            val userLocale = com.example.dosezy.utils.LocaleHelper.getLocale(currentUser?.language ?: com.example.dosezy.data.model.Language.SYSTEM, context)
                             val resolvedWeekendOption = com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDaysOption(currentUser?.weekendDays, userLocale)
                             MedicineStep2ScheduleSection(
                                 isMultiPhase = isMultiPhase,
@@ -873,46 +873,31 @@ fun AddMedScreen(
                 selectedTime = cleanTime
                 if (isMultiPhase && phases.isNotEmpty()) {
                     val idx = selectedPhaseIndex.coerceIn(0, phases.lastIndex)
-                    val targetPhase = phases[idx]
-                    val targetList = if (isEditingWeekendTime) targetPhase.weekendScheduledTimesList else targetPhase.scheduledTimesList
-                    val otherList = if (isEditingWeekendTime) targetPhase.scheduledTimesList else targetPhase.weekendScheduledTimesList
-                    val (nextTimes, nextDosages) = applyPickedTimeToSchedule(
+                    val updatedPhase = com.example.dosezy.ui.components.form.applyPickedTimeToDraft(
+                        draft = phases[idx],
                         cleanTime = cleanTime,
                         editingTimeIndex = editingTimeIndex,
-                        scheduledTimesList = targetList,
-                        perTimeDosages = targetPhase.perTimeDosages,
-                        dosageText = targetPhase.dosage,
-                        otherScheduleTimes = otherList
+                        isEditingWeekendTime = isEditingWeekendTime
                     )
-                    val mutable = phases.toMutableList()
-                    mutable[idx] = if (isEditingWeekendTime) {
-                        targetPhase.copy(weekendScheduledTimesList = nextTimes, perTimeDosages = nextDosages)
-                    } else {
-                        targetPhase.copy(
-                            scheduledTimesList = nextTimes,
-                            perTimeDosages = nextDosages,
-                            selectedDosePreset = "Custom"
-                        )
+                    phases = phases.toMutableList().apply { this[idx] = updatedPhase }
+                    if (idx == 0 && selectedDosageUnit != DosageUnit.NONE && !updatedPhase.hasDifferentDosages && updatedPhase.dosage.isNotBlank()) {
+                        dosage = updatedPhase.dosage
                     }
-                    phases = mutable
                 } else {
-                    val targetList = if (isEditingWeekendTime) weekendScheduledTimesList else scheduledTimesList
-                    val otherList = if (isEditingWeekendTime) scheduledTimesList else weekendScheduledTimesList
-                    val (nextTimes, nextDosages) = applyPickedTimeToSchedule(
+                    val updatedDraft = com.example.dosezy.ui.components.form.applyPickedTimeToDraft(
+                        draft = singlePhaseDraft,
                         cleanTime = cleanTime,
                         editingTimeIndex = editingTimeIndex,
-                        scheduledTimesList = targetList,
-                        perTimeDosages = perTimeDosages,
-                        dosageText = dosage,
-                        otherScheduleTimes = otherList
+                        isEditingWeekendTime = isEditingWeekendTime
                     )
-                    if (isEditingWeekendTime) {
-                        weekendScheduledTimesList = nextTimes
-                    } else {
-                        scheduledTimesList = nextTimes
-                        selectedDosePreset = "Custom"
+                    scheduledTimesList = updatedDraft.scheduledTimesList
+                    weekendScheduledTimesList = updatedDraft.weekendScheduledTimesList
+                    selectedDosePreset = updatedDraft.selectedDosePreset
+                    hasDifferentDosages = updatedDraft.hasDifferentDosages
+                    perTimeDosages = updatedDraft.perTimeDosages
+                    if (selectedDosageUnit != DosageUnit.NONE && updatedDraft.dosage.isNotBlank()) {
+                        dosage = updatedDraft.dosage
                     }
-                    perTimeDosages = nextDosages
                 }
                 editingTimeIndex = null
                 isEditingWeekendTime = false

@@ -154,6 +154,13 @@ fun PreferencesScreen(navController: NavController) {
             val shouldCancelSafeguard = targetSection == null || targetSection == PreferenceSection.DOSE_TRACKING
             val shouldCleanCustomAudio = (targetSection == null || targetSection == PreferenceSection.NOTIFICATIONS) && oldCustomPath != null
             val resetToastMessage = context.getString(R.string.pref_reset_done)
+            // Guard: Reset app_prefs lockscreen_details_enabled alongside Room User column so receiver fallbacks stay synced (#BUG-PREF-RESET-LOCKSCREEN)
+            if (targetSection == null || targetSection == PreferenceSection.NOTIFICATIONS) {
+                context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean("lockscreen_details_enabled", true)
+                    .apply()
+            }
             userViewModel.updateCurrentUser(
                 onComplete = {
                     if (shouldCleanCustomAudio) {
@@ -762,7 +769,7 @@ fun PreferencesScreen(navController: NavController) {
 
         // Weekend Days Selection Dialog (#191)
         if (showWeekendDaysDialog) {
-            val userLocale = LocaleHelper.getLocale(currentUser?.language ?: Language.SYSTEM)
+            val userLocale = LocaleHelper.getLocale(currentUser?.language ?: Language.SYSTEM, context)
             val sysResolvedLabel = when (com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDaysOption(WeekendDays.SYSTEM, userLocale)) {
                 WeekendDays.FRI_SAT -> stringResource(R.string.weekend_days_fri_sat_short)
                 else -> stringResource(R.string.weekend_days_sat_sun_short)
@@ -915,7 +922,7 @@ private fun hasAnyPreferenceMatches(
         TimeFormat.HOUR_24 -> stringResource(R.string.time_format_24)
     }
     if (stringResource(R.string.pref_time_format).contains(q, ignoreCase = true) || timeFormatLabel.contains(q, ignoreCase = true)) return true
-    val userLocaleForSearch = LocaleHelper.getLocale(currentUser?.language ?: Language.SYSTEM)
+    val userLocaleForSearch = LocaleHelper.getLocale(currentUser?.language ?: Language.SYSTEM, context)
     val sysWeekendShort = when (com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDaysOption(WeekendDays.SYSTEM, userLocaleForSearch)) {
         WeekendDays.FRI_SAT -> stringResource(R.string.weekend_days_fri_sat_short)
         else -> stringResource(R.string.weekend_days_sat_sun_short)

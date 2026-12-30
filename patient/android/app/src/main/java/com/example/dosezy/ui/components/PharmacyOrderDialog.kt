@@ -180,7 +180,7 @@ fun PharmacyOrderDialog(
     // Calculate default quantity for a medicine given supply days
     fun calculateDefaultQty(med: Medicine, days: Int): Int {
         val owner = allUsers.find { it.userId == med.userId }
-        val userLocale = owner?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language) }
+        val userLocale = owner?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language, context) }
             ?: java.util.Locale.getDefault()
         val weekendDays = com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDayOfWeeks(owner?.weekendDays, userLocale)
         return med.calculateRefillQuantity(days, weekendDays)
@@ -202,8 +202,8 @@ fun PharmacyOrderDialog(
     val isCustomDaysValid = !isCustomDays ||
         (customDaysInput.normalizeArabicDigits().toIntOrNull()?.let { it in 1..365 } == true)
 
-    val orderText = remember(allProfilesMedicines, displayedMedicines, selectedMedicinesList, supplyDays, customQuantities.toMap(), includeStockInOrder, includeDosageInOrder) {
-        if (selectedMedicinesList.isEmpty()) ""
+    val orderText = remember(allProfilesMedicines, displayedMedicines, selectedMedicinesList, supplyDays, isCustomDaysValid, customQuantities.toMap(), includeStockInOrder, includeDosageInOrder) {
+        if (selectedMedicinesList.isEmpty() || !isCustomDaysValid) ""
         else {
             val selectedUsers = allUsers.filter { it.userId in selectedUserIds }
             // Guard: Restrict generated order text strictly to currently filtered/displayed medicines so Low-Stock filter matches exported lines

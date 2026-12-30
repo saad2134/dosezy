@@ -265,7 +265,10 @@ fun MedicationPhase.toDraft(): PhaseFormDraft {
     val resolvedDays = durationDays?.takeIf { it > 0 }?.toString() ?: endDate?.let { end ->
         (java.time.temporal.ChronoUnit.DAYS.between(startDate, end).toInt() + 1).takeIf { it > 0 }?.toString()
     } ?: ""
-    val fmtDosage = if (dosage % 1 == 0.0) dosage.toInt().toString() else dosage.toString()
+    // Guard: Preserve empty string when dosage <= 0.0 (DosageUnit.NONE) instead of seeding invalid "0"
+    val fmtDosage = if (dosage > 0.0) {
+        if (dosage % 1.0 == 0.0) dosage.toLong().toString() else dosage.toString()
+    } else ""
     return PhaseFormDraft(
         phaseId = phaseId,
         isFiniteCourse = durationDays != null || endDate != null,

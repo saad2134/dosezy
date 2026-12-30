@@ -452,11 +452,11 @@ fun RecordDoseTimeDialog(
                             if (isPrnMode) {
                                 customDate.atTime(customTime)
                             } else {
-                                // Guard: Resolve post-midnight late intake cleanly onto today's date rather than backdating ~24h (#BUG-CUSTOM-MIDNIGHT)
+                                // Guard: Pass live LocalDateTime.now() on confirm so dialogs opened right before midnight resolve post-midnight rollover accurately
                                 com.example.dosezy.utils.FormStateSavers.resolveCustomDoseDateTime(
                                     scheduledDateTime = entry.scheduledDateTime,
                                     customTime = customTime,
-                                    now = now
+                                    now = LocalDateTime.now()
                                 )
                             }
                         }

@@ -1431,7 +1431,11 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             localizedContext.getString(R.string.prn_eligible_notification_body_generic, medicineName)
         }
 
-        val notification = NotificationCompat.Builder(localizedContext, PRN_ELIGIBLE_CHANNEL_ID)
+        val allowLockscreen = targetUser?.lockscreenDetailsEnabled
+            ?: context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                .getBoolean("lockscreen_details_enabled", true)
+
+        val notificationBuilder = NotificationCompat.Builder(localizedContext, PRN_ELIGIBLE_CHANNEL_ID)
             .apply {
                 applyNotificationIcons(this, context, iconStyle)
             }
@@ -1447,7 +1451,26 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     setDefaults(NotificationCompat.DEFAULT_ALL)
                 }
             }
-            .build()
+
+        // Guard: Respect lockscreenDetailsEnabled so PRN medicine names are hidden when lockscreen privacy is active
+        if (allowLockscreen) {
+            notificationBuilder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        } else {
+            val publicNotification = NotificationCompat.Builder(localizedContext, PRN_ELIGIBLE_CHANNEL_ID)
+                .apply {
+                    applyNotificationIcons(this, context, iconStyle)
+                }
+                .setContentTitle(localizedContext.getString(R.string.app_name))
+                .setContentText(localizedContext.getString(R.string.notif_generic_lockscreen_reminder))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true)
+                .build()
+            notificationBuilder
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicNotification)
+        }
+        val notification = notificationBuilder.build()
 
         try {
             val notificationManager =

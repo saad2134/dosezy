@@ -32,6 +32,7 @@ import com.example.dosezy.ui.components.AppSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import com.example.dosezy.data.model.normalizeArabicDigits
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -384,6 +385,10 @@ fun FrequencyConfigSection(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+            val isActiveDaysError = isFrequencyError &&
+                (cycleActiveDaysText.normalizeArabicDigits().toIntOrNull()?.let { it <= 0 } ?: true)
+            val isRestDaysError = isFrequencyError &&
+                (cycleRestDaysText.normalizeArabicDigits().toIntOrNull()?.let { it < 0 } ?: true)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -392,6 +397,7 @@ fun FrequencyConfigSection(
                     value = cycleActiveDaysText,
                     onValueChange = { if (it.all { c -> c.isDigit() }) onCycleActiveDaysChange(it) },
                     label = { Text(stringResource(R.string.freq_cycle_active_days)) },
+                    isError = isActiveDaysError,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
@@ -399,13 +405,15 @@ fun FrequencyConfigSection(
                         .defaultMinSize(minHeight = 56.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF1193D4),
-                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isActiveDaysError),
+                        errorBorderColor = MaterialTheme.colorScheme.error
                     )
                 )
                 OutlinedTextField(
                     value = cycleRestDaysText,
                     onValueChange = { if (it.all { c -> c.isDigit() }) onCycleRestDaysChange(it) },
                     label = { Text(stringResource(R.string.freq_cycle_rest_days)) },
+                    isError = isRestDaysError,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
@@ -413,7 +421,8 @@ fun FrequencyConfigSection(
                         .defaultMinSize(minHeight = 56.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF1193D4),
-                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
+                        unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isRestDaysError),
+                        errorBorderColor = MaterialTheme.colorScheme.error
                     )
                 )
             }
@@ -462,17 +471,21 @@ fun FrequencyConfigSection(
         }
 
         if (selectedFrequency == FrequencyPattern.EVERY_X_DAYS) {
+            val isDaysIntervalError = isFrequencyError &&
+                (intervalDaysText.normalizeArabicDigits().toIntOrNull()?.let { it <= 0 } ?: true)
             Spacer(modifier = Modifier.height(14.dp))
             OutlinedTextField(
                 value = intervalDaysText,
                 onValueChange = { if (it.all { c -> c.isDigit() }) onIntervalDaysChange(it) },
                 label = { Text(stringResource(R.string.interval_days_label)) },
+                isError = isDaysIntervalError,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color(0xFF1193D4),
-                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor()
+                    unfocusedBorderColor = dosezyFieldUnfocusedBorderColor(isError = isDaysIntervalError),
+                    errorBorderColor = MaterialTheme.colorScheme.error
                 )
             )
         }

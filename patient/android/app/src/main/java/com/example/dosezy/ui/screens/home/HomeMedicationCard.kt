@@ -101,7 +101,7 @@ fun HomeMedicationCard(
     val context = LocalContext.current
     val recordedTakenAt = entry.takenAt
     val takenAtLabel = if (isTaken && recordedTakenAt != null) {
-        val targetLocale = LocaleHelper.getLocale(currentUser?.language ?: Language.SYSTEM)
+        val targetLocale = LocaleHelper.getLocale(currentUser?.language ?: Language.SYSTEM, context)
         val formattedTakenAt = TimeFormatUtils.formatTakenAtDisplay(
             scheduledDateTime = entry.scheduledDateTime,
             takenAt = recordedTakenAt,
@@ -135,7 +135,8 @@ fun HomeMedicationCard(
         else -> MaterialTheme.colorScheme.onPrimary
     }
 
-    val canEditPrnTime = isTaken && entry.entryId.startsWith("PRN_") && currentUser?.allowCustomDoseTime == true
+    // Guard: PRN timestamp editing (#199) inside ScheduleActionDialog is available for all logged PRN doses across Home and Schedule
+    val canEditPrnTime = isTaken && entry.entryId.startsWith("PRN_")
 
     // Guard: Allow users to take missed doses directly regardless of allowDoseUndo setting, allow tapping Taken/Skipped for undo or notes, and keep today's PRN Taken button active when PRN timestamp editing is enabled (#105, #199)
     val enabled = when {

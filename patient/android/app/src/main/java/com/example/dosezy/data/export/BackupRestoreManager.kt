@@ -380,6 +380,7 @@ class BackupRestoreManager(
                     .filter { it.isSelected && it.conflictStrategy == ConflictStrategy.OVERWRITE }
                     .mapNotNull { it.summary.existingLocalUserId }
                     .toSet()
+                val replacedOverwriteSharedStockIds = linkedSetOf<String>()
 
                 suspend fun resolveSharedStockForMedicine(
                     rawSharedStockId: String?,
@@ -389,6 +390,7 @@ class BackupRestoreManager(
                     if (rawSharedStockId.isNullOrBlank()) return null
                     val imported = importedSharedStocksById[rawSharedStockId]
                     val existingLocal = existingLocalSharedStocks[rawSharedStockId]
+                    val currentPool = validSharedStocksById[rawSharedStockId]
                     return when (strategy) {
                         ConflictStrategy.CREATE_NEW -> {
                             // Guard: Remap CREATE_NEW pools whenever a non-overwritten local household owns rawSharedStockId, keeping conflicting and non-conflicting sibling profiles unified
@@ -400,8 +402,9 @@ class BackupRestoreManager(
                                     validSharedStocksById[newId] = cloned
                                     cloned
                                 }
-                            } else if (existingLocal != null) {
-                                existingLocal
+                            } else if (currentPool != null) {
+                                // Guard: Prefer live validSharedStocksById entry so sibling profiles see post-OVERWRITE stock counts rather than stale pre-loop snapshot
+                                currentPool
                             } else if (imported != null) {
                                 validSharedStocksById[rawSharedStockId] ?: imported.also {
                                     database.sharedStockDao().insertSharedStock(it)
@@ -416,11 +419,11 @@ class BackupRestoreManager(
                                 // Guard: Sync any sibling local profiles pointing to the overwritten SharedStock pool so counts never diverge
                                 database.medicineDao().syncLinkedSharedStockValues(imported.sharedStockId, imported.currentStock, imported.refillThreshold)
                                 imported
-                            } else existingLocal
+                            } else currentPool
                         }
                         ConflictStrategy.MERGE -> {
-                            // Guard: In MERGE mode preserve live local SharedStock counts and only insert new imported pools when an unmatched medicine actually links to them
-                            existingLocal ?: validSharedStocksById[rawSharedStockId] ?: imported?.also {
+                            // Guard: In MERGE mode read live validSharedStocksById (which reflects earlier OVERWRITE updates) before inserting imported pools
+                            currentPool ?: imported?.also {
                                 database.sharedStockDao().insertSharedStock(it)
                                 validSharedStocksById[rawSharedStockId] = it
                             }
@@ -700,8 +703,9 @@ class BackupRestoreManager(
                             totalSchedules += restoredSchedules.size
                             postCommitRescheduleUserIds.add(targetUserId)
 
-                            val inactiveLocalSharedIdsAfterOverwrite = existingLocalMeds
-                                .mapNotNull { it.sharedStockId }
+                            val existingMedsSharedIds = existingLocalMeds.mapNotNull { it.sharedStockId }
+                            replacedOverwriteSharedStockIds.addAll(existingMedsSharedIds)
+                            val inactiveLocalSharedIdsAfterOverwrite = existingMedsSharedIds
                                 .distinct()
                                 .filter { sid ->
                                     database.medicineDao().getMedicinesBySharedStockDirect(sid).none { !it.isArchived }
@@ -993,6 +997,13 @@ class BackupRestoreManager(
                         }
 
                         ConflictStrategy.SKIP -> {}
+                    }
+                }
+
+                // Guard: Clean up orphaned SharedStock rows left behind after OVERWRITE deletes local medicines that were the last pool owners
+                replacedOverwriteSharedStockIds.forEach { sid ->
+                    if (database.medicineDao().getMedicinesBySharedStockDirect(sid).isEmpty()) {
+                        database.sharedStockDao().deleteSharedStockById(sid)
                     }
                 }
             }

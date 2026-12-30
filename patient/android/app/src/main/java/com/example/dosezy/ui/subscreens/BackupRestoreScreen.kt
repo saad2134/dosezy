@@ -2,6 +2,7 @@ package com.example.dosezy.ui.subscreens
 
 import com.example.dosezy.data.export.ZipInspectionResult
 import com.example.dosezy.ui.components.ProfileImportDialog
+import com.example.dosezy.ui.components.navigateSafely
 
 
 import android.content.Intent
@@ -311,7 +312,7 @@ fun BackupRestoreScreen(
                     ) {
                         if (tabIndex == 0) {
                             NoConnectedInstancesCard(
-                                onConnectClick = { navController.navigate("cloud_setup") }
+                                onConnectClick = { navController.navigateSafely("cloud_setup") }
                             )
                         } else {
                             // Export Card (modal loading dialog shows progress across both tabs to avoid duplicate spinners)

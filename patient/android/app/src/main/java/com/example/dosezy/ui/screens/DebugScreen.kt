@@ -29,7 +29,7 @@ fun DebugScreen(
 ) {
     val currentUser by userViewModel.currentUser.collectAsState()
     val medicines by medicineViewModel.medicines.collectAsState()
-    val scheduleWithMedicine by scheduleViewModel.scheduleWithMedicine.collectAsState()
+    val todayScheduleWithMedicine by scheduleViewModel.todayScheduleWithMedicine.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
         Text("Debug Info", style = MaterialTheme.typography.headlineMedium)
@@ -46,8 +46,8 @@ fun DebugScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text("Schedule Entries Today: ${scheduleWithMedicine.size}")
-        scheduleWithMedicine.forEach { item ->
+        Text("Schedule Entries Today: ${todayScheduleWithMedicine.size}")
+        todayScheduleWithMedicine.forEach { item ->
             Text("- ${item.medicine?.medicationName ?: "Unknown"} at ${item.scheduleEntry.scheduledDateTime}")
         }
     }

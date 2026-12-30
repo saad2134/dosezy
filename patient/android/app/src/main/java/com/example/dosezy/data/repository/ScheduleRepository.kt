@@ -106,10 +106,14 @@ class ScheduleRepository(private val database: DosezyDatabase) {
 
 
     @RequiresApi(Build.VERSION_CODES.O)
-    suspend fun autoExtendSchedules(userId: String) {
+    suspend fun autoExtendSchedules(
+        userId: String,
+        context: Context? = null,
+        triggerAlarmReschedule: Boolean = true
+    ) {
         try {
-            reconcileLegacyScheduleEntries(userId)
-            com.example.dosezy.domain.usecases.GenerateSchedulesUseCase(database).autoExtendSchedules(userId)
+            reconcileLegacyScheduleEntries(userId, context, triggerAlarmReschedule)
+            com.example.dosezy.domain.usecases.GenerateSchedulesUseCase(database).autoExtendSchedules(userId, context)
         } catch (e: Exception) {
             Log.e(TAG, "Error auto-extending schedules for user: $userId", e)
         }
@@ -242,8 +246,8 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         val alarmScheduler = AlarmScheduler(context)
 
         try {
-            // First check and extend schedules
-            autoExtendSchedules(userId)
+            // First check and extend schedules (guard: suppress nested alarm reschedule while holding rescheduleMutex to prevent coroutine deadlock)
+            autoExtendSchedules(userId, context, triggerAlarmReschedule = false)
 
             val now = LocalDateTime.now()
             val limitTime = now.plusDays(7)
@@ -457,8 +461,10 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             // 1. Update schedule entry status in database with UTC epoch millis
             val takenAtMillis = takenAt.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
             if (notes != null) {
-                // Guard: Merge preserved audit tags when updating notes on an already-taken dose so [Partial Stock] is never wiped
-                val mergedNotes = if (alreadyTaken) mergeAuditTags(previousEntry?.doseNotes, notes) else notes
+                // Guard: Merge preserved audit tags when updating notes on an already-taken dose so [Partial Stock] and retrospective tags are preserved
+                val mergedNotes = if (alreadyTaken) {
+                    mergeAuditTags(previousEntry?.doseNotes, notes, allowIncomingRetrospectiveTag = true)
+                } else notes
                 database.scheduleDao().updateMedicationStatusWithNotes(entryId, status, takenAtMillis, mergedNotes)
             } else {
                 database.scheduleDao().updateMedicationStatus(entryId, status, takenAtMillis)
@@ -1160,10 +1166,15 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         }
     }
 
-    private fun mergeAuditTags(existingNotes: String?, newUserNotes: String?): String? {
+    private fun mergeAuditTags(
+        existingNotes: String?,
+        newUserNotes: String?,
+        allowIncomingRetrospectiveTag: Boolean = false
+    ): String? {
         val partialRegex = Regex("\\[Partial Stock: Took [0-9.]* of [0-9.]*\\]")
         val partialTag = existingNotes?.let { partialRegex.find(it)?.value }
         val retrospectiveTag = com.example.dosezy.utils.DosageFormatUtils.findRetrospectiveTag(existingNotes)
+            ?: if (allowIncomingRetrospectiveTag) com.example.dosezy.utils.DosageFormatUtils.findRetrospectiveTag(newUserNotes) else null
         val cleanUserNote = newUserNotes
             ?.let { com.example.dosezy.utils.DosageFormatUtils.stripRetrospectiveTags(it) }
             ?.replace(partialRegex, "")
@@ -1252,7 +1263,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     partialTag = "[Partial Stock: Took $dFmt of $totalFmt]"
                 }
             }
-            val combinedNotes = mergeAuditTags(partialTag, notes)
+            val combinedNotes = mergeAuditTags(partialTag, notes, allowIncomingRetrospectiveTag = true)
             if (combinedNotes != null) {
                 database.scheduleDao().updateDoseNotes(entryId, combinedNotes)
             }
@@ -1451,14 +1462,18 @@ class ScheduleRepository(private val database: DosezyDatabase) {
      * @return Number of schedule entries that were corrected.
      */
     @RequiresApi(Build.VERSION_CODES.O)
-    suspend fun reconcileLegacyScheduleEntries(userId: String, context: Context? = null): Int {
+    suspend fun reconcileLegacyScheduleEntries(
+        userId: String,
+        context: Context? = null,
+        triggerAlarmReschedule: Boolean = true
+    ): Int {
         var correctedCount = 0
         try {
             val allEntries = database.scheduleDao().getAllScheduleEntries(userId)
             if (allEntries.isEmpty()) return 0
 
             val user = database.userDao().getUserByIdDirect(userId)
-            val userLocale = user?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language) }
+            val userLocale = user?.let { com.example.dosezy.utils.LocaleHelper.getLocale(it.language, context) }
                 ?: java.util.Locale.getDefault()
             val weekendDays = com.example.dosezy.utils.TimeFormatUtils.resolveWeekendDayOfWeeks(user?.weekendDays, userLocale)
 
@@ -1471,11 +1486,18 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                 // 1. Try parsing intended LocalDateTime directly from entryId
                 var intendedDateTime = parseDateTimeFromEntryId(entry.entryId)
 
-                // 2. Fallback: match against parent Medicine.scheduledTimes (skip rolling interval meds whose dynamic doses validly occur outside initial scheduledTimes)
+                // 2. Fallback: match against parent Medicine.scheduledTimes (skip rolling interval and EVERY_X_HOURS meds whose valid slots fall outside the single anchor start time)
                 if (intendedDateTime == null) {
                     val med = medMap[entry.medicineId]
-                    val dayTimes = med?.effectiveScheduledTimesForDate(entry.scheduledDateTime.toLocalDate(), weekendDays).orEmpty()
-                    if (med != null && !med.frequency.isRollingInterval && dayTimes.isNotEmpty()) {
+                    val entryDate = entry.scheduledDateTime.toLocalDate()
+                    val effectiveFreq = med?.effectiveFrequency(entryDate)
+                    val dayTimes = med?.effectiveScheduledTimesForDate(entryDate, weekendDays).orEmpty()
+                    if (med != null &&
+                        effectiveFreq != null &&
+                        !effectiveFreq.isRollingInterval &&
+                        effectiveFreq.pattern != com.example.dosezy.data.model.FrequencyPattern.EVERY_X_HOURS &&
+                        dayTimes.isNotEmpty()
+                    ) {
                         intendedDateTime = findClosestScheduledTime(entry.scheduledDateTime, dayTimes)
                     }
                 }
@@ -1495,7 +1517,8 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                 }
             }
 
-            if (correctedCount > 0 && context != null) {
+            // Guard: Skip nested rescheduleAllAlarms when already inside rescheduleMutex (autoExtendSchedules) to prevent non-reentrant mutex deadlock
+            if (correctedCount > 0 && context != null && triggerAlarmReschedule) {
                 rescheduleAllAlarms(userId, context)
                 try {
                     com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(context)

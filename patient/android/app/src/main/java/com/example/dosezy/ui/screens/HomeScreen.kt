@@ -41,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -77,6 +78,7 @@ import com.example.dosezy.ui.components.ScheduleActionDialog
 import com.example.dosezy.ui.components.SkipReasonDialog
 import com.example.dosezy.ui.components.TopBar
 import com.example.dosezy.ui.components.UndoConfirmationDialog
+import com.example.dosezy.ui.components.navigateSafely
 import com.example.dosezy.ui.screens.home.AllGoodBanner
 import com.example.dosezy.ui.screens.home.HomeTimeSection
 import com.example.dosezy.ui.screens.home.HomeTimelineView
@@ -165,22 +167,39 @@ fun HomeScreen(
 
     // State for collapsible time slots ("Rollup", #138)
     // Guard: Key collapsedSlots by active userId to prevent cross-profile collapse contamination from concealing doses on profile switch (#BUG-COLLAPSED-SLOTS-PROFILE)
-    var collapsedSlots by remember(currentUser?.userId) { mutableStateOf<Set<String>>(emptySet()) }
+    // Guard: Use rememberSaveable with IDs so open dialogs and expanded/collapsed UI survive configuration changes (#BUG-20)
+    var collapsedSlots by rememberSaveable(
+        currentUser?.userId,
+        stateSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })
+    ) { mutableStateOf(emptySet()) }
     val isRollupEnabled = currentUser?.slotRollupEnabled == true
     // Guard: Key dialog states and PRN section on active userId so profile switches never leak another patient's open dialog or log cross-profile PRN entries
     val activeUserIdKey = currentUser?.userId
-    var isPrnExpanded by remember(activeUserIdKey) { mutableStateOf(false) }
-    var medToLogConfirm by remember(activeUserIdKey) { mutableStateOf<Medicine?>(null) }
-    var skippingEntryId by remember(activeUserIdKey) { mutableStateOf<String?>(null) }
-    var manualRecordEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var prnTimeEditEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var undoConfirmTarget by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var notePromptEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var noteEditEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var actionDialogEntry by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
-    var markAllConfirmSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
-    var markAllRecordTimeSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
-    var markAllNotePromptSlot by remember(activeUserIdKey) { mutableStateOf<Pair<String, List<ScheduleWithMedicine>>?>(null) }
+    var isPrnExpanded by rememberSaveable(activeUserIdKey) { mutableStateOf(false) }
+    var medToLogConfirmId by rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var skippingEntryId by rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var manualRecordEntryId by rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var prnTimeEditEntryId by rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var undoConfirmTargetId by rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var transientUndoFallback by remember(activeUserIdKey) { mutableStateOf<ScheduleWithMedicine?>(null) }
+    var notePromptEntryId by rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var noteEditEntryId by rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var actionDialogEntryId by rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var markAllConfirmSlotTime by rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var markAllConfirmEntryIds by rememberSaveable(
+        activeUserIdKey,
+        stateSaver = listSaver<List<String>, String>(save = { it }, restore = { it })
+    ) { mutableStateOf(emptyList()) }
+    var markAllRecordTimeSlotTime by rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var markAllRecordTimeEntryIds by rememberSaveable(
+        activeUserIdKey,
+        stateSaver = listSaver<List<String>, String>(save = { it }, restore = { it })
+    ) { mutableStateOf(emptyList()) }
+    var markAllNotePromptSlotTime by rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
+    var markAllNotePromptEntryIds by rememberSaveable(
+        activeUserIdKey,
+        stateSaver = listSaver<List<String>, String>(save = { it }, restore = { it })
+    ) { mutableStateOf(emptyList()) }
     val snackbarHostState = remember { SnackbarHostState() }
     // Guard: Dismiss stale Undo snackbar when active profile switches (e.g. via notification tap) so another profile's Undo cannot appear (#BUG-CROSS-PROFILE-UNDO)
     LaunchedEffect(activeUserIdKey) {
@@ -364,7 +383,9 @@ fun HomeScreen(
                 duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed && allowUndo && initiatedUserId == currentUser?.userId) {
-                undoConfirmTarget = todayEntries.find { it.scheduleEntry.entryId == entryId } ?: capturedItem
+                val resolved = todayEntries.find { it.scheduleEntry.entryId == entryId } ?: capturedItem
+                transientUndoFallback = resolved
+                undoConfirmTargetId = entryId
             }
         }
     }
@@ -402,7 +423,7 @@ fun HomeScreen(
         val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
         if (currentUser?.allowCustomDoseTime == true) {
             if (target != null) {
-                manualRecordEntry = target
+                manualRecordEntryId = target.scheduleEntry.entryId
             } else if (currentUser?.intakeSafeguardEnabled == true) {
                 startIntakeSafeguard(entryId, target, null, null)
             } else {
@@ -410,7 +431,7 @@ fun HomeScreen(
             }
         } else if (currentUser?.allowDoseNotes == true && currentUser?.promptDoseNotes == true) {
             if (target != null) {
-                notePromptEntry = target
+                notePromptEntryId = target.scheduleEntry.entryId
             } else if (currentUser?.intakeSafeguardEnabled == true) {
                 startIntakeSafeguard(entryId, target, null, null)
             } else {
@@ -427,7 +448,7 @@ fun HomeScreen(
         val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
         if (currentUser?.allowCustomDoseTime == true) {
             if (target != null) {
-                manualRecordEntry = target
+                manualRecordEntryId = target.scheduleEntry.entryId
             } else if (currentUser?.intakeSafeguardEnabled == true) {
                 startIntakeSafeguard(entryId, target, null, null)
             } else {
@@ -435,7 +456,7 @@ fun HomeScreen(
             }
         } else if (currentUser?.allowDoseNotes == true && currentUser?.promptDoseNotes == true) {
             if (target != null) {
-                notePromptEntry = target
+                notePromptEntryId = target.scheduleEntry.entryId
             } else if (currentUser?.intakeSafeguardEnabled == true) {
                 startIntakeSafeguard(entryId, target, null, null)
             } else {
@@ -531,19 +552,18 @@ fun HomeScreen(
                                     onUndo = { entryId ->
                                         val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
                                         if (currentUser?.allowDoseUndo == true && target != null) {
-                                            undoConfirmTarget = target
+                                            transientUndoFallback = target
+                                            undoConfirmTargetId = entryId
                                         }
                                     },
                                     onEditNote = { entryId ->
-                                        val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
-                                        if (target != null) {
-                                            noteEditEntry = target
+                                        if (todayEntries.any { it.scheduleEntry.entryId == entryId }) {
+                                            noteEditEntryId = entryId
                                         }
                                     },
                                     onOpenActionDialog = { entryId ->
-                                        val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
-                                        if (target != null) {
-                                            actionDialogEntry = target
+                                        if (todayEntries.any { it.scheduleEntry.entryId == entryId }) {
+                                            actionDialogEntryId = entryId
                                         }
                                     },
                                     onSkip = { entryId ->
@@ -553,7 +573,8 @@ fun HomeScreen(
                                         val timeSlot = slotEntries.firstOrNull()?.let {
                                             TimeFormatUtils.formatTime(it.scheduleEntry.scheduledDateTime, timeFormat, activeLocale)
                                         } ?: ""
-                                        markAllConfirmSlot = Pair(timeSlot, slotEntries)
+                                        markAllConfirmSlotTime = timeSlot
+                                        markAllConfirmEntryIds = slotEntries.map { it.scheduleEntry.entryId }
                                     }
                                 )
                             }
@@ -583,26 +604,26 @@ fun HomeScreen(
                                         onUndo = { entryId ->
                                             val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
                                             if (currentUser?.allowDoseUndo == true && target != null) {
-                                                undoConfirmTarget = target
+                                                transientUndoFallback = target
+                                                undoConfirmTargetId = entryId
                                             }
                                         },
                                         onEditNote = { entryId ->
-                                            val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
-                                            if (target != null) {
-                                                noteEditEntry = target
+                                            if (todayEntries.any { it.scheduleEntry.entryId == entryId }) {
+                                                noteEditEntryId = entryId
                                             }
                                         },
                                         onOpenActionDialog = { entryId ->
-                                            val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
-                                            if (target != null) {
-                                                actionDialogEntry = target
+                                            if (todayEntries.any { it.scheduleEntry.entryId == entryId }) {
+                                                actionDialogEntryId = entryId
                                             }
                                         },
                                         onSkip = { entryId ->
                                             skippingEntryId = entryId
                                         },
                                         onMarkAllTaken = { slotEntries ->
-                                            markAllConfirmSlot = Pair(time, slotEntries)
+                                            markAllConfirmSlotTime = time
+                                            markAllConfirmEntryIds = slotEntries.map { it.scheduleEntry.entryId }
                                         }
                                     )
                                     Spacer(modifier = Modifier.height(16.dp))
@@ -611,7 +632,7 @@ fun HomeScreen(
                         }
                     } else if (userMedicines.isEmpty()) {
                         item(key = "no_meds_state") {
-                            NoMedicationsState(onAddMedicineClick = { navController.navigate("add_med") })
+                            NoMedicationsState(onAddMedicineClick = { navController.navigateSafely("add_med") })
                         }
                     } else {
                         // User has medications, but none scheduled for today (e.g. PRN or non-today)
@@ -627,7 +648,7 @@ fun HomeScreen(
                         prnMedicines = prnMedicines,
                         isPrnExpanded = isPrnExpanded,
                         onToggleExpand = { isPrnExpanded = !isPrnExpanded },
-                        onLogPrnDoseClick = { medToLogConfirm = it }
+                        onLogPrnDoseClick = { medToLogConfirmId = it.medicineId }
                     )
                 }
             }
@@ -686,8 +707,11 @@ fun HomeScreen(
         }
     }
 
+    val medToLogConfirm = remember(medToLogConfirmId, userMedicines) {
+        medToLogConfirmId?.let { id -> userMedicines.find { it.medicineId == id } }
+    }
     if (medToLogConfirm != null) {
-        val med = medToLogConfirm!!
+        val med = medToLogConfirm
         val prnDraftEntry = remember(med.medicineId) {
             com.example.dosezy.data.model.ScheduleEntry(
                 entryId = "PRN_LOG_${med.medicineId}",
@@ -708,11 +732,11 @@ fun HomeScreen(
             dosageUnit = med.dosageUnit,
             isPrnMode = true,
             onConfirmWithDosage = { resolvedDateTime, note, dosageOverride ->
-                // Guard: Clear medToLogConfirm upfront so same-frame double-taps cannot log duplicate PRN doses
-                val activeMed = medToLogConfirm ?: return@RecordDoseTimeDialog
-                medToLogConfirm = null
-                val medName = activeMed.medicationName
-                scheduleViewModel.logAsNeededDose(activeMed, resolvedDateTime, note, dosageOverride)
+                // Guard: Clear medToLogConfirmId upfront so same-frame double-taps cannot log duplicate PRN doses
+                if (medToLogConfirmId == null) return@RecordDoseTimeDialog
+                medToLogConfirmId = null
+                val medName = med.medicationName
+                scheduleViewModel.logAsNeededDose(med, resolvedDateTime, note, dosageOverride)
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar(
                         message = context.getString(R.string.prn_logged_success, medName),
@@ -720,12 +744,15 @@ fun HomeScreen(
                     )
                 }
             },
-            onDismiss = { medToLogConfirm = null }
+            onDismiss = { medToLogConfirmId = null }
         )
     }
 
+    val prnTimeEditEntry = remember(prnTimeEditEntryId, todayEntries) {
+        prnTimeEditEntryId?.let { id -> todayEntries.find { it.scheduleEntry.entryId == id } }
+    }
     if (prnTimeEditEntry != null) {
-        val target = prnTimeEditEntry!!
+        val target = prnTimeEditEntry
         val medName = target.medicine?.medicationName ?: ""
         RecordDoseTimeDialog(
             entry = target.scheduleEntry,
@@ -735,7 +762,7 @@ fun HomeScreen(
             isEditingTimestamp = true,
             initialCustomDateTime = target.scheduleEntry.takenAt ?: target.scheduleEntry.scheduledDateTime,
             onConfirmWithDosage = { resolvedDateTime, _, _ ->
-                prnTimeEditEntry = null
+                prnTimeEditEntryId = null
                 scheduleViewModel.updatePrnDoseDateTime(target.scheduleEntry.entryId, resolvedDateTime)
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar(
@@ -748,49 +775,51 @@ fun HomeScreen(
                     )
                 }
             },
-            onDismiss = { prnTimeEditEntry = null }
+            onDismiss = { prnTimeEditEntryId = null }
         )
     }
 
+    val actionDialogEntry = remember(actionDialogEntryId, todayEntries) {
+        actionDialogEntryId?.let { id -> todayEntries.find { it.scheduleEntry.entryId == id } }
+    }
     if (actionDialogEntry != null) {
-        val targetSwm = todayEntries.find {
-            it.scheduleEntry.entryId == actionDialogEntry!!.scheduleEntry.entryId
-        } ?: actionDialogEntry!!
+        val targetSwm = actionDialogEntry
         ScheduleActionDialog(
             scheduleWithMedicine = targetSwm,
             currentUser = currentUser,
             timeFormat = timeFormat,
             targetLocale = activeLocale,
             onTakeDose = {
-                actionDialogEntry = null
+                actionDialogEntryId = null
                 handleMarkAsTaken(targetSwm.scheduleEntry.entryId)
             },
             onTakeAdjustedDose = if (currentUser?.allowDoseAdjustment == true) {
                 { adjustedDose ->
-                    actionDialogEntry = null
+                    actionDialogEntryId = null
                     executeTakeDose(targetSwm.scheduleEntry.entryId, LocalDateTime.now(), null, adjustedDose)
                 }
             } else null,
             onSkipDose = {
-                actionDialogEntry = null
+                actionDialogEntryId = null
                 skippingEntryId = targetSwm.scheduleEntry.entryId
             },
             onEditTime = if (targetSwm.scheduleEntry.entryId.startsWith("PRN_")) {
                 {
-                    actionDialogEntry = null
-                    prnTimeEditEntry = targetSwm
+                    actionDialogEntryId = null
+                    prnTimeEditEntryId = targetSwm.scheduleEntry.entryId
                 }
             } else null,
             onEditNote = {
-                actionDialogEntry = null
-                noteEditEntry = targetSwm
+                actionDialogEntryId = null
+                noteEditEntryId = targetSwm.scheduleEntry.entryId
             },
             onUndoDose = {
-                actionDialogEntry = null
-                undoConfirmTarget = targetSwm
+                actionDialogEntryId = null
+                transientUndoFallback = targetSwm
+                undoConfirmTargetId = targetSwm.scheduleEntry.entryId
             },
             onDismiss = {
-                actionDialogEntry = null
+                actionDialogEntryId = null
             }
         )
     }
@@ -818,7 +847,9 @@ fun HomeScreen(
                         duration = SnackbarDuration.Short
                     )
                     if (result == SnackbarResult.ActionPerformed && allowUndo && initiatedUserId == currentUser?.userId) {
-                        undoConfirmTarget = todayEntries.find { it.scheduleEntry.entryId == targetId } ?: capturedTarget
+                        val resolved = todayEntries.find { it.scheduleEntry.entryId == targetId } ?: capturedTarget
+                        transientUndoFallback = resolved
+                        undoConfirmTargetId = targetId
                     }
                 }
             },
@@ -828,8 +859,11 @@ fun HomeScreen(
         )
     }
 
+    val manualRecordEntry = remember(manualRecordEntryId, todayEntries) {
+        manualRecordEntryId?.let { id -> todayEntries.find { it.scheduleEntry.entryId == id } }
+    }
     if (manualRecordEntry != null) {
-        val target = manualRecordEntry!!
+        val target = manualRecordEntry
         val scheduledBaseline = target.scheduleEntry.dosage ?: target.medicine?.getDosageForDateTime(target.scheduleEntry.scheduledDateTime)
         RecordDoseTimeDialog(
             entry = target.scheduleEntry,
@@ -841,7 +875,7 @@ fun HomeScreen(
             dosageUnit = target.medicine?.dosageUnit,
             onConfirmWithDosage = { resolvedDateTime, note, dosageOverride ->
                 val targetId = target.scheduleEntry.entryId
-                manualRecordEntry = null
+                manualRecordEntryId = null
                 // Guard: Execute directly when explicit dosageOverride is chosen so countdown safeguard does not discard adjusted dose (#132)
                 val isRecent = !resolvedDateTime.isBefore(LocalDateTime.now().minusMinutes(5))
                 if (currentUser?.intakeSafeguardEnabled == true && isRecent && dosageOverride == null) {
@@ -850,18 +884,25 @@ fun HomeScreen(
                     executeTakeDose(targetId, resolvedDateTime, note, dosageOverride)
                 }
             },
-            onDismiss = { manualRecordEntry = null }
+            onDismiss = { manualRecordEntryId = null }
         )
     }
 
+    val undoConfirmTarget = remember(undoConfirmTargetId, todayEntries, transientUndoFallback) {
+        undoConfirmTargetId?.let { id ->
+            todayEntries.find { it.scheduleEntry.entryId == id }
+                ?: transientUndoFallback?.takeIf { it.scheduleEntry.entryId == id }
+        }
+    }
     if (undoConfirmTarget != null) {
-        val target = undoConfirmTarget!!
+        val target = undoConfirmTarget
         val medName = target.medicine?.medicationName ?: ""
         val entryId = target.scheduleEntry.entryId
         UndoConfirmationDialog(
             medicationName = medName,
             onConfirm = {
-                undoConfirmTarget = null
+                undoConfirmTargetId = null
+                transientUndoFallback = null
                 scheduleViewModel.undoDoseTaken(entryId)
                 coroutineScope.launch {
                     val message = if (medName.isNotBlank()) {
@@ -876,20 +917,24 @@ fun HomeScreen(
                 }
             },
             onDismiss = {
-                undoConfirmTarget = null
+                undoConfirmTargetId = null
+                transientUndoFallback = null
             }
         )
     }
 
+    val notePromptEntry = remember(notePromptEntryId, todayEntries) {
+        notePromptEntryId?.let { id -> todayEntries.find { it.scheduleEntry.entryId == id } }
+    }
     if (notePromptEntry != null) {
-        val target = notePromptEntry!!
+        val target = notePromptEntry
         val medName = target.medicine?.medicationName ?: ""
         val entryId = target.scheduleEntry.entryId
         DoseNoteDialog(
             medicationName = medName,
             isEditing = false,
             onConfirm = { note ->
-                notePromptEntry = null
+                notePromptEntryId = null
                 val trimmedNote = note.takeIf { it.isNotBlank() }
                 // Guard: If ADHD safeguard is enabled, start countdown with entered note instead of bypassing safeguard (#BUG-SAFEGUARD-BYPASS)
                 if (currentUser?.intakeSafeguardEnabled == true) {
@@ -899,7 +944,7 @@ fun HomeScreen(
                 }
             },
             onSkip = {
-                notePromptEntry = null
+                notePromptEntryId = null
                 // Guard: If ADHD safeguard is enabled, start countdown buffer upon skipping note prompt instead of bypassing safeguard (#BUG-SAFEGUARD-BYPASS)
                 if (currentUser?.intakeSafeguardEnabled == true) {
                     startIntakeSafeguard(entryId, target, null, null)
@@ -908,13 +953,16 @@ fun HomeScreen(
                 }
             },
             onDismiss = {
-                notePromptEntry = null
+                notePromptEntryId = null
             }
         )
     }
 
+    val noteEditEntry = remember(noteEditEntryId, todayEntries) {
+        noteEditEntryId?.let { id -> todayEntries.find { it.scheduleEntry.entryId == id } }
+    }
     if (noteEditEntry != null) {
-        val target = noteEditEntry!!
+        val target = noteEditEntry
         val medName = target.medicine?.medicationName ?: ""
         val entryId = target.scheduleEntry.entryId
         DoseNoteDialog(
@@ -922,20 +970,31 @@ fun HomeScreen(
             initialNote = com.example.dosezy.utils.DosageFormatUtils.extractUserNote(target.scheduleEntry.doseNotes),
             isEditing = true,
             onConfirm = { newNote ->
-                noteEditEntry = null
+                noteEditEntryId = null
                 scheduleViewModel.updateDoseNotes(entryId, newNote.takeIf { it.isNotBlank() })
             },
             onDismiss = {
-                noteEditEntry = null
+                noteEditEntryId = null
             }
         )
     }
 
-    if (markAllConfirmSlot != null) {
-        val (slotTime, slotEntries) = markAllConfirmSlot!!
+    val markAllConfirmEntries = remember(markAllConfirmEntryIds, todayEntries) {
+        if (markAllConfirmEntryIds.isEmpty()) emptyList()
+        else {
+            val idSet = markAllConfirmEntryIds.toSet()
+            todayEntries.filter { it.scheduleEntry.entryId in idSet }
+        }
+    }
+    if (markAllConfirmSlotTime != null && markAllConfirmEntries.isNotEmpty()) {
+        val slotTime = markAllConfirmSlotTime!!
+        val slotEntries = markAllConfirmEntries
         val medNamesSummary = slotEntries.joinToString(", ") { it.medicine?.medicationName ?: "" }
         AlertDialog(
-            onDismissRequest = { markAllConfirmSlot = null },
+            onDismissRequest = {
+                markAllConfirmSlotTime = null
+                markAllConfirmEntryIds = emptyList()
+            },
             tonalElevation = 0.dp,
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
@@ -964,16 +1023,18 @@ fun HomeScreen(
                         val entryIds = slotEntries.map { it.scheduleEntry.entryId }
                         val medNames = slotEntries.mapNotNull { it.medicine?.medicationName }
                         val count = slotEntries.size
-                        val capturedSlot = markAllConfirmSlot
-                        markAllConfirmSlot = null
+                        markAllConfirmSlotTime = null
+                        markAllConfirmEntryIds = emptyList()
 
                         val user = currentUser
                         if (user?.allowCustomDoseTime == true) {
                             // Guard: Route batch take through custom dose time dialog when user configured allowCustomDoseTime (#BUG-COHORT-CUSTOM-TIME)
-                            markAllRecordTimeSlot = capturedSlot
+                            markAllRecordTimeSlotTime = slotTime
+                            markAllRecordTimeEntryIds = entryIds
                         } else if (user?.allowDoseNotes == true && user.promptDoseNotes) {
                             // Guard: Route batch take through dose note dialog when user configured promptDoseNotes (#BUG-COHORT-DOSE-NOTES)
-                            markAllNotePromptSlot = capturedSlot
+                            markAllNotePromptSlotTime = slotTime
+                            markAllNotePromptEntryIds = entryIds
                         } else if (user?.intakeSafeguardEnabled == true) {
                             val compositeMedName = if (medNames.size > 1) {
                                 medNames.joinToString(", ")
@@ -1020,14 +1081,25 @@ fun HomeScreen(
             dismissButton = {
                 com.example.dosezy.ui.components.DialogCancelButton(
                     text = stringResource(android.R.string.cancel),
-                    onClick = { markAllConfirmSlot = null }
+                    onClick = {
+                        markAllConfirmSlotTime = null
+                        markAllConfirmEntryIds = emptyList()
+                    }
                 )
             }
         )
     }
 
-    if (markAllRecordTimeSlot != null) {
-        val (slotTime, slotEntries) = markAllRecordTimeSlot!!
+    val markAllRecordTimeEntries = remember(markAllRecordTimeEntryIds, todayEntries) {
+        if (markAllRecordTimeEntryIds.isEmpty()) emptyList()
+        else {
+            val idSet = markAllRecordTimeEntryIds.toSet()
+            todayEntries.filter { it.scheduleEntry.entryId in idSet }
+        }
+    }
+    if (markAllRecordTimeSlotTime != null && markAllRecordTimeEntries.isNotEmpty()) {
+        val slotTime = markAllRecordTimeSlotTime!!
+        val slotEntries = markAllRecordTimeEntries
         val entryIds = slotEntries.map { it.scheduleEntry.entryId }
         val medNames = slotEntries.mapNotNull { it.medicine?.medicationName }
         val compositeMedName = if (medNames.size > 1) medNames.joinToString(", ") else (medNames.firstOrNull() ?: "")
@@ -1039,9 +1111,13 @@ fun HomeScreen(
             medicineName = compositeMedName,
             timeFormat = timeFormat,
             allowDoseNotes = currentUser?.allowDoseNotes == true,
-            onDismiss = { markAllRecordTimeSlot = null },
+            onDismiss = {
+                markAllRecordTimeSlotTime = null
+                markAllRecordTimeEntryIds = emptyList()
+            },
             onConfirm = { resolvedDateTime, note ->
-                markAllRecordTimeSlot = null
+                markAllRecordTimeSlotTime = null
+                markAllRecordTimeEntryIds = emptyList()
                 val trimmedNote = note?.takeIf { it.isNotBlank() }
                 val isRecent = !resolvedDateTime.isBefore(LocalDateTime.now().minusMinutes(5))
                 if (currentUser?.intakeSafeguardEnabled == true && isRecent) {
@@ -1077,8 +1153,16 @@ fun HomeScreen(
         )
     }
 
-    if (markAllNotePromptSlot != null) {
-        val (slotTime, slotEntries) = markAllNotePromptSlot!!
+    val markAllNotePromptEntries = remember(markAllNotePromptEntryIds, todayEntries) {
+        if (markAllNotePromptEntryIds.isEmpty()) emptyList()
+        else {
+            val idSet = markAllNotePromptEntryIds.toSet()
+            todayEntries.filter { it.scheduleEntry.entryId in idSet }
+        }
+    }
+    if (markAllNotePromptSlotTime != null && markAllNotePromptEntries.isNotEmpty()) {
+        val slotTime = markAllNotePromptSlotTime!!
+        val slotEntries = markAllNotePromptEntries
         val entryIds = slotEntries.map { it.scheduleEntry.entryId }
         val medNames = slotEntries.mapNotNull { it.medicine?.medicationName }
         val compositeMedName = if (medNames.size > 1) medNames.joinToString(", ") else (medNames.firstOrNull() ?: "")
@@ -1088,7 +1172,8 @@ fun HomeScreen(
             medicationName = compositeMedName,
             isEditing = false,
             onConfirm = { note ->
-                markAllNotePromptSlot = null
+                markAllNotePromptSlotTime = null
+                markAllNotePromptEntryIds = emptyList()
                 val trimmedNote = note.takeIf { it.isNotBlank() }
                 if (currentUser?.intakeSafeguardEnabled == true) {
                     val appCtx = context.applicationContext
@@ -1119,7 +1204,8 @@ fun HomeScreen(
                 }
             },
             onSkip = {
-                markAllNotePromptSlot = null
+                markAllNotePromptSlotTime = null
+                markAllNotePromptEntryIds = emptyList()
                 if (currentUser?.intakeSafeguardEnabled == true) {
                     val appCtx = context.applicationContext
                     val countdownSec = currentUser?.intakeCountdownSeconds ?: 120
@@ -1149,7 +1235,8 @@ fun HomeScreen(
                 }
             },
             onDismiss = {
-                markAllNotePromptSlot = null
+                markAllNotePromptSlotTime = null
+                markAllNotePromptEntryIds = emptyList()
             }
         )
     }
