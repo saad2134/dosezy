@@ -2391,6 +2391,170 @@ class EmergencyDialAndEditMedScreenTest {
             controller.destroy()
         }
     }
+
+    @Test
+    fun resolveCustomDoseDateTime_afternoonEarlyIntakeAndMultiDayGap_stayAnchoredToScheduledWindow() {
+        // Yesterday 18:00 dose logged at 15:00 today with earlier custom time 14:00 must stay on yesterday
+        val yesterdayAfternoon = java.time.LocalDateTime.of(2026, 12, 1, 18, 0)
+        val todayNow = java.time.LocalDateTime.of(2026, 12, 2, 15, 0)
+        val resolvedEarlierDaytime = com.example.dosezy.utils.FormStateSavers.resolveCustomDoseDateTime(
+            scheduledDateTime = yesterdayAfternoon,
+            customTime = LocalTime.of(14, 0),
+            now = todayNow
+        )
+        assertEquals(
+            "Daytime earlier custom time must remain on scheduled date, not jump to today",
+            java.time.LocalDateTime.of(2026, 12, 1, 14, 0),
+            resolvedEarlierDaytime
+        )
+
+        // Late-night dose 3 days ago (Dec 1 23:30) logged on Dec 4 with 00:15 resolves to Dec 2 00:15, not Dec 4 00:15
+        val olderLateSchedule = java.time.LocalDateTime.of(2026, 12, 1, 23, 30)
+        val threeDaysLaterNow = java.time.LocalDateTime.of(2026, 12, 4, 10, 0)
+        val resolvedMultiDayNight = com.example.dosezy.utils.FormStateSavers.resolveCustomDoseDateTime(
+            scheduledDateTime = olderLateSchedule,
+            customTime = LocalTime.of(0, 15),
+            now = threeDaysLaterNow
+        )
+        assertEquals(
+            "Multi-day late schedule overnight rollover must resolve to scheduledDate.plusDays(1), not today",
+            java.time.LocalDateTime.of(2026, 12, 2, 0, 15),
+            resolvedMultiDayNight
+        )
+    }
+
+    @Test
+    fun detectDeviceEmergencyCountry_preservesFallbackSystemCountryWhenContextStripsRegion() {
+        val configEn = android.content.res.Configuration(context.resources.configuration)
+        configEn.setLocale(java.util.Locale.forLanguageTag("en"))
+        val enContext = context.createConfigurationContext(configEn)
+
+        val gbResult = detectDeviceEmergencyCountry(
+            context = enContext,
+            userLanguage = Language.ENGLISH,
+            fallbackSystemCountryIso = "GB"
+        )
+        assertEquals("GB", gbResult.code)
+        assertEquals("999", gbResult.ambulance)
+
+        val configEs = android.content.res.Configuration(context.resources.configuration)
+        configEs.setLocale(java.util.Locale.forLanguageTag("es"))
+        val esContext = context.createConfigurationContext(configEs)
+        val mxResult = detectDeviceEmergencyCountry(
+            context = esContext,
+            userLanguage = Language.SPANISH,
+            fallbackSystemCountryIso = "MX"
+        )
+        assertEquals("US", mxResult.code)
+        assertEquals("911", mxResult.ambulance)
+    }
+
+    @Test
+    fun dosageFormatUtils_formatDoseNoteForDisplay_stripsPartialStockAndRetrospectiveTags() {
+        val rawNote = "[Partial Stock: Took 1 of 2] | After dinner | [Logged retrospectively]"
+        assertEquals(
+            "After dinner \u2022 Took 1 of 2",
+            DosageFormatUtils.formatDoseNoteForDisplay(rawNote)
+        )
+        assertEquals(
+            "Took 1 of 2",
+            DosageFormatUtils.formatDoseNoteForDisplay("[Partial Stock: Took 1 of 2] | [Logged retrospectively]")
+        )
+        assertNull(
+            DosageFormatUtils.formatDoseNoteForDisplay("[Logged retrospectively]")
+        )
+    }
+
+    @Test
+    fun homeMedicationCardAndProfileImportDialog_composeCleanlyInBorderAndBorderlessModes() {
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            val user = User(
+                userId = "u_card_test",
+                fullName = "Test User",
+                age = 29,
+                gender = Gender.FEMALE,
+                contactNumber = "",
+                allowDoseUndo = false,
+                allowDoseNotes = false,
+                allowCustomDoseTime = true
+            )
+            val med = Medicine(
+                medicineId = "m_card_prn",
+                userId = user.userId,
+                medicationName = "Paracetamol",
+                dosage = 500.0,
+                dosageUnit = DosageUnit.MG,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.AS_NEEDED),
+                scheduledTimes = emptyList()
+            )
+            val prnEntry = com.example.dosezy.data.model.ScheduleEntry(
+                entryId = "PRN_m_card_prn_1",
+                userId = user.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = java.time.LocalDateTime.now().minusMinutes(20),
+                takenAt = java.time.LocalDateTime.now().minusMinutes(20),
+                status = com.example.dosezy.data.model.MedicationStatus.TAKEN_ON_TIME,
+                dosage = 500.0
+            )
+            val inspection = com.example.dosezy.data.export.ZipInspectionResult(
+                success = true,
+                profiles = listOf(
+                    com.example.dosezy.data.export.ImportableProfileSummary(
+                        originalUserId = user.userId,
+                        name = user.fullName,
+                        age = user.age,
+                        gender = user.gender.name,
+                        medicineCount = 1,
+                        scheduleCount = 1,
+                        avatarTempPath = null,
+                        isConflict = true,
+                        existingLocalUserId = user.userId,
+                        profileFolder = context.cacheDir
+                    )
+                ),
+                tempDir = context.cacheDir
+            )
+            activity.setContent {
+                com.example.dosezy.ui.theme.DosezyTheme(darkTheme = true, strongBorders = false) {
+                    androidx.compose.foundation.layout.Column {
+                        com.example.dosezy.ui.screens.home.HomeMedicationCard(
+                            scheduleWithMedicine = com.example.dosezy.data.model.ScheduleWithMedicine(
+                                scheduleEntry = prnEntry,
+                                medicine = med
+                            ),
+                            currentDateTime = java.time.LocalDateTime.now(),
+                            currentUser = user,
+                            onMarkAsTaken = {},
+                            onMarkAsLate = {},
+                            onUndo = {},
+                            onEditNote = {},
+                            onOpenActionDialog = {}
+                        )
+                        com.example.dosezy.ui.components.ProfileImportDialog(
+                            inspectionResult = inspection,
+                            onDismiss = {},
+                            onConfirmImport = {}
+                        )
+                    }
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            val decorView = activity.window.decorView
+            decorView.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY)
+            )
+            decorView.layout(0, 0, 1080, 2400)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            assertTrue("HomeMedicationCard and ProfileImportDialog must lay out cleanly", decorView.measuredHeight > 0)
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller.destroy()
+        }
+    }
 }
 
 

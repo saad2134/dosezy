@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.dosezy.ui.components.MedicationNoteChip
 import com.example.dosezy.ui.components.MedicationStockBadge
 import com.example.dosezy.ui.components.mirrorInRtl
+import com.example.dosezy.ui.components.navigateSafely
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -198,10 +199,10 @@ fun MedicinesScreen(
                         medicines = medicines,
                         archivedMedicines = archivedMedicines,
                         onMedicineClick = { medicine ->
-                            navController.navigate("edit_med/${medicine.medicineId}")
+                            navController.navigateSafely("edit_med/${medicine.medicineId}")
                         },
                         onHistoryClick = { medicine ->
-                            navController.navigate("medicine_history/${medicine.medicineId}")
+                            navController.navigateSafely("medicine_history/${medicine.medicineId}")
                         },
                         onRefillClick = { medicine ->
                             medicineToRefill = medicine

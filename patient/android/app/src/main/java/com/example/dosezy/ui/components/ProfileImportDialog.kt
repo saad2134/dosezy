@@ -348,25 +348,28 @@ private fun StrategyPill(
     val bg = if (isSelected) activeColor.copy(alpha = 0.2f) else (if (isDark) Color(0xFF272A30) else Color(0xFFE5E7EB))
     val textCol = if (isSelected) activeColor else (if (isDark) Color(0xFF9CA3AF) else Color(0xFF4B5563))
 
-    Box(
-        modifier = modifier
-            .defaultMinSize(minHeight = 36.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(bg)
-            .border(1.dp, if (isSelected) activeColor else Color.Transparent, RoundedCornerShape(8.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center
+    // Guard: Respect LocalStrongBorders setting in Non-Border Mode instead of drawing unconditional selection borders
+    Surface(
+        onClick = onClick,
+        modifier = modifier.defaultMinSize(minHeight = 36.dp),
+        shape = RoundedCornerShape(8.dp),
+        color = bg,
+        border = if (isSelected) dosezyStrongBorder(color = activeColor, width = 1.dp, alpha = 1f) else null
     ) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            maxLines = 2,
-            lineHeight = 13.sp,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            color = textCol,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
+        Box(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                maxLines = 2,
+                lineHeight = 13.sp,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = textCol,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+        }
     }
 }

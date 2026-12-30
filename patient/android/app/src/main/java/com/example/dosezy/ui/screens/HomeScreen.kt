@@ -26,8 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.UnfoldLess
 import androidx.compose.material.icons.filled.UnfoldMore
-import androidx.compose.material.icons.filled.ViewAgenda
-import androidx.compose.material.icons.filled.ViewTimeline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -487,20 +485,6 @@ fun HomeScreen(
                                     tint = MaterialTheme.colorScheme.onSurface
                                 )
                             }
-                        }
-                        val isTimeline = currentUser?.timelineModeEnabled == true
-                        IconButton(
-                            onClick = {
-                                currentUser?.let { user ->
-                                    userViewModel.updateUser(user.copy(timelineModeEnabled = !isTimeline))
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = if (isTimeline) Icons.Default.ViewAgenda else Icons.Default.ViewTimeline,
-                                contentDescription = if (isTimeline) stringResource(R.string.home_view_standard) else stringResource(R.string.home_view_timeline),
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
                         }
                     }
                 }

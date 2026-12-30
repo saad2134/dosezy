@@ -86,6 +86,7 @@ fun ProfileSetupPage(
     isDefaultUser: Boolean = false,
     existingUser: User? = null,
     showEmbeddedProgress: Boolean = false,
+    saveErrorEpoch: Int = 0,
     onValidationChange: (Boolean) -> Unit = {},
     onValidationError: (() -> Unit)? = null,
     setCompleteAction: (() -> Unit) -> Unit = {}
@@ -124,6 +125,18 @@ fun ProfileSetupPage(
     var isSaved by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showGenderDropdown by remember { mutableStateOf(false) }
 
+    LaunchedEffect(saveErrorEpoch) {
+        if (saveErrorEpoch > 0) {
+            isSaved = false
+        }
+    }
+
+    LaunchedEffect(profilePicPath) {
+        if (isSaved && profilePicPath != existingUser?.profilePicPath) {
+            isSaved = false
+        }
+    }
+
     // Validation state
     var showValidationErrors by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
@@ -131,9 +144,11 @@ fun ProfileSetupPage(
         onDispose {
             // Guard: Skip cleanup across Activity configuration changes so saved avatar drafts survive recreation (#BUG-ONBOARDING-STATE-LOSS)
             if (com.example.dosezy.utils.findActivityOrNull(context)?.isChangingConfigurations == true) return@onDispose
-            val keepPath = if (isSaved) profilePicPath else null
+            // Guard: Always protect existingUser?.profilePicPath so selecting an unsaved draft after returning from Step 4 and backing out cannot delete the committed avatar
+            val persistedPath = existingUser?.profilePicPath
+            val keepPath = if (isSaved) profilePicPath else persistedPath
             createdDraftImages.forEach { draft ->
-                if (draft != keepPath) {
+                if (draft != keepPath && draft != persistedPath) {
                     com.example.dosezy.ui.components.deleteOldImage(context, draft)
                 }
             }

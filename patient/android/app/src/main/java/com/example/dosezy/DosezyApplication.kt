@@ -42,6 +42,34 @@ class DosezyApplication : Application(), ImageLoaderFactory
             com.example.dosezy.notifications.IntakeSafeguardManager.initialize(this@DosezyApplication)
             medicineNotificationManager.rescheduleAllAlarmsForAllUsers().join()
         }
+        // Guard: Register runtime ACTION_DATE_CHANGED receiver cleanly (static manifest DATE_CHANGED is blocked on API 26+) so active sessions refresh midnight schedules and widgets
+        try {
+            val dateChangedReceiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(ctx: android.content.Context, intent: android.content.Intent?) {
+                    if (intent?.action == android.content.Intent.ACTION_DATE_CHANGED) {
+                        CoroutineScope(Dispatchers.IO).launch {
+                            try {
+                                com.example.dosezy.notifications.MedicineAlarmReceiver.rescheduleAllAlarmsGlobal(this@DosezyApplication)
+                            } catch (_: Exception) {}
+                        }
+                    }
+                }
+            }
+            androidx.core.content.ContextCompat.registerReceiver(
+                this,
+                dateChangedReceiver,
+                android.content.IntentFilter(android.content.Intent.ACTION_DATE_CHANGED),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        } catch (_: Exception) {}
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Guard: Refresh home widgets dynamically on night mode or locale changes instead of relying on blocked API 26+ static manifest CONFIGURATION_CHANGED
+        try {
+            com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(this)
+        } catch (_: Exception) {}
     }
 
     override fun newImageLoader(): ImageLoader {

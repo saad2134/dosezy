@@ -90,6 +90,7 @@ import com.example.dosezy.data.export.DataExporter
 import com.example.dosezy.data.model.Gender
 import com.example.dosezy.data.model.User
 import com.example.dosezy.ui.components.TopBar
+import com.example.dosezy.ui.components.navigateSafely
 import com.example.dosezy.ui.theme.dosezyStrongBorder
 import com.example.dosezy.ui.viewmodels.UserViewModel
 import com.example.dosezy.utils.InstallSourceUtils
@@ -167,8 +168,8 @@ fun MenuScreen(navController: NavController) {
             item {
                 ProfileCard(
                     currentUser = currentUser,
-                    onManageProfile = { navController.navigate("manage_profile") },
-                    onSwitchProfile = { navController.navigate("switch_profile") }
+                    onManageProfile = { navController.navigateSafely("manage_profile") },
+                    onSwitchProfile = { navController.navigateSafely("switch_profile") }
                 )
             }
 
@@ -178,7 +179,7 @@ fun MenuScreen(navController: NavController) {
                     icon = Icons.Default.Insights,
                     title = androidx.compose.ui.res.stringResource(R.string.menu_analytics),
                     color = MaterialTheme.colorScheme.primary,
-                    onClick = { navController.navigate("analytics") }
+                    onClick = { navController.navigateSafely("analytics") }
                 )
             }
 
@@ -188,7 +189,7 @@ fun MenuScreen(navController: NavController) {
                     icon = Icons.Default.Tune,
                     title = androidx.compose.ui.res.stringResource(R.string.menu_preferences),
                     color = MaterialTheme.colorScheme.onSurface,
-                    onClick = { navController.navigate("preferences") }
+                    onClick = { navController.navigateSafely("preferences") }
                 )
             }
 
@@ -198,7 +199,7 @@ fun MenuScreen(navController: NavController) {
                     icon = Icons.Default.Emergency,
                     title = androidx.compose.ui.res.stringResource(R.string.menu_emergency),
                     color = Color(0xFFEF4444),
-                    onClick = { navController.navigate("emergency") }
+                    onClick = { navController.navigateSafely("emergency") }
                 )
             }
 
@@ -223,7 +224,7 @@ fun MenuScreen(navController: NavController) {
                         stringResource(R.string.optional),
                         stringResource(R.string.coming_soon)
                     ),
-                    onClick = { navController.navigate("cloud_setup") }
+                    onClick = { navController.navigateSafely("cloud_setup") }
                 )
             }
 
@@ -239,7 +240,7 @@ fun MenuScreen(navController: NavController) {
                         icon = Icons.Default.People,
                         title = androidx.compose.ui.res.stringResource(R.string.menu_sharing),
                         color = MaterialTheme.colorScheme.onSurface,
-                        onClick = { navController.navigate("caregiver_sharing") },
+                        onClick = { navController.navigateSafely("caregiver_sharing") },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -248,7 +249,7 @@ fun MenuScreen(navController: NavController) {
                         icon = Icons.Default.Loop,
                         title = androidx.compose.ui.res.stringResource(R.string.menu_backup_restore),
                         color = MaterialTheme.colorScheme.onSurface,
-                        onClick = { navController.navigate("backup_restore") },
+                        onClick = { navController.navigateSafely("backup_restore") },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -275,7 +276,7 @@ fun MenuScreen(navController: NavController) {
                     title = androidx.compose.ui.res.stringResource(R.string.menu_pharmacy_order),
                     color = MaterialTheme.colorScheme.onSurface,
                     onClick = {
-                        navController.navigate("pharmacy_order")
+                        navController.navigateSafely("pharmacy_order")
                     }
                 )
             }
@@ -297,7 +298,7 @@ fun MenuScreen(navController: NavController) {
                     icon = Icons.Default.HelpOutline,
                     title = androidx.compose.ui.res.stringResource(R.string.menu_help_support),
                     color = MaterialTheme.colorScheme.onSurface,
-                    onClick = { navController.navigate("help_support") }
+                    onClick = { navController.navigateSafely("help_support") }
                 )
             }
 
@@ -307,7 +308,7 @@ fun MenuScreen(navController: NavController) {
                     icon = Icons.Outlined.Info,
                     title = androidx.compose.ui.res.stringResource(R.string.menu_about_dosezy),
                     color = MaterialTheme.colorScheme.onSurface,
-                    onClick = { navController.navigate("about") }
+                    onClick = { navController.navigateSafely("about") }
                 )
             }
 

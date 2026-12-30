@@ -888,10 +888,8 @@ private fun DoseHistoryLogCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            val cleanedNote = item.doseNotes
-                ?.replace(" | ${DosageFormatUtils.CANONICAL_RETROSPECTIVE_TAG}", "")
-                ?.replace(DosageFormatUtils.CANONICAL_RETROSPECTIVE_TAG, "")
-                ?.trim()
+            // Guard: Strip automated partial stock and retrospective audit tags (canonical and legacy localized) consistently with Home cards (#123, #BUG-RETRO-TAG-LOCALE)
+            val cleanedNote = DosageFormatUtils.formatDoseNoteForDisplay(item.doseNotes)
             if (!cleanedNote.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(

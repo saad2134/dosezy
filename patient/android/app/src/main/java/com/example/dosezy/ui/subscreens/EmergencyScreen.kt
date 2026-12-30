@@ -107,7 +107,11 @@ val emergencyCountries = listOf(
     CountryEmergency("NZ", "🇳🇿", R.string.country_new_zealand, ambulance = "111", fire = "111", police = "111", universal = "111")
 )
 
-fun detectDeviceEmergencyCountry(context: android.content.Context, userLanguage: com.example.dosezy.data.model.Language): CountryEmergency {
+fun detectDeviceEmergencyCountry(
+    context: android.content.Context,
+    userLanguage: com.example.dosezy.data.model.Language,
+    fallbackSystemCountryIso: String? = null
+): CountryEmergency {
     // 1. Try Telephony Network or SIM Country ISO
     val tm = context.getSystemService(android.content.Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
     val telephonyIso = try {
@@ -117,7 +121,7 @@ fun detectDeviceEmergencyCountry(context: android.content.Context, userLanguage:
         if (!netIso.isNullOrBlank()) netIso else if (!simIso.isNullOrBlank()) simIso else null
     } catch (_: Exception) { null }
 
-    // 2. Try System Locale Country ISO
+    // 2. Try Context Locale Country ISO, then OS System Locale Country ISO (preserved when app overrides language without country tag)
     val localeIso = try {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
             context.resources.configuration.locales[0]?.country?.uppercase(java.util.Locale.ROOT)
@@ -127,7 +131,13 @@ fun detectDeviceEmergencyCountry(context: android.content.Context, userLanguage:
         }
     } catch (_: Exception) { null }
 
-    val detectedIso = telephonyIso ?: localeIso
+    val resolvedFallbackIso = fallbackSystemCountryIso
+        ?.trim()
+        ?.takeIf { it.isNotBlank() }
+        ?.uppercase(java.util.Locale.ROOT)
+    val detectedIso = telephonyIso
+        ?: localeIso?.takeIf { it.isNotBlank() }
+        ?: resolvedFallbackIso
 
     if (!detectedIso.isNullOrBlank()) {
         val matched = matchEmergencyCountryByIso(detectedIso)
@@ -221,12 +231,15 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
         mutableStateOf(code)
     }
 
-    val defaultCountry = remember(userLanguage, context, savedCountryCode) {
+    val systemCountryIso = remember(userLanguage, context) {
+        com.example.dosezy.utils.LocaleHelper.getSystemDefaultLocale(context).country
+    }
+    val defaultCountry = remember(userLanguage, context, savedCountryCode, systemCountryIso) {
         if (!savedCountryCode.isNullOrBlank()) {
             emergencyCountries.find { it.code == savedCountryCode }
         } else {
             null
-        } ?: detectDeviceEmergencyCountry(context, userLanguage)
+        } ?: detectDeviceEmergencyCountry(context, userLanguage, fallbackSystemCountryIso = systemCountryIso)
     }
 
     // Guard: Recompute selectedCountry when defaultCountry changes (e.g. user profile switch or language update)

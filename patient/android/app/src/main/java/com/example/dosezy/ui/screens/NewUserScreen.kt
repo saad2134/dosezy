@@ -159,6 +159,7 @@ fun NewUserScreen(
 
     var completeProfileSetup by remember { mutableStateOf({}) }
     var isSavingProfile by remember { mutableStateOf(false) }
+    var profileSaveErrorEpoch by remember { mutableStateOf(0) }
     var showExistingProfiles by remember { mutableStateOf(false) }
     var showImportSourceDialog by remember { mutableStateOf(false) }
 
@@ -285,6 +286,7 @@ fun NewUserScreen(
                         3 -> ProfileSetupPage(
                             isDefaultUser = !isCreatingNewProfile && (users.isEmpty() || users.none { it.isCurrentUser }),
                             existingUser = if (!isCreatingNewProfile) currentUser else null,
+                            saveErrorEpoch = profileSaveErrorEpoch,
                             onComplete = { user ->
                                 // Guard: Persist via activity-scoped UserViewModel and await completion before advancing so NewUserViewModel scope cancellation and double-inserts cannot occur
                                 if (!isSavingProfile) {
@@ -298,8 +300,9 @@ fun NewUserScreen(
                                         }
                                     }
                                     val onSaveErr: (Throwable) -> Unit = {
-                                        // Guard: Unlock Save button and surface error if DB write fails
+                                        // Guard: Unlock Save button, reset saved draft state, and surface error if DB write fails
                                         isSavingProfile = false
+                                        profileSaveErrorEpoch++
                                         coroutineScope.launch {
                                             snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
                                         }

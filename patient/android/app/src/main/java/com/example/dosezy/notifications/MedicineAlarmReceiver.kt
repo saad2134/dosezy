@@ -139,9 +139,11 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                 allUsers.forEach { user ->
                     val activeMeds = database.medicineDao().getActiveMedicinesByUserDirect(user.userId)
                     activeMeds.forEach { med ->
+                        // Guard: Only restore PRN eligible alarms for courses still active in an AS_NEEDED window (excludes expired finite courses)
                         val activeFreq = med.effectiveFrequency(today)
                         val intervalHours = activeFreq.asNeededIntervalHours
-                        if (activeFreq.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED &&
+                        if (med.isAsNeededOnDate(today) &&
+                            activeFreq.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED &&
                             activeFreq.asNeededNotifyEligible &&
                             intervalHours != null &&
                             intervalHours > 0
@@ -151,11 +153,12 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                             val latestPrn = prnEntries.maxByOrNull { it.takenAt ?: it.scheduledDateTime }
                             if (latestPrn != null) {
                                 val baseDt = latestPrn.takenAt ?: latestPrn.scheduledDateTime
-                                val triggerEpochMillis = baseDt.plusHours(intervalHours.toLong())
+                                val triggerDt = baseDt.plusHours(intervalHours.toLong())
+                                val triggerEpochMillis = triggerDt
                                     .atZone(java.time.ZoneId.systemDefault())
                                     .toInstant()
                                     .toEpochMilli()
-                                if (triggerEpochMillis > nowMillis) {
+                                if (med.isAsNeededOnDate(triggerDt.toLocalDate()) && triggerEpochMillis > nowMillis) {
                                     alarmScheduler.schedulePrnEligibleNotification(
                                         medicineId = med.medicineId,
                                         medicineName = med.medicationName,

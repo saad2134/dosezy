@@ -186,8 +186,8 @@ object FormStateSavers {
     )
 
     /**
-     * Resolves a custom taken time against either the scheduled date or today's date when logging
-     * an overnight dose across a midnight rollover (e.g., 23:30 scheduled taken at 00:15 next day).
+     * Resolves a custom taken time against either the scheduled date or the following calendar day
+     * when logging an overnight dose across a midnight rollover (e.g., 23:30 scheduled taken at 00:15 next morning).
      */
     fun resolveCustomDoseDateTime(
         scheduledDateTime: LocalDateTime,
@@ -199,12 +199,18 @@ object FormStateSavers {
             return selectedDateOverride.atTime(customTime)
         }
         val scheduledDate = scheduledDateTime.toLocalDate()
+        val scheduledTime = scheduledDateTime.toLocalTime()
         val currentDate = now.toLocalDate()
+        // Guard: Limit implicit rollover to late-evening schedules logged in early morning hours onto scheduledDate.plusDays(1), preventing afternoon early-takes or multi-day gaps from snapping onto today
+        val isLateEveningSchedule = !scheduledTime.isBefore(LocalTime.of(18, 0))
+        val isEarlyMorningIntake = customTime.isBefore(LocalTime.of(6, 0))
+        val nextDayCandidate = scheduledDate.plusDays(1).atTime(customTime)
         if (currentDate.isAfter(scheduledDate) &&
-            customTime.isBefore(scheduledDateTime.toLocalTime()) &&
-            !customTime.isAfter(now.toLocalTime())
+            isLateEveningSchedule &&
+            isEarlyMorningIntake &&
+            !nextDayCandidate.isAfter(now)
         ) {
-            return currentDate.atTime(customTime)
+            return nextDayCandidate
         }
         return scheduledDate.atTime(customTime)
     }

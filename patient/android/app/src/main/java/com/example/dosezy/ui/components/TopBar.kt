@@ -92,6 +92,15 @@ fun NavController.popBackStackSafe() {
     }
 }
 
+// Guard: Navigate only while the current destination is RESUMED with launchSingleTop so rapid double-taps cannot stack duplicate screens
+fun NavController.navigateSafely(route: String) {
+    if (currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
+        navigate(route) {
+            launchSingleTop = true
+        }
+    }
+}
+
 internal fun shouldUseSingleRowMainTopBar(availableWidthDp: Float): Boolean = availableWidthDp >= 600f
 
 @Composable

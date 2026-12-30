@@ -311,16 +311,21 @@ class AlarmActivity : ComponentActivity() {
         val newSchedTime = intent.getStringExtra(MedicineAlarmReceiver.EXTRA_SCHEDULED_TIME) ?: ""
         val newSnoozeMinutes = intent.getIntExtra(MedicineAlarmReceiver.EXTRA_SNOOZE_MINUTES, activeSnoozeMinutesState.value)
 
-        // Guard: Isolate cohorts by user profile. Never merge entry IDs across different users to prevent cross-profile dose execution and corrupted clinical records (#BUG-MULTIUSER-ALARM-MERGE)
+        // Guard: Isolate cohorts by user profile AND slot timing so an incoming alarm for a different time slot never merges unrelated slot entries (#BUG-MULTIUSER-ALARM-MERGE)
         val incomingIds = (newIds + listOf(newId)).filter { it.isNotEmpty() }.distinct()
         val currentUserId = activeUserIdState.value ?: alarmViewModel.uiState.value.user?.userId
         val isSameUser = currentUserId == null || newUserId == null || currentUserId == newUserId
+        val isIntakeReAlert = intent.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_INTAKE_REALERT, false)
+        val sameTimeSlotOrEntry = (newSchedTime.isNotEmpty() && newSchedTime == activeScheduledTimeState.value) ||
+            incomingIds.any { it in activeEntryIdsState.value }
 
-        val targetIds = if (isSameUser) {
+        val targetIds = if (isSameUser && (isIntakeReAlert || sameTimeSlotOrEntry || activeEntryIdsState.value.isEmpty())) {
             (activeEntryIdsState.value + incomingIds).distinct()
         } else {
-            // Guard: Immediately clear prior user state when cross-profile alarm arrives so PHI lockscreen mask stays active until new profile loads
-            alarmViewModel.resetForIncomingUser()
+            if (!isSameUser) {
+                // Guard: Immediately clear prior user state when cross-profile alarm arrives so PHI lockscreen mask stays active until new profile loads
+                alarmViewModel.resetForIncomingUser()
+            }
             incomingIds
         }
 
@@ -328,7 +333,7 @@ class AlarmActivity : ComponentActivity() {
         activeMedicineNameState.value = newMedName
         activeScheduledTimeState.value = newSchedTime
         activeSnoozeMinutesState.value = newSnoozeMinutes
-        isIntakeReAlertState.value = intent.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_INTAKE_REALERT, false)
+        isIntakeReAlertState.value = isIntakeReAlert
         // Guard: Any new alarm (including a safeguard re-alert) replaces the countdown view with the alarm view
         alarmSessionCounterState.value += 1
         exitCountdownMode()

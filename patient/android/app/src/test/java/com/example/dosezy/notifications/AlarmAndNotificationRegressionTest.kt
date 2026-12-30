@@ -2832,6 +2832,103 @@ class AlarmAndNotificationRegressionTest {
             db.close()
         }
     }
+
+    @Test
+    fun prnEligibleAlarm_resyncsOnUndoEditAndUnarchive_andSkipsExpiredFiniteCourse() = kotlinx.coroutines.runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val shadowAlarmManager = org.robolectric.Shadows.shadowOf(alarmManager)
+
+        try {
+            val user = User(userId = "u_prn_life", fullName = "PRN Life", age = 31, gender = Gender.FEMALE, contactNumber = "", isCurrentUser = true)
+            db.userDao().insertUser(user)
+            val prnMed = com.example.dosezy.data.model.Medicine(
+                medicineId = "m_prn_life",
+                userId = user.userId,
+                medicationName = "PainRelief",
+                dosage = 1.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = com.example.dosezy.data.model.Frequency(
+                    pattern = com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED,
+                    asNeededIntervalHours = 4,
+                    asNeededNotifyEligible = true
+                ),
+                scheduledTimes = emptyList()
+            )
+            val scheduleRepo = com.example.dosezy.data.repository.ScheduleRepository(db)
+            val medRepo = com.example.dosezy.data.repository.MedicineRepository(db, scheduleRepo, context)
+            medRepo.insertMedicine(prnMed)
+
+            val now = LocalDateTime.now()
+            scheduleRepo.logAsNeededDose(prnMed, user.userId, dateTime = now.minusHours(1), context = context)
+            scheduleRepo.logAsNeededDose(prnMed, user.userId, dateTime = now.minusMinutes(10), context = context)
+            val entries = db.scheduleDao().getScheduleEntriesByMedicine(prnMed.medicineId).sortedBy { it.takenAt }
+            assertEquals(2, entries.size)
+
+            // Undoing the newer PRN intake must recalculate from the surviving older dose (now + 3h) rather than wiping all PRN eligibility alarms
+            scheduleRepo.undoDoseTaken(entries.last().entryId, context)
+            assertTrue(
+                "Undoing one PRN dose while an earlier PRN dose survives must preserve/re-arm eligibility alarm",
+                shadowAlarmManager.scheduledAlarms.isNotEmpty()
+            )
+
+            // Editing PRN medicine notes/dosage must not wipe the armed eligibility alarm via cancelAlarmsForMedicine
+            medRepo.updateMedicine(prnMed.copy(notes = "Take with water"))
+            assertTrue(
+                "Editing an AS_NEEDED medicine must preserve/re-arm active PRN eligibility alarm",
+                shadowAlarmManager.scheduledAlarms.isNotEmpty()
+            )
+
+            // Archiving cancels PRN alarm, and unarchiving re-arms it if surviving dose window is still open
+            medRepo.archiveMedicine(prnMed)
+            medRepo.unarchiveMedicine(prnMed.copy(isArchived = true))
+            assertTrue(
+                "Unarchiving an AS_NEEDED medicine with active interval window must restore PRN eligibility alarm",
+                shadowAlarmManager.scheduledAlarms.isNotEmpty()
+            )
+
+            // Expired finite AS_NEEDED course must NOT re-arm PRN eligibility alarms on reboot recovery
+            shadowAlarmManager.scheduledAlarms.clear()
+            val expiredPrnMed = prnMed.copy(
+                medicineId = "m_prn_expired",
+                startDate = java.time.LocalDate.now().minusDays(5),
+                endDate = java.time.LocalDate.now().minusDays(1),
+                durationDays = 5
+            )
+            db.medicineDao().insertMedicine(expiredPrnMed)
+            db.scheduleDao().insertScheduleEntry(
+                ScheduleEntry(
+                    entryId = "PRN_expired_1",
+                    userId = user.userId,
+                    medicineId = expiredPrnMed.medicineId,
+                    scheduledDateTime = now.minusMinutes(30),
+                    takenAt = now.minusMinutes(30),
+                    status = MedicationStatus.TAKEN_ON_TIME
+                )
+            )
+            MedicineAlarmReceiver.restorePersistedPrnEligibleAlarms(context, db)
+            val expiredScheduled = shadowAlarmManager.scheduledAlarms.any { alarm ->
+                val op = alarm.operation
+                val nextIntent = org.robolectric.Shadows.shadowOf(op).savedIntent
+                nextIntent.getStringExtra(MedicineAlarmReceiver.EXTRA_PRN_MEDICINE_ID) == expiredPrnMed.medicineId
+            }
+            assertFalse("Expired finite AS_NEEDED course must not schedule PRN eligibility alarm during restore", expiredScheduled)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun systemBootReceiver_retainsDateChangedAllowlistForRuntimeDispatch() {
+        assertTrue(
+            "SystemBootAlarmReceiver.ALLOWED_SYSTEM_ACTIONS must preserve ACTION_DATE_CHANGED for runtime receiver/direct dispatch",
+            SystemBootAlarmReceiver.ALLOWED_SYSTEM_ACTIONS.contains(Intent.ACTION_DATE_CHANGED)
+        )
+    }
 }
 
 

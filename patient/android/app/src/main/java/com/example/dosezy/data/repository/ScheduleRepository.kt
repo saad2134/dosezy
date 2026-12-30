@@ -949,6 +949,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         var wasTaken = false
         var cancelRefillMedicineId: String? = null
         var isRollingMed = false
+        var medicineSnapshotAfterUndo: com.example.dosezy.data.model.Medicine? = null
         val removedRollingEntries = mutableListOf<ScheduleEntry>()
 
         // Guard: Wrap undo status reversion, stock restoration, and rolling re-anchoring inside an atomic Room transaction to prevent concurrent corruption
@@ -957,6 +958,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             val prev = previousEntry
             wasTaken = prev?.status == MedicationStatus.TAKEN_ON_TIME || prev?.status == MedicationStatus.TAKEN_LATE
             val medicineForUndo = if (prev != null) database.medicineDao().getMedicineByIdDirect(prev.medicineId) else null
+            medicineSnapshotAfterUndo = medicineForUndo
 
             // 1. Revert status to PENDING or delete if it was an as-needed (PRN) dose
             if (entryId.startsWith("PRN_")) {
@@ -1092,13 +1094,18 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         val prevSnapshot = previousEntry
         // 4. Update app widgets and alarms
         if (context != null && prevSnapshot != null) {
-            // Guard: When undoing a PRN dose, cancel any pending next dose eligible alarm and dismiss shade notification (#142)
+            // Guard: Recalculate PRN next-eligible alert against surviving doses when undoing a PRN dose, or cancel if none remain (#142, #199)
             if (entryId.startsWith("PRN_")) {
                 try {
-                    val alarmScheduler = AlarmScheduler(context)
-                    alarmScheduler.cancelPrnEligibleNotification(prevSnapshot.medicineId)
-                    val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
-                    nManager?.cancel((prevSnapshot.medicineId + "_prn_eligible").hashCode())
+                    val medForPrn = medicineSnapshotAfterUndo
+                    if (medForPrn != null) {
+                        resyncPrnEligibleNotification(medForPrn, context)
+                    } else {
+                        val alarmScheduler = AlarmScheduler(context)
+                        alarmScheduler.cancelPrnEligibleNotification(prevSnapshot.medicineId)
+                        val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+                        nManager?.cancel((prevSnapshot.medicineId + "_prn_eligible").hashCode())
+                    }
                 } catch (_: Exception) {}
             }
 
@@ -1365,11 +1372,15 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         if (activeFreq.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED) {
             val intervalHours = activeFreq.asNeededIntervalHours
             if (intervalHours != null && intervalHours > 0 && activeFreq.asNeededNotifyEligible) {
-                val triggerEpochMillis = latestPrnTime.plusHours(intervalHours.toLong())
+                val triggerDateTime = latestPrnTime.plusHours(intervalHours.toLong())
+                val triggerEpochMillis = triggerDateTime
                     .atZone(java.time.ZoneId.systemDefault())
                     .toInstant()
                     .toEpochMilli()
-                if (triggerEpochMillis > System.currentTimeMillis()) {
+                // Guard: Skip PRN eligibility alarms after finite AS_NEEDED course endDate or outside active AS_NEEDED phase
+                if (medicine.isAsNeededOnDate(triggerDateTime.toLocalDate()) &&
+                    triggerEpochMillis > System.currentTimeMillis()
+                ) {
                     alarmScheduler.schedulePrnEligibleNotification(
                         medicineId = medicine.medicineId,
                         medicineName = medicine.medicationName,

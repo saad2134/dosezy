@@ -135,9 +135,12 @@ fun HomeMedicationCard(
         else -> MaterialTheme.colorScheme.onPrimary
     }
 
-    // Guard: Allow users to take missed doses directly regardless of allowDoseUndo setting, and allow tapping Taken/Skipped when either undo or dose notes is enabled (#105)
+    val canEditPrnTime = isTaken && entry.entryId.startsWith("PRN_") && currentUser?.allowCustomDoseTime == true
+
+    // Guard: Allow users to take missed doses directly regardless of allowDoseUndo setting, allow tapping Taken/Skipped for undo or notes, and keep today's PRN Taken button active when PRN timestamp editing is enabled (#105, #199)
     val enabled = when {
-        isTaken || isSkipped -> (currentUser?.allowDoseUndo == true) || (currentUser?.allowDoseNotes == true)
+        isTaken -> (currentUser?.allowDoseUndo == true) || (currentUser?.allowDoseNotes == true) || canEditPrnTime
+        isSkipped -> (currentUser?.allowDoseUndo == true) || (currentUser?.allowDoseNotes == true)
         isMissed -> true
         else -> true
     }
@@ -252,7 +255,7 @@ fun HomeMedicationCard(
                                     val allowUndo = currentUser?.allowDoseUndo == true
                                     val allowNotes = currentUser?.allowDoseNotes == true
                                     when {
-                                        allowUndo && allowNotes -> onOpenActionDialog(entry.entryId)
+                                        canEditPrnTime || (allowUndo && allowNotes) -> onOpenActionDialog(entry.entryId)
                                         allowNotes -> onEditNote(entry.entryId)
                                         allowUndo -> onUndo(entry.entryId)
                                     }

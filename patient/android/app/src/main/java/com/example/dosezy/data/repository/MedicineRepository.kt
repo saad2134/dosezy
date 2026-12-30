@@ -162,6 +162,7 @@ class MedicineRepository @Inject constructor(
             }
         }
 
+        var persistedMedicine: Medicine? = null
         if (oldMedicine != null) {
             val weekendDays = resolveUserWeekendDays(medicine.userId)
             val scheduleChanged = oldMedicine.scheduledTimes != medicine.scheduledTimes ||
@@ -200,6 +201,8 @@ class MedicineRepository @Inject constructor(
                     database.withTransaction {
                         val hydratedMedicine = hydrateMedicineFromSharedStock(medicine)
                         database.medicineDao().updateMedicine(hydratedMedicine)
+                        cleanupOrphanSharedStock(previousSharedId, hydratedMedicine.sharedStockId)
+                        persistedMedicine = hydratedMedicine
                         val existingEntries = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
                         val tomorrowEpochMillis = tomorrowStart.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
                         database.scheduleDao().deleteUntakenScheduleEntriesFrom(medicine.medicineId, tomorrowEpochMillis)
@@ -222,6 +225,8 @@ class MedicineRepository @Inject constructor(
                     database.withTransaction {
                         val hydratedMedicine = hydrateMedicineFromSharedStock(medicine)
                         database.medicineDao().updateMedicine(hydratedMedicine)
+                        cleanupOrphanSharedStock(previousSharedId, hydratedMedicine.sharedStockId)
+                        persistedMedicine = hydratedMedicine
                         regenerateTodaySchedulePreservingHistory(hydratedMedicine, preserveRollingAnchor = preserveRollingAnchor, weekendDays = weekendDays)
                     }
                 }
@@ -234,6 +239,8 @@ class MedicineRepository @Inject constructor(
                 database.withTransaction {
                     val hydratedMedicine = hydrateMedicineFromSharedStock(medicine)
                     database.medicineDao().updateMedicine(hydratedMedicine)
+                    cleanupOrphanSharedStock(previousSharedId, hydratedMedicine.sharedStockId)
+                    persistedMedicine = hydratedMedicine
                 }
                 scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
             }
@@ -245,10 +252,15 @@ class MedicineRepository @Inject constructor(
             database.withTransaction {
                 val hydratedMedicine = hydrateMedicineFromSharedStock(medicine)
                 database.medicineDao().updateMedicine(hydratedMedicine)
+                cleanupOrphanSharedStock(previousSharedId, hydratedMedicine.sharedStockId)
+                persistedMedicine = hydratedMedicine
                 regenerateTodaySchedulePreservingHistory(hydratedMedicine, weekendDays = weekendDays)
             }
             scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
         }
+
+        // Guard: Re-arm PRN next-eligible notification after cancelAlarmsForMedicine wiped it on TODAY/unarchive edits
+        scheduleRepository.resyncPrnEligibleNotification(persistedMedicine ?: preResolved, this.context)
 
         // Update home screen widget
         try {
@@ -571,8 +583,9 @@ class MedicineRepository @Inject constructor(
             }
             database.scheduleDao().insertScheduleEntries(newEntries)
         }
-        // 3. Reschedule all alarms for user so grouped slots are safely reconstructed
+        // 3. Reschedule all alarms for user so grouped slots and PRN eligibility timers are safely reconstructed
         scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
+        scheduleRepository.resyncPrnEligibleNotification(activeMedicine, this.context)
         // 4. Update home widget
         try {
             com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(this.context)
@@ -642,6 +655,15 @@ class MedicineRepository @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun deleteMedicine(medicine: Medicine) {
         deleteMedicinePermanently(medicine)
+    }
+
+    // Guard: Delete orphaned SharedStock rows left when unlinking a medicine in updateMedicine (#161)
+    private suspend fun cleanupOrphanSharedStock(previousSharedId: String?, nextSharedId: String?) {
+        if (previousSharedId != null && previousSharedId != nextSharedId) {
+            if (database.medicineDao().getMedicinesBySharedStockDirect(previousSharedId).isEmpty()) {
+                database.sharedStockDao().deleteSharedStockById(previousSharedId)
+            }
+        }
     }
 
     /**

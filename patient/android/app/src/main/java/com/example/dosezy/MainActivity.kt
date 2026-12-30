@@ -38,6 +38,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.LinearEasing
 import com.example.dosezy.ui.components.CustomNavigationBar
+import com.example.dosezy.ui.components.navigateSafely
 import com.example.dosezy.ui.screens.DebugScreen
 import com.example.dosezy.ui.screens.HomeScreen
 import com.example.dosezy.ui.screens.LoadingScreen
@@ -106,11 +107,13 @@ class MainActivity : ComponentActivity() {
         val switchedProfile = !targetUserId.isNullOrBlank()
         if (switchedProfile) {
             pendingTargetUserIdState.value = targetUserId
-            // Guard: Clear stale deep-link target state if notification/widget references a deleted user profile
+            // Guard: Clear stale deep-link target state only if pendingTargetUserIdState still belongs to this missing user
             userViewModel.setCurrentUserById(targetUserId!!) {
-                pendingTargetUserIdState.value = null
-                pendingTargetEntryIdState.value = null
-                pendingTargetTimeState.value = null
+                if (pendingTargetUserIdState.value == targetUserId) {
+                    pendingTargetUserIdState.value = null
+                    pendingTargetEntryIdState.value = null
+                    pendingTargetTimeState.value = null
+                }
             }
         } else {
             pendingTargetUserIdState.value = null
@@ -388,13 +391,18 @@ private fun OnboardingNavHost(
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentUser by userViewModel.currentUser.collectAsState()
     val isOnboardingRestoreInProgress by userViewModel.isOnboardingRestoreInProgress.collectAsState()
+    var hasVisitedPostIntroStep by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
-    // Guard: Exit onboarding if user data arrives while stranded on welcome step 1 outside backup restore
+    // Guard: Exit onboarding if user data arrives while stranded on welcome step 1 before advancing past intro; never kick user out when stepping back from Steps 3-6 (#162)
     LaunchedEffect(currentUser?.userId, currentBackStackEntry, isOnboardingRestoreInProgress) {
         val currentFrame = currentBackStackEntry?.arguments?.getString("frameNumber")?.toIntOrNull() ?: 1
+        if (currentFrame >= 3) {
+            hasVisitedPostIntroStep = true
+        }
         if (currentUser != null &&
             currentBackStackEntry?.destination?.route == "newuser/{frameNumber}" &&
             currentFrame == 1 &&
+            !hasVisitedPostIntroStep &&
             !isOnboardingRestoreInProgress
         ) {
             onOnboardingComplete()
@@ -421,7 +429,7 @@ private fun OnboardingNavHost(
                     onNext = { nextFrame ->
                         val totalSteps = com.example.dosezy.ui.screens.resolveOnboardingTotalSteps(isCreatingNewProfile = false)
                         if (nextFrame <= totalSteps) {
-                            navController.navigate("newuser/$nextFrame")
+                            navController.navigateSafely("newuser/$nextFrame")
                         } else {
                             onOnboardingComplete()
                         }
@@ -626,7 +634,7 @@ private fun MainNavAppHost(
                     currentFrame = frame,
                     onNext = { nextFrame ->
                         if (nextFrame <= 3) {
-                            navController.navigate("create_profile/$nextFrame")
+                            navController.navigateSafely("create_profile/$nextFrame")
                         } else {
                             // Profile creation complete - go back to switch profile
                             navController.popBackStack("switch_profile", false)

@@ -135,8 +135,10 @@ fun ScheduleScreen(navController: NavController) {
         val entryId = swm.scheduleEntry.entryId
         val medName = swm.medicine?.medicationName ?: ""
         val isPast = swm.scheduleEntry.scheduledDateTime.toLocalDate().isBefore(LocalDate.now())
+        // Guard: Match HomeScreen 5-minute recency threshold so backdated same-day custom intake logs skip the live safeguard countdown
+        val isRecent = !takenDateTime.isBefore(LocalDateTime.now().minusMinutes(5))
 
-        if (!isPast && currentUser?.intakeSafeguardEnabled == true && dosageOverride == null) {
+        if (!isPast && isRecent && currentUser?.intakeSafeguardEnabled == true && dosageOverride == null) {
             val is24 = TimeFormatUtils.is24Hour(timeFormat, context)
             val timePattern = if (is24) "HH:mm" else "h:mm a"
             val scheduledTimeStr = swm.scheduleEntry.scheduledDateTime.format(

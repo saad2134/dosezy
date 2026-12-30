@@ -2921,5 +2921,207 @@ class DatabaseRestoreTransactionAndMigrationTest {
             tempDir2.deleteRecursively()
         }
     }
+
+    @Test
+    fun sharedStock_mixedCreateNewRestore_isolatesAndKeepsConflictingAndNonConflictingSiblingsUnified() = runBlocking {
+        val medRepo = MedicineRepository(db, scheduleRepository, context)
+        val userLocal = User(
+            userId = "u_hh_owner",
+            fullName = "Local Owner",
+            age = 40,
+            gender = Gender.FEMALE,
+            contactNumber = "+1",
+            isCurrentUser = true
+        )
+        db.userDao().insertUser(userLocal)
+
+        val existingPool = medRepo.createSharedStock(
+            name = "Existing Local Bottle",
+            medicationName = "Ibuprofen",
+            createdByUserId = userLocal.userId,
+            createdByName = userLocal.fullName,
+            currentStock = 8.0,
+            refillThreshold = 2.0
+        )
+        medRepo.insertMedicine(
+            Medicine(
+                medicineId = "m_local_ibu",
+                userId = userLocal.userId,
+                medicationName = "Ibuprofen",
+                dosage = 200.0,
+                dosageUnit = DosageUnit.MG,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.DAILY),
+                scheduledTimes = listOf(LocalTime.of(9, 0)),
+                currentStock = 8.0,
+                refillThreshold = 2.0,
+                sharedStockId = existingPool.sharedStockId
+            )
+        )
+
+        val importedPool = SharedStock(
+            sharedStockId = existingPool.sharedStockId,
+            name = "Imported Bottle",
+            medicationName = "Ibuprofen",
+            createdByUserId = userLocal.userId,
+            createdByName = "Backup Owner",
+            currentStock = 24.0,
+            refillThreshold = 4.0
+        )
+        val conflictUser = userLocal.copy(fullName = "Backup Owner")
+        val siblingUser = User(
+            userId = "u_hh_sibling_new",
+            fullName = "Backup Sibling",
+            age = 38,
+            gender = Gender.MALE,
+            contactNumber = "+2",
+            isCurrentUser = false
+        )
+        val tempDir = File(context.cacheDir, "test_ss_mixed_${System.currentTimeMillis()}")
+        val dirA = File(tempDir, "profiles/a").apply { mkdirs() }
+        val dirB = File(tempDir, "profiles/b").apply { mkdirs() }
+        File(tempDir, "shared_stocks.json").writeText(testGson.toJson(listOf(importedPool)))
+        File(dirA, "profile.json").writeText(testGson.toJson(conflictUser))
+        File(dirA, "medicines.json").writeText(
+            testGson.toJson(
+                listOf(
+                    Medicine(
+                        medicineId = "m_bkp_a",
+                        userId = conflictUser.userId,
+                        medicationName = "Ibuprofen",
+                        dosage = 200.0,
+                        dosageUnit = DosageUnit.MG,
+                        timesPerDay = 1,
+                        frequency = Frequency(FrequencyPattern.DAILY),
+                        scheduledTimes = listOf(LocalTime.of(9, 0)),
+                        currentStock = 24.0,
+                        refillThreshold = 4.0,
+                        sharedStockId = existingPool.sharedStockId
+                    )
+                )
+            )
+        )
+        File(dirB, "profile.json").writeText(testGson.toJson(siblingUser))
+        File(dirB, "medicines.json").writeText(
+            testGson.toJson(
+                listOf(
+                    Medicine(
+                        medicineId = "m_bkp_b",
+                        userId = siblingUser.userId,
+                        medicationName = "Ibuprofen",
+                        dosage = 200.0,
+                        dosageUnit = DosageUnit.MG,
+                        timesPerDay = 1,
+                        frequency = Frequency(FrequencyPattern.DAILY),
+                        scheduledTimes = listOf(LocalTime.of(20, 0)),
+                        currentStock = 24.0,
+                        refillThreshold = 4.0,
+                        sharedStockId = existingPool.sharedStockId
+                    )
+                )
+            )
+        )
+
+        try {
+            val decisions = listOf(
+                ProfileImportDecision(
+                    summary = ImportableProfileSummary(
+                        originalUserId = conflictUser.userId,
+                        name = conflictUser.fullName,
+                        age = conflictUser.age,
+                        gender = conflictUser.gender.name,
+                        medicineCount = 1,
+                        scheduleCount = 0,
+                        avatarTempPath = null,
+                        isConflict = true,
+                        existingLocalUserId = userLocal.userId,
+                        profileFolder = dirA
+                    ),
+                    isSelected = true,
+                    conflictStrategy = ConflictStrategy.CREATE_NEW
+                ),
+                ProfileImportDecision(
+                    summary = ImportableProfileSummary(
+                        originalUserId = siblingUser.userId,
+                        name = siblingUser.fullName,
+                        age = siblingUser.age,
+                        gender = siblingUser.gender.name,
+                        medicineCount = 1,
+                        scheduleCount = 0,
+                        avatarTempPath = null,
+                        isConflict = false,
+                        existingLocalUserId = null,
+                        profileFolder = dirB
+                    ),
+                    isSelected = true,
+                    conflictStrategy = ConflictStrategy.CREATE_NEW
+                )
+            )
+
+            assertTrue(backupManager.executeSelectiveRestore(tempDir, decisions).success)
+            assertEquals(
+                "Local household SharedStock count must remain unchanged at 8.0",
+                8.0,
+                db.sharedStockDao().getSharedStockByIdDirect(existingPool.sharedStockId)!!.currentStock!!,
+                0.001
+            )
+
+            val allUsersAfter = db.userDao().getAllUsersDirect()
+            val restoredSiblingUser = allUsersAfter.first { it.fullName == "Backup Sibling" }
+            val clonedUserA = allUsersAfter.first { it.userId != userLocal.userId && it.userId != restoredSiblingUser.userId }
+            val restoredSiblingMed = db.medicineDao().getMedicinesByUserDirect(restoredSiblingUser.userId).single()
+            val restoredMedA = db.medicineDao().getMedicinesByUserDirect(clonedUserA.userId).single()
+
+            assertNotNull(restoredMedA.sharedStockId)
+            assertNotNull(restoredSiblingMed.sharedStockId)
+            assertTrue(
+                "Non-conflicting sibling must NOT bind to existing local household SharedStock",
+                restoredSiblingMed.sharedStockId != existingPool.sharedStockId
+            )
+            assertEquals(
+                "Conflicting and non-conflicting CREATE_NEW siblings must remain linked to the same cloned SharedStock pool",
+                restoredMedA.sharedStockId,
+                restoredSiblingMed.sharedStockId
+            )
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun updateMedicine_unlinkingLastSharedStock_deletesOrphanSharedStockRow() = runBlocking {
+        val medRepo = MedicineRepository(db, scheduleRepository, context)
+        val user = User(userId = "u_unlink", fullName = "Unlink User", age = 30, gender = Gender.FEMALE, contactNumber = "+1", isCurrentUser = true)
+        db.userDao().insertUser(user)
+
+        val pool = medRepo.createSharedStock(
+            name = "Temp Shared Bottle",
+            medicationName = "Vitamin D",
+            createdByUserId = user.userId,
+            createdByName = user.fullName,
+            currentStock = 15.0,
+            refillThreshold = 3.0
+        )
+        val med = Medicine(
+            medicineId = "m_unlink",
+            userId = user.userId,
+            medicationName = "Vitamin D",
+            dosage = 1.0,
+            dosageUnit = DosageUnit.CAPSULE,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            currentStock = 15.0,
+            refillThreshold = 3.0,
+            sharedStockId = pool.sharedStockId
+        )
+        medRepo.insertMedicine(med)
+
+        medRepo.updateMedicine(med.copy(sharedStockId = null, currentStock = 12.0))
+        assertNull(
+            "Unlinking the final linked medicine in updateMedicine must delete the orphaned SharedStock row",
+            db.sharedStockDao().getSharedStockByIdDirect(pool.sharedStockId)
+        )
+    }
 }
 

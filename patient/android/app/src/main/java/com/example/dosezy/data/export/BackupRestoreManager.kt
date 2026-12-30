@@ -384,15 +384,15 @@ class BackupRestoreManager(
                 suspend fun resolveSharedStockForMedicine(
                     rawSharedStockId: String?,
                     strategy: ConflictStrategy,
-                    isConflict: Boolean
+                    @Suppress("UNUSED_PARAMETER") isConflict: Boolean
                 ): SharedStock? {
                     if (rawSharedStockId.isNullOrBlank()) return null
                     val imported = importedSharedStocksById[rawSharedStockId]
                     val existingLocal = existingLocalSharedStocks[rawSharedStockId]
                     return when (strategy) {
                         ConflictStrategy.CREATE_NEW -> {
-                            // Guard: If creating a duplicate profile while local household already owns rawSharedStockId (and isn't overwritten), remap to an isolated pool for the imported batch
-                            if (existingLocal != null && isConflict && existingLocal.createdByUserId !in overwrittenUserIds) {
+                            // Guard: Remap CREATE_NEW pools whenever a non-overwritten local household owns rawSharedStockId, keeping conflicting and non-conflicting sibling profiles unified
+                            if (existingLocal != null && existingLocal.createdByUserId !in overwrittenUserIds) {
                                 remappedCreateNewSharedStocks.getOrPut(rawSharedStockId) {
                                     val newId = UUID.randomUUID().toString()
                                     val cloned = (imported ?: existingLocal).copy(sharedStockId = newId)
