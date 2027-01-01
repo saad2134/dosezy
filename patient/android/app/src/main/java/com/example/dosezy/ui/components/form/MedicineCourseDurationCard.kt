@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.horizontalScroll
@@ -78,7 +80,16 @@ fun MedicineCourseDurationCard(
     showMultiPhaseToggle: Boolean = !isMultiPhase
 ) {
     val context = LocalContext.current
-    val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val activeLocale = remember(context) {
+        com.example.dosezy.utils.LocaleHelper.getLocale(
+            com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context),
+            context
+        )
+    }
+    // Guard: Key date formatter on active in-app locale so language overrides format start/end dates accurately (#21)
+    val dateFormatter = remember(activeLocale) {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(activeLocale)
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -137,7 +148,7 @@ fun MedicineCourseDurationCard(
                     border = if (!isFiniteCourse && canSelectOngoing) null else dosezyStrongBorder(),
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .alpha(if (canSelectOngoing) 1f else 0.48f)
                         .clickable(enabled = canSelectOngoing) { onIsFiniteCourseChange(false) }
@@ -158,7 +169,7 @@ fun MedicineCourseDurationCard(
                     border = if (isFiniteCourse || !canSelectOngoing) null else dosezyStrongBorder(),
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .clickable { onIsFiniteCourseChange(true) }
                 ) {
@@ -400,17 +411,17 @@ fun PhaseSelectorTabStrip(
                     color = containerColor,
                     border = border,
                     modifier = Modifier
-                        .height(40.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable { onSelectPhase(index) }
                 ) {
                     Row(
                         modifier = Modifier.padding(
                             start = 12.dp,
-                            end = if (phases.size > 1) 8.dp else 12.dp
+                            end = if (phases.size > 1) 4.dp else 12.dp
                         ),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.phase_tab_title, index + 1),
@@ -419,15 +430,20 @@ fun PhaseSelectorTabStrip(
                             color = contentColor
                         )
                         if (phases.size > 1) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = stringResource(R.string.phase_remove_cd, index + 1),
-                                tint = contentColor.copy(alpha = 0.85f),
+                            Box(
                                 modifier = Modifier
-                                    .size(16.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable { onRemovePhase(index) }
-                            )
+                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onRemovePhase(index) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.phase_remove_cd, index + 1),
+                                    tint = contentColor.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -444,7 +460,7 @@ fun PhaseSelectorTabStrip(
                         alpha = 0.55f
                     ),
                     modifier = Modifier
-                        .height(40.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable(onClick = onAddPhase)
                 ) {

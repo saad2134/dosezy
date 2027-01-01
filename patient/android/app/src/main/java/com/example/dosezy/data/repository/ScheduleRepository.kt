@@ -460,6 +460,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         database.withTransaction {
             previousEntry = database.scheduleDao().getScheduleEntryById(entryId)
             alreadyTaken = previousEntry?.status == MedicationStatus.TAKEN_ON_TIME || previousEntry?.status == MedicationStatus.TAKEN_LATE
+            var step1MergedNotes: String? = null
 
             // 1. Update schedule entry status in database with UTC epoch millis
             val takenAtMillis = takenAt.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -476,6 +477,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     notes
                 }
                 val mergedNotes = mergeAuditTags(previousEntry?.doseNotes, effectiveIncoming, allowIncomingRetrospectiveTag = true)
+                step1MergedNotes = mergedNotes
                 database.scheduleDao().updateMedicationStatusWithNotes(entryId, status, takenAtMillis, mergedNotes)
             } else {
                 database.scheduleDao().updateMedicationStatus(entryId, status, takenAtMillis)
@@ -512,14 +514,18 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                         }
                         Log.d(TAG, "Decremented stock for ${medicine.medicationName}: $availableStock -> $newStock (deducted $actualDeducted of $deductAmount)")
 
-                        // Guard: Preserve existing user note when notes == null on partial stock deduction instead of wiping clinical notes
+                        // Guard: Preserve Step 1 merged clinical notes and retrospective audit tags when appending partial stock tag (#2)
                         if (actualDeducted < deductAmount) {
                             val dFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(actualDeducted)
                             val totalFmt = com.example.dosezy.utils.DosageFormatUtils.formatStockQuantity(deductAmount)
                             val partialTag = "[Partial Stock: Took $dFmt of $totalFmt]"
-                            val baseNote = notes?.takeIf { it.isNotBlank() }
-                                ?: com.example.dosezy.utils.DosageFormatUtils.extractUserNote(prev.doseNotes).takeIf { it.isNotBlank() }
-                            val mergedNotes = if (baseNote != null) "$baseNote | $partialTag" else partialTag
+                            val baseWithAudit = step1MergedNotes ?: prev.doseNotes
+                            val cleanUserNote = com.example.dosezy.utils.DosageFormatUtils.extractUserNote(baseWithAudit)
+                                .takeIf { it.isNotBlank() }
+                            val retrospectiveTag = com.example.dosezy.utils.DosageFormatUtils.findRetrospectiveTag(baseWithAudit)
+                            val mergedNotes = listOfNotNull(cleanUserNote, partialTag, retrospectiveTag)
+                                .joinToString(" | ")
+                                .ifBlank { null }
                             database.scheduleDao().updateDoseNotes(entryId, mergedNotes)
                         }
 
@@ -543,17 +549,16 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                 if (medicine != null && phaseSlice != null && phaseSlice.frequency.isRollingInterval) {
                     val intervalMinutes = com.example.dosezy.domain.ScheduleRecurrenceEngine.getRollingIntervalMinutes(phaseSlice)
                     if (intervalMinutes != null && intervalMinutes > 0) {
-                        val phaseEndDate = phaseSlice.endDate
                         // Guard: Do not overwrite the future chain if a newer taken dose in the same phase already anchored a later rolling schedule
                         val hasNewerTakenDose = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId).any { other ->
                             val otherDt = other.takenAt ?: other.scheduledDateTime
-                            val inPhaseBounds = phaseEndDate == null || !otherDt.toLocalDate().isAfter(phaseEndDate)
                             other.entryId != entryId &&
                                 (other.status == MedicationStatus.TAKEN_ON_TIME || other.status == MedicationStatus.TAKEN_LATE) &&
                                 otherDt.isAfter(takenAt) &&
-                                inPhaseBounds
+                                isInRollingPhaseBounds(otherDt, medicine, phaseSlice)
                         }
                         if (!hasNewerTakenDose) {
+                            val phaseEndDate = phaseSlice.endDate
                             val nextDoseTime = takenAt.plusMinutes(intervalMinutes).withSecond(0).withNano(0)
                             val cutoffDt = minOf(takenAt, prev.scheduledDateTime)
                             val cutoffMillis = cutoffDt
@@ -1041,14 +1046,13 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                     val intervalMinutes = com.example.dosezy.domain.ScheduleRecurrenceEngine.getRollingIntervalMinutes(phaseSlice)
                     if (intervalMinutes != null && intervalMinutes > 0) {
                         val phaseEndDate = phaseSlice.endDate
-                        // Guard: Preserve newer taken dose anchors in the same phase when undoing an older dose out of chronological order
+                        // Guard: Enforce both phase start and end bounds so Phase 1 intakes never hijack Phase 2+ rolling undo anchors (#3)
                         val latestRemainingTaken = database.scheduleDao().getScheduleEntriesByMedicine(medicine.medicineId)
                             .filter {
                                 val otherDt = it.takenAt ?: it.scheduledDateTime
-                                val inPhaseBounds = phaseEndDate == null || !otherDt.toLocalDate().isAfter(phaseEndDate)
                                 it.entryId != entryId &&
                                     (it.status == MedicationStatus.TAKEN_ON_TIME || it.status == MedicationStatus.TAKEN_LATE) &&
-                                    inPhaseBounds
+                                    isInRollingPhaseBounds(otherDt, medicine, phaseSlice)
                             }
                             .maxByOrNull { it.takenAt ?: it.scheduledDateTime }
                         val latestTakenTime = latestRemainingTaken?.let { it.takenAt ?: it.scheduledDateTime }
@@ -1182,6 +1186,18 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             // Guard: Revert recorded intake count on undo to maintain accurate review eligibility metrics
             com.example.dosezy.utils.ReviewPreferences.decrementCompletedDoses(context)
         }
+    }
+
+    private fun isInRollingPhaseBounds(
+        entryDateTime: LocalDateTime,
+        medicine: com.example.dosezy.data.model.Medicine,
+        phaseSlice: com.example.dosezy.data.model.Medicine
+    ): Boolean {
+        val phaseStartDate = if (!medicine.phases.isNullOrEmpty()) phaseSlice.startDate else medicine.startDate
+        val phaseEndDate = phaseSlice.endDate
+        val entryDate = entryDateTime.toLocalDate()
+        return (phaseStartDate == null || !entryDate.isBefore(phaseStartDate)) &&
+            (phaseEndDate == null || !entryDate.isAfter(phaseEndDate))
     }
 
     private fun mergeAuditTags(

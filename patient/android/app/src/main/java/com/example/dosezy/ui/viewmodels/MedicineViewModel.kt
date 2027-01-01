@@ -44,6 +44,21 @@ class MedicineViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    sealed interface SaveOutcome {
+        data class Saved(val isUpdate: Boolean, val cleanupImagePath: String? = null) : SaveOutcome
+        data object Failed : SaveOutcome
+    }
+
+    private val _isSaving = MutableStateFlow(false)
+    val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
+
+    private val _saveOutcome = MutableStateFlow<SaveOutcome?>(null)
+    val saveOutcome: StateFlow<SaveOutcome?> = _saveOutcome.asStateFlow()
+
+    fun consumeSaveOutcome() {
+        _saveOutcome.value = null
+    }
+
     private val _sharedStocks = MutableStateFlow<List<SharedStock>>(emptyList())
     val sharedStocks: StateFlow<List<SharedStock>> = _sharedStocks.asStateFlow()
 
@@ -276,35 +291,48 @@ class MedicineViewModel @Inject constructor(
         onError: ((Throwable) -> Unit)? = null,
         onComplete: (() -> Unit)? = null
     ) {
+        if (_isSaving.value) return
         viewModelScope.launch {
+            _isSaving.value = true
             _isLoading.value = true
             try {
                 medicineRepository.insertMedicine(medicine)
+                _saveOutcome.value = SaveOutcome.Saved(isUpdate = false)
                 onComplete?.invoke()
             } catch (e: Exception) {
                 // Guard: Catch alarm scheduling or SQLite write exceptions so new medication submission fails gracefully instead of crashing
                 android.util.Log.e("MedicineViewModel", "Failed to add medicine", e)
+                _saveOutcome.value = SaveOutcome.Failed
                 onError?.invoke(e)
             } finally {
+                _isSaving.value = false
                 _isLoading.value = false
             }
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
+    @JvmOverloads
     fun updateMedicine(
         medicine: Medicine,
         effectiveDate: com.example.dosezy.data.model.ScheduleEffectiveDate = com.example.dosezy.data.model.ScheduleEffectiveDate.TODAY,
         onError: ((Throwable) -> Unit)? = null,
-        onComplete: (() -> Unit)? = null
+        onComplete: (() -> Unit)? = null,
+        cleanupImagePath: String? = null
     ) {
+        if (_isSaving.value) return
         viewModelScope.launch {
+            _isSaving.value = true
             try {
                 medicineRepository.updateMedicine(medicine, effectiveDate)
+                _saveOutcome.value = SaveOutcome.Saved(isUpdate = true, cleanupImagePath = cleanupImagePath)
                 onComplete?.invoke()
             } catch (e: Exception) {
                 android.util.Log.e("MedicineViewModel", "Failed to update medicine", e)
+                _saveOutcome.value = SaveOutcome.Failed
                 onError?.invoke(e)
+            } finally {
+                _isSaving.value = false
             }
         }
     }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -117,14 +119,27 @@ fun AlarmScreenContent(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        Column(
+        // Guard: Switch to outer vertical scrolling on compact/landscape heights or large font scales so medication checklist and Snooze/Skip actions never clip (#8)
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
         ) {
+            val isCompactHeight = maxHeight < 620.dp
+            Column(
+                modifier = if (isCompactHeight) {
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp, vertical = 16.dp)
+                } else {
+                    Modifier
+                        .fillMaxSize()
+                        .padding(24.dp)
+                },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
             // Top Section: Dosezy Branding, Profile Card & Scheduled Time
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -301,11 +316,17 @@ fun AlarmScreenContent(
 
             // Middle Section: Scrollable Medicines Checklist Region
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(vertical = 12.dp)
-                    .verticalScroll(rememberScrollState()),
+                modifier = if (isCompactHeight) {
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp)
+                } else {
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(vertical = 12.dp)
+                        .verticalScroll(rememberScrollState())
+                },
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (isDetailsMasked) {
@@ -559,7 +580,7 @@ fun AlarmScreenContent(
                                     border = if (isSelected) null else dosezyStrongBorder(),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(38.dp)
+                                        .heightIn(min = 48.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier.fillMaxSize(),
@@ -646,6 +667,7 @@ fun AlarmScreenContent(
                     }
                 }
             }
+        }
         }
     }
 

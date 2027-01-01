@@ -478,11 +478,18 @@ fun BackupRestoreScreen(
                                 }
 
                             statusMessage?.let { msg ->
+                                val isDarkStatusTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                                val statusColor = if (isStatusSuccess) {
+                                    com.example.dosezy.ui.theme.DosezySemanticColors.greenText(isDarkStatusTheme)
+                                } else {
+                                    com.example.dosezy.ui.theme.DosezySemanticColors.redText(isDarkStatusTheme)
+                                }
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(16.dp),
+                                    border = dosezyStrongBorder(color = statusColor, width = 1.dp),
                                     colors = CardDefaults.cardColors(
-                                        containerColor = if (isStatusSuccess) Color(0xFF10B981).copy(alpha = 0.15f) else Color(0xFFEF4444).copy(alpha = 0.15f)
+                                        containerColor = statusColor.copy(alpha = 0.14f)
                                     )
                                 ) {
                                     Row(
@@ -492,7 +499,7 @@ fun BackupRestoreScreen(
                                         Icon(
                                             imageVector = if (isStatusSuccess) Icons.Default.CheckCircle else Icons.Default.Info,
                                             contentDescription = null,
-                                            tint = if (isStatusSuccess) Color(0xFF10B981) else Color(0xFFEF4444)
+                                            tint = statusColor
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Text(
@@ -521,7 +528,11 @@ fun BackupRestoreScreen(
                         shadowElevation = 8.dp,
                         border = dosezyStrongBorder()
                     ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(20.dp)
+                        ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     imageVector = Icons.Default.Security,
@@ -565,6 +576,12 @@ fun BackupRestoreScreen(
                                     )
                                 }
                             }
+                            Spacer(modifier = Modifier.height(16.dp))
+                            com.example.dosezy.ui.components.DialogCancelButton(
+                                text = stringResource(R.string.close),
+                                onClick = { showPrivacyDialog = false },
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }

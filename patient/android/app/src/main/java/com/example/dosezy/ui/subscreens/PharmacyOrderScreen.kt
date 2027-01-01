@@ -711,7 +711,7 @@ fun PharmacyOrderScreen(
                                                 selectedMedicineIds.remove(med.medicineId)
                                             }
                                         },
-                                        modifier = Modifier.size(32.dp),
+                                        modifier = Modifier.size(48.dp),
                                         colors = CheckboxDefaults.colors(
                                             checkedColor = MaterialTheme.colorScheme.primary
                                         )
@@ -779,25 +779,26 @@ fun PharmacyOrderScreen(
                                                 .background(MaterialTheme.colorScheme.surface)
                                                 .padding(horizontal = 4.dp, vertical = 2.dp)
                                         ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(28.dp)
-                                                    .clip(RoundedCornerShape(8.dp)) // Squircle per Rule 12
-                                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                                    .clickable {
-                                                        if (currentQty > 1) {
-                                                            userEditedMedicineIds.add(med.medicineId)
-                                                            customQuantities[med.medicineId] = currentQty - 1
-                                                        }
-                                                    },
-                                                contentAlignment = Alignment.Center
+                                            Surface(
+                                                onClick = {
+                                                    if (currentQty > 1) {
+                                                        userEditedMedicineIds.add(med.medicineId)
+                                                        customQuantities[med.medicineId] = currentQty - 1
+                                                    }
+                                                },
+                                                enabled = currentQty > 1,
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                                modifier = Modifier.size(48.dp)
                                             ) {
-                                                Text(
-                                                    text = "-",
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 15.sp,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Text(
+                                                        text = "-",
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 16.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
                                             }
 
                                             Text(
@@ -814,23 +815,23 @@ fun PharmacyOrderScreen(
                                                 color = MaterialTheme.colorScheme.primary
                                             )
 
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(28.dp)
-                                                    .clip(RoundedCornerShape(8.dp)) // Squircle per Rule 12
-                                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
-                                                    .clickable {
-                                                        userEditedMedicineIds.add(med.medicineId)
-                                                        customQuantities[med.medicineId] = currentQty + 1
-                                                    },
-                                                contentAlignment = Alignment.Center
+                                            Surface(
+                                                onClick = {
+                                                    userEditedMedicineIds.add(med.medicineId)
+                                                    customQuantities[med.medicineId] = currentQty + 1
+                                                },
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                                modifier = Modifier.size(48.dp)
                                             ) {
-                                                Text(
-                                                    text = "+",
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 15.sp,
-                                                    color = MaterialTheme.colorScheme.primary
-                                                )
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Text(
+                                                        text = "+",
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 16.sp,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
                                             }
                                         }
                                     }

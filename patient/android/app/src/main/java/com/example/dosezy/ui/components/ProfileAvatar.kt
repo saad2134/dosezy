@@ -87,6 +87,26 @@ object ProfileAvatarPresets {
         )
     )
 
+    fun extractReplacementEmoji(previous: String, incoming: String): String {
+        val trimmed = incoming.trim()
+        if (trimmed.isEmpty()) return ""
+        val graphemes = mutableListOf<String>()
+        val iterator = BreakIterator.getCharacterInstance()
+        iterator.setText(trimmed)
+        var start = iterator.first()
+        var end = iterator.next()
+        while (end != BreakIterator.DONE) {
+            if (end > start) {
+                graphemes.add(trimmed.substring(start, end))
+            }
+            start = end
+            end = iterator.next()
+        }
+        if (graphemes.isEmpty()) return trimmed.take(1)
+        if (graphemes.size == 1) return graphemes[0]
+        return graphemes.firstOrNull { it != previous } ?: graphemes.last()
+    }
+
     fun extractFirstGrapheme(input: String): String {
         val trimmed = input.trim()
         if (trimmed.isEmpty()) return ""
@@ -436,7 +456,7 @@ fun ProfileAvatarDialog(
                 OutlinedTextField(
                     value = customEmojiInput,
                     onValueChange = { raw ->
-                        val grapheme = ProfileAvatarPresets.extractFirstGrapheme(raw)
+                        val grapheme = ProfileAvatarPresets.extractReplacementEmoji(customEmojiInput, raw)
                         customEmojiInput = grapheme
                         if (grapheme.isNotEmpty()) {
                             selectedIcon = grapheme

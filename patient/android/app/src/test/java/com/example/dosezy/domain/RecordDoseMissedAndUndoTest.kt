@@ -1784,4 +1784,96 @@ class RecordDoseMissedAndUndoTest {
             updated.doseNotes
         )
     }
+
+    @Test
+    fun recordDoseTaken_partialStockWithRetrospectiveTagOnly_preservesPriorClinicalNotes() = runBlocking {
+        val partialMed = testMedicine.copy(
+            medicineId = "med_partial_retro_preserve",
+            dosage = 2.0,
+            dosageUnit = DosageUnit.TABLET,
+            currentStock = 1.0,
+            autoDeductOnTake = true
+        )
+        db.medicineDao().insertMedicine(partialMed)
+
+        val entry = ScheduleEntry(
+            entryId = "entry_partial_retro_preserve",
+            userId = testUser.userId,
+            medicineId = partialMed.medicineId,
+            scheduledDateTime = LocalDateTime.now().minusDays(1),
+            status = MedicationStatus.PENDING,
+            doseNotes = "Take with plenty of water",
+            dosage = 2.0
+        )
+        db.scheduleDao().insertScheduleEntry(entry)
+
+        scheduleRepository.recordDoseTaken(
+            entry.entryId,
+            "TAKEN_ON_TIME",
+            entry.scheduledDateTime.toString(),
+            context,
+            notes = com.example.dosezy.utils.DosageFormatUtils.CANONICAL_RETROSPECTIVE_TAG
+        )
+
+        val updated = db.scheduleDao().getScheduleEntryById(entry.entryId)!!
+        assertEquals(
+            "Take with plenty of water | [Partial Stock: Took 1 of 2] | ${com.example.dosezy.utils.DosageFormatUtils.CANONICAL_RETROSPECTIVE_TAG}",
+            updated.doseNotes
+        )
+    }
+
+    @Test
+    fun undoDoseTaken_multiPhaseRollingPhase2_doesNotHijackPhase1TakenAnchor() = runBlocking {
+        val day0 = java.time.LocalDate.now()
+        val p1 = com.example.dosezy.data.model.MedicationPhase(
+            phaseId = "p1_roll",
+            phaseNumber = 1,
+            dosage = 1.0,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(20, 0)),
+            startDate = day0.minusDays(5),
+            endDate = day0.minusDays(1),
+            durationDays = 5
+        )
+        val p2 = com.example.dosezy.data.model.MedicationPhase(
+            phaseId = "p2_roll",
+            phaseNumber = 2,
+            dosage = 2.0,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.EVERY_X_DAYS, intervalDays = 3, isRollingInterval = true),
+            scheduledTimes = listOf(LocalTime.of(8, 0)),
+            startDate = day0
+        )
+        val med = testMedicine.copy(
+            medicineId = "med_multiphase_rolling_undo",
+            dosage = 1.0,
+            timesPerDay = 1,
+            frequency = Frequency(FrequencyPattern.DAILY),
+            scheduledTimes = listOf(LocalTime.of(20, 0)),
+            startDate = day0.minusDays(5),
+            phases = listOf(p1, p2)
+        )
+        db.medicineDao().insertMedicine(med)
+
+        // Phase 1 last taken dose at day0-1 20:00 (20:00 + 3d = day0+2 20:00, after day0 08:00)
+        val p1Taken = ScheduleEntry("e_p1_last", testUser.userId, med.medicineId, day0.minusDays(1).atTime(20, 0), MedicationStatus.TAKEN_ON_TIME, takenAt = day0.minusDays(1).atTime(20, 0), dosage = 1.0)
+        val p2Taken = ScheduleEntry("e_p2_first", testUser.userId, med.medicineId, day0.atTime(8, 0), MedicationStatus.TAKEN_ON_TIME, takenAt = day0.atTime(8, 0), dosage = 2.0)
+        val p2Next = ScheduleEntry("e_p2_next", testUser.userId, med.medicineId, day0.plusDays(3).atTime(8, 0), MedicationStatus.PENDING, dosage = 2.0)
+        db.scheduleDao().insertScheduleEntries(listOf(p1Taken, p2Taken, p2Next))
+
+        scheduleRepository.undoDoseTaken(p2Taken.entryId, context)
+
+        val pendingTimes = db.scheduleDao().getScheduleEntriesByMedicine(med.medicineId)
+            .filter { it.status == MedicationStatus.PENDING && it.entryId != p2Taken.entryId }
+            .map { it.scheduledDateTime }
+        assertTrue(
+            "Undoing Phase 2 first dose must re-anchor Phase 2 from its own baseTime (day0+3 08:00), got $pendingTimes",
+            pendingTimes.contains(day0.plusDays(3).atTime(8, 0))
+        )
+        assertFalse(
+            "Phase 1 intake timestamp must never hijack Phase 2 rolling undo (day0+2 20:00)",
+            pendingTimes.contains(day0.plusDays(2).atTime(20, 0))
+        )
+    }
 }

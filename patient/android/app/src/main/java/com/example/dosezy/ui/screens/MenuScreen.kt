@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -499,9 +500,9 @@ fun MenuScreen(navController: NavController) {
                         contentDescription = stringResource(R.string.cd_error),
                         modifier = Modifier
                             .size(48.dp)
-                            .background(Color(0xFFFEE2E2), RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(14.dp))
                             .padding(12.dp),
-                        tint = Color(0xFFDC2626)
+                        tint = MaterialTheme.colorScheme.onErrorContainer
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -528,7 +529,7 @@ fun MenuScreen(navController: NavController) {
                         onClick = { exportError = null },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp),
+                            .heightIn(min = 56.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
@@ -586,9 +587,11 @@ fun ProfileCard(
                 )
             }
 
-            // Buttons row
+            // Buttons row: IntrinsicSize.Max + fillMaxHeight keeps Manage and Switch Profile equal height on wrap (#15)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Manage Profile Button
@@ -596,7 +599,9 @@ fun ProfileCard(
                     icon = Icons.Default.AccountCircle,
                     text = stringResource(R.string.manage),
                     onClick = onManageProfile,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
 
                 // Switch Profile Button
@@ -604,7 +609,9 @@ fun ProfileCard(
                     icon = Icons.Default.SwitchAccount,
                     text = stringResource(R.string.profile_switch),
                     onClick = onSwitchProfile,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
             }
         }
@@ -843,7 +850,8 @@ fun ExportDataDialog(
             modifier = modifier,
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 0.dp
+            tonalElevation = 0.dp,
+            border = dosezyStrongBorder()
         ) {
             Column(
                 modifier = Modifier.padding(32.dp),
@@ -854,7 +862,7 @@ fun ExportDataDialog(
                     modifier = Modifier
                         .size(64.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xFFDBEAFE)),
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -924,7 +932,7 @@ fun ExportDataDialog(
                     onClick = onShare,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp),
+                        .heightIn(min = 56.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -933,7 +941,7 @@ fun ExportDataDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Share,
-                        contentDescription = "Share",
+                        contentDescription = stringResource(R.string.export_share_file),
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -951,7 +959,7 @@ fun ExportDataDialog(
                     onClick = onDismiss,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp),
+                        .heightIn(min = 56.dp),
                     shape = RoundedCornerShape(16.dp),
                     border = dosezyStrongBorder(),
                     colors = ButtonDefaults.outlinedButtonColors(
@@ -961,7 +969,7 @@ fun ExportDataDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
+                        contentDescription = stringResource(R.string.close),
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))

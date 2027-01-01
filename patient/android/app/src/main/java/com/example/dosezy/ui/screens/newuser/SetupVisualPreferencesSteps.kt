@@ -1099,16 +1099,12 @@ private fun VisualChoiceCard(
                     text = title,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = titleColor,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    color = titleColor
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = subtitleColor,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    color = subtitleColor
                 )
             }
         }
@@ -1217,9 +1213,7 @@ private fun ThemePreviewCard(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = labelColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = labelColor
             )
         }
     }

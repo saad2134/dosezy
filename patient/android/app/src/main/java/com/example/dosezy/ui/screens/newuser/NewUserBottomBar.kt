@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -73,7 +74,7 @@ fun NewUserBottomBar(
                             onClick = onNext,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(56.dp),
+                                .heightIn(min = 56.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary
@@ -93,8 +94,9 @@ fun NewUserBottomBar(
                                 onClick = onBack,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(56.dp),
+                                    .heightIn(min = 56.dp),
                                 shape = RoundedCornerShape(16.dp),
+                                border = com.example.dosezy.ui.theme.dosezyStrongBorder(),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -118,8 +120,9 @@ fun NewUserBottomBar(
                             onClick = onBack,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(56.dp),
+                                .heightIn(min = 56.dp),
                             shape = RoundedCornerShape(16.dp),
+                            border = com.example.dosezy.ui.theme.dosezyStrongBorder(),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -143,7 +146,7 @@ fun NewUserBottomBar(
                             onClick = primaryAction,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(56.dp),
+                                .heightIn(min = 56.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary

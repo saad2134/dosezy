@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -159,8 +160,11 @@ fun LazyListScope.homePrnSection(
                         }
                     }
 
+                    Spacer(modifier = Modifier.width(12.dp))
+
                     Button(
                         onClick = { onLogPrnDoseClick(prnMed) },
+                        modifier = Modifier.heightIn(min = 48.dp),
                         border = dosezyStrongBorder(color = MaterialTheme.colorScheme.onSurface),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,

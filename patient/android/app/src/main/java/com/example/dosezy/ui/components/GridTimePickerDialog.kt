@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -205,7 +206,7 @@ fun GridTimePickerDialog(
                                     border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(40.dp)
+                                        .heightIn(min = 48.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
@@ -227,13 +228,14 @@ fun GridTimePickerDialog(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    val hours24 = (0..23).toList().chunked(6)
+                    // Guard: Use 4 columns x 6 rows so every 24h hour cell meets >=48dp touch target dimensions (#6)
+                    val hours24 = (0..23).toList().chunked(4)
                     hours24.forEach { rowHours ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 2.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             rowHours.forEach { h24 ->
                                 val isSelected = selectedTimeState.hour == h24
@@ -241,13 +243,13 @@ fun GridTimePickerDialog(
                                     onClick = {
                                         selectedTimeState = selectedTimeState.withHour(h24)
                                     },
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = if (isSelected) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.surfaceVariant,
                                     border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(36.dp)
+                                        .heightIn(min = 48.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
@@ -288,7 +290,7 @@ fun GridTimePickerDialog(
                             border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(42.dp)
+                                .heightIn(min = 48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 // Guard: Zero-pad minute notation (:00 instead of :0) using activeLocale under LTR direction so RTL does not flip colon position

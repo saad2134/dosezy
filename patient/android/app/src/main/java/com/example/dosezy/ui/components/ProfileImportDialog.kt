@@ -243,25 +243,26 @@ fun ProfileImportDialog(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
+                                        val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
                                         StrategyPill(
                                             label = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.import_strategy_create_new),
                                             isSelected = strategy == ConflictStrategy.CREATE_NEW,
                                             onClick = { strategies[profile.originalUserId] = ConflictStrategy.CREATE_NEW },
-                                            activeColor = Color(0xFF10B981),
+                                            activeColor = com.example.dosezy.ui.theme.DosezySemanticColors.greenText(isDarkTheme),
                                             modifier = Modifier.weight(1f)
                                         )
                                         StrategyPill(
                                             label = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.import_strategy_merge),
                                             isSelected = strategy == ConflictStrategy.MERGE,
                                             onClick = { strategies[profile.originalUserId] = ConflictStrategy.MERGE },
-                                            activeColor = Color(0xFF3B82F6),
+                                            activeColor = com.example.dosezy.ui.theme.DosezySemanticColors.blueText(isDarkTheme),
                                             modifier = Modifier.weight(1f)
                                         )
                                         StrategyPill(
                                             label = androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.import_strategy_overwrite),
                                             isSelected = strategy == ConflictStrategy.OVERWRITE,
                                             onClick = { strategies[profile.originalUserId] = ConflictStrategy.OVERWRITE },
-                                            activeColor = Color(0xFFEF4444),
+                                            activeColor = com.example.dosezy.ui.theme.DosezySemanticColors.redText(isDarkTheme),
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
@@ -352,7 +353,7 @@ private fun StrategyPill(
     // Guard: Respect LocalStrongBorders setting in Non-Border Mode instead of drawing unconditional selection borders
     Surface(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = 36.dp),
+        modifier = modifier.defaultMinSize(minHeight = 48.dp),
         shape = RoundedCornerShape(8.dp),
         color = bg,
         border = if (isSelected) dosezyStrongBorder(color = activeColor, width = 1.dp, alpha = 1f) else null

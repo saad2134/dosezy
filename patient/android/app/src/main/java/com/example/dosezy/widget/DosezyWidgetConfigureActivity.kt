@@ -63,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
@@ -466,28 +467,35 @@ private fun WidgetConfigureScreen(
                             Spacer(modifier = Modifier.width(14.dp))
 
                             Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                                androidx.compose.foundation.layout.FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                                    val autoBadgeColor = com.example.dosezy.ui.theme.DosezySemanticColors.greenText(isDarkTheme)
                                     Text(
                                         text = stringResource(R.string.widget_configure_active_profile),
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.align(Alignment.CenterVertically)
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = Color(0xFF10B981).copy(alpha = 0.15f),
+                                        color = autoBadgeColor.copy(alpha = 0.15f),
                                         border = dosezyStrongBorder(
-                                            color = Color(0xFF10B981),
+                                            color = autoBadgeColor,
                                             width = 1.dp,
                                             alpha = 0.45f
-                                        )
+                                        ),
+                                        modifier = Modifier.align(Alignment.CenterVertically)
                                     ) {
                                         Text(
                                             text = stringResource(R.string.widget_configure_auto_badge),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF10B981),
+                                            color = autoBadgeColor,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }

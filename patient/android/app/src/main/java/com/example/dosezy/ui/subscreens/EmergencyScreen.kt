@@ -821,22 +821,25 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        val removeContactBorder = dosezyStrongBorder(color = Color(0xFFEF4444), width = 1.dp)
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFFEF4444).copy(alpha = 0.12f))
-                                .then(if (removeContactBorder != null) Modifier.border(removeContactBorder, RoundedCornerShape(10.dp)) else Modifier)
-                                .clickable { contactIndexToDelete = index },
-                            contentAlignment = Alignment.Center
+                        val deleteIconColor = com.example.dosezy.ui.theme.DosezySemanticColors.redText(
+                            MaterialTheme.colorScheme.background.luminance() < 0.5f
+                        )
+                        // Guard: Give delete action an explicit >=48dp Surface(onClick) so near-miss taps never fall through to the dialer row (#6)
+                        Surface(
+                            onClick = { contactIndexToDelete = index },
+                            shape = RoundedCornerShape(10.dp),
+                            color = deleteIconColor.copy(alpha = 0.12f),
+                            border = dosezyStrongBorder(color = deleteIconColor, width = 1.dp),
+                            modifier = Modifier.size(48.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = "Remove",
-                                tint = Color(0xFFEF4444),
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.btn_delete_permanently),
+                                    tint = deleteIconColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -860,7 +863,7 @@ fun EmergencyContent(currentUser: com.example.dosezy.data.model.User?) {
             containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             text = {
-                Column {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     OutlinedTextField(
                         value = contactName,
                         onValueChange = {

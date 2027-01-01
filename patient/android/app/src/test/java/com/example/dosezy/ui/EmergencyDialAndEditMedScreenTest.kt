@@ -2653,6 +2653,54 @@ class EmergencyDialAndEditMedScreenTest {
             controller.destroy()
         }
     }
+
+    @Test
+    fun dosezySemanticColors_meetWcagAaContrastOnWhiteAndLightTintedBadges() {
+        fun contrastRatio(fg: Color, bg: Color): Double {
+            val l1 = fg.luminance().toDouble()
+            val l2 = bg.luminance().toDouble()
+            return (maxOf(l1, l2) + 0.05) / (minOf(l1, l2) + 0.05)
+        }
+        fun blendOverWhite(fg: Color, alpha: Float): Color = Color(
+            red = fg.red * alpha + 1f * (1f - alpha),
+            green = fg.green * alpha + 1f * (1f - alpha),
+            blue = fg.blue * alpha + 1f * (1f - alpha),
+            alpha = 1f
+        )
+
+        val lightColors = listOf(
+            com.example.dosezy.ui.theme.DosezySemanticColors.greenText(false),
+            com.example.dosezy.ui.theme.DosezySemanticColors.amberText(false),
+            com.example.dosezy.ui.theme.DosezySemanticColors.redText(false),
+            com.example.dosezy.ui.theme.DosezySemanticColors.blueText(false),
+            com.example.dosezy.ui.theme.DosezySemanticColors.cyanText(false),
+            com.example.dosezy.ui.theme.DosezySemanticColors.slateText(false)
+        )
+        lightColors.forEach { color ->
+            assertTrue("Contrast on White failed for $color", contrastRatio(color, Color.White) >= 4.5)
+            val tinted20 = blendOverWhite(color, 0.20f)
+            assertTrue("Contrast on 20% light tint failed for $color", contrastRatio(color, tinted20) >= 4.5)
+        }
+        assertTrue(contrastRatio(Color.White, com.example.dosezy.ui.theme.DosezySemanticColors.lateActionButtonContainer) >= 4.5)
+        assertTrue(contrastRatio(Color.White, com.example.dosezy.ui.theme.DosezySemanticColors.shieldGreenContainer) >= 4.5)
+        assertTrue(contrastRatio(Color.White, com.example.dosezy.ui.theme.DosezySemanticColors.shieldRedContainer) >= 4.5)
+    }
+
+    @Test
+    fun profileAvatarPresets_extractReplacementEmoji_replacesAppendedEmojiWithoutBackspace() {
+        assertEquals(
+            "😎",
+            com.example.dosezy.ui.components.ProfileAvatarPresets.extractReplacementEmoji("😊", "😊😎")
+        )
+        assertEquals(
+            "😎",
+            com.example.dosezy.ui.components.ProfileAvatarPresets.extractReplacementEmoji("😊", "😎😊")
+        )
+        assertEquals(
+            "",
+            com.example.dosezy.ui.components.ProfileAvatarPresets.extractReplacementEmoji("😊", "")
+        )
+    }
 }
 
 

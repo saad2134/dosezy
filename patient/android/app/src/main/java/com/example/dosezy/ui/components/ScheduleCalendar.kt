@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -723,35 +724,37 @@ fun ScheduleListItem(
     val isLate = (entry.status == MedicationStatus.TAKEN_LATE && !isPartial) ||
             (!isTaken && !isSkipped && isPassed && !isMissed && TimeCalculationUtils.isLate(entry.scheduledDateTime, now, lateAfter, missedAfter))
 
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val partialAccent = com.example.dosezy.ui.theme.DosezySemanticColors.cyanText(isDarkTheme)
     val (icon, color, statusText) = when {
         isPartial -> Triple(
             Icons.Default.PieChart,
-            Color(0xFF0284C7), // Cyan / Blue
+            partialAccent,
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_partial)
         )
         isTaken && !isLate -> Triple(
             Icons.Default.Done,
-            Color(0xFF10B981), // Emerald Green
+            com.example.dosezy.ui.theme.DosezySemanticColors.greenText(isDarkTheme),
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_taken)
         )
         isLate -> Triple(
             Icons.Default.HourglassTop,
-            Color(0xFFF59E0B), // Warm Amber
+            com.example.dosezy.ui.theme.DosezySemanticColors.amberText(isDarkTheme),
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_late)
         )
         isMissed -> Triple(
             Icons.Default.Close,
-            Color(0xFFEF4444), // Rose Red
+            com.example.dosezy.ui.theme.DosezySemanticColors.redText(isDarkTheme),
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_missed)
         )
         isSkipped -> Triple(
             Icons.Default.FastForward,
-            Color(0xFF94A3B8), // Muted Slate
+            com.example.dosezy.ui.theme.DosezySemanticColors.slateText(isDarkTheme),
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_skipped)
         )
         else -> Triple(
             Icons.Default.Upcoming,
-            Color(0xFF64748B), // Slate / Muted
+            com.example.dosezy.ui.theme.DosezySemanticColors.slateText(isDarkTheme),
             androidx.compose.ui.res.stringResource(com.example.dosezy.R.string.status_upcoming)
         )
     }
@@ -967,7 +970,7 @@ fun ScheduleListItem(
                                             fontSize = 9.sp,
                                             lineHeight = 11.sp
                                         ),
-                                        color = if (isPartial) Color(0xFF0284C7) else color,
+                                        color = if (isPartial) partialAccent else color,
                                         textAlign = TextAlign.Center,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis

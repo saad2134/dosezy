@@ -61,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -123,14 +124,16 @@ fun ScheduleActionDialog(
     val isLate = (entry.status == MedicationStatus.TAKEN_LATE && !isPartial) ||
             (!isTaken && !isSkipped && isPassed && !isMissed && TimeCalculationUtils.isLate(entry.scheduledDateTime, now, lateAfter, missedAfter))
 
-    // Clear set of states: Taken, Late, Missed, Partial, Upcoming (plus Skipped) with distinct icon, colour and word
+    // Clear set of states: Taken, Late, Missed, Partial, Upcoming (plus Skipped) with distinct WCAG-AA accessible icon and colour
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val greenAccent = com.example.dosezy.ui.theme.DosezySemanticColors.greenText(isDarkTheme)
     val (statusText, statusColor, statusIcon) = when {
-        isPartial -> Triple(stringResource(R.string.status_partial), Color(0xFF0284C7), Icons.Default.PieChart)
-        isTaken && !isLate -> Triple(stringResource(R.string.status_taken), Color(0xFF10B981), Icons.Default.Done)
-        isLate -> Triple(stringResource(R.string.status_late), Color(0xFFF59E0B), Icons.Default.HourglassTop)
-        isMissed -> Triple(stringResource(R.string.status_missed), Color(0xFFEF4444), Icons.Default.Close)
-        isSkipped -> Triple(stringResource(R.string.status_skipped), Color(0xFF94A3B8), Icons.Default.FastForward)
-        else -> Triple(stringResource(R.string.status_upcoming), Color(0xFF64748B), Icons.Default.Upcoming)
+        isPartial -> Triple(stringResource(R.string.status_partial), com.example.dosezy.ui.theme.DosezySemanticColors.cyanText(isDarkTheme), Icons.Default.PieChart)
+        isTaken && !isLate -> Triple(stringResource(R.string.status_taken), greenAccent, Icons.Default.Done)
+        isLate -> Triple(stringResource(R.string.status_late), com.example.dosezy.ui.theme.DosezySemanticColors.amberText(isDarkTheme), Icons.Default.HourglassTop)
+        isMissed -> Triple(stringResource(R.string.status_missed), com.example.dosezy.ui.theme.DosezySemanticColors.redText(isDarkTheme), Icons.Default.Close)
+        isSkipped -> Triple(stringResource(R.string.status_skipped), com.example.dosezy.ui.theme.DosezySemanticColors.slateText(isDarkTheme), Icons.Default.FastForward)
+        else -> Triple(stringResource(R.string.status_upcoming), com.example.dosezy.ui.theme.DosezySemanticColors.slateText(isDarkTheme), Icons.Default.Upcoming)
     }
 
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -254,9 +257,9 @@ fun ScheduleActionDialog(
                         context = context
                     )
                     Surface(
-                        color = Color(0xFF10B981).copy(alpha = 0.12f),
+                        color = greenAccent.copy(alpha = 0.12f),
                         shape = RoundedCornerShape(10.dp),
-                        border = dosezyStrongBorder(color = Color(0xFF10B981).copy(alpha = 0.35f), width = 1.dp),
+                        border = dosezyStrongBorder(color = greenAccent.copy(alpha = 0.35f), width = 1.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -267,7 +270,7 @@ fun ScheduleActionDialog(
                             Icon(
                                 imageVector = Icons.Default.Schedule,
                                 contentDescription = null,
-                                tint = Color(0xFF10B981),
+                                tint = greenAccent,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(

@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -818,7 +819,7 @@ fun ReorderMedicinesDialog(
                                     IconButton(
                                         onClick = { onMoveUp(med.medicineId) },
                                         enabled = index > 0,
-                                        modifier = Modifier.size(36.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.KeyboardArrowUp,
@@ -829,7 +830,7 @@ fun ReorderMedicinesDialog(
                                     IconButton(
                                         onClick = { onMoveDown(med.medicineId) },
                                         enabled = index < medicines.size - 1,
-                                        modifier = Modifier.size(36.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.KeyboardArrowDown,
@@ -1117,7 +1118,7 @@ fun MedicineItem(
                         Text(
                             text = com.example.dosezy.ui.subscreens.formatConsumptionHeadline(historySummary, activeLocale),
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF10B981),
+                            color = com.example.dosezy.ui.theme.DosezySemanticColors.greenText(isDark),
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1161,19 +1162,25 @@ fun MedicineItem(
 
                             if (onRefillClick != null && stock != null) {
                                 Surface(
+                                    onClick = { onRefillClick(medicine) },
                                     color = MaterialTheme.colorScheme.primaryContainer,
                                     shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.clickable { onRefillClick(medicine) }
+                                    border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp),
+                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                 ) {
-                                    // Guard: Match stock/note badge compact lineHeight so multi-word localized Refill labels stay tight on wrap
-                                    Text(
-                                        text = stringResource(R.string.btn_quick_refill_action),
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        fontSize = 11.sp,
-                                        lineHeight = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        // Guard: Match stock/note badge compact lineHeight so multi-word localized Refill labels stay tight on wrap
+                                        Text(
+                                            text = stringResource(R.string.btn_quick_refill_action),
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            fontSize = 11.sp,
+                                            lineHeight = 13.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1184,20 +1191,21 @@ fun MedicineItem(
             Spacer(modifier = Modifier.width(8.dp))
 
             if (onHistoryClick != null) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
-                        .clickable { onHistoryClick() },
-                    contentAlignment = Alignment.Center
+                Surface(
+                    onClick = onHistoryClick,
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                    border = dosezyStrongBorder(),
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.History,
-                        contentDescription = stringResource(R.string.history_view_details_cd),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.History,
+                            contentDescription = stringResource(R.string.history_view_details_cd),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.width(6.dp))
             }

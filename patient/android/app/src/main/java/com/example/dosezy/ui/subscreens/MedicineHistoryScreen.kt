@@ -14,9 +14,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -611,24 +614,34 @@ fun MedicineHistoryScreen(
                     }
                 }
 
-                // 2x2 Summary KPI Grid
+                // 2x2 Summary KPI Grid: IntrinsicSize.Max + fillMaxHeight equalizes sibling card heights (#21) & accessible colors (#5)
                 item {
+                    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                    val greenColor = com.example.dosezy.ui.theme.DosezySemanticColors.greenText(isDarkTheme)
+                    val amberColor = com.example.dosezy.ui.theme.DosezySemanticColors.amberText(isDarkTheme)
+                    val redColor = com.example.dosezy.ui.theme.DosezySemanticColors.redText(isDarkTheme)
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             StatCard(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
                                 title = stringResource(R.string.history_total_doses_taken),
                                 value = "${summary.takenCount}",
                                 subtitle = totalQtyText,
                                 icon = Icons.Default.CheckCircle,
-                                color = Color(0xFF10B981),
-                                bgColor = Color(0xFF10B981).copy(alpha = 0.12f)
+                                color = greenColor,
+                                bgColor = greenColor.copy(alpha = 0.12f)
                             )
                             StatCard(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
                                 title = stringResource(R.string.analytics_adherence_rate),
                                 value = summary.adherenceRate?.let { "$it%" } ?: "-",
                                 subtitle = if (summary.decidedScheduledCount > 0) {
@@ -642,28 +655,34 @@ fun MedicineHistoryScreen(
                             )
                         }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             StatCard(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
                                 title = stringResource(R.string.analytics_taken_late),
                                 value = "${summary.takenLateCount}",
                                 subtitle = if (summary.takenCount > 0) {
                                     "${((summary.takenLateCount.toDouble() / summary.takenCount) * 100).toInt()}%"
                                 } else "0%",
                                 icon = Icons.Default.HourglassTop,
-                                color = Color(0xFFF59E0B),
-                                bgColor = Color(0xFFF59E0B).copy(alpha = 0.12f)
+                                color = amberColor,
+                                bgColor = amberColor.copy(alpha = 0.12f)
                             )
                             StatCard(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
                                 title = stringResource(R.string.analytics_missed_doses),
                                 value = "${summary.missedCount}",
                                 subtitle = stringResource(R.string.analytics_skipped_doses) + ": ${summary.skippedCount}",
                                 icon = Icons.Default.AlarmOff,
-                                color = Color(0xFFEF4444),
-                                bgColor = Color(0xFFEF4444).copy(alpha = 0.12f)
+                                color = redColor,
+                                bgColor = redColor.copy(alpha = 0.12f)
                             )
                         }
                     }
@@ -696,6 +715,7 @@ fun MedicineHistoryScreen(
                             filters.forEach { (filter, labelRes) ->
                                 val selected = selectedStatusFilter == filter
                                 Surface(
+                                    onClick = { selectedStatusFilter = filter },
                                     shape = RoundedCornerShape(8.dp),
                                     color = if (selected) {
                                         MaterialTheme.colorScheme.primary
@@ -703,21 +723,21 @@ fun MedicineHistoryScreen(
                                         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                                     },
                                     border = if (selected) null else dosezyStrongBorder(),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { selectedStatusFilter = filter }
+                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                 ) {
-                                    Text(
-                                        text = stringResource(labelRes),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = stringResource(labelRes),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
                                 }
                             }
                         }

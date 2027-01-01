@@ -417,4 +417,32 @@ class MedicineViewModelTest {
         assertFalse("isLoading must become false once both active and archived flows emit", vm.isLoading.value)
         assertEquals(listOf(archivedMedicine.medicineId), vm.archivedMedicines.value.map { it.medicineId })
     }
+
+    @Test
+    fun addMedicine_and_updateMedicine_emitSaveOutcome_andDeduplicateInFlightSaves() = runTest {
+        every { userRepository.getAllUsers() } returns flowOf(listOf(testUser))
+        every { medicineRepository.getMedicinesByUser(testUser.userId) } returns flowOf(listOf(activeMedicine))
+        every { medicineRepository.getArchivedMedicinesByUser(testUser.userId) } returns flowOf(emptyList())
+
+        val vm = MedicineViewModel(medicineRepository, userRepository, orderPreferences)
+        val deferred = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coEvery { medicineRepository.insertMedicine(any()) } coAnswers { deferred.await() }
+
+        vm.addMedicine(activeMedicine)
+        assertTrue(vm.isSaving.value)
+        // Second submit while saving in flight must be ignored
+        vm.addMedicine(activeMedicine.copy(medicineId = "dup_ignored"))
+        deferred.complete(Unit)
+
+        assertFalse(vm.isSaving.value)
+        assertEquals(MedicineViewModel.SaveOutcome.Saved(isUpdate = false), vm.saveOutcome.value)
+        coVerify(exactly = 1) { medicineRepository.insertMedicine(any()) }
+
+        vm.consumeSaveOutcome()
+        assertEquals(null, vm.saveOutcome.value)
+
+        coEvery { medicineRepository.updateMedicine(any(), any()) } throws RuntimeException("DB fail")
+        vm.updateMedicine(activeMedicine, cleanupImagePath = "old.jpg")
+        assertEquals(MedicineViewModel.SaveOutcome.Failed, vm.saveOutcome.value)
+    }
 }

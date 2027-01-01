@@ -9,10 +9,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +30,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import com.example.dosezy.R
 import com.example.dosezy.data.model.DosageUnit
@@ -252,7 +259,8 @@ fun AddMedScreen(
     // Multi-Step Form Wizard State (#145, F13)
     var currentStep by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(1) }
     var maxStepUnlocked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(1) }
-    var isSubmitting by remember { mutableStateOf(false) }
+    val isSubmitting by medicineViewModel.isSaving.collectAsState()
+    val saveOutcome by medicineViewModel.saveOutcome.collectAsState()
 
     // Guard: Intercept system back gestures to step backward through the form wizard before popping back stack (#145)
     BackHandler(enabled = currentStep > 1) {
@@ -265,6 +273,36 @@ fun AddMedScreen(
 
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Guard: Observe ViewModel save outcome in RESUMED lifecycle so configuration changes or background pauses never strand isSubmitting or create duplicates (#4)
+    LaunchedEffect(saveOutcome) {
+        when (saveOutcome) {
+            is MedicineViewModel.SaveOutcome.Saved -> {
+                val backStackEntry = navController.currentBackStackEntry
+                if (backStackEntry != null) {
+                    backStackEntry.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                        if (saveOutcome is MedicineViewModel.SaveOutcome.Saved) {
+                            navController.previousBackStackEntry?.savedStateHandle?.set(
+                                "snackbar_message",
+                                context.getString(R.string.medication_added_success)
+                            )
+                            medicineViewModel.consumeSaveOutcome()
+                            navController.popBackStack()
+                        }
+                    }
+                } else {
+                    medicineViewModel.consumeSaveOutcome()
+                    navController.popBackStack()
+                }
+            }
+            is MedicineViewModel.SaveOutcome.Failed -> {
+                isSaved = false
+                medicineViewModel.consumeSaveOutcome()
+                snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+            }
+            null -> Unit
+        }
+    }
 
     val validation = validateMedicineForm(
         medicationName = medicationName,
@@ -402,6 +440,7 @@ fun AddMedScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -479,7 +518,6 @@ fun AddMedScreen(
                                     return@Button
                                 }
                                 val targetUserId = currentUser?.userId?.takeIf { it.isNotBlank() } ?: return@Button
-                                isSubmitting = true
 
                                 val snapshot = buildMedicineScheduleSnapshot(
                                     isMultiPhase = isMultiPhase,
@@ -494,7 +532,6 @@ fun AddMedScreen(
                                 // Guard: Require explicit SharedStock selection/creation when Link to Shared Stock is toggled ON so individual/stale values are not saved silently (#161)
                                 if (isSharedStockEnabled && activeSharedStock == null) {
                                     showSharedStockRequiredError = true
-                                    isSubmitting = false
                                     coroutineScope.launch {
                                         snackbarHostState.showSnackbar(context.getString(R.string.stock_shared_select_required))
                                     }
@@ -528,23 +565,7 @@ fun AddMedScreen(
                                     phases = snapshot.phases
                                 )
                                 isSaved = true
-                                // Guard: Await persistence completion and check RESUMED lifecycle before popping to prevent duplicate submits or cancelled writes (#BUG-ADDMED-SCOPE)
-                                medicineViewModel.addMedicine(
-                                    newMedicine,
-                                    onError = {
-                                        isSubmitting = false
-                                        isSaved = false
-                                        coroutineScope.launch {
-                                            snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
-                                        }
-                                    },
-                                    onComplete = {
-                                        navController.previousBackStackEntry?.savedStateHandle?.set("snackbar_message", context.getString(R.string.medication_added_success))
-                                        if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
-                                            navController.popBackStack()
-                                        }
-                                    }
-                                )
+                                medicineViewModel.addMedicine(newMedicine)
                             },
                             enabled = !isSubmitting && !currentUser?.userId.isNullOrBlank(),
                             modifier = Modifier
@@ -577,6 +598,7 @@ fun AddMedScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
                     .background(MaterialTheme.colorScheme.background)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             ) {
                 // Pinned Step Progress Header
                 MedicineFormStepProgress(

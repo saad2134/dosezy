@@ -368,7 +368,7 @@ fun DosageInputSection(
                             border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(36.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable { onDosageChange(value) }
                         ) {

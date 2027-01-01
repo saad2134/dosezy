@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -172,8 +174,8 @@ fun ScheduledTimesSection(
                                 // Squircle remove chip button
                                 Box(
                                     modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(10.dp))
                                         .clickable {
                                             val newList = scheduledTimesList - time
                                             onScheduledTimesChange(newList)
@@ -191,7 +193,7 @@ fun ScheduledTimesSection(
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = stringResource(R.string.med_time_remove_cd),
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(18.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -214,7 +216,7 @@ fun ScheduledTimesSection(
                 border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
+                    .heightIn(min = 48.dp)
                     .clickable {
                         val nextTime = scheduledTimesList.lastOrNull()?.plusHours(4) ?: defaultInitialTime
                         onOpenTimePicker(null, nextTime)
@@ -343,8 +345,8 @@ fun ScheduledTimesSection(
                                     if (weekendScheduledTimesList.size > 1) {
                                         Box(
                                             modifier = Modifier
-                                                .size(24.dp)
-                                                .clip(RoundedCornerShape(8.dp))
+                                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                                .clip(RoundedCornerShape(10.dp))
                                                 .clickable {
                                                     onWeekendScheduledTimesChange(weekendScheduledTimesList - time)
                                                     if (time !in scheduledTimesList) {
@@ -359,7 +361,7 @@ fun ScheduledTimesSection(
                                             Icon(
                                                 imageVector = Icons.Default.Close,
                                                 contentDescription = stringResource(R.string.med_time_remove_cd),
-                                                modifier = Modifier.size(16.dp),
+                                                modifier = Modifier.size(18.dp),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
@@ -380,7 +382,7 @@ fun ScheduledTimesSection(
                     border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
+                        .heightIn(min = 48.dp)
                         .clickable {
                             val nextTime = weekendScheduledTimesList.lastOrNull()?.plusHours(4) ?: defaultInitialTime
                             onOpenWeekendTimePicker(null, nextTime)

@@ -764,6 +764,10 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     val allEntryIds = entryIds ?: listOf(entryId)
+                    // Guard: Scrub delivered snooze group coordination metadata so dismissed/ignored snoozes never resurrect at midnight or reboot (#1)
+                    if (isSnoozeAlarm) {
+                        AlarmScheduler(context).clearDeliveredSnoozeGroup(allEntryIds)
+                    }
                     // Guard: Allow overdue MISSED entries to ring when triggered by an explicit snooze alarm (#BUG-SNOOZE-MISSED-DROP)
                     val validPendingEntries = allEntryIds.mapNotNull { id ->
                         database.scheduleDao().getScheduleEntryById(id)

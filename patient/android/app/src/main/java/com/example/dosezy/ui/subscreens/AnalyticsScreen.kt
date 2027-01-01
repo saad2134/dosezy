@@ -14,12 +14,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
@@ -83,7 +87,7 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 @RequiresApi(Build.VERSION_CODES.O)
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AnalyticsScreen(
     navController: NavController,
@@ -192,54 +196,71 @@ fun AnalyticsScreen(
                             )
                         }
 
-                        // 3. 2x2 Metric Breakdown Grid
+                        // 3. 2x2 Metric Breakdown Grid: IntrinsicSize.Max + fillMaxHeight equalizes sibling card heights (#21) & accessible colors (#5)
                         item {
+                            val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                            val greenColor = com.example.dosezy.ui.theme.DosezySemanticColors.greenText(isDarkTheme)
+                            val amberColor = com.example.dosezy.ui.theme.DosezySemanticColors.amberText(isDarkTheme)
+                            val redColor = com.example.dosezy.ui.theme.DosezySemanticColors.redText(isDarkTheme)
+                            val slateColor = com.example.dosezy.ui.theme.DosezySemanticColors.slateText(isDarkTheme)
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Max),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     StatCard(
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
                                         title = stringResource(R.string.analytics_taken_on_time),
                                         value = "${breakdown.takenOnTime}",
                                         subtitle = if (breakdown.totalDecided > 0) "${((breakdown.takenOnTime.toDouble() / breakdown.totalDecided) * 100).toInt()}%" else "0%",
                                         icon = Icons.Default.CheckCircle,
-                                        color = Color(0xFF10B981),
-                                        bgColor = Color(0xFF10B981).copy(alpha = 0.12f)
+                                        color = greenColor,
+                                        bgColor = greenColor.copy(alpha = 0.12f)
                                     )
                                     StatCard(
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
                                         title = stringResource(R.string.analytics_taken_late),
                                         value = "${breakdown.takenLate}",
                                         subtitle = if (breakdown.totalDecided > 0) "${((breakdown.takenLate.toDouble() / breakdown.totalDecided) * 100).toInt()}%" else "0%",
                                         icon = Icons.Default.HourglassTop,
-                                        color = Color(0xFFF59E0B),
-                                        bgColor = Color(0xFFF59E0B).copy(alpha = 0.12f)
+                                        color = amberColor,
+                                        bgColor = amberColor.copy(alpha = 0.12f)
                                     )
                                 }
 
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Max),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     StatCard(
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
                                         title = stringResource(R.string.analytics_missed_doses),
                                         value = "${breakdown.missed}",
                                         subtitle = if (breakdown.totalDecided > 0) "${((breakdown.missed.toDouble() / breakdown.totalDecided) * 100).toInt()}%" else "0%",
                                         icon = Icons.Default.AlarmOff,
-                                        color = Color(0xFFEF4444),
-                                        bgColor = Color(0xFFEF4444).copy(alpha = 0.12f)
+                                        color = redColor,
+                                        bgColor = redColor.copy(alpha = 0.12f)
                                     )
                                     StatCard(
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
                                         title = stringResource(R.string.analytics_skipped_doses),
                                         value = "${breakdown.skipped}",
                                         subtitle = if (breakdown.totalEntries > 0) "${((breakdown.skipped.toDouble() / breakdown.totalEntries) * 100).toInt()}%" else "0%",
                                         icon = Icons.Default.Schedule,
-                                        color = Color(0xFF6B7280),
-                                        bgColor = Color(0xFF6B7280).copy(alpha = 0.12f)
+                                        color = slateColor,
+                                        bgColor = slateColor.copy(alpha = 0.12f)
                                     )
                                 }
 
@@ -286,7 +307,10 @@ fun AnalyticsScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 if (hasBothActiveAndDiscontinued) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
                                         val filters = listOf(
                                             MedicineHistoryScopeFilter.ALL to R.string.range_all,
                                             MedicineHistoryScopeFilter.ACTIVE to R.string.history_status_active,
@@ -294,8 +318,9 @@ fun AnalyticsScreen(
                                         )
                                         filters.forEach { (filter, labelRes) ->
                                             val selected = scopeFilter == filter
-                                            // Guard: Keep filter badges crisp 8dp squircles with borderless/bordered parity (Rule 12)
+                                            // Guard: Keep filter badges crisp 8dp squircles with >=48dp touch height and borderless/bordered parity (#6, #19, Rule 12)
                                             Surface(
+                                                onClick = { scopeFilter = filter },
                                                 shape = RoundedCornerShape(8.dp),
                                                 color = if (selected) {
                                                     MaterialTheme.colorScheme.primary
@@ -303,21 +328,21 @@ fun AnalyticsScreen(
                                                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                                                 },
                                                 border = if (selected) null else dosezyStrongBorder(),
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .clickable { scopeFilter = filter }
+                                                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                             ) {
-                                                Text(
-                                                    text = stringResource(labelRes),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                    color = if (selected) {
-                                                        MaterialTheme.colorScheme.onPrimary
-                                                    } else {
-                                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                                    },
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                                )
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Text(
+                                                        text = stringResource(labelRes),
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                        color = if (selected) {
+                                                            MaterialTheme.colorScheme.onPrimary
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                        },
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -438,20 +463,21 @@ fun UnifiedAdherenceCard(
                     val isSelected = rData.range == selectedRange
                     // Guard: Keep range selector chips 8dp squircles with strong-border parity (Rule 12)
                     Surface(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onSelectRange(rData.range) },
+                        onClick = { onSelectRange(rData.range) },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                         shape = RoundedCornerShape(8.dp),
                         color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                         border = if (isSelected) null else dosezyStrongBorder()
                     ) {
-                        Text(
-                            text = stringResource(rData.range.stringResId),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = stringResource(rData.range.stringResId),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -463,7 +489,8 @@ fun UnifiedAdherenceCard(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                    border = dosezyStrongBorder()
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),

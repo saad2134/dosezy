@@ -387,7 +387,7 @@ object NotificationUtils {
      * Detect known aggressive OEM manufacturers
      */
     fun getOemName(): String {
-        val manufacturer = Build.MANUFACTURER?.lowercase() ?: ""
+        val manufacturer = Build.MANUFACTURER?.lowercase(java.util.Locale.ROOT) ?: ""
         return when {
             manufacturer.contains("xiaomi") || manufacturer.contains("redmi") || manufacturer.contains("poco") -> "Xiaomi / HyperOS"
             manufacturer.contains("samsung") -> "Samsung"
@@ -396,12 +396,12 @@ object NotificationUtils {
             manufacturer.contains("vivo") || manufacturer.contains("iqoo") -> "Vivo / iQOO"
             manufacturer.contains("motorola") || manufacturer.contains("moto") -> "Motorola"
             manufacturer.contains("transsion") || manufacturer.contains("infinix") || manufacturer.contains("tecno") || manufacturer.contains("itel") -> "Transsion / Infinix / Tecno"
-            else -> Build.MANUFACTURER?.replaceFirstChar { it.uppercase() } ?: "Device"
+            else -> Build.MANUFACTURER?.replaceFirstChar { it.titlecase(java.util.Locale.ROOT) } ?: "Device"
         }
     }
 
     fun isKnownAggressiveOem(): Boolean {
-        val m = Build.MANUFACTURER?.lowercase() ?: ""
+        val m = Build.MANUFACTURER?.lowercase(java.util.Locale.ROOT) ?: ""
         return m.contains("xiaomi") || m.contains("redmi") || m.contains("poco") ||
                 m.contains("samsung") || m.contains("huawei") || m.contains("honor") ||
                 m.contains("oppo") || m.contains("realme") || m.contains("oneplus") ||
@@ -417,7 +417,7 @@ object NotificationUtils {
         val pkg = context.packageName
         val intentList = mutableListOf<Intent>()
 
-        val m = Build.MANUFACTURER?.lowercase() ?: ""
+        val m = Build.MANUFACTURER?.lowercase(java.util.Locale.ROOT) ?: ""
         when {
             m.contains("xiaomi") || m.contains("redmi") || m.contains("poco") -> {
                 intentList.add(Intent().setComponent(android.content.ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK })

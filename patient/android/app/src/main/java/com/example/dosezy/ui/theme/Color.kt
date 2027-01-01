@@ -35,6 +35,22 @@ fun getMedicationNoteColor(): Color {
     return if (isDark) NoteAmberDark else NoteAmberLight
 }
 
+/**
+ * WCAG 2.2 AA (>= 4.5:1) accessible semantic text and status container colors across Light and Dark themes (#5, #11, #13, #14).
+ */
+object DosezySemanticColors {
+    fun greenText(isDark: Boolean): Color = if (isDark) Color(0xFF34D399) else Color(0xFF065F46)
+    fun amberText(isDark: Boolean): Color = if (isDark) Color(0xFFFBBF24) else Color(0xFF92400E)
+    fun redText(isDark: Boolean): Color = if (isDark) Color(0xFFF87171) else Color(0xFFB91C1C)
+    fun blueText(isDark: Boolean): Color = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+    fun cyanText(isDark: Boolean): Color = if (isDark) Color(0xFF38BDF8) else Color(0xFF075985)
+    fun slateText(isDark: Boolean): Color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
+
+    val lateActionButtonContainer = Color(0xFFC2410C)
+    val shieldGreenContainer = Color(0xFF047857)
+    val shieldRedContainer = Color(0xFFDC2626)
+}
+
 val LightColorScheme = lightColorScheme(
     primary = BrandPrimaryLight,
     onPrimary = Color.White,

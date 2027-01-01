@@ -116,6 +116,26 @@ class AlarmActivity : ComponentActivity() {
             } catch (_: Exception) {}
             activeInstance = null
         }
+
+        internal fun resolveIncomingTargetIds(
+            currentEntryIds: List<String>,
+            currentUserId: String?,
+            currentScheduledTime: String,
+            incomingIds: List<String>,
+            incomingUserId: String?,
+            incomingScheduledTime: String
+        ): Pair<List<String>, Boolean> {
+            // Guard: Merge cohorts only for matching time slots/entries so an intake re-alert for one slot never merges an unrelated active slot (#7)
+            val isSameUser = currentUserId == null || incomingUserId == null || currentUserId == incomingUserId
+            val sameTimeSlotOrEntry = (incomingScheduledTime.isNotEmpty() && incomingScheduledTime == currentScheduledTime) ||
+                incomingIds.any { it in currentEntryIds }
+            val targetIds = if (isSameUser && (sameTimeSlotOrEntry || currentEntryIds.isEmpty())) {
+                (currentEntryIds + incomingIds).distinct()
+            } else {
+                incomingIds
+            }
+            return Pair(targetIds, !isSameUser)
+        }
     }
 
     private val alarmViewModel: AlarmViewModel by viewModels()
@@ -330,22 +350,21 @@ class AlarmActivity : ComponentActivity() {
         val newSchedTime = intent.getStringExtra(MedicineAlarmReceiver.EXTRA_SCHEDULED_TIME) ?: ""
         val newSnoozeMinutes = intent.getIntExtra(MedicineAlarmReceiver.EXTRA_SNOOZE_MINUTES, activeSnoozeMinutesState.value)
 
-        // Guard: Isolate cohorts by user profile AND slot timing so an incoming alarm for a different time slot never merges unrelated slot entries (#BUG-MULTIUSER-ALARM-MERGE)
+        // Guard: Isolate cohorts by user profile AND slot timing so an incoming alarm or re-alert for a different time slot never merges unrelated slot entries (#7)
         val incomingIds = (newIds + listOf(newId)).filter { it.isNotEmpty() }.distinct()
         val currentUserId = activeUserIdState.value ?: alarmViewModel.uiState.value.user?.userId
-        val isSameUser = currentUserId == null || newUserId == null || currentUserId == newUserId
         val isIntakeReAlert = intent.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_INTAKE_REALERT, false)
-        val sameTimeSlotOrEntry = (newSchedTime.isNotEmpty() && newSchedTime == activeScheduledTimeState.value) ||
-            incomingIds.any { it in activeEntryIdsState.value }
-
-        val targetIds = if (isSameUser && (isIntakeReAlert || sameTimeSlotOrEntry || activeEntryIdsState.value.isEmpty())) {
-            (activeEntryIdsState.value + incomingIds).distinct()
-        } else {
-            if (!isSameUser) {
-                // Guard: Immediately clear prior user state when cross-profile alarm arrives so PHI lockscreen mask stays active until new profile loads
-                alarmViewModel.resetForIncomingUser()
-            }
-            incomingIds
+        val (targetIds, switchedProfile) = resolveIncomingTargetIds(
+            currentEntryIds = activeEntryIdsState.value,
+            currentUserId = currentUserId,
+            currentScheduledTime = activeScheduledTimeState.value,
+            incomingIds = incomingIds,
+            incomingUserId = newUserId,
+            incomingScheduledTime = newSchedTime
+        )
+        if (switchedProfile) {
+            // Guard: Immediately clear prior user state when cross-profile alarm arrives so PHI lockscreen mask stays active until new profile loads
+            alarmViewModel.resetForIncomingUser()
         }
 
         activeEntryIdsState.value = targetIds

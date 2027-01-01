@@ -11,9 +11,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -117,10 +121,18 @@ fun HomeTimelineView(
                 allTaken -> Color(0xFF10B981) to Icons.Default.Check
                 allSkipped -> Color(0xFF64748B) to Icons.Default.RemoveCircleOutline
                 // Guard: Render neutral slate styling for mixed completed slots with skipped doses instead of false adherence green
-                allCompleted -> Color(0xFF64748B) to Icons.Default.Check
-                hasMissed -> Color(0xFFEF4444) to Icons.Default.PriorityHigh
-                hasLate -> Color(0xFFF59E0B) to Icons.Default.HourglassTop
-                else -> Color(0xFF1193D4) to Icons.Default.Schedule
+                allCompleted -> Color(0xFF475569) to Icons.Default.Check
+                hasMissed -> Color(0xFFDC2626) to Icons.Default.PriorityHigh
+                hasLate -> Color(0xFFC2410C) to Icons.Default.HourglassTop
+                else -> Color(0xFF0369A1) to Icons.Default.Schedule
+            }
+            val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            val badgeTextColor = when {
+                allTaken -> com.example.dosezy.ui.theme.DosezySemanticColors.greenText(isDarkTheme)
+                allSkipped || allCompleted -> com.example.dosezy.ui.theme.DosezySemanticColors.slateText(isDarkTheme)
+                hasMissed -> com.example.dosezy.ui.theme.DosezySemanticColors.redText(isDarkTheme)
+                hasLate -> com.example.dosezy.ui.theme.DosezySemanticColors.amberText(isDarkTheme)
+                else -> com.example.dosezy.ui.theme.DosezySemanticColors.cyanText(isDarkTheme)
             }
 
             // Calculate relative time or status text for badge
@@ -195,10 +207,11 @@ fun HomeTimelineView(
                         .weight(1f)
                         .padding(bottom = bottomPadding)
                 ) {
-                    // Time Header Row: Clickable to toggle collapse when slot rollup is enabled (#156)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    // Time Header Row: FlowRow avoids crushing badge on narrow viewports / large font scales (#11)
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
                         horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(
@@ -213,7 +226,8 @@ fun HomeTimelineView(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         ) {
                             Text(
                                 text = time,
@@ -248,16 +262,17 @@ fun HomeTimelineView(
                             }
                         }
 
-                        // Guard: Squircle badge frame for relative time and status note to the right of the time header (#158, Rule 12)
+                        // Guard: Squircle badge frame for relative time and status note with accessible contrast (#11, #158, Rule 12)
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = nodeColor.copy(alpha = 0.14f),
-                            border = dosezyStrongBorder(color = nodeColor, width = 1.dp)
+                            color = badgeTextColor.copy(alpha = 0.14f),
+                            border = dosezyStrongBorder(color = badgeTextColor, width = 1.dp),
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         ) {
                             Text(
                                 text = badgeText,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = nodeColor,
+                                color = badgeTextColor,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
@@ -281,8 +296,8 @@ fun HomeTimelineView(
                                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                                     ),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    modifier = Modifier.height(32.dp)
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.DoneAll,

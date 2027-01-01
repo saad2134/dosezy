@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -338,7 +339,8 @@ fun FaqScreen(navController: NavController) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    border = dosezyStrongBorder()
                 ) {
                     Column(
                         modifier = Modifier
@@ -382,13 +384,15 @@ fun FaqScreen(navController: NavController) {
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Surface(
+                            onClick = {
+                                openUrl(context, "https://github.com/saad2134/dosezy/blob/main/resources/FAQs.md")
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    openUrl(context, "https://github.com/saad2134/dosezy/blob/main/resources/FAQs.md")
-                                },
+                                .heightIn(min = 48.dp),
                             shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -406,7 +410,7 @@ fun FaqScreen(navController: NavController) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Icon(
                                     imageVector = Icons.Outlined.ArrowOutward,
-                                    contentDescription = "Open",
+                                    contentDescription = stringResource(R.string.faq_online_docs_button),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier
                                         .size(16.dp)

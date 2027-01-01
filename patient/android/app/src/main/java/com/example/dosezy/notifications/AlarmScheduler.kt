@@ -191,39 +191,89 @@ class AlarmScheduler(private val context: Context) {
         // Guard: Use preloaded isAlarmOverride when provided to eliminate blocking DB lookups during batch rescheduling
         val isAlarm = isAlarmOverride ?: resolveIsAlarm(entries)
 
-        if (isAlarm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && canScheduleExact()) {
-            val primaryEntry = entries.firstOrNull()
-            val showIntent = createAlarmClockShowIntent(
-                requestCode = slotKey.hashCode() + 500,
-                targetUserId = primaryEntry?.userId,
-                targetEntryId = primaryEntry?.entryId,
-                targetTime = cleanDateTime.toLocalTime().toString()
-            )
-            alarmManager.setAlarmClock(
-                AlarmManager.AlarmClockInfo(triggerTime, showIntent),
-                pendingIntent
-            )
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (canScheduleExact()) {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerTime,
+        // Guard: Defend AlarmManager scheduling against SecurityException (revoked exact alarm permission) or 500-alarm IllegalStateException UID limit (#9)
+        try {
+            if (isAlarm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && canScheduleExact()) {
+                val primaryEntry = entries.firstOrNull()
+                val showIntent = createAlarmClockShowIntent(
+                    requestCode = slotKey.hashCode() + 500,
+                    targetUserId = primaryEntry?.userId,
+                    targetEntryId = primaryEntry?.entryId,
+                    targetTime = cleanDateTime.toLocalTime().toString()
+                )
+                alarmManager.setAlarmClock(
+                    AlarmManager.AlarmClockInfo(triggerTime, showIntent),
                     pendingIntent
                 )
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                if (canScheduleExact()) {
+                    alarmManager.setExactAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        triggerTime,
+                        pendingIntent
+                    )
+                } else {
+                    alarmManager.setAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        triggerTime,
+                        pendingIntent
+                    )
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
             } else {
-                alarmManager.setAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerTime,
-                    pendingIntent
-                )
+                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
             }
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
-        } else {
-            alarmManager.set(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+            Log.d(TAG, "Scheduled grouped alarm for ${medNames.size} medicines at $scheduledDateTime (slotKey=$slotKey)")
+        } catch (secEx: SecurityException) {
+            Log.w(TAG, "Exact alarm permission revoked for slotKey=$slotKey; falling back to inexact wakeup", secEx)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+                } else {
+                    alarmManager.set(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+                }
+            } catch (fallbackEx: Exception) {
+                Log.e(TAG, "Fallback inexact alarm scheduling failed for slotKey=$slotKey", fallbackEx)
+            }
+        } catch (e: IllegalStateException) {
+            Log.e(TAG, "AlarmManager per-UID alarm cap reached for slotKey=$slotKey", e)
         }
+    }
 
-        Log.d(TAG, "Scheduled grouped alarm for ${medNames.size} medicines at $scheduledDateTime (slotKey=$slotKey)")
+    /**
+     * Clears persisted snooze coordination metadata once a snooze alarm has actually been delivered
+     * so dismissed or ignored snoozes never resurrect on midnight date change or reboot (#1).
+     */
+    fun clearDeliveredSnoozeGroup(entryIds: List<String>) {
+        if (entryIds.isEmpty()) return
+        try {
+            val prefs = context.getSharedPreferences(PREFS_COORDINATION, Context.MODE_PRIVATE)
+            val primaryIds = mutableSetOf<String>()
+            entryIds.forEach { id ->
+                prefs.getString("snooze_member_$id", null)?.let { primaryIds.add(it) }
+                if (prefs.contains("snooze_group_ids_$id")) {
+                    primaryIds.add(id)
+                }
+            }
+            if (primaryIds.isEmpty()) return
+            val editor = prefs.edit()
+            primaryIds.forEach { primaryId ->
+                val rawGroupIds = (prefs.getString("snooze_group_ids_$primaryId", "") ?: "")
+                    .split(",")
+                    .filter { it.isNotBlank() }
+                (rawGroupIds + entryIds + primaryId).distinct().forEach { id ->
+                    editor.remove("snooze_member_$id")
+                }
+                editor.remove("snooze_group_ids_$primaryId")
+                    .remove("snooze_group_names_$primaryId")
+                    .remove("snooze_group_trigger_$primaryId")
+                    .remove("snooze_group_user_$primaryId")
+            }
+            editor.apply()
+        } catch (e: Exception) {
+            Log.e(TAG, "Error clearing delivered snooze group coordination", e)
+        }
     }
 
     @SuppressLint("ScheduleExactAlarm")

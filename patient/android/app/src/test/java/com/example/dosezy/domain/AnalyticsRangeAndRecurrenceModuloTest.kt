@@ -553,5 +553,39 @@ class AnalyticsRangeAndRecurrenceModuloTest {
         assertEquals(LocalDate.of(2026, 6, 15), archivedSummary.effectiveEndDate)
         assertEquals(14L, archivedSummary.durationSpan!!.totalDays)
     }
+
+    @Test
+    fun medicineConsumptionHistoryCalculator_sortsAlphabeticallyUnderTurkishLocale() {
+        val origLocale = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"))
+            val today = LocalDate.of(2026, 12, 27)
+            val now = LocalDateTime.of(2026, 12, 27, 10, 0)
+            val ibuprofen = Medicine(
+                medicineId = "m_ibu",
+                userId = "user_tr",
+                medicationName = "Ibuprofen",
+                dosage = 200.0,
+                dosageUnit = DosageUnit.MG,
+                timesPerDay = 1,
+                frequency = Frequency(FrequencyPattern.AS_NEEDED),
+                scheduledTimes = emptyList(),
+                startDate = today
+            )
+            val zyrtec = ibuprofen.copy(medicineId = "m_zyr", medicationName = "Zyrtec")
+
+            val histories = MedicineConsumptionHistoryCalculator.calculateHistories(
+                medicines = listOf(zyrtec, ibuprofen),
+                scheduleEntries = emptyList(),
+                missedAfterMinutes = 360,
+                today = today,
+                now = now
+            )
+
+            assertEquals(listOf("m_ibu", "m_zyr"), histories.map { it.medicine.medicineId })
+        } finally {
+            java.util.Locale.setDefault(origLocale)
+        }
+    }
 }
 

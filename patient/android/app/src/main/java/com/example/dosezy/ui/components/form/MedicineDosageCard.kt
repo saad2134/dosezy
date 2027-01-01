@@ -229,7 +229,7 @@ fun MedicineDosageCard(
                                 border = if (isSelected) null else dosezyStrongBorder(width = 1.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(38.dp)
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable { onDosageChange(value) }
                             ) {

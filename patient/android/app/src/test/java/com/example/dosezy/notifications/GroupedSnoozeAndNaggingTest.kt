@@ -667,4 +667,94 @@ class GroupedSnoozeAndNaggingTest {
             testDb.close()
         }
     }
+
+    @Test
+    fun deliveredSnooze_clearsPersistedGroupPrefs_soRestoreDoesNotResurrectAtMidnightOrBoot() {
+        val testDb = androidx.room.Room.inMemoryDatabaseBuilder(context, com.example.dosezy.data.DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        com.example.dosezy.data.DosezyDatabase.setInstance(testDb)
+        try {
+            val user = com.example.dosezy.data.model.User(
+                userId = "u_snooze_delivered",
+                fullName = "Snooze Delivered",
+                age = 38,
+                gender = com.example.dosezy.data.model.Gender.MALE,
+                contactNumber = "+1",
+                isCurrentUser = true
+            )
+            val med = com.example.dosezy.data.model.Medicine(
+                medicineId = "m_snooze_delivered",
+                userId = user.userId,
+                medicationName = "DeliveredMed",
+                dosage = 1.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+                scheduledTimes = listOf(java.time.LocalTime.of(8, 0))
+            )
+            val entry = ScheduleEntry(
+                entryId = "e_snooze_delivered",
+                userId = user.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = LocalDateTime.now().minusMinutes(20),
+                status = MedicationStatus.PENDING
+            )
+            kotlinx.coroutines.runBlocking {
+                testDb.userDao().insertUser(user)
+                testDb.medicineDao().insertMedicine(med)
+                testDb.scheduleDao().insertScheduleEntry(entry)
+            }
+
+            val scheduler = AlarmScheduler(context)
+            scheduler.scheduleGroupedSnooze(
+                entryIds = listOf(entry.entryId),
+                minutes = 5,
+                medicineNames = listOf(med.medicationName),
+                explicitTriggerTime = System.currentTimeMillis() - 1_000L,
+                userId = user.userId
+            )
+
+            val prefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+            assertTrue(prefs.contains("snooze_group_ids_${entry.entryId}"))
+
+            val receiver = MedicineAlarmReceiver()
+            val fireIntent = Intent(context, MedicineAlarmReceiver::class.java).apply {
+                putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, entry.entryId)
+                putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS, arrayListOf(entry.entryId))
+                putExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAME, med.medicationName)
+                putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAMES, arrayListOf(med.medicationName))
+                putExtra(MedicineAlarmReceiver.EXTRA_SCHEDULED_TIME, "08:05 AM")
+                putExtra(MedicineAlarmReceiver.EXTRA_IS_SNOOZE_ALARM, true)
+                putExtra(MedicineAlarmReceiver.EXTRA_USER_ID, user.userId)
+            }
+            receiver.onReceive(context, fireIntent)
+
+            val deadline = System.currentTimeMillis() + 3_000L
+            while (System.currentTimeMillis() < deadline && prefs.contains("snooze_group_ids_${entry.entryId}")) {
+                Thread.sleep(25L)
+            }
+            assertFalse(prefs.contains("snooze_group_ids_${entry.entryId}"))
+
+            val am = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+            val shadowAm = org.robolectric.Shadows.shadowOf(am)
+            shadowAm.scheduledAlarms.toList().forEach { scheduled ->
+                scheduled.operation?.let { am.cancel(it) }
+            }
+            kotlinx.coroutines.runBlocking {
+                MedicineAlarmReceiver.restorePersistedSnoozeAndNaggingAlarms(context, testDb)
+            }
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            assertTrue(
+                "Delivered snooze must not be resurrected by midnight/boot restore",
+                shadowAm.scheduledAlarms.isEmpty()
+            )
+        } finally {
+            AlarmAudioPlayer.stop()
+            AlarmActivity.stopActiveAlarm()
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            com.example.dosezy.data.DosezyDatabase.setInstance(null)
+            testDb.close()
+        }
+    }
 }

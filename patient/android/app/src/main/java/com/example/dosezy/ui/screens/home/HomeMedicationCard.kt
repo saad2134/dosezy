@@ -124,7 +124,7 @@ fun HomeMedicationCard(
     val buttonColor = when {
         isTaken || isSkipped -> MaterialTheme.colorScheme.surfaceVariant
         isMissed -> MaterialTheme.colorScheme.error
-        isLate -> orangeColor
+        isLate -> com.example.dosezy.ui.theme.DosezySemanticColors.lateActionButtonContainer
         else -> MaterialTheme.colorScheme.primary
     }
 
@@ -160,7 +160,7 @@ fun HomeMedicationCard(
         EqualHeightTrailingRow(
             trailingWidth = 120.dp,
             trailingSpacing = 16.dp,
-            minRowHeight = if (showSkipButton) 90.dp else 48.dp,
+            minRowHeight = if (showSkipButton) 102.dp else 48.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
@@ -282,7 +282,7 @@ fun HomeMedicationCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .heightIn(min = 42.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,

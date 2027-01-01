@@ -163,7 +163,7 @@ fun TopBar(
             ) {
                 IconButton(
                     onClick = { onBackClick?.invoke() ?: navController.popBackStackSafe() },
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.ArrowBack,
@@ -459,7 +459,12 @@ private fun NotificationStatusButton(
     }
     val allPassed = pendingCount == 0
 
-    val buttonColor = if (allPassed) Color(0xFF10B981) else Color(0xFFEF4444)
+    // Guard: Meet WCAG 2.2 AA contrast against white icon and white surface badge (#5)
+    val buttonColor = if (allPassed) {
+        com.example.dosezy.ui.theme.DosezySemanticColors.shieldGreenContainer
+    } else {
+        com.example.dosezy.ui.theme.DosezySemanticColors.shieldRedContainer
+    }
     val iconColor = Color.White
 
     Box(modifier = modifier) {

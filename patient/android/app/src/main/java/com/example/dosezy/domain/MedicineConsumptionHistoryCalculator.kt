@@ -115,7 +115,7 @@ object MedicineConsumptionHistoryCalculator {
             .sortedWith(
                 compareBy<MedicineConsumptionSummary> { it.medicine.isArchived }
                     .thenByDescending { it.lastTakenDate ?: it.effectiveSinceDate ?: LocalDate.MIN }
-                    .thenBy { it.medicine.medicationName.lowercase() }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.medicine.medicationName }
             )
     }
 

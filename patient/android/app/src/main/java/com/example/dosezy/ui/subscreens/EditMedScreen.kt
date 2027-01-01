@@ -12,11 +12,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -52,6 +56,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import com.example.dosezy.R
 import com.example.dosezy.data.model.DosageUnit
@@ -285,7 +291,8 @@ fun EditMedScreen(
     // Multi-Step Form Wizard State (#145, F13)
     var currentStep by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(1) }
     var maxStepUnlocked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(3) }
-    var isSubmitting by remember { mutableStateOf(false) }
+    val isSubmitting by medicineViewModel.isSaving.collectAsState()
+    val saveOutcome by medicineViewModel.saveOutcome.collectAsState()
 
     // Guard: Intercept system back gestures to step backward through the form wizard before popping back stack (#145)
     BackHandler(enabled = currentStep > 1) {
@@ -297,6 +304,45 @@ fun EditMedScreen(
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
     var showValidationErrors by remember { mutableStateOf(false) }
+
+    // Guard: Observe ViewModel save outcome in RESUMED lifecycle so configuration changes or background pauses never strand isSubmitting or create duplicates (#4)
+    LaunchedEffect(saveOutcome) {
+        when (val outcome = saveOutcome) {
+            is MedicineViewModel.SaveOutcome.Saved -> {
+                val backStackEntry = navController.currentBackStackEntry
+                if (backStackEntry != null) {
+                    backStackEntry.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                        if (saveOutcome is MedicineViewModel.SaveOutcome.Saved) {
+                            outcome.cleanupImagePath?.let {
+                                com.example.dosezy.ui.components.deleteOldImage(context, it)
+                            }
+                            navController.previousBackStackEntry?.savedStateHandle?.set(
+                                "snackbar_message",
+                                context.getString(
+                                    if (outcome.isUpdate) R.string.medication_updated_success
+                                    else R.string.medication_added_success
+                                )
+                            )
+                            medicineViewModel.consumeSaveOutcome()
+                            navController.popBackStack()
+                        }
+                    }
+                } else {
+                    outcome.cleanupImagePath?.let {
+                        com.example.dosezy.ui.components.deleteOldImage(context, it)
+                    }
+                    medicineViewModel.consumeSaveOutcome()
+                    navController.popBackStack()
+                }
+            }
+            is MedicineViewModel.SaveOutcome.Failed -> {
+                isSaved = false
+                medicineViewModel.consumeSaveOutcome()
+                snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
+            }
+            null -> Unit
+        }
+    }
 
     val validation = validateMedicineForm(
         medicationName = medicationName,
@@ -429,6 +475,7 @@ fun EditMedScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -598,55 +645,16 @@ fun EditMedScreen(
                                             return@Button
                                         }
 
-                                        isSubmitting = true
                                         isSaved = true
                                         val oldImageToDelete = medicineToEdit.imageUri?.takeIf { it.isNotBlank() && it != medicineImagePath }
-                                        // Guard: Delete old image and pop back stack only after async DB update succeeds
                                         medicineViewModel.updateMedicine(
                                             updatedMedicine,
                                             com.example.dosezy.data.model.ScheduleEffectiveDate.TODAY,
-                                            onError = {
-                                                isSubmitting = false
-                                                isSaved = false
-                                                coroutineScope.launch {
-                                                    snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
-                                                }
-                                            },
-                                            onComplete = {
-                                                if (oldImageToDelete != null) {
-                                                    com.example.dosezy.ui.components.deleteOldImage(context, oldImageToDelete)
-                                                }
-                                                navController.previousBackStackEntry?.savedStateHandle?.set(
-                                                    "snackbar_message",
-                                                    context.getString(R.string.medication_updated_success)
-                                                )
-                                                if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
-                                                    navController.popBackStack()
-                                                }
-                                            }
+                                            cleanupImagePath = oldImageToDelete
                                         )
                                     } else {
-                                        isSubmitting = true
                                         isSaved = true
-                                        medicineViewModel.addMedicine(
-                                            updatedMedicine,
-                                            onError = {
-                                                isSubmitting = false
-                                                isSaved = false
-                                                coroutineScope.launch {
-                                                    snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
-                                                }
-                                            },
-                                            onComplete = {
-                                                navController.previousBackStackEntry?.savedStateHandle?.set(
-                                                    "snackbar_message",
-                                                    context.getString(R.string.medication_added_success)
-                                                )
-                                                if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
-                                                    navController.popBackStack()
-                                                }
-                                            }
-                                        )
+                                        medicineViewModel.addMedicine(updatedMedicine)
                                     }
                                 },
                                 enabled = !isSubmitting && (medicineToEdit != null || !currentUser?.userId.isNullOrBlank()),
@@ -713,6 +721,7 @@ fun EditMedScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(MaterialTheme.colorScheme.background)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                     ) {
                         MedicineFormStepProgress(
                             currentStep = currentStep,
@@ -1016,7 +1025,10 @@ fun EditMedScreen(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
                     Text(
                         text = stringResource(R.string.dialog_med_action_desc),
                         style = MaterialTheme.typography.bodyMedium,
@@ -1099,8 +1111,9 @@ fun EditMedScreen(
     // Permanent Delete 5-second Safety Confirmation Dialog
     if (showPermanentDeleteConfirmDialog && medicineToEdit != null) {
         val med = medicineToEdit
-        var deleteCountdown by remember(med) { mutableStateOf(5) }
-        LaunchedEffect(med) {
+        // Guard: Key countdown on stable medicineId so background stock updates never restart the 5-second timer (#22)
+        var deleteCountdown by remember(med.medicineId) { mutableStateOf(5) }
+        LaunchedEffect(med.medicineId) {
             deleteCountdown = 5
             while (deleteCountdown > 0) {
                 kotlinx.coroutines.delay(1000L)
@@ -1203,35 +1216,15 @@ fun EditMedScreen(
             onDismiss = { showScheduleEffectiveDateDialog = false },
             onConfirm = { effectiveDate ->
                 if (isSubmitting) return@ScheduleEffectiveDateDialog
-                isSubmitting = true
                 val medToSave = rebuiltUpdatedMedicine
                 showScheduleEffectiveDateDialog = false
                 isSaved = true
 
                 val oldImageToDelete = medicineToEdit.imageUri?.takeIf { it.isNotBlank() && it != medicineImagePath }
-                // Guard: Delete old image and pop back stack only after async DB update succeeds
                 medicineViewModel.updateMedicine(
                     medToSave,
                     effectiveDate,
-                    onError = {
-                        isSubmitting = false
-                        isSaved = false
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar(context.getString(R.string.form_error_fix_fields))
-                        }
-                    },
-                    onComplete = {
-                        if (oldImageToDelete != null) {
-                            com.example.dosezy.ui.components.deleteOldImage(context, oldImageToDelete)
-                        }
-                        navController.previousBackStackEntry?.savedStateHandle?.set(
-                            "snackbar_message",
-                            context.getString(R.string.medication_updated_success)
-                        )
-                        if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
-                            navController.popBackStack()
-                        }
-                    }
+                    cleanupImagePath = oldImageToDelete
                 )
             }
         )

@@ -3201,6 +3201,69 @@ class AlarmAndNotificationRegressionTest {
 
         assertFalse("Expired API 24-25 pendingUnlockAction must never silently execute later", executedAfterTimeout)
     }
+
+    @Test
+    fun alarmActivity_resolveIncomingTargetIds_doesNotMergeDifferentSlotOnIntakeReAlert() {
+        val (targetIds, switchedProfile) = AlarmActivity.resolveIncomingTargetIds(
+            currentEntryIds = listOf("e_0805"),
+            currentUserId = "u1",
+            currentScheduledTime = "08:05 AM",
+            incomingIds = listOf("e_0800"),
+            incomingUserId = "u1",
+            incomingScheduledTime = "08:00 AM"
+        )
+        assertFalse(switchedProfile)
+        assertEquals(listOf("e_0800"), targetIds)
+
+        val (sameSlotIds, _) = AlarmActivity.resolveIncomingTargetIds(
+            currentEntryIds = listOf("e_0800_a"),
+            currentUserId = "u1",
+            currentScheduledTime = "08:00 AM",
+            incomingIds = listOf("e_0800_a", "e_0800_b"),
+            incomingUserId = "u1",
+            incomingScheduledTime = "08:00 AM"
+        )
+        assertEquals(listOf("e_0800_a", "e_0800_b"), sameSlotIds)
+    }
+
+    @Test
+    fun alarmScheduler_scheduleGroupedMedicineAlarm_fallsBackToInexactWhenSecurityExceptionThrown() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val realAm = ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val spyAm = io.mockk.spyk(realAm)
+        io.mockk.every { spyAm.setAlarmClock(any(), any()) } throws SecurityException("revoked")
+        io.mockk.every { spyAm.setExactAndAllowWhileIdle(any(), any(), any()) } throws SecurityException("revoked")
+
+        val mockContext = io.mockk.spyk(ctx)
+        io.mockk.every { mockContext.getSystemService(Context.ALARM_SERVICE) } returns spyAm
+
+        val scheduler = AlarmScheduler(mockContext)
+        val futureDt = LocalDateTime.now().plusHours(2).withSecond(0).withNano(0)
+        val entry = ScheduleEntry("e_sec_fallback", "u_sec", "m_sec", futureDt, MedicationStatus.PENDING)
+
+        scheduler.scheduleGroupedMedicineAlarm(futureDt, listOf(entry), listOf("FallbackMed"), isAlarmOverride = true)
+
+        io.mockk.verify(exactly = 1) {
+            spyAm.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, any(), any())
+        }
+    }
+
+    @Test
+    fun notificationUtils_oemDetection_worksUnderTurkishLocaleForUppercaseManufacturers() {
+        val origLocale = java.util.Locale.getDefault()
+        val origManufacturer = org.robolectric.util.ReflectionHelpers.getStaticField<String>(android.os.Build::class.java, "MANUFACTURER")
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"))
+            listOf("XIAOMI", "VIVO", "INFINIX", "IQOO").forEach { brand ->
+                org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build::class.java, "MANUFACTURER", brand)
+                assertTrue("Expected aggressive OEM detection for $brand under tr-TR", com.example.dosezy.utils.NotificationUtils.isKnownAggressiveOem())
+                assertTrue(com.example.dosezy.utils.NotificationUtils.getOemName().isNotBlank())
+            }
+        } finally {
+            java.util.Locale.setDefault(origLocale)
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build::class.java, "MANUFACTURER", origManufacturer)
+        }
+    }
 }
 
 
