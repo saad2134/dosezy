@@ -293,7 +293,8 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     val savedUserId = prefs.getString("snooze_group_user_$primaryId", null)
                     val rawIds = idsStr.split(",").filter { it.isNotBlank() }
 
-                    val validPairs = if (triggerTime > nowMillis && rawIds.isNotEmpty()) {
+                    // Guard: Evaluate actionable snoozed entries before checking triggerTime so overdue reboot/update snoozes deliver catch-up reminder (#20)
+                    val validPairs = if (rawIds.isNotEmpty()) {
                         rawIds.mapNotNull { id ->
                             val entry = database.scheduleDao().getScheduleEntryById(id)
                             // Guard: Preserve persisted snooze groups for overdue MISSED doses as well as PENDING doses (#BUG-SNOOZE-MISSED-DROP)
@@ -308,7 +309,7 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     } else emptyList()
 
                     if (validPairs.isEmpty()) {
-                        // Guard: Cancel raw AlarmManager PendingIntents when persisted snooze expires or becomes invalid during timezone/time shifts
+                        // Guard: Cancel raw AlarmManager PendingIntents when persisted snooze becomes invalid or resolved
                         alarmScheduler.cancelRawSnoozeAlarm(primaryId)
                         val editor = prefs.edit()
                             .remove("snooze_group_ids_$primaryId")
@@ -335,15 +336,27 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                             }
                             editor.apply()
                         }
-                        val remMins = ((triggerTime - nowMillis) / (60 * 1000L)).toInt().coerceAtLeast(1)
-                        alarmScheduler.scheduleGroupedSnooze(
-                            entryIds = validIds,
-                            minutes = remMins,
-                            medicineNames = validNames,
-                            explicitTriggerTime = triggerTime,
-                            timeFormat = user?.timeFormat,
-                            userId = effectiveUserId
-                        )
+                        if (triggerTime <= nowMillis) {
+                            // Guard: Overdue snooze after reboot/app update triggers catch-up reminder instead of dropping silently (#20)
+                            alarmScheduler.scheduleGroupedSnooze(
+                                entryIds = validIds,
+                                minutes = 0,
+                                medicineNames = validNames,
+                                explicitTriggerTime = nowMillis + 1_000L,
+                                timeFormat = user?.timeFormat,
+                                userId = effectiveUserId
+                            )
+                        } else {
+                            val remMins = ((triggerTime - nowMillis) / (60 * 1000L)).toInt().coerceAtLeast(1)
+                            alarmScheduler.scheduleGroupedSnooze(
+                                entryIds = validIds,
+                                minutes = remMins,
+                                medicineNames = validNames,
+                                explicitTriggerTime = triggerTime,
+                                timeFormat = user?.timeFormat,
+                                userId = effectiveUserId
+                            )
+                        }
                     }
                 }
 
@@ -800,6 +813,18 @@ class MedicineAlarmReceiver : BroadcastReceiver() {
                     val primaryEntry = userPendingEntries.first()
                     val user = database.userDao().getUserByIdDirect(primaryEntry.userId)
                     val isNagging = naggingCount > 0
+                    val isMissedAtReceive = user != null && com.example.dosezy.utils.TimeCalculationUtils.isMissed(
+                        primaryEntry.scheduledDateTime,
+                        java.time.LocalDateTime.now(),
+                        user.missedAfterMinutes
+                    )
+                    // Guard: Suppress overdue nagging alarms past missedAfterMinutes even if DB status is still PENDING (#17)
+                    if (isNagging && isMissedAtReceive) {
+                        Log.d(TAG, "Suppressing overdue nagging alarm past missedAfterMinutes for ${primaryEntry.entryId}")
+                        val alarmScheduler = AlarmScheduler(context)
+                        userPendingEntries.forEach { alarmScheduler.cancelNagging(it.entryId) }
+                        return@launch
+                    }
 
                     val targetLanguageForDose = user?.language ?: com.example.dosezy.utils.LocaleHelper.getSavedLanguage(context)
                     val localizedDoseContext = com.example.dosezy.utils.LocaleHelper.updateContextLocale(context, targetLanguageForDose)

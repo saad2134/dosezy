@@ -377,7 +377,7 @@ fun BackupRestoreScreen(
                                                 .height(48.dp),
                                             shape = RoundedCornerShape(14.dp),
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = Color(0xFF10B981),
+                                                containerColor = Color(0xFF047857),
                                                 contentColor = Color.White
                                             )
                                         ) {
@@ -466,7 +466,7 @@ fun BackupRestoreScreen(
                                                 .height(48.dp),
                                             shape = RoundedCornerShape(14.dp),
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = Color(0xFFF59E0B),
+                                                containerColor = Color(0xFFB45309),
                                                 contentColor = Color.White
                                             )
                                         ) {
@@ -613,7 +613,8 @@ fun BackupRestoreScreen(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 0.dp,
-                shadowElevation = 8.dp
+                shadowElevation = 8.dp,
+                border = dosezyStrongBorder()
             ) {
                 Row(
                     modifier = Modifier.padding(24.dp),
@@ -643,7 +644,8 @@ fun BackupRestoreScreen(
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp
+                tonalElevation = 0.dp,
+                border = dosezyStrongBorder()
             ) {
                 Column(
                     modifier = Modifier

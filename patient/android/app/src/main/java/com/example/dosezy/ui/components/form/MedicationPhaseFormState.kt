@@ -124,7 +124,12 @@ data class PhaseFormDraft(
                 intervalMinutes = parsedIntervalMinutes,
                 intervalDays = if (selectedFrequency == FrequencyPattern.EVERY_X_DAYS) intervalDaysText.normalizeArabicDigits().toIntOrNull() else null,
                 intervalWeeks = if (selectedFrequency == FrequencyPattern.CUSTOM) (intervalWeeksText.normalizeArabicDigits().toIntOrNull() ?: 1).coerceAtLeast(1) else null,
-                isRollingInterval = isRollingInterval && (selectedFrequency == FrequencyPattern.DAILY || selectedFrequency == FrequencyPattern.EVERY_X_HOURS || selectedFrequency == FrequencyPattern.EVERY_X_DAYS),
+                // Guard: Restrict EVERY_X_DAYS rolling intervals to single-dose-per-day regimens
+                isRollingInterval = isRollingInterval && (
+                    selectedFrequency == FrequencyPattern.DAILY ||
+                        selectedFrequency == FrequencyPattern.EVERY_X_HOURS ||
+                        (selectedFrequency == FrequencyPattern.EVERY_X_DAYS && cleanTimes.size <= 1)
+                    ),
                 cycleActiveDays = if (selectedFrequency == FrequencyPattern.CYCLICAL) (cycleActiveDaysText.normalizeArabicDigits().toIntOrNull() ?: 21).coerceAtLeast(1) else null,
                 cycleRestDays = if (selectedFrequency == FrequencyPattern.CYCLICAL) (cycleRestDaysText.normalizeArabicDigits().toIntOrNull() ?: 7).coerceAtLeast(0) else null,
                 asNeededIntervalHours = if (selectedFrequency == FrequencyPattern.AS_NEEDED) asNeededIntervalHoursText.normalizeArabicDigits().toIntOrNull() else null,

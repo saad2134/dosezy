@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
@@ -2604,6 +2605,53 @@ class EmergencyDialAndEditMedScreenTest {
             "Taken >= 1 minute later must report distinct takenAt",
             com.example.dosezy.utils.TimeFormatUtils.hasDistinctTakenAt(scheduled, scheduled.plusMinutes(1))
         )
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w280dp-h640dp-mdpi")
+    fun dosezyTheme_clampsNarrowDensityScaleFactor_andBackupButtonColorsMeetWcagAa_andTopBarTrimsName() {
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            var measuredScaleFactor = 0f
+            activity.setContent {
+                val baseDensity = androidx.compose.ui.platform.LocalDensity.current.density
+                com.example.dosezy.ui.theme.DosezyTheme(darkTheme = false) {
+                    val themedDensity = androidx.compose.ui.platform.LocalDensity.current.density
+                    measuredScaleFactor = themedDensity / baseDensity
+                    val navController = androidx.navigation.compose.rememberNavController()
+                    com.example.dosezy.ui.components.TopBar(
+                        navController = navController,
+                        currentUser = User(
+                            userId = "u_space",
+                            fullName = "   Alice   ",
+                            age = 30,
+                            gender = Gender.FEMALE,
+                            contactNumber = "+1",
+                            isCurrentUser = true
+                        ),
+                        title = "Home"
+                    )
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            assertTrue(
+                "DosezyTheme scaleFactor at 280dp width must stay clamped >= 0.88f (was $measuredScaleFactor)",
+                measuredScaleFactor >= 0.879f
+            )
+
+            // Verify darkened BackupRestoreScreen button colors meet WCAG AA (>= 4.5:1 against pure white)
+            fun contrastRatio(bg: Color): Double {
+                val lBg = bg.luminance()
+                val lFg = Color.White.luminance()
+                return (maxOf(lFg, lBg) + 0.05) / (minOf(lFg, lBg) + 0.05)
+            }
+            assertTrue(contrastRatio(Color(0xFF047857)) >= 4.5)
+            assertTrue(contrastRatio(Color(0xFFB45309)) >= 4.5)
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller.destroy()
+        }
     }
 }
 

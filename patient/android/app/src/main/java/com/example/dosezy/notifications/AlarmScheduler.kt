@@ -339,15 +339,18 @@ class AlarmScheduler(private val context: Context) {
         rearmSiblings: Boolean = true
     ) {
         val intent = Intent(context, MedicineAlarmReceiver::class.java)
+        // Guard: Use FLAG_NO_CREATE so cancelling a legacy entry alarm never allocates a throwaway PendingIntent
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             entryId.hashCode(),
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         )
 
-        alarmManager.cancel(pendingIntent)
-        pendingIntent.cancel()
+        if (pendingIntent != null) {
+            alarmManager.cancel(pendingIntent)
+            pendingIntent.cancel()
+        }
         Log.d(TAG, "Cancelled alarm for entry: $entryId")
 
         // Guard: Bypass sequential blocking DB queries when bulk rescheduling cancels all entries before batch recreation (#BUG-CANCEL-REARM-BYPASS)
@@ -361,11 +364,11 @@ class AlarmScheduler(private val context: Context) {
             resolvedDateTime = com.example.dosezy.data.repository.ScheduleRepository.parseDateTimeFromEntryId(entryId)
         }
 
-        // Guard: Resolve userId and scheduledDateTime from database only if still omitted to ensure slot alarm is unhooked
+        // Guard: Resolve userId and scheduledDateTime from database on Dispatchers.IO only if omitted (#6)
         if (resolvedUserId == null || resolvedDateTime == null) {
             try {
                 val db = com.example.dosezy.data.DosezyDatabase.getInstance(context)
-                val entry = kotlinx.coroutines.runBlocking {
+                val entry = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
                     kotlinx.coroutines.withTimeoutOrNull(500L) {
                         db.scheduleDao().getScheduleEntryById(entryId)
                     }
@@ -377,52 +380,68 @@ class AlarmScheduler(private val context: Context) {
             } catch (_: Exception) {}
         }
 
-        if (resolvedUserId != null && resolvedDateTime != null) {
-            var rearmedSibling = false
-            // Guard: Re-arm slot alarm if sibling pending medications share time slot; unconditionally cancelling drops sibling alarms (#BUG-SLOT-CANCEL-SIBLING)
-            try {
+        // Guard: When entry row was already deleted before cancelAlarm(entryId) ran, scan user profiles so grouped slot AlarmClock does not stay orphaned (#18)
+        val candidateUserIds: List<String> = when {
+            resolvedUserId != null -> listOf(resolvedUserId)
+            resolvedDateTime != null -> try {
                 val db = com.example.dosezy.data.DosezyDatabase.getInstance(context)
-                val cleanDt = resolvedDateTime.withSecond(0).withNano(0)
-                val slotMillis = cleanDt.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-                val remaining = kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
                     kotlinx.coroutines.withTimeoutOrNull(500L) {
-                        db.scheduleDao().getScheduleForDateRangeDirect(resolvedUserId, slotMillis, slotMillis + 59999L)
+                        db.userDao().getAllUsersDirect().map { it.userId }
                     }
-                // Guard: Exclude PRN_ entries and archived sibling medicines when re-arming a slot alarm (#BUG-CANCEL-REARM-ARCHIVED)
-                }?.filter { it.entryId != entryId && it.status == com.example.dosezy.data.model.MedicationStatus.PENDING && !it.entryId.startsWith("PRN_") } ?: emptyList()
+                }.orEmpty()
+            } catch (_: Exception) { emptyList() }
+            else -> emptyList()
+        }
 
-                if (remaining.isNotEmpty()) {
-                    val siblingInfo = kotlinx.coroutines.runBlocking {
+        if (candidateUserIds.isNotEmpty() && resolvedDateTime != null) {
+            val db = com.example.dosezy.data.DosezyDatabase.getInstance(context)
+            val cleanDt = resolvedDateTime.withSecond(0).withNano(0)
+            val slotMillis = cleanDt.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+            candidateUserIds.forEach { targetUserId ->
+                var rearmedSibling = false
+                // Guard: Re-arm slot alarm if sibling pending medications share time slot; unconditionally cancelling drops sibling alarms (#BUG-SLOT-CANCEL-SIBLING)
+                try {
+                    val remaining = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
                         kotlinx.coroutines.withTimeoutOrNull(500L) {
-                            val activeEntries = mutableListOf<ScheduleEntry>()
-                            val activeNames = mutableListOf<String>()
-                            remaining.forEach { rem ->
-                                val m = db.medicineDao().getMedicineByIdDirect(rem.medicineId)
-                                if (m != null && !m.isArchived) {
-                                    activeEntries.add(rem)
-                                    activeNames.add(m.medicationName)
+                            db.scheduleDao().getScheduleForDateRangeDirect(targetUserId, slotMillis, slotMillis + 59999L)
+                        }
+                    // Guard: Exclude PRN_ entries and archived sibling medicines when re-arming a slot alarm (#BUG-CANCEL-REARM-ARCHIVED)
+                    }?.filter { it.entryId != entryId && it.status == com.example.dosezy.data.model.MedicationStatus.PENDING && !it.entryId.startsWith("PRN_") } ?: emptyList()
+
+                    if (remaining.isNotEmpty()) {
+                        val siblingInfo = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                            kotlinx.coroutines.withTimeoutOrNull(500L) {
+                                val activeEntries = mutableListOf<ScheduleEntry>()
+                                val activeNames = mutableListOf<String>()
+                                remaining.forEach { rem ->
+                                    val m = db.medicineDao().getMedicineByIdDirect(rem.medicineId)
+                                    if (m != null && !m.isArchived) {
+                                        activeEntries.add(rem)
+                                        activeNames.add(m.medicationName)
+                                    }
                                 }
+                                val user = db.userDao().getUserByIdDirect(targetUserId)
+                                Triple(activeEntries, activeNames, user)
                             }
-                            val user = db.userDao().getUserByIdDirect(resolvedUserId)
-                            Triple(activeEntries, activeNames, user)
+                        }
+                        // Guard: Core library desugaring supports java.time on API 24+; never gate sibling re-arming on API 26+
+                        if (siblingInfo != null && siblingInfo.first.isNotEmpty()) {
+                            scheduleGroupedMedicineAlarm(
+                                scheduledDateTime = cleanDt,
+                                entries = siblingInfo.first,
+                                medicineNames = siblingInfo.second,
+                                timeFormat = siblingInfo.third?.timeFormat,
+                                userLanguage = siblingInfo.third?.language
+                            )
+                            rearmedSibling = true
                         }
                     }
-                    // Guard: Core library desugaring supports java.time on API 24+; never gate sibling re-arming on API 26+
-                    if (siblingInfo != null && siblingInfo.first.isNotEmpty()) {
-                        scheduleGroupedMedicineAlarm(
-                            scheduledDateTime = cleanDt,
-                            entries = siblingInfo.first,
-                            medicineNames = siblingInfo.second,
-                            timeFormat = siblingInfo.third?.timeFormat,
-                            userLanguage = siblingInfo.third?.language
-                        )
-                        rearmedSibling = true
-                    }
-                }
-            } catch (_: Exception) {}
+                } catch (_: Exception) {}
 
-            if (!rearmedSibling) {
-                cancelSlotAlarm(resolvedUserId, resolvedDateTime)
+                if (!rearmedSibling) {
+                    cancelSlotAlarm(targetUserId, resolvedDateTime)
+                }
             }
         }
     }

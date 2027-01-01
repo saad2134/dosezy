@@ -73,6 +73,45 @@ class UserViewModel @Inject constructor(
         _isOnboardingRestoreInProgress.value = inProgress
     }
 
+    sealed interface ExportOutcome {
+        data class Success(val filePath: String, val shareDirectly: Boolean) : ExportOutcome
+        data class Error(val message: String) : ExportOutcome
+    }
+
+    private val _isExportingData = MutableStateFlow(false)
+    val isExportingData: StateFlow<Boolean> = _isExportingData.asStateFlow()
+
+    private val _exportOutcome = MutableStateFlow<ExportOutcome?>(null)
+    val exportOutcome: StateFlow<ExportOutcome?> = _exportOutcome.asStateFlow()
+
+    // Guard: Execute user data export inside ViewModel scope on Dispatchers.IO so rotation or tab switches never cancel file generation (#9)
+    fun startUserDataExport(
+        exportAll: Boolean,
+        format: com.example.dosezy.ui.components.ExportFormat,
+        shareDirectly: Boolean
+    ) {
+        if (_isExportingData.value) return
+        val targetUid = if (exportAll) null else _currentUser.value?.userId
+        _isExportingData.value = true
+        _exportOutcome.value = null
+        viewModelScope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    createDataExporter(context).exportUserData(targetUid, format)
+                }
+                _exportOutcome.value = ExportOutcome.Success(file.absolutePath, shareDirectly)
+            } catch (e: Exception) {
+                _exportOutcome.value = ExportOutcome.Error(e.message ?: "Export failed")
+            } finally {
+                _isExportingData.value = false
+            }
+        }
+    }
+
+    fun consumeExportOutcome() {
+        _exportOutcome.value = null
+    }
+
     // Guard: Serialize profile switches, insertions, updates, and deletions so concurrent coroutines never interleave DB/prefs/alarm state
     private val profileMutationMutex = Mutex()
     // Guard: Prevent loadAllUsers() Room emissions from overwriting _currentUser or clearing _isLoading while an explicit switchToProfile is in flight
@@ -321,6 +360,8 @@ class UserViewModel @Inject constructor(
                     if (resolved.isCurrentUser) {
                         _currentUser.value = resolved
                     }
+                    // Guard: Bump profileSwitchEpoch so delayed pre-update Room getAllUsers emissions re-read SQLite instead of reverting _currentUser (#2)
+                    profileSwitchEpoch.incrementAndGet()
                     onComplete?.invoke()
                     resolved
                 }
@@ -373,6 +414,8 @@ class UserViewModel @Inject constructor(
                     if (resolved.isCurrentUser) {
                         _currentUser.value = resolved
                     }
+                    // Guard: Bump profileSwitchEpoch so delayed pre-update Room getAllUsers emissions re-read SQLite instead of reverting _currentUser (#2)
+                    profileSwitchEpoch.incrementAndGet()
                     onComplete?.invoke()
                     resolved
                 }

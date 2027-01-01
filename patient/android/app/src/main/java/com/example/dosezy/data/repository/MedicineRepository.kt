@@ -573,21 +573,22 @@ class MedicineRepository @Inject constructor(
             medicine.copy(isArchived = false)
         }
 
-        // 2. Generate new schedule entries starting from today for 30 days
+        // 2. Atomically hydrate SharedStock, update medicine, and insert regenerated schedule entries in a Room transaction (#15)
         val weekendDays = resolveUserWeekendDays(medicine.userId)
-        val newEntries = activeMedicine.generateScheduleEntries(today, 30, weekendDays)
-        // Guard: Atomically update medicine and insert regenerated schedule entries in a Room transaction
-        database.withTransaction {
-            if (isExpiredFiniteCourse) {
-                database.medicineDao().updateMedicine(activeMedicine)
+        val savedActiveMedicine = database.withTransaction {
+            val hydratedActive = hydrateMedicineFromSharedStock(activeMedicine)
+            val newEntries = hydratedActive.generateScheduleEntries(today, 30, weekendDays)
+            if (isExpiredFiniteCourse || hydratedActive.sharedStockId != activeMedicine.sharedStockId || hydratedActive.currentStock != activeMedicine.currentStock || hydratedActive.refillThreshold != activeMedicine.refillThreshold) {
+                database.medicineDao().updateMedicine(hydratedActive)
             } else {
                 database.medicineDao().setArchivedStatus(medicine.medicineId, false)
             }
             database.scheduleDao().insertScheduleEntries(newEntries)
+            hydratedActive
         }
         // 3. Reschedule all alarms for user so grouped slots and PRN eligibility timers are safely reconstructed
         scheduleRepository.rescheduleAllAlarms(medicine.userId, this.context)
-        scheduleRepository.resyncPrnEligibleNotification(activeMedicine, this.context)
+        scheduleRepository.resyncPrnEligibleNotification(savedActiveMedicine, this.context)
         // 4. Update home widget
         try {
             com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgets(this.context)

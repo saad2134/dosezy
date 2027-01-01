@@ -14,6 +14,7 @@
     <string name="greeting_afternoon">Buenas tardes,</string>
     <string name="greeting_evening">Buenas noches,</string>
     <string name="greeting_night">Buenas noches,</string>
+    <string name="greeting_default_user">Usuario</string>
     <string name="health_quote">\"La salud es una riqueza inestimable.\"</string>
 
     <!-- Home Screen -->

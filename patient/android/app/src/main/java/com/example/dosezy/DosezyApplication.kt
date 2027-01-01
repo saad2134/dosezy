@@ -18,9 +18,43 @@ import javax.inject.Inject
 class DosezyApplication : Application(), ImageLoaderFactory
 {
 
+    companion object {
+        // Guard: Install uncaught exception handler once at Application scope so repeated Activity recreations never chain or leak Activity instances (#3)
+        private val uncaughtHandlerInstalled = java.util.concurrent.atomic.AtomicBoolean(false)
+    }
+
     override fun onCreate() {
         super.onCreate()
         Log.d("DosezyApp", "Application onCreate called")
+
+        if (uncaughtHandlerInstalled.compareAndSet(false, true)) {
+            val appCtx = applicationContext
+            val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                val isLocaleOrFormatError = throwable is java.util.MissingFormatArgumentException ||
+                    throwable is java.util.UnknownFormatConversionException ||
+                    throwable is android.content.res.Resources.NotFoundException ||
+                    throwable.cause is java.util.MissingFormatArgumentException ||
+                    throwable.cause is java.util.UnknownFormatConversionException
+
+                if (isLocaleOrFormatError) {
+                    try {
+                        appCtx.getSharedPreferences("app_prefs", MODE_PRIVATE)
+                            .edit()
+                            .putString("selected_language", com.example.dosezy.data.model.Language.SYSTEM.name)
+                            .commit()
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            appCtx.getSystemService(android.app.LocaleManager::class.java)?.applicationLocales =
+                                android.os.LocaleList.getEmptyLocaleList()
+                        }
+                        androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
+                            androidx.core.os.LocaleListCompat.getEmptyLocaleList()
+                        )
+                    } catch (_: Throwable) {}
+                }
+                defaultHandler?.uncaughtException(thread, throwable)
+            }
+        }
 
         // Initialize anything that might crash here
         try {

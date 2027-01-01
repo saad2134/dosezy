@@ -3013,6 +3013,194 @@ class AlarmAndNotificationRegressionTest {
             db.close()
         }
     }
+
+    @Test
+    fun notificationActionReceiver_dismissAlarm_whenNoAlarmActivityOpen_preservesUnrelatedHeadsUpAudio() {
+        AlarmActivity.stopActiveAlarm()
+        val mpField = AlarmAudioPlayer::class.java.getDeclaredField("mediaPlayer").apply { isAccessible = true }
+        val mockPlayer = mockk<android.media.MediaPlayer>(relaxed = true)
+        every { mockPlayer.isPlaying } returns true
+        mpField.set(AlarmAudioPlayer, mockPlayer)
+        try {
+            AlarmActivity.activeAudioEntryIds = setOf("active_headsup_entry")
+
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+                .allowMainThreadQueries()
+                .build()
+            DosezyDatabase.setInstance(db)
+            try {
+                val receiver = NotificationActionReceiver()
+                val unrelatedDismiss = Intent(MedicineAlarmReceiver.ACTION_DISMISS_ALARM).apply {
+                    putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, "stale_other_profile_entry")
+                }
+                receiver.onReceive(context, unrelatedDismiss)
+
+                assertEquals(
+                    "Swiping unrelated notification while AlarmActivity is closed must keep active heads-up entry audio alive",
+                    setOf("active_headsup_entry"),
+                    AlarmActivity.activeAudioEntryIds
+                )
+
+                val matchingDismiss = Intent(MedicineAlarmReceiver.ACTION_DISMISS_ALARM).apply {
+                    putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, "active_headsup_entry")
+                }
+                receiver.onReceive(context, matchingDismiss)
+                assertTrue(AlarmActivity.activeAudioEntryIds.isEmpty())
+            } finally {
+                DosezyDatabase.setInstance(null)
+                db.close()
+            }
+        } finally {
+            mpField.set(AlarmAudioPlayer, null)
+            AlarmActivity.stopActiveAlarm()
+        }
+    }
+
+    @Test
+    fun medicineAlarmReceiver_onReceive_suppressesOverdueNaggingPastMissedAfterMinutes() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        try {
+            val user = User(
+                userId = "u_nag_overdue",
+                fullName = "Overdue Nag",
+                age = 35,
+                gender = Gender.FEMALE,
+                contactNumber = "+1",
+                isCurrentUser = true,
+                considerMissedAfter = 120
+            )
+            val med = com.example.dosezy.data.model.Medicine(
+                medicineId = "m_nag_overdue",
+                userId = user.userId,
+                medicationName = "NagMed",
+                dosage = 1.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+                scheduledTimes = listOf(java.time.LocalTime.of(8, 0))
+            )
+            val overduePending = ScheduleEntry(
+                entryId = "e_nag_overdue",
+                userId = user.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = LocalDateTime.now().minusMinutes(180),
+                status = MedicationStatus.PENDING
+            )
+            db.userDao().insertUser(user)
+            db.medicineDao().insertMedicine(med)
+            db.scheduleDao().insertScheduleEntry(overduePending)
+
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            nm.cancelAll()
+            val prefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+            prefs.edit()
+                .putString("nagging_member_${overduePending.entryId}", overduePending.entryId)
+                .putString("nagging_group_ids_${overduePending.entryId}", overduePending.entryId)
+                .commit()
+
+            val receiver = MedicineAlarmReceiver()
+            val nagIntent = Intent(context, MedicineAlarmReceiver::class.java).apply {
+                putExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID, overduePending.entryId)
+                putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS, arrayListOf(overduePending.entryId))
+                putExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAME, med.medicationName)
+                putStringArrayListExtra(MedicineAlarmReceiver.EXTRA_MEDICINE_NAMES, arrayListOf(med.medicationName))
+                putExtra(MedicineAlarmReceiver.EXTRA_SCHEDULED_TIME, "08:00 AM")
+                putExtra(MedicineAlarmReceiver.EXTRA_NAGGING_COUNT, 1)
+                putExtra(MedicineAlarmReceiver.EXTRA_USER_ID, user.userId)
+            }
+            receiver.onReceive(context, nagIntent)
+
+            val deadline = System.currentTimeMillis() + 3_000L
+            while (System.currentTimeMillis() < deadline &&
+                prefs.contains("nagging_group_ids_${overduePending.entryId}")
+            ) {
+                kotlinx.coroutines.delay(40L)
+            }
+            assertFalse(
+                "Nagging coordination keys must be cleaned up when suppressed past missedAfterMinutes",
+                prefs.contains("nagging_group_ids_${overduePending.entryId}")
+            )
+            assertTrue(
+                "Overdue nagging reminder must not post shade notification",
+                org.robolectric.Shadows.shadowOf(nm).allNotifications.isEmpty()
+            )
+        } finally {
+            AlarmActivity.stopActiveAlarm()
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
+
+    @Test
+    fun alarmScheduler_cancelAlarmByDeletedEntryId_stillCancelsGroupedSlotAlarm() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        DosezyDatabase.setInstance(db)
+        try {
+            val user = User(userId = "u_del_slot", fullName = "DelSlot", age = 30, gender = Gender.MALE, contactNumber = "", isCurrentUser = true)
+            db.userDao().insertUser(user)
+            val slotDt = LocalDateTime.now().plusHours(3).withSecond(0).withNano(0)
+            val datePart = slotDt.toLocalDate().toString().replace("-", "_")
+            val timePart = String.format(java.util.Locale.US, "%02d_%02d", slotDt.hour, slotDt.minute)
+            val entryId = "med_del_${datePart}_$timePart"
+            val entry = ScheduleEntry(entryId, user.userId, "med_del", slotDt, MedicationStatus.PENDING)
+            val scheduler = AlarmScheduler(context)
+
+            scheduler.scheduleGroupedMedicineAlarm(slotDt, listOf(entry), listOf("DeletedMed"))
+            val slotKey = "${user.userId}_$slotDt"
+            assertNotNull(
+                android.app.PendingIntent.getBroadcast(
+                    context,
+                    slotKey.hashCode(),
+                    Intent(context, MedicineAlarmReceiver::class.java),
+                    android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+                )
+            )
+
+            // Entry does not exist in DB -> cancelAlarm(entryId) must scan user IDs and still cancel grouped slot alarm
+            scheduler.cancelAlarm(entryId)
+            val leftover = android.app.PendingIntent.getBroadcast(
+                context,
+                slotKey.hashCode(),
+                Intent(context, MedicineAlarmReceiver::class.java),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            assertNull("Grouped slot AlarmClock PendingIntent must be cancelled even after row deletion", leftover)
+        } finally {
+            DosezyDatabase.setInstance(null)
+            db.close()
+        }
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(sdk = [24])
+    fun api24_expiredPendingUnlockAction_discardsInsteadOfExecutingLater() {
+        val controller = org.robolectric.Robolectric.buildActivity(AlarmActivity::class.java)
+        val activity = controller.get()
+        val km = activity.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+        val shadowKm = org.robolectric.Shadows.shadowOf(km)
+        shadowKm.setKeyguardLocked(true)
+
+        var executedAfterTimeout = false
+        activity.requestDeviceUnlock { executedAfterTimeout = true }
+
+        val reqAtField = AlarmActivity::class.java.getDeclaredField("legacyUnlockRequestedAtMs").apply { isAccessible = true }
+        reqAtField.setLong(activity, System.currentTimeMillis() - 31_000L)
+
+        // Later unlock on API 24 past 30s timeout must cancel stale action rather than firing silently
+        shadowKm.setKeyguardLocked(false)
+        val checkMethod = AlarmActivity::class.java.getDeclaredMethod("checkKeyguardState").apply { isAccessible = true }
+        checkMethod.invoke(activity)
+
+        assertFalse("Expired API 24-25 pendingUnlockAction must never silently execute later", executedAfterTimeout)
+    }
 }
 
 

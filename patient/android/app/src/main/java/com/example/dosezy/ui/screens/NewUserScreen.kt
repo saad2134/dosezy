@@ -44,6 +44,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -191,16 +193,25 @@ fun NewUserScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
-    // Guard: Consume ViewModel completion events in active composition so pre-rotation async callbacks never target destroyed NavControllers
+    // Guard: Consume ViewModel completion events in RESUMED lifecycle so pre-rotation async callbacks or STARTED nav transitions never drop popBackStack (#1)
     LaunchedEffect(profileSaveOutcome) {
-        when (val outcome = profileSaveOutcome) {
+        when (profileSaveOutcome) {
             is NewUserViewModel.ProfileSaveOutcome.Saved -> {
-                newUserViewModel.consumeProfileSaveOutcome()
                 if (isCreatingNewProfile) {
-                    if (navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) {
+                    val backStackEntry = navController.currentBackStackEntry
+                    if (backStackEntry != null) {
+                        backStackEntry.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                            if (profileSaveOutcome is NewUserViewModel.ProfileSaveOutcome.Saved) {
+                                newUserViewModel.consumeProfileSaveOutcome()
+                                navController.popBackStack("switch_profile", false)
+                            }
+                        }
+                    } else {
+                        newUserViewModel.consumeProfileSaveOutcome()
                         navController.popBackStack("switch_profile", false)
                     }
                 } else {
+                    newUserViewModel.consumeProfileSaveOutcome()
                     onNext(4)
                 }
             }
@@ -314,7 +325,9 @@ fun NewUserScreen(
 
                 AnimatedContent(
                     targetState = currentFrame,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                     transitionSpec = {
                         val forward = targetState >= initialState
                         if (forward) {

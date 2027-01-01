@@ -14,6 +14,7 @@
     <string name="greeting_afternoon">Good Afternoon,</string>
     <string name="greeting_evening">Good Evening,</string>
     <string name="greeting_night">Good Night,</string>
+    <string name="greeting_default_user">User</string>
     <string name="health_quote">\"Health is a priceless wealth.\"</string>
 
     <!-- Home Screen -->

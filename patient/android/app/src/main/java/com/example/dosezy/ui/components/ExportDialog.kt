@@ -92,7 +92,8 @@ fun ExportDialog(
             modifier = modifier,
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 0.dp
+            tonalElevation = 0.dp,
+            border = dosezyStrongBorder()
         ) {
             Column(
                 modifier = Modifier
@@ -298,7 +299,8 @@ fun ExportSuccessDialog(
             modifier = modifier,
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 0.dp
+            tonalElevation = 0.dp,
+            border = dosezyStrongBorder()
         ) {
             Column(
                 modifier = Modifier

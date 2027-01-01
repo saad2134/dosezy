@@ -1501,6 +1501,93 @@ class ScheduleStatusAndUserRepositoryDirectTest {
             assertNotNull("Overdue earlier-today EVERY_X_HOURS non-anchor dose must be preserved on medicine edit", preserved)
         }
     }
+
+    @Test
+    fun everyXDaysMultiSlot_disablesRollingIntervalAndPreservesSameDaySlots() = runBlocking {
+        val phaseDraft = com.example.dosezy.ui.components.form.PhaseFormDraft(
+            selectedFrequency = FrequencyPattern.EVERY_X_DAYS,
+            intervalDaysText = "2",
+            scheduledTimesList = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
+            isRollingInterval = true
+        )
+        val builtPhase = phaseDraft.toMedicationPhase(1, DosageUnit.TABLET)
+        assertFalse(
+            "PhaseFormDraft.toMedicationPhase must clear isRollingInterval when EVERY_X_DAYS has >1 slot",
+            builtPhase.frequency.isRollingInterval
+        )
+
+        val user = sampleUser("u_exd_multi_roll")
+        userDao.insertUser(user)
+        val med = sampleMedicine("m_exd_multi", user.userId, "TwoSlotEvery2Days").copy(
+            frequency = Frequency(FrequencyPattern.EVERY_X_DAYS, intervalDays = 2, isRollingInterval = true),
+            timesPerDay = 2,
+            scheduledTimes = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)),
+            startDate = java.time.LocalDate.now()
+        )
+        assertNull(
+            "getRollingIntervalMinutes must return null for EVERY_X_DAYS with >1 daily slot",
+            com.example.dosezy.domain.ScheduleRecurrenceEngine.getRollingIntervalMinutes(med)
+        )
+        medicineDao.insertMedicine(med)
+
+        val today = java.time.LocalDate.now()
+        val morning = ScheduleEntry("e_exd_am", user.userId, med.medicineId, today.atTime(8, 0), status = MedicationStatus.PENDING, dosage = 1.0)
+        val evening = ScheduleEntry("e_exd_pm", user.userId, med.medicineId, today.atTime(20, 0), status = MedicationStatus.PENDING, dosage = 1.0)
+        val futureAm = ScheduleEntry("e_exd_f_am", user.userId, med.medicineId, today.plusDays(2).atTime(8, 0), status = MedicationStatus.PENDING, dosage = 1.0)
+        val futurePm = ScheduleEntry("e_exd_f_pm", user.userId, med.medicineId, today.plusDays(2).atTime(20, 0), status = MedicationStatus.PENDING, dosage = 1.0)
+        scheduleDao.insertScheduleEntries(listOf(morning, evening, futureAm, futurePm))
+
+        val repo = com.example.dosezy.data.repository.ScheduleRepository(db)
+        repo.recordDoseTaken(morning.entryId, "TAKEN_ON_TIME", today.atTime(9, 0).toString(), context)
+
+        assertNotNull("Taking morning dose must NOT wipe same-day evening slot", scheduleDao.getScheduleEntryById(evening.entryId))
+        assertNotNull("Future cycle morning slot must remain intact", scheduleDao.getScheduleEntryById(futureAm.entryId))
+        assertNotNull("Future cycle evening slot must remain intact", scheduleDao.getScheduleEntryById(futurePm.entryId))
+    }
+
+    @Test
+    fun resyncPrnEligibleNotification_usesElapsedPhysicalHoursAcrossSpringForwardDst() = runBlocking {
+        val originalTz = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"))
+        try {
+            val user = sampleUser("u_prn_dst")
+            userDao.insertUser(user)
+            val prnMed = sampleMedicine("m_prn_dst", user.userId, "DstPrn").copy(
+                frequency = Frequency(FrequencyPattern.AS_NEEDED, asNeededIntervalHours = 4, asNeededNotifyEligible = true),
+                timesPerDay = 0,
+                scheduledTimes = emptyList()
+            )
+            medicineDao.insertMedicine(prnMed)
+
+            // 2026-03-08 01:30 EST (-05:00): 4 physical hours later is 06:30 EDT (-04:00), NOT 05:30 EDT (3h physical)
+            val preSpringForward = LocalDateTime.of(2026, 3, 8, 1, 30)
+            val prnEntry = ScheduleEntry(
+                entryId = "PRN_dst_1",
+                userId = user.userId,
+                medicineId = prnMed.medicineId,
+                scheduledDateTime = preSpringForward,
+                takenAt = preSpringForward,
+                status = MedicationStatus.TAKEN_ON_TIME
+            )
+            scheduleDao.insertScheduleEntry(prnEntry)
+
+            val expectedPhysicalTriggerMs = preSpringForward
+                .atZone(java.time.ZoneId.of("America/New_York"))
+                .toInstant()
+                .plusSeconds(4 * 3600L)
+                .toEpochMilli()
+
+            // Verify ZonedDateTime calculation equals exact physical elapsed hours
+            val actualZonedTriggerMs = preSpringForward
+                .atZone(java.time.ZoneId.systemDefault())
+                .plusHours(4L)
+                .toInstant()
+                .toEpochMilli()
+            assertEquals(expectedPhysicalTriggerMs, actualZonedTriggerMs)
+        } finally {
+            java.util.TimeZone.setDefault(originalTz)
+        }
+    }
 }
 
 

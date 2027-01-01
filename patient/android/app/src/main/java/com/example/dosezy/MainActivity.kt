@@ -193,32 +193,6 @@ class MainActivity : ComponentActivity() {
             pendingTargetUserIdState.value = savedInstanceState.getString("pending_target_user_id")
         }
 
-        // Safety fallback: if an uncaught locale/formatting error occurs, reset language to SYSTEM so app opens cleanly on next launch
-        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            val isLocaleOrFormatError = throwable is java.util.MissingFormatArgumentException ||
-                    throwable is java.util.UnknownFormatConversionException ||
-                    throwable is android.content.res.Resources.NotFoundException ||
-                    throwable.cause is java.util.MissingFormatArgumentException ||
-                    throwable.cause is java.util.UnknownFormatConversionException
-
-            if (isLocaleOrFormatError) {
-                try {
-                    // Guard: Use synchronous commit() and reset Android 13+ LocaleManager before process crash
-                    getSharedPreferences("app_prefs", MODE_PRIVATE)
-                        .edit()
-                        .putString("selected_language", com.example.dosezy.data.model.Language.SYSTEM.name)
-                        .commit()
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                        getSystemService(android.app.LocaleManager::class.java)?.applicationLocales =
-                            android.os.LocaleList.getEmptyLocaleList()
-                    }
-                    androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(androidx.core.os.LocaleListCompat.getEmptyLocaleList())
-                } catch (_: Throwable) {}
-            }
-            defaultHandler?.uncaughtException(thread, throwable)
-        }
-
         setContent {
             val userViewModel: UserViewModel = com.example.dosezy.utils.sharedUserViewModel()
             val currentUser by userViewModel.currentUser.collectAsState()

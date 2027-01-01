@@ -12,6 +12,7 @@
     <string name="greeting_afternoon">শুভ দুপুর,</string>
     <string name="greeting_evening">শুভ সন্ধ্যা,</string>
     <string name="greeting_night">শুভ রাত্রি,</string>
+    <string name="greeting_default_user">ব্যবহারকারী</string>
     <string name="health_quote">\"স্বাস্থ্যই অমূল্য সম্পদ।\"</string>
 
     <string name="home_todays_meds">আজকের ওষুধসমূহ</string>

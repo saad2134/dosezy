@@ -16,6 +16,8 @@ import com.example.dosezy.notifications.AlarmScheduler
 import com.example.dosezy.utils.TimeCalculationUtils
 import com.example.dosezy.widget.DosezyAppWidgetProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
@@ -37,13 +39,15 @@ class TakeCohortUseCase @Inject constructor(
         private const val TAG = "TakeCohortUseCase"
     }
 
+    internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+
     // Guard: Execute cohort operations in NonCancellable context so dismissing AlarmActivity or finishing UI callers does not abort subsequent medications in the cohort (#115)
     suspend operator fun invoke(
         entryIds: List<String>,
         customTakenAt: LocalDateTime = LocalDateTime.now(),
         notes: String? = null,
         user: User? = null
-    ) = withContext(NonCancellable) {
+    ) = withContext(NonCancellable + ioDispatcher) {
         if (entryIds.isEmpty()) return@withContext
         val alarmScheduler = AlarmScheduler(context)
         val nowStr = customTakenAt.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)

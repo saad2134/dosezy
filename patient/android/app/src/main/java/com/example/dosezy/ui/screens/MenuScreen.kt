@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,12 +109,12 @@ fun MenuScreen(navController: NavController) {
     ) { mutableStateOf(com.example.dosezy.ui.components.ExportFormat.CSV) }
     var shouldShareDirectly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showExportDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var showExportProgress by remember { mutableStateOf(false) }
+    val showExportProgress by userViewModel.isExportingData.collectAsState()
+    val vmExportOutcome by userViewModel.exportOutcome.collectAsState()
     var showExportScopeDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var exportFilePath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var exportError by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val exportFile = exportFilePath?.let { File(it) }
-    val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
 
     // Initialize DataExporter using encapsulated helper from UserViewModel
@@ -121,29 +122,37 @@ fun MenuScreen(navController: NavController) {
         userViewModel.createDataExporter(context)
     }
 
+    // Guard: Consume ViewModel export outcomes so background export survives rotation or tab switches (#9)
+    androidx.compose.runtime.LaunchedEffect(vmExportOutcome) {
+        when (val outcome = vmExportOutcome) {
+            is UserViewModel.ExportOutcome.Success -> {
+                userViewModel.consumeExportOutcome()
+                exportFilePath = outcome.filePath
+                if (outcome.shareDirectly) {
+                    dataExporter.shareFile(File(outcome.filePath))
+                } else {
+                    showExportDialog = true
+                }
+            }
+            is UserViewModel.ExportOutcome.Error -> {
+                userViewModel.consumeExportOutcome()
+                exportError = outcome.message
+            }
+            null -> Unit
+        }
+    }
+
     fun startExport(
         exportAll: Boolean,
         format: com.example.dosezy.ui.components.ExportFormat,
         shareDirectly: Boolean = false
     ) {
-        showExportProgress = true
         exportError = null
-        coroutineScope.launch {
-            try {
-                val targetUid = if (exportAll) null else currentUser?.userId
-                val file = dataExporter.exportUserData(targetUid, format)
-                exportFilePath = file.absolutePath
-                showExportProgress = false
-                if (shareDirectly) {
-                    dataExporter.shareFile(file)
-                } else {
-                    showExportDialog = true
-                }
-            } catch (e: Exception) {
-                exportError = e.message ?: "Export failed"
-                showExportProgress = false
-            }
-        }
+        userViewModel.startUserDataExport(
+            exportAll = exportAll,
+            format = format,
+            shareDirectly = shareDirectly
+        )
     }
 
     Column(
@@ -386,13 +395,18 @@ fun MenuScreen(navController: NavController) {
                         Text("${stringResource(R.string.export_current_profile)} (${currentUser?.fullName ?: ""})")
                     }
 
-                    OutlinedButton(
+                    androidx.compose.material3.FilledTonalButton(
                         onClick = {
                             showExportScopeDialog = false
                             startExport(exportAll = true, format = selectedExportFormat, shareDirectly = shouldShareDirectly)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        border = dosezyStrongBorder(),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     ) {
                         Text("${stringResource(R.string.export_all_profiles)} (${users.size})")
                     }
@@ -419,7 +433,8 @@ fun MenuScreen(navController: NavController) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp
+                tonalElevation = 0.dp,
+                border = dosezyStrongBorder()
             ) {
                 Column(
                     modifier = Modifier.padding(32.dp),
@@ -472,7 +487,8 @@ fun MenuScreen(navController: NavController) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp
+                tonalElevation = 0.dp,
+                border = dosezyStrongBorder()
             ) {
                 Column(
                     modifier = Modifier.padding(32.dp),
@@ -687,7 +703,7 @@ fun MenuItem(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f, fill = false)
+                modifier = Modifier.weight(1f)
             ) {
                 Icon(
                     imageVector = icon,
@@ -704,6 +720,7 @@ fun MenuItem(
                     fontSize = 18.sp
                 )
             }
+            Spacer(modifier = Modifier.width(8.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -712,7 +729,9 @@ fun MenuItem(
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.wrapContentWidth(Alignment.End)
+                        modifier = Modifier
+                            .widthIn(max = 156.dp)
+                            .wrapContentWidth(Alignment.End)
                     ) {
                         badges.forEach { b ->
                             Surface(

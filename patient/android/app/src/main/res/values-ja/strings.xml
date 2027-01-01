@@ -12,6 +12,7 @@
     <string name="greeting_afternoon">こんにちは、</string>
     <string name="greeting_evening">こんばんは、</string>
     <string name="greeting_night">おやすみなさい、</string>
+    <string name="greeting_default_user">ユーザー</string>
     <string name="health_quote">\"健康はプライスレスな財産です。\"</string>
 
     <string name="home_todays_meds">今日のお薬</string>

@@ -12,6 +12,7 @@
     <string name="greeting_afternoon">Добрый день,</string>
     <string name="greeting_evening">Добрый вечер,</string>
     <string name="greeting_night">Доброй ночи,</string>
+    <string name="greeting_default_user">Пользователь</string>
     <string name="health_quote">\"Здоровье - это бесценное богатство.\"</string>
 
     <string name="home_todays_meds">Лекарства на сегодня</string>

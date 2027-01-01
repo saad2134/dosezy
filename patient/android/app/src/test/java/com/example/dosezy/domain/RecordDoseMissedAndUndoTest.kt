@@ -1693,4 +1693,95 @@ class RecordDoseMissedAndUndoTest {
         assertEquals(3.0, prnEntries.first().dosage!!, 0.001)
         assertEquals(7.0, db.medicineDao().getMedicineByIdDirect(prnMed.medicineId)!!.currentStock!!, 0.001)
     }
+
+    @Test
+    fun undoDoseTaken_outOfOrderRolling_comparesTakenAtAndFallsBackToLatestRemainingTaken() = runBlocking {
+        val med = testMedicine.copy(
+            medicineId = "med_roll_ooo_undo",
+            frequency = Frequency(FrequencyPattern.EVERY_X_HOURS, intervalHours = 8, isRollingInterval = true),
+            timesPerDay = 1,
+            scheduledTimes = listOf(LocalTime.of(8, 0))
+        )
+        db.medicineDao().insertMedicine(med)
+
+        val day0 = java.time.LocalDate.now()
+        // e0 scheduled 00:00, taken late at 10:00; e1 scheduled 08:00, taken at 17:00
+        val e0 = ScheduleEntry("e_ooo_0", testUser.userId, med.medicineId, day0.atTime(0, 0), MedicationStatus.TAKEN_ON_TIME, takenAt = day0.atTime(10, 0), dosage = 1.0)
+        val e1 = ScheduleEntry("e_ooo_1", testUser.userId, med.medicineId, day0.atTime(8, 0), MedicationStatus.TAKEN_LATE, takenAt = day0.atTime(17, 0), dosage = 1.0)
+        val eFutureFromUndone = ScheduleEntry("e_ooo_2", testUser.userId, med.medicineId, day0.plusDays(1).atTime(1, 0), MedicationStatus.PENDING, dosage = 1.0)
+        db.scheduleDao().insertScheduleEntries(listOf(e0, e1, eFutureFromUndone))
+
+        // Undoing e1 (takenAt=17:00 > latestRemaining=10:00 > e1.scheduledDateTime=08:00) must re-anchor from 10:00 -> 18:00
+        scheduleRepository.undoDoseTaken(e1.entryId, context)
+
+        val pendingTimes = db.scheduleDao().getScheduleEntriesByMedicine(med.medicineId)
+            .filter { it.status == MedicationStatus.PENDING && it.entryId != e1.entryId }
+            .map { it.scheduledDateTime }
+        assertTrue(
+            "Undoing latest late rolling dose must re-anchor from remaining takenAt (10:00 + 8h = 18:00), got $pendingTimes",
+            pendingTimes.contains(day0.atTime(18, 0))
+        )
+        assertFalse(
+            "Stale undone 01:00+1d slot from 17:00 intake must be cleared when falling back to 10:00 anchor",
+            pendingTimes.contains(day0.plusDays(1).atTime(1, 0))
+        )
+    }
+
+    @Test
+    fun unarchiveMedicine_expiredFiniteCourse_hydratesLiveSharedStock() = runBlocking {
+        val pool = medicineRepository.createSharedStock(
+            name = "Live Bottle",
+            medicationName = "Amoxicillin",
+            createdByUserId = testUser.userId,
+            createdByName = testUser.fullName,
+            currentStock = 42.0,
+            refillThreshold = 5.0
+        )
+        val expiredArchivedMed = testMedicine.copy(
+            medicineId = "med_unarchive_shared",
+            isArchived = true,
+            startDate = java.time.LocalDate.now().minusDays(20),
+            endDate = java.time.LocalDate.now().minusDays(10),
+            durationDays = 10,
+            sharedStockId = pool.sharedStockId,
+            currentStock = 10.0,
+            refillThreshold = 2.0
+        )
+        db.medicineDao().insertMedicine(expiredArchivedMed)
+
+        medicineRepository.unarchiveMedicine(expiredArchivedMed)
+
+        val reloaded = db.medicineDao().getMedicineByIdDirect(expiredArchivedMed.medicineId)!!
+        assertFalse(reloaded.isArchived)
+        assertEquals("Unarchiving expired shared-stock course must hydrate live SharedStock count", 42.0, reloaded.currentStock!!, 0.001)
+        assertEquals(5.0, reloaded.refillThreshold!!, 0.001)
+    }
+
+    @Test
+    fun recordDoseTaken_incomingRetrospectiveTagOnly_preservesPriorClinicalNotes() = runBlocking {
+        val entry = ScheduleEntry(
+            entryId = "entry_preserve_note_retro",
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = LocalDateTime.now().minusDays(1),
+            status = MedicationStatus.PENDING,
+            doseNotes = "Take with plenty of water",
+            dosage = 1.0
+        )
+        db.scheduleDao().insertScheduleEntry(entry)
+
+        scheduleRepository.recordDoseTaken(
+            entry.entryId,
+            "TAKEN_ON_TIME",
+            entry.scheduledDateTime.toString(),
+            context,
+            notes = com.example.dosezy.utils.DosageFormatUtils.CANONICAL_RETROSPECTIVE_TAG
+        )
+
+        val updated = db.scheduleDao().getScheduleEntryById(entry.entryId)!!
+        assertEquals(
+            "Take with plenty of water | ${com.example.dosezy.utils.DosageFormatUtils.CANONICAL_RETROSPECTIVE_TAG}",
+            updated.doseNotes
+        )
+    }
 }

@@ -200,10 +200,12 @@ class AlarmActivity : ComponentActivity() {
     private val isKeyguardLockedState = mutableStateOf(false)
     // Guard: Incremented whenever keyguard unlock is cancelled/errored so SlideToConfirmButton unlocks and springs back (#BUG-SLIDE-UNLOCK-CANCEL)
     private val unlockResetCounterState = mutableStateOf(0)
-    // Guard: Defer API 24-25 unlock actions until OS keyguard is actually dismissed (#BUG-KEYGUARD-API24)
+    // Guard: Defer API 24-25 unlock actions until OS keyguard is actually dismissed, expiring stale deferred actions on timeout or screen-off (#BUG-KEYGUARD-API24, #19)
     private var pendingUnlockAction: (() -> Unit)? = null
     private var awaitingLegacyUnlock: Boolean = false
     private var legacyUnlockFocusLost: Boolean = false
+    private var legacyUnlockRequestedAtMs: Long = 0L
+    private var legacyScreenOffReceiver: android.content.BroadcastReceiver? = null
     // Guard: Monotonic generation invalidates in-flight API 26+ KeyguardDismissCallback instances across onNewIntent or prompt cancellations
     private val unlockRequestGeneration = java.util.concurrent.atomic.AtomicLong(0L)
 
@@ -213,6 +215,7 @@ class AlarmActivity : ComponentActivity() {
         pendingUnlockAction = null
         awaitingLegacyUnlock = false
         legacyUnlockFocusLost = false
+        legacyUnlockRequestedAtMs = 0L
         unlockResetCounterState.value += 1
     }
 
@@ -221,8 +224,17 @@ class AlarmActivity : ComponentActivity() {
         val locked = keyguardManager?.isKeyguardLocked == true
         isKeyguardLockedState.value = locked
         if (!locked) {
+            val expired = Build.VERSION.SDK_INT < Build.VERSION_CODES.O &&
+                awaitingLegacyUnlock &&
+                legacyUnlockRequestedAtMs > 0L &&
+                (System.currentTimeMillis() - legacyUnlockRequestedAtMs > 30_000L)
+            if (expired) {
+                cancelLegacyUnlockPrompt()
+                return
+            }
             awaitingLegacyUnlock = false
             legacyUnlockFocusLost = false
+            legacyUnlockRequestedAtMs = 0L
             pendingUnlockAction?.let { action ->
                 pendingUnlockAction = null
                 action.invoke()
@@ -277,6 +289,7 @@ class AlarmActivity : ComponentActivity() {
                 pendingUnlockAction = onSuccess
                 awaitingLegacyUnlock = true
                 legacyUnlockFocusLost = false
+                legacyUnlockRequestedAtMs = System.currentTimeMillis()
                 @Suppress("DEPRECATION")
                 window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
             } else {
@@ -385,6 +398,22 @@ class AlarmActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Guard: Do not programmatically lock portrait orientation so tablets, foldables, and desktop displays resize cleanly (#120)
         activeInstance = WeakReference(this)
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && legacyScreenOffReceiver == null) {
+            val receiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    if (intent?.action == Intent.ACTION_SCREEN_OFF && awaitingLegacyUnlock) {
+                        cancelLegacyUnlockPrompt()
+                    }
+                }
+            }
+            legacyScreenOffReceiver = receiver
+            try {
+                registerReceiver(receiver, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF))
+            } catch (_: Exception) {
+                legacyScreenOffReceiver = null
+            }
+        }
 
         checkKeyguardState()
         // Turn screen on and setup window flags
@@ -718,6 +747,10 @@ class AlarmActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        legacyScreenOffReceiver?.let { receiver ->
+            try { unregisterReceiver(receiver) } catch (_: Exception) {}
+            legacyScreenOffReceiver = null
+        }
         // Guard: Only silence playback when this dying instance is still the active owner and not undergoing config-change recreation
         val isActiveOwner = activeInstance?.get() == this
         if (isActiveOwner) {

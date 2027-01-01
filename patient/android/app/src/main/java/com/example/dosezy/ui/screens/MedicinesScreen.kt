@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -260,8 +261,9 @@ fun MedicinesScreen(
     // Permanent Delete Confirmation Dialog
     val medToDelete = medicineToPermanentlyDeleteId?.let { id -> allUserMedicines.find { it.medicineId == id } }
     if (medToDelete != null) {
-        var deleteCountdown by remember(medToDelete) { mutableStateOf(5) }
-        LaunchedEffect(medToDelete) {
+        // Guard: Key countdown on medicineId so background Room updates never reset the 5s safety timer (#24)
+        var deleteCountdown by remember(medToDelete.medicineId) { mutableStateOf(5) }
+        LaunchedEffect(medToDelete.medicineId) {
             deleteCountdown = 5
             while (deleteCountdown > 0) {
                 kotlinx.coroutines.delay(1000L)
@@ -643,15 +645,13 @@ fun MedicinesContent(
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = Color.White
+                            modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.form_add_medicine),
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = Color.White
+                            fontSize = 16.sp
                         )
                     }
                     if (filteredArchivedMedicines.isEmpty()) {
@@ -905,6 +905,7 @@ internal fun MedicationNameAndNoteRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ArchivedMedicineItem(
     medicine: Medicine,
@@ -926,101 +927,110 @@ fun ArchivedMedicineItem(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         border = dosezyStrongBorder()
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(14.dp)
         ) {
-            MedicineImage(
-                imageUri = medicine.imageUri,
-                pillShape = medicine.pillShape,
-                pillColor = medicine.pillColor,
-                modifier = Modifier
-                    .size(50.dp)
-                    .alpha(0.7f)
-            )
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                MedicationNameAndNoteRow(
-                    medicationName = medicine.medicationName,
-                    notes = medicine.notes,
-                    textStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    textColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-                )
-                Text(
-                    text = medicine.getLocalizedDosageDisplay(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (historySummary != null && historySummary.takenCount > 0) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = com.example.dosezy.ui.subscreens.formatConsumptionHeadline(historySummary, activeLocale),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            if (onHistoryClick != null) {
-                Box(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MedicineImage(
+                    imageUri = medicine.imageUri,
+                    pillShape = medicine.pillShape,
+                    pillColor = medicine.pillColor,
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                        .clickable(onClick = onHistoryClick),
-                    contentAlignment = Alignment.Center
+                        .size(50.dp)
+                        .alpha(0.7f)
+                )
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    MedicationNameAndNoteRow(
+                        medicationName = medicine.medicationName,
+                        notes = medicine.notes,
+                        textStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        textColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                    )
+                    Text(
+                        text = medicine.getLocalizedDosageDisplay(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (historySummary != null && historySummary.takenCount > 0) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = com.example.dosezy.ui.subscreens.formatConsumptionHeadline(historySummary, activeLocale),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Guard: Lay out actions in a wrapping bottom row with >=48dp interactive sizing and strong-border parity (#12, #13)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (onHistoryClick != null) {
+                    Surface(
+                        onClick = onHistoryClick,
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        border = dosezyStrongBorder(color = MaterialTheme.colorScheme.primary, width = 1.dp, alpha = 0.55f),
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.History,
+                                contentDescription = stringResource(R.string.history_view_details_cd),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Reactivate Button
+                FilledTonalButton(
+                    onClick = onReactivate,
+                    shape = RoundedCornerShape(10.dp),
+                    border = dosezyStrongBorder(),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.History,
-                        contentDescription = stringResource(R.string.history_view_details_cd),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
+                    Text(
+                        text = stringResource(com.example.dosezy.R.string.btn_reactivate_med),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
-                Spacer(modifier = Modifier.width(4.dp))
-            }
 
-            // Reactivate Button
-            FilledTonalButton(
-                onClick = onReactivate,
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                modifier = Modifier.height(34.dp)
-            ) {
-                Text(
-                    text = stringResource(com.example.dosezy.R.string.btn_reactivate_med),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(modifier = Modifier.width(4.dp))
-
-            // Permanent Delete Button with Squircle Frame
-            val deleteBtnBorder = dosezyStrongBorder(color = Color(0xFFDC2626), width = 1.dp)
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFDC2626).copy(alpha = 0.12f))
-                    .then(if (deleteBtnBorder != null) Modifier.border(deleteBtnBorder, RoundedCornerShape(10.dp)) else Modifier)
-                    .clickable(onClick = onDeletePermanently),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = stringResource(com.example.dosezy.R.string.btn_delete_permanently),
-                    tint = Color(0xFFDC2626),
-                    modifier = Modifier.size(18.dp)
-                )
+                // Permanent Delete Button with Squircle Frame
+                Surface(
+                    onClick = onDeletePermanently,
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFFDC2626).copy(alpha = 0.12f),
+                    border = dosezyStrongBorder(color = Color(0xFFDC2626), width = 1.dp),
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = stringResource(com.example.dosezy.R.string.btn_delete_permanently),
+                            tint = Color(0xFFDC2626),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
     }

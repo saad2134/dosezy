@@ -30,17 +30,17 @@ class NotificationActionReceiver : BroadcastReceiver() {
         database = DosezyDatabase.getInstance(context)
         val action = intent?.action
 
-        // Guard: Silence looping alarm audio, vibration, and WakeLock only when no AlarmActivity is active or swiped notification matches active alarm cohort
+        // Guard: Silence looping alarm audio, vibration, and WakeLock only when dismissedIds is empty (legacy/fallback) or matches active cohort (#7)
         if (action == MedicineAlarmReceiver.ACTION_DISMISS_ALARM) {
             val dismissedId = intent.getStringExtra(MedicineAlarmReceiver.EXTRA_ENTRY_ID)
             val dismissedIds = (intent.getStringArrayListExtra(MedicineAlarmReceiver.EXTRA_ENTRY_IDS)
                 ?: dismissedId?.let { arrayListOf(it) }
                 ?: arrayListOf()).filter { it.isNotEmpty() }.distinct()
-            if (!AlarmActivity.hasActiveAlarm() || dismissedIds.isEmpty() || AlarmActivity.stopActiveAlarmIfMatches(dismissedIds)) {
+            if (dismissedIds.isEmpty()) {
                 AlarmAudioPlayer.stop()
-                if (dismissedIds.isEmpty()) {
-                    AlarmActivity.stopActiveAlarm()
-                }
+                AlarmActivity.stopActiveAlarm()
+            } else {
+                AlarmActivity.stopActiveAlarmIfMatches(dismissedIds)
             }
             return
         }

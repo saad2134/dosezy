@@ -12,6 +12,7 @@
     <string name="greeting_afternoon">مساء الخير،</string>
     <string name="greeting_evening">مساء الخير،</string>
     <string name="greeting_night">طليت ليلتكم،</string>
+    <string name="greeting_default_user">مستخدم</string>
     <string name="health_quote">\"الصحة ثروة لا تقدر بثمن.\"</string>
 
     <string name="home_todays_meds">أدوية اليوم</string>

@@ -68,6 +68,8 @@ class AlarmViewModel @Inject constructor(
         skipCohortUseCase = SkipCohortUseCase(scheduleRepository, context)
     ) {
         this.ioDispatcher = ioDispatcher
+        takeCohortUseCase.ioDispatcher = ioDispatcher
+        skipCohortUseCase.ioDispatcher = ioDispatcher
     }
 
     constructor(
@@ -281,7 +283,7 @@ class AlarmViewModel @Inject constructor(
         viewModelScope.launch(ioDispatcher) {
             val confirmed = withContext(NonCancellable) {
                 try {
-                    com.example.dosezy.notifications.IntakeSafeguardManager.confirmIntake(context.applicationContext, database)
+                    com.example.dosezy.notifications.IntakeSafeguardManager.confirmIntake(context.applicationContext, database, ioDispatcher)
                 } catch (_: Exception) {
                     false
                 }

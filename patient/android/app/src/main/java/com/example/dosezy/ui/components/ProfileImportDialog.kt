@@ -97,6 +97,7 @@ fun ProfileImportDialog(
             color = dialogBg,
             tonalElevation = 0.dp,
             shadowElevation = 8.dp,
+            border = dosezyStrongBorder(),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(

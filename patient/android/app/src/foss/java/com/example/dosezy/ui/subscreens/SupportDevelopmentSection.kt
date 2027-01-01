@@ -120,7 +120,9 @@ fun SupportDevelopmentSection() {
                 .clickable { isCryptoExpanded = !isCryptoExpanded },
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 2.dp
+            tonalElevation = 0.dp,
+            shadowElevation = 2.dp,
+            border = com.example.dosezy.ui.theme.dosezyStrongBorder()
         ) {
             Column(
                 modifier = Modifier
@@ -250,7 +252,9 @@ fun CryptoAddressCard(
             .clickable { onClick() },
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 2.dp
+        tonalElevation = 0.dp,
+        shadowElevation = 2.dp,
+        border = com.example.dosezy.ui.theme.dosezyStrongBorder()
     ) {
         Column(
             modifier = Modifier
@@ -343,7 +347,9 @@ private fun handleCryptoClick(
 
     if (!scheme.isNullOrBlank()) {
         try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("$scheme:$address"))
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("$scheme:$address")).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
             context.startActivity(intent)
         } catch (_: Exception) {
             // No registered wallet app handler on device; address is copied to clipboard
@@ -353,7 +359,9 @@ private fun handleCryptoClick(
 
 private fun openDonationUrl(context: Context, url: String) {
     try {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         context.startActivity(intent)
     } catch (_: Exception) {
         Toast.makeText(context, context.getString(R.string.err_cannot_open_link), Toast.LENGTH_SHORT).show()

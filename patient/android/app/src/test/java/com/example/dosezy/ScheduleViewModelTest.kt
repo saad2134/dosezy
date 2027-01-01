@@ -110,7 +110,9 @@ class ScheduleViewModelTest {
             scheduleRepository = scheduleRepository,
             userRepository = userRepository,
             context = context
-        )
+        ).apply {
+            ioDispatcher = testDispatcher
+        }
     }
 
     @Test
@@ -541,13 +543,16 @@ class ScheduleViewModelTest {
 
         val viewModel = ScheduleViewModel(scheduleRepository, userRepository, context)
         assertEquals("user_1", viewModel.loadedTodayUserId.value)
+        assertEquals("user_1", viewModel.loadedScheduleUserId.value)
 
-        // Switch active profile to user_2 -> before user_2 schedule emits, loadedTodayUserId must NOT equal "user_2"
+        // Switch active profile to user_2 -> before user_2 schedule emits, loadedTodayUserId & loadedScheduleUserId must NOT equal "user_2"
         usersFlow.value = listOf(user1.copy(isCurrentUser = false), user2.copy(isCurrentUser = true))
         org.junit.Assert.assertNull("loadedTodayUserId must clear during switch until new user's schedule emits", viewModel.loadedTodayUserId.value)
+        org.junit.Assert.assertNull("loadedScheduleUserId must clear during switch until new user's schedule emits", viewModel.loadedScheduleUserId.value)
 
         user2Flow.emit(emptyList())
         assertEquals("user_2", viewModel.loadedTodayUserId.value)
+        assertEquals("user_2", viewModel.loadedScheduleUserId.value)
     }
 
     @Test

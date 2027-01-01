@@ -12,6 +12,7 @@
     <string name="greeting_afternoon">Guten Tag,</string>
     <string name="greeting_evening">Guten Abend,</string>
     <string name="greeting_night">Gute Nacht,</string>
+    <string name="greeting_default_user">Nutzer</string>
     <string name="health_quote">\"Gesundheit ist ein unschätzbarer Reichtum.\"</string>
 
     <string name="home_todays_meds">Heutige Medikamente</string>

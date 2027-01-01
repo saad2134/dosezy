@@ -28,6 +28,8 @@ import com.example.dosezy.data.repository.MedicineRepository
 import com.example.dosezy.data.repository.ScheduleRepository
 import com.example.dosezy.data.repository.UserRepository
 import com.example.dosezy.notifications.IntakeSafeguardManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -2652,6 +2654,43 @@ class IntakeSafeguardManagerLifecycleTest {
         assertTrue(latchSame.await(5, java.util.concurrent.TimeUnit.SECONDS))
         org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
         AlarmAudioPlayer.stop()
+    }
+
+    @Test
+    fun confirmIntake_concurrentCalls_onlyFirstCallerConsumesCountdown() = runBlocking {
+        val entry = ScheduleEntry(
+            entryId = "entry_concurrent_confirm",
+            userId = testUser.userId,
+            medicineId = testMedicine.medicineId,
+            scheduledDateTime = LocalDateTime.now().minusMinutes(2),
+            status = MedicationStatus.PENDING
+        )
+        database.scheduleDao().insertScheduleEntry(entry)
+
+        IntakeSafeguardManager.startCountdown(
+            context = context,
+            entryId = entry.entryId,
+            entryIds = listOf(entry.entryId),
+            medicineName = testMedicine.medicationName,
+            medicineNames = listOf(testMedicine.medicationName),
+            scheduledTime = "08:00 AM",
+            durationSeconds = 60,
+            userId = testUser.userId
+        )
+
+        val d1 = async(Dispatchers.IO) {
+            IntakeSafeguardManager.confirmIntake(context, database)
+        }
+        val d2 = async(Dispatchers.IO) {
+            IntakeSafeguardManager.confirmIntake(context, database)
+        }
+        val results = listOf(d1.await(), d2.await())
+        assertEquals(
+            "Exactly one concurrent confirmIntake call must consume active countdown and return true",
+            1,
+            results.count { it }
+        )
+        assertEquals(MedicationStatus.TAKEN_ON_TIME, database.scheduleDao().getScheduleEntryById(entry.entryId)?.status)
     }
 }
 

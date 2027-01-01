@@ -296,6 +296,9 @@ fun HomeTimeSection(
                 FilledTonalButton(
                     onClick = { onMarkAllTaken(pendingEntries) },
                     shape = RoundedCornerShape(10.dp),
+                    border = com.example.dosezy.ui.theme.dosezyStrongBorder(
+                        color = MaterialTheme.colorScheme.primary
+                    ),
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer

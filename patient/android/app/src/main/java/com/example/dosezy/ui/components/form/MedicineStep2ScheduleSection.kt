@@ -171,14 +171,17 @@ fun MedicineStep2ScheduleSection(
             selectedFrequency = activeDraft.selectedFrequency,
             onFrequencyChange = { freq ->
                 transformActiveDraft { draft ->
-                    if (freq == FrequencyPattern.EVERY_X_HOURS) {
-                        draft.copy(
+                    when {
+                        freq == FrequencyPattern.EVERY_X_HOURS -> draft.copy(
                             selectedFrequency = freq,
                             scheduledTimesList = draft.scheduledTimesList.take(1),
                             hasDifferentDosages = false
                         )
-                    } else {
-                        draft.copy(selectedFrequency = freq)
+                        freq == FrequencyPattern.EVERY_X_DAYS && draft.scheduledTimesList.size > 1 -> draft.copy(
+                            selectedFrequency = freq,
+                            isRollingInterval = false
+                        )
+                        else -> draft.copy(selectedFrequency = freq)
                     }
                 }
             },
@@ -195,11 +198,16 @@ fun MedicineStep2ScheduleSection(
             scheduledTimesList = activeDraft.scheduledTimesList,
             onScheduledTimesChange = { times ->
                 transformActiveDraft { draft ->
-                    collapsePerTimeDosageIfSingleSlot(
+                    val collapsed = collapsePerTimeDosageIfSingleSlot(
                         draft = draft,
                         nextTimes = times,
                         nextWeekendTimes = draft.weekendScheduledTimesList
                     )
+                    if (collapsed.selectedFrequency == FrequencyPattern.EVERY_X_DAYS && collapsed.scheduledTimesList.size > 1) {
+                        collapsed.copy(isRollingInterval = false)
+                    } else {
+                        collapsed
+                    }
                 }
             },
             selectedDosePreset = activeDraft.selectedDosePreset,
@@ -327,11 +335,17 @@ internal fun applyPickedTimeToDraft(
         )
     }
     // Guard: Collapse hasDifferentDosages and promote surviving slot dosage when merging slots shrinks distinct count to 1
-    return collapsePerTimeDosageIfSingleSlot(
+    // Guard: Clear rolling interval if EVERY_X_DAYS now has multiple daily slots
+    val collapsed = collapsePerTimeDosageIfSingleSlot(
         draft = baseNext,
         nextTimes = baseNext.scheduledTimesList,
         nextWeekendTimes = baseNext.weekendScheduledTimesList
     )
+    return if (collapsed.selectedFrequency == FrequencyPattern.EVERY_X_DAYS && collapsed.scheduledTimesList.size > 1) {
+        collapsed.copy(isRollingInterval = false)
+    } else {
+        collapsed
+    }
 }
 
 internal fun collapsePerTimeDosageIfSingleSlot(

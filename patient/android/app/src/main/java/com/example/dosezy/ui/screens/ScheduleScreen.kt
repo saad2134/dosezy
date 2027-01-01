@@ -82,7 +82,9 @@ fun ScheduleScreen(navController: NavController) {
     val currentUser by userViewModel.currentUser.collectAsState()
     val selectedDate by scheduleViewModel.selectedDate.collectAsState()
     val scheduleWithMedicine by scheduleViewModel.scheduleWithMedicine.collectAsState()
+    val loadedScheduleUserId by scheduleViewModel.loadedScheduleUserId.collectAsState()
     val isRefreshing by scheduleViewModel.isRefreshing.collectAsState()
+    val isProfileSchedulePending = currentUser?.userId != null && loadedScheduleUserId != currentUser?.userId
 
     val context = LocalContext.current
     val database = remember { DosezyDatabase.getInstance(context) }
@@ -268,7 +270,7 @@ fun ScheduleScreen(navController: NavController) {
 
                             ScheduleCalendar(
                                 selectedDate = selectedDate,
-                                scheduleEntries = rawScheduleEntries,
+                                scheduleEntries = if (isProfileSchedulePending) emptyList() else rawScheduleEntries,
                                 onDateSelected = { date ->
                                     scheduleViewModel.setSelectedDate(date)
                                 },
@@ -323,7 +325,7 @@ fun ScheduleScreen(navController: NavController) {
                     }
 
                     // Schedule Items
-                    if (isRefreshing && scheduleWithMedicine.isEmpty()) {
+                    if (isProfileSchedulePending || (isRefreshing && scheduleWithMedicine.isEmpty())) {
                         item {
                             ScheduleSkeletonList(count = 3)
                         }

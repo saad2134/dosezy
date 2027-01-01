@@ -81,7 +81,8 @@ fun MedicalDisclaimerDialog(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
-            shadowElevation = 8.dp
+            shadowElevation = 8.dp,
+            border = com.example.dosezy.ui.theme.dosezyStrongBorder()
         ) {
             Column(
                 modifier = Modifier

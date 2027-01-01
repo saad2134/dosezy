@@ -15,15 +15,18 @@ import com.example.dosezy.data.model.ScheduleWithMedicine
 import com.example.dosezy.notifications.AlarmScheduler
 import com.example.dosezy.notifications.MedicineAlarmReceiver
 import com.example.dosezy.utils.TimeCalculationUtils
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
 
 class ScheduleRepository(private val database: DosezyDatabase) {
+    internal var ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO
 
     companion object {
         private const val TAG = "ScheduleRepository"
@@ -445,7 +448,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         notes: String? = null,
         syncSlotNotification: Boolean = true,
         dosageOverride: Double? = null
-    ) {
+    ) = withContext(ioDispatcher) {
         var previousEntry: ScheduleEntry? = null
         var alreadyTaken = false
         var refillAlertMed: Pair<com.example.dosezy.data.model.Medicine, Double>? = null
@@ -461,10 +464,18 @@ class ScheduleRepository(private val database: DosezyDatabase) {
             // 1. Update schedule entry status in database with UTC epoch millis
             val takenAtMillis = takenAt.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
             if (notes != null) {
-                // Guard: Merge preserved audit tags when updating notes on an already-taken dose so [Partial Stock] and retrospective tags are preserved
-                val mergedNotes = if (alreadyTaken) {
-                    mergeAuditTags(previousEntry?.doseNotes, notes, allowIncomingRetrospectiveTag = true)
-                } else notes
+                // Guard: Preserve prior clinical user notes when an incoming audit tag (e.g. [Logged retrospectively]) contains no new user body text (#25)
+                val incomingUserText = com.example.dosezy.utils.DosageFormatUtils.extractUserNote(notes)
+                val effectiveIncoming = if (!alreadyTaken && incomingUserText.isBlank()) {
+                    val preservedUserText = com.example.dosezy.utils.DosageFormatUtils.extractUserNote(previousEntry?.doseNotes)
+                        .takeIf { it.isNotBlank() }
+                    listOfNotNull(preservedUserText, notes.takeIf { it.isNotBlank() })
+                        .joinToString(" | ")
+                        .ifBlank { null }
+                } else {
+                    notes
+                }
+                val mergedNotes = mergeAuditTags(previousEntry?.doseNotes, effectiveIncoming, allowIncomingRetrospectiveTag = true)
                 database.scheduleDao().updateMedicationStatusWithNotes(entryId, status, takenAtMillis, mergedNotes)
             } else {
                 database.scheduleDao().updateMedicationStatus(entryId, status, takenAtMillis)
@@ -704,7 +715,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         entryId: String,
         skipReason: String,
         context: Context? = null
-    ) {
+    ) = withContext(ioDispatcher) {
         // 1. Update schedule entry status in database
         val entry = database.scheduleDao().getScheduleEntryById(entryId)
         database.scheduleDao().updateMedicationStatusWithReason(entryId, "SKIPPED", null, skipReason)
@@ -723,12 +734,12 @@ class ScheduleRepository(private val database: DosezyDatabase) {
     suspend fun recordDoseMissed(
         entryId: String,
         context: Context? = null
-    ) {
+    ) = withContext(ioDispatcher) {
         // Guard: Transition strictly from PENDING so concurrent autoMarkMissed never overwrites a just-taken or skipped dose
         val entry = database.scheduleDao().getScheduleEntryById(entryId)
         val rowsUpdated = database.scheduleDao().markScheduleEntryMissedIfPending(entryId)
         if (rowsUpdated == 0) {
-            return
+            return@withContext
         }
 
         // 2. Stop active alarm sound / popup only if it belongs to this entry
@@ -747,7 +758,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         entryId: String,
         entry: ScheduleEntry?,
         context: Context
-    ) {
+    ) = withContext(ioDispatcher) {
         val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
 
         // Guard: Resolve primary cohort ID before cancelling snooze/nagging alarms to prevent wiping membership mapping before notification dismissal (#BUG-SLOT-NULL-ENTRY)
@@ -950,7 +961,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    suspend fun undoDoseTaken(entryId: String, context: Context? = null) {
+    suspend fun undoDoseTaken(entryId: String, context: Context? = null) = withContext(ioDispatcher) {
         var previousEntry: ScheduleEntry? = null
         var wasTaken = false
         var cancelRefillMedicineId: String? = null
@@ -1041,8 +1052,15 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                             }
                             .maxByOrNull { it.takenAt ?: it.scheduledDateTime }
                         val latestTakenTime = latestRemainingTaken?.let { it.takenAt ?: it.scheduledDateTime }
-                        if (latestTakenTime == null || !latestTakenTime.isAfter(prev.scheduledDateTime)) {
+                        val prevEffectiveTime = prev.takenAt ?: prev.scheduledDateTime
+                        // Guard: Compare against prevEffectiveTime (takenAt ?: scheduledDateTime) so undoing the latest late intake falls back to latestTakenTime (#14)
+                        if (latestTakenTime == null || !latestTakenTime.isAfter(prevEffectiveTime)) {
                             val baseTime = prev.scheduledDateTime
+                            val anchorSourceTime = if (latestTakenTime != null && latestTakenTime.plusMinutes(intervalMinutes).isAfter(baseTime)) {
+                                latestTakenTime
+                            } else {
+                                baseTime
+                            }
                             val entryMillis = baseTime.atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
                             val phaseEndMillis = phaseEndDate?.atTime(java.time.LocalTime.MAX)
                                 ?.atZone(java.time.ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
@@ -1075,7 +1093,7 @@ class ScheduleRepository(private val database: DosezyDatabase) {
                             }
                             val restoredEntries = com.example.dosezy.domain.ScheduleRecurrenceEngine.generateRollingScheduleEntries(
                                 medicine = phaseSlice,
-                                anchorDateTime = baseTime.plusMinutes(intervalMinutes),
+                                anchorDateTime = anchorSourceTime.plusMinutes(intervalMinutes),
                                 daysCount = 30
                             )
                             if (restoredEntries.isNotEmpty()) {
@@ -1383,13 +1401,12 @@ class ScheduleRepository(private val database: DosezyDatabase) {
         if (activeFreq.pattern == com.example.dosezy.data.model.FrequencyPattern.AS_NEEDED) {
             val intervalHours = activeFreq.asNeededIntervalHours
             if (intervalHours != null && intervalHours > 0 && activeFreq.asNeededNotifyEligible) {
-                val triggerDateTime = latestPrnTime.plusHours(intervalHours.toLong())
-                val triggerEpochMillis = triggerDateTime
-                    .atZone(java.time.ZoneId.systemDefault())
-                    .toInstant()
-                    .toEpochMilli()
+                // Guard: Add elapsed physical hours along ZonedDateTime timeline so Spring Forward / Fall Back DST transitions never shift PRN eligibility by 1h (#16)
+                val zone = java.time.ZoneId.systemDefault()
+                val triggerZoned = latestPrnTime.atZone(zone).plusHours(intervalHours.toLong())
+                val triggerEpochMillis = triggerZoned.toInstant().toEpochMilli()
                 // Guard: Skip PRN eligibility alarms after finite AS_NEEDED course endDate or outside active AS_NEEDED phase
-                if (medicine.isAsNeededOnDate(triggerDateTime.toLocalDate()) &&
+                if (medicine.isAsNeededOnDate(triggerZoned.toLocalDate()) &&
                     triggerEpochMillis > System.currentTimeMillis()
                 ) {
                     alarmScheduler.schedulePrnEligibleNotification(

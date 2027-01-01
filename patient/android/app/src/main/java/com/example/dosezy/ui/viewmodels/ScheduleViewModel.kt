@@ -59,9 +59,14 @@ class ScheduleViewModel @Inject constructor(
     private val _isTodayLoading = MutableStateFlow(true)
     val isTodayLoading: StateFlow<Boolean> = _isTodayLoading.asStateFlow()
 
-    // Guard: Track the userId backing the currently loaded todayScheduleWithMedicine so profile switches never flash previous-profile doses or drop deep-link scroll targets
+    // Guard: Track the userId backing loadedTodayUserId and loadedScheduleUserId so profile switches never flash previous-profile doses (#10)
     private val _loadedTodayUserId = MutableStateFlow<String?>(null)
     val loadedTodayUserId: StateFlow<String?> = _loadedTodayUserId.asStateFlow()
+
+    private val _loadedScheduleUserId = MutableStateFlow<String?>(null)
+    val loadedScheduleUserId: StateFlow<String?> = _loadedScheduleUserId.asStateFlow()
+
+    internal var ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.IO
 
     private var scheduleJob: kotlinx.coroutines.Job? = null
     private var rawScheduleJob: kotlinx.coroutines.Job? = null
@@ -136,6 +141,7 @@ class ScheduleViewModel @Inject constructor(
                             scheduleJob?.cancel()
                             rawScheduleJob?.cancel()
                             _loadedTodayUserId.value = null
+                            _loadedScheduleUserId.value = null
                             _todayScheduleWithMedicine.value = emptyList()
                             _scheduleWithMedicine.value = emptyList()
                             _scheduleEntries.value = emptyList()
@@ -154,6 +160,7 @@ class ScheduleViewModel @Inject constructor(
                     scheduleJob?.cancel()
                     rawScheduleJob?.cancel()
                     _loadedTodayUserId.value = null
+                    _loadedScheduleUserId.value = null
                     _todayScheduleWithMedicine.value = emptyList()
                     _scheduleWithMedicine.value = emptyList()
                     _scheduleEntries.value = emptyList()
@@ -210,12 +217,14 @@ class ScheduleViewModel @Inject constructor(
                 scheduleRepository.getScheduleWithMedicineForDate(userId, date).collect { scheduleWithMedicine ->
                     Log.d(TAG, "Successfully loaded ${scheduleWithMedicine.size} schedule entries with medicine")
                     _scheduleWithMedicine.value = scheduleWithMedicine
+                    _loadedScheduleUserId.value = userId
                     _isRefreshing.value = false
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error loading schedule with medicine", e)
+                _loadedScheduleUserId.value = userId
                 _isRefreshing.value = false
             }
         }
@@ -233,22 +242,25 @@ class ScheduleViewModel @Inject constructor(
         if (!inFlightEntryIds.add(entryId)) return
         viewModelScope.launch {
             try {
-                val entry = scheduleRepository.getScheduleEntryById(entryId)
-                val userId = entry?.userId ?: _currentUserId.value
-                val user = userId?.let { userRepository.getUserByIdSync(it) } ?: userRepository.getAllUsersList().find { it.isCurrentUser }
-                val lateAfter = user?.lateAfterMinutes ?: 180
-                val parsedTakenAt = try { LocalDateTime.parse(takenAt) } catch (_: Exception) { LocalDateTime.now() }
-                // Guard: Evaluate isTakenLate so overdue doses past considerLateAfter threshold record TAKEN_LATE (#BUG-VM-LATE-STATUS)
-                val status = if (entry != null && TimeCalculationUtils.isTakenLate(entry.scheduledDateTime, parsedTakenAt, lateAfter)) {
-                    "TAKEN_LATE"
-                } else {
-                    "TAKEN_ON_TIME"
-                }
-                val validOverride = dosageOverride?.takeIf { it.isFinite() && it > 0.0 }
-                if (validOverride != null) {
-                    scheduleRepository.recordDoseTakenWithOverride(entryId, status, takenAt, context, notes, dosageOverride = validOverride)
-                } else {
-                    scheduleRepository.recordDoseTaken(entryId, status, takenAt, context, notes)
+                // Guard: Run SQLite pre-lookup and mutation off Main thread to avoid main-thread stalls (#6)
+                kotlinx.coroutines.withContext(ioDispatcher) {
+                    val entry = scheduleRepository.getScheduleEntryById(entryId)
+                    val userId = entry?.userId ?: _currentUserId.value
+                    val user = userId?.let { userRepository.getUserByIdSync(it) } ?: userRepository.getAllUsersList().find { it.isCurrentUser }
+                    val lateAfter = user?.lateAfterMinutes ?: 180
+                    val parsedTakenAt = try { LocalDateTime.parse(takenAt) } catch (_: Exception) { LocalDateTime.now() }
+                    // Guard: Evaluate isTakenLate so overdue doses past considerLateAfter threshold record TAKEN_LATE (#BUG-VM-LATE-STATUS)
+                    val status = if (entry != null && TimeCalculationUtils.isTakenLate(entry.scheduledDateTime, parsedTakenAt, lateAfter)) {
+                        "TAKEN_LATE"
+                    } else {
+                        "TAKEN_ON_TIME"
+                    }
+                    val validOverride = dosageOverride?.takeIf { it.isFinite() && it > 0.0 }
+                    if (validOverride != null) {
+                        scheduleRepository.recordDoseTakenWithOverride(entryId, status, takenAt, context, notes, dosageOverride = validOverride)
+                    } else {
+                        scheduleRepository.recordDoseTaken(entryId, status, takenAt, context, notes)
+                    }
                 }
                 currentCalendarUserId = null
                 // Refresh the schedule after updating status
@@ -296,28 +308,30 @@ class ScheduleViewModel @Inject constructor(
         if (pendingIds.isEmpty()) return
         viewModelScope.launch {
             try {
-                if (takeCohortUseCase != null) {
-                    val now = try { LocalDateTime.parse(takenAt) } catch (_: Exception) { LocalDateTime.now() }
-                    // Guard: Pass notes to takeCohortUseCase to persist clinical dose notes for cohort intakes (#BUG-COHORT-DOSE-NOTES)
-                    takeCohortUseCase.invoke(pendingIds, now, notes = notes)
-                } else {
-                    val now = try { LocalDateTime.parse(takenAt) } catch (_: Exception) { LocalDateTime.now() }
-                    pendingIds.forEach { entryId ->
-                        val entry = scheduleRepository.getScheduleEntryById(entryId)
-                        val status = if (entry != null && TimeCalculationUtils.isTakenLate(entry.scheduledDateTime, now, lateAfter)) {
-                            "TAKEN_LATE"
-                        } else {
-                            "TAKEN_ON_TIME"
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    if (takeCohortUseCase != null) {
+                        val now = try { LocalDateTime.parse(takenAt) } catch (_: Exception) { LocalDateTime.now() }
+                        // Guard: Pass notes to takeCohortUseCase to persist clinical dose notes for cohort intakes (#BUG-COHORT-DOSE-NOTES)
+                        takeCohortUseCase.invoke(pendingIds, now, notes = notes)
+                    } else {
+                        val now = try { LocalDateTime.parse(takenAt) } catch (_: Exception) { LocalDateTime.now() }
+                        pendingIds.forEach { entryId ->
+                            val entry = scheduleRepository.getScheduleEntryById(entryId)
+                            val status = if (entry != null && TimeCalculationUtils.isTakenLate(entry.scheduledDateTime, now, lateAfter)) {
+                                "TAKEN_LATE"
+                            } else {
+                                "TAKEN_ON_TIME"
+                            }
+                            // Guard: Record each cohort dose taken with notes and defer slot notification sync to avoid intermediate notification churn (#102, #BUG-COHORT-DOSE-NOTES, #BUG-COHORT-VM-CHURN)
+                            scheduleRepository.recordDoseTaken(entryId, status, takenAt, context, notes, syncSlotNotification = false)
                         }
-                        // Guard: Record each cohort dose taken with notes and defer slot notification sync to avoid intermediate notification churn (#102, #BUG-COHORT-DOSE-NOTES, #BUG-COHORT-VM-CHURN)
-                        scheduleRepository.recordDoseTaken(entryId, status, takenAt, context, notes, syncSlotNotification = false)
-                    }
-                    // Guard: Reconcile slot notifications and alarms once per distinct time slot after all cohort entries are recorded (#BUG-COHORT-VM-CHURN)
-                    val entries = pendingIds.mapNotNull { scheduleRepository.getScheduleEntryById(it) }
-                    val distinctSlots = entries.distinctBy { Pair(it.userId, it.scheduledDateTime.withSecond(0).withNano(0)) }
-                    if (distinctSlots.isNotEmpty()) {
-                        distinctSlots.forEach { slotEntry ->
-                            scheduleRepository.syncSlotNotificationAndAlarms(slotEntry.entryId, slotEntry, context)
+                        // Guard: Reconcile slot notifications and alarms once per distinct time slot after all cohort entries are recorded (#BUG-COHORT-VM-CHURN)
+                        val entries = pendingIds.mapNotNull { scheduleRepository.getScheduleEntryById(it) }
+                        val distinctSlots = entries.distinctBy { Pair(it.userId, it.scheduledDateTime.withSecond(0).withNano(0)) }
+                        if (distinctSlots.isNotEmpty()) {
+                            distinctSlots.forEach { slotEntry ->
+                                scheduleRepository.syncSlotNotificationAndAlarms(slotEntry.entryId, slotEntry, context)
+                            }
                         }
                     }
                 }
@@ -415,10 +429,14 @@ class ScheduleViewModel @Inject constructor(
             val currentTime = LocalDateTime.now()
             val cutoffTime = currentTime.minusMinutes(TimeCalculationUtils.normalizeMinutes(missedAfterMinutes))
             try {
-                // Query only pending entries that have passed the missed cutoff time
-                val overdueEntries = scheduleRepository.getPendingEntriesBefore(userId, cutoffTime)
+                // Query only pending entries off Main thread (#6)
+                val overdueEntries = kotlinx.coroutines.withContext(ioDispatcher) {
+                    scheduleRepository.getPendingEntriesBefore(userId, cutoffTime)
+                }
                 // Guard: Never auto-mark entries actively held in an ADHD intake safeguard countdown as MISSED (#BUG-SAFEGUARD-AUTOMISS)
-                val safeguardProtectedIds = com.example.dosezy.notifications.IntakeSafeguardManager.getProtectedEntryIds(context)
+                val safeguardProtectedIds = kotlinx.coroutines.withContext(ioDispatcher) {
+                    com.example.dosezy.notifications.IntakeSafeguardManager.getProtectedEntryIds(context)
+                }
 
                 var hasUpdated = false
                 overdueEntries.forEach { entry ->

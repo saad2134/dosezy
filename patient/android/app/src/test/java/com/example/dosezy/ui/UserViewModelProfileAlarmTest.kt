@@ -1496,5 +1496,38 @@ class UserViewModelProfileAlarmTest {
 
         assertFalse(scheduleRepository.updatePrnDoseDateTime("scheduled_non_prn_id", lastNightTime, context))
     }
+
+    @Test
+    fun updateCurrentUser_and_updateUser_bumpProfileSwitchEpoch_andExportSurvivesInViewModel() = runTest(testDispatcher) {
+        val userViewModel = UserViewModel(userRepository, medicineRepository, scheduleRepository, medicineNotificationManager)
+        userViewModel.addUser(testUser)
+        awaitCondition { userViewModel.currentUser.value?.userId == testUser.userId }
+
+        val epochField = UserViewModel::class.java.getDeclaredField("profileSwitchEpoch").apply { isAccessible = true }
+        val epochCounter = epochField.get(userViewModel) as java.util.concurrent.atomic.AtomicLong
+        val initialEpoch = epochCounter.get()
+
+        userViewModel.updateCurrentUser { it.copy(thickerCalendarDayHighlight = true) }
+        awaitCondition { epochCounter.get() > initialEpoch }
+        val afterToggleEpoch = epochCounter.get()
+        assertTrue("updateCurrentUser must increment profileSwitchEpoch (#2)", afterToggleEpoch > initialEpoch)
+
+        val current = userViewModel.currentUser.value!!
+        userViewModel.updateUser(current.copy(fullName = "Edited Name"))
+        awaitCondition { epochCounter.get() > afterToggleEpoch }
+        assertTrue("updateUser must increment profileSwitchEpoch (#2)", epochCounter.get() > afterToggleEpoch)
+
+        userViewModel.startUserDataExport(
+            exportAll = false,
+            format = com.example.dosezy.ui.components.ExportFormat.JSON,
+            shareDirectly = false
+        )
+        awaitCondition { userViewModel.exportOutcome.value != null }
+        val outcome = userViewModel.exportOutcome.value
+        assertTrue("ViewModel-scoped export must succeed and emit ExportOutcome.Success (#9)", outcome is UserViewModel.ExportOutcome.Success)
+        val file = java.io.File((outcome as UserViewModel.ExportOutcome.Success).filePath)
+        assertTrue(file.exists())
+        file.delete()
+    }
 }
 

@@ -84,9 +84,9 @@ fun DosezyTheme(
     val baselineWidthDp = 412f
     val currentWidthDp = configuration.screenWidthDp.toFloat()
 
-    // Proportionally scale down for narrower screens or high display zoom, never zoom in > 1.0
+    // Guard: Clamp density downscaling at 0.88f so narrow displays and split-screen panes preserve accessible >=48dp touch targets (#11)
     val scaleFactor = if (currentWidthDp in 1f..<baselineWidthDp) {
-        currentWidthDp / baselineWidthDp
+        (currentWidthDp / baselineWidthDp).coerceIn(0.88f, 1.0f)
     } else {
         1.0f
     }

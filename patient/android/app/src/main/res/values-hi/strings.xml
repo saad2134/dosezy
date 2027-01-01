@@ -14,6 +14,7 @@
     <string name="greeting_afternoon">शुभ दोपहर,</string>
     <string name="greeting_evening">शुभ संध्या,</string>
     <string name="greeting_night">शुभ रात्रि,</string>
+    <string name="greeting_default_user">उपयोगकर्ता</string>
     <string name="health_quote">\"स्वास्थ्य अनमोल धन है।\"</string>
 
     <!-- Home Screen -->

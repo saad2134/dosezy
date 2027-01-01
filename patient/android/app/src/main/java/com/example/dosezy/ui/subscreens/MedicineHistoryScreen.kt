@@ -386,7 +386,10 @@ fun MedicineHistoryScreen(
     val activeLocale = remember(currentLang, context) { LocaleHelper.getLocale(currentLang, context) }
     val timeFormat = TimeFormatUtils.resolve(currentUser?.timeFormat, context, activeLocale)
 
-    var selectedStatusFilter by remember(medicineId) { mutableStateOf(DoseHistoryStatusFilter.ALL) }
+    var selectedStatusFilter by androidx.compose.runtime.saveable.rememberSaveable(
+        medicineId,
+        stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(DoseHistoryStatusFilter.ALL)
+    ) { mutableStateOf(DoseHistoryStatusFilter.ALL) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -534,7 +537,8 @@ fun MedicineHistoryScreen(
                                                 color = if (medicine.isArchived) {
                                                     MaterialTheme.colorScheme.onSurfaceVariant
                                                 } else {
-                                                    Color(0xFF059669)
+                                                    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                                                    if (isDarkTheme) Color(0xFF34D399) else Color(0xFF047857)
                                                 },
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                             )

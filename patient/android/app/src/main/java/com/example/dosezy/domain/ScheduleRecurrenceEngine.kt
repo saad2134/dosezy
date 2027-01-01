@@ -41,6 +41,8 @@ object ScheduleRecurrenceEngine {
             }
             FrequencyPattern.EVERY_X_HOURS -> medicine.frequency.effectiveIntervalMinutes().toLong()
             FrequencyPattern.EVERY_X_DAYS -> {
+                // Guard: Restrict EVERY_X_DAYS rolling intervals to single-dose-per-day regimens so multi-slot days do not wipe remaining same-day doses (#5)
+                if (medicine.timesPerDay > 1 || medicine.scheduledTimes.size > 1) return null
                 val days = (medicine.frequency.intervalDays ?: 1).coerceAtLeast(1)
                 days * 1440L
             }

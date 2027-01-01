@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -67,6 +69,8 @@ object IntakeSafeguardManager {
 
     private val _activeCountdown = MutableStateFlow<IntakeCountdownState?>(null)
     val activeCountdown: StateFlow<IntakeCountdownState?> = _activeCountdown.asStateFlow()
+    // Guard: Serialize concurrent confirmIntake invocations on Dispatchers.IO so only the first caller consumes active countdown (#27)
+    private val confirmMutex = Mutex()
 
     // Guard: Record exact per-entry countdown termination cause so AlarmActivity never relies on clock heuristics to distinguish expiry from Cancel or preemption
     private val endReasonsByEntryId = java.util.concurrent.ConcurrentHashMap<String, CountdownEndReason>()
@@ -269,64 +273,72 @@ object IntakeSafeguardManager {
         return updated
     }
 
-    suspend fun confirmIntake(context: Context, database: DosezyDatabase): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-        val current = _activeCountdown.value ?: restoreState(context) ?: return@withContext false
+    suspend fun confirmIntake(
+        context: Context,
+        database: DosezyDatabase,
+        ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO
+    ): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + ioDispatcher) {
+        confirmMutex.withLock {
+            val current = _activeCountdown.value ?: restoreState(context) ?: return@withLock false
 
-        // Guard: Cancel the exact safeguard re-alert alarm and clear notification on confirmed intake inside NonCancellable so tab navigation cannot abort Room persistence
-        current.entryIds.forEach { endReasonsByEntryId[it] = CountdownEndReason.CONFIRMED }
-        endReasonsByEntryId[current.entryId] = CountdownEndReason.CONFIRMED
-        val scheduler = AlarmScheduler(context)
-        scheduler.cancelIntakeSafeguardAlarm(current.entryId)
-        dismissIntakeNotification(context, current.entryId)
-        clearState(context)
-        _activeCountdown.value = null
+            // Guard: Cancel the exact safeguard re-alert alarm and clear notification on confirmed intake inside NonCancellable so tab navigation cannot abort Room persistence
+            current.entryIds.forEach { endReasonsByEntryId[it] = CountdownEndReason.CONFIRMED }
+            endReasonsByEntryId[current.entryId] = CountdownEndReason.CONFIRMED
+            val scheduler = AlarmScheduler(context)
+            scheduler.cancelIntakeSafeguardAlarm(current.entryId)
+            dismissIntakeNotification(context, current.entryId)
+            clearState(context)
+            _activeCountdown.value = null
 
-        val scheduleRepository = ScheduleRepository(database)
-        val recordedTime = current.customTakenAt?.let {
-            runCatching { LocalDateTime.parse(it, DateTimeFormatter.ISO_LOCAL_DATE_TIME) }.getOrNull()
-        } ?: LocalDateTime.now()
-        val takenAt = recordedTime.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-
-        current.entryIds.forEach { id ->
-            val entry = database.scheduleDao().getScheduleEntryById(id)
-            val user = entry?.let { database.userDao().getUserByIdDirect(it.userId) }
-            val lateAfter = user?.lateAfterMinutes ?: 180
-            val status = if (entry != null && TimeCalculationUtils.isTakenLate(entry.scheduledDateTime, recordedTime, lateAfter)) {
-                "TAKEN_LATE"
-            } else {
-                "TAKEN_ON_TIME"
+            val scheduleRepository = ScheduleRepository(database).apply {
+                this.ioDispatcher = ioDispatcher
             }
-            Log.d(TAG, "Recording confirmed dose intake ($status) for entry: $id")
-            // Guard: Pass context with syncSlotNotification = false so stock deduction triggers refill notification while intermediate slot synchronization is deferred (#BUG-01)
-            scheduleRepository.recordDoseTaken(id, status, takenAt, context, current.notes, syncSlotNotification = false)
-            scheduler.cancelNagging(id)
-            scheduler.cancelSnooze(id)
-        }
+            val recordedTime = current.customTakenAt?.let {
+                runCatching { LocalDateTime.parse(it, DateTimeFormatter.ISO_LOCAL_DATE_TIME) }.getOrNull()
+            } ?: LocalDateTime.now()
+            val takenAt = recordedTime.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
-        // Guard: Reconcile slot notifications and disarm alarms for every distinct profile and slot across entryIds to prevent leaking non-primary slot notifications and alarms (#BUG-SAFEGUARD-MULTI-SLOT)
-        try {
-            val entries = current.entryIds.mapNotNull { database.scheduleDao().getScheduleEntryById(it) }
-            val distinctSlots = entries.distinctBy { Pair(it.userId, it.scheduledDateTime.withSecond(0).withNano(0)) }
-            if (distinctSlots.isNotEmpty()) {
-                distinctSlots.forEach { slotEntry ->
-                    scheduleRepository.syncSlotNotificationAndAlarms(slotEntry.entryId, slotEntry, context)
-                }
-            } else {
-                val anchorEntry = database.scheduleDao().getScheduleEntryById(current.entryId)
-                if (anchorEntry != null) {
-                    scheduleRepository.syncSlotNotificationAndAlarms(current.entryId, anchorEntry, context)
+            current.entryIds.forEach { id ->
+                val entry = database.scheduleDao().getScheduleEntryById(id)
+                val user = entry?.let { database.userDao().getUserByIdDirect(it.userId) }
+                val lateAfter = user?.lateAfterMinutes ?: 180
+                val status = if (entry != null && TimeCalculationUtils.isTakenLate(entry.scheduledDateTime, recordedTime, lateAfter)) {
+                    "TAKEN_LATE"
                 } else {
-                    val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                    current.entryIds.forEach { id -> nManager?.cancel(id.hashCode()) }
-                    nManager?.cancel(current.entryId.hashCode())
-                    com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgetsImmediate(context)
+                    "TAKEN_ON_TIME"
                 }
+                Log.d(TAG, "Recording confirmed dose intake ($status) for entry: $id")
+                // Guard: Pass context with syncSlotNotification = false so stock deduction triggers refill notification while intermediate slot synchronization is deferred (#BUG-01)
+                scheduleRepository.recordDoseTaken(id, status, takenAt, context, current.notes, syncSlotNotification = false)
+                scheduler.cancelNagging(id)
+                scheduler.cancelSnooze(id)
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error finalizing cohort notifications and widget update: ${e.message}", e)
-        }
 
-        true
+            // Guard: Reconcile slot notifications and disarm alarms for every distinct profile and slot across entryIds to prevent leaking non-primary slot notifications and alarms (#BUG-SAFEGUARD-MULTI-SLOT)
+            try {
+                val entries = current.entryIds.mapNotNull { database.scheduleDao().getScheduleEntryById(it) }
+                val distinctSlots = entries.distinctBy { Pair(it.userId, it.scheduledDateTime.withSecond(0).withNano(0)) }
+                if (distinctSlots.isNotEmpty()) {
+                    distinctSlots.forEach { slotEntry ->
+                        scheduleRepository.syncSlotNotificationAndAlarms(slotEntry.entryId, slotEntry, context)
+                    }
+                } else {
+                    val anchorEntry = database.scheduleDao().getScheduleEntryById(current.entryId)
+                    if (anchorEntry != null) {
+                        scheduleRepository.syncSlotNotificationAndAlarms(current.entryId, anchorEntry, context)
+                    } else {
+                        val nManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                        current.entryIds.forEach { id -> nManager?.cancel(id.hashCode()) }
+                        nManager?.cancel(current.entryId.hashCode())
+                        com.example.dosezy.widget.DosezyAppWidgetProvider.updateAppWidgetsImmediate(context)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error finalizing cohort notifications and widget update: ${e.message}", e)
+            }
+
+            true
+        }
     }
 
     // Guard: Provide restoreReminderIfPending option so user-initiated countdown cancellations restore pending reminder notifications and re-arm nagging alarms (#BUG-SAFEGUARD-CANCEL-RESTORE)
@@ -497,8 +509,10 @@ object IntakeSafeguardManager {
         // Guard: Resolve user ID for new primary entry to preserve profile isolation when cohort entries cross user profiles (#BUG-SAFEGUARD-PROFILE-RECONCILE)
         val resolvedUserId = try {
             kotlinx.coroutines.runBlocking(Dispatchers.IO) {
-                val db = DosezyDatabase.getInstance(context)
-                db.scheduleDao().getScheduleEntryById(newPrimary)?.userId
+                kotlinx.coroutines.withTimeoutOrNull(500L) {
+                    val db = DosezyDatabase.getInstance(context)
+                    db.scheduleDao().getScheduleEntryById(newPrimary)?.userId
+                }
             }
         } catch (_: Exception) { null } ?: current.userId
 

@@ -375,7 +375,9 @@ private fun MainTopBarGreetingCluster(
             else -> R.string.greeting_night
         }
         val greetingText = androidx.compose.ui.res.stringResource(greetingRes)
-        val userName = currentUser?.fullName?.split(" ")?.get(0) ?: "User"
+        // Guard: Trim leading/whitespace-only names and localize default fallback (#32)
+        val userName = currentUser?.fullName?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.takeIf { it.isNotBlank() }
+            ?: androidx.compose.ui.res.stringResource(R.string.greeting_default_user)
 
         Column(
             modifier = Modifier.weight(1f, fill = false)

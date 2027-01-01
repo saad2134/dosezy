@@ -11,9 +11,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -163,18 +164,22 @@ fun AppPromptCoordinator(
                 )
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         // Guard: Record dismissal timestamp for cooldown in case user does not toggle setting in system (#150)
                         coroutineScope.launch { prefsStore.setBatteryPromptDismissedAt(System.currentTimeMillis()) }
                         showBatteryPrompt = false
                         NotificationUtils.requestBatteryOptimizationExemption(context)
-                    }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 ) {
                     Text(
                         text = stringResource(R.string.dialog_allow),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        fontWeight = FontWeight.Bold
                     )
                 }
             },
@@ -215,17 +220,21 @@ fun AppPromptCoordinator(
                 )
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         coroutineScope.launch { prefsStore.setOverlayPromptDismissed(true) }
                         showOverlayPrompt = false
                         NotificationUtils.requestOverlayPermission(context)
-                    }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 ) {
                     Text(
                         text = stringResource(R.string.dialog_enable),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        fontWeight = FontWeight.Bold
                     )
                 }
             },
@@ -267,7 +276,7 @@ fun AppPromptCoordinator(
                 )
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         try {
                             context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
@@ -275,12 +284,16 @@ fun AppPromptCoordinator(
                         } catch (_: Exception) {}
                         showFullScreenIntentPrompt = false
                         NotificationUtils.requestFullScreenIntentPermission(context)
-                    }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 ) {
                     Text(
                         text = stringResource(R.string.dialog_enable),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        fontWeight = FontWeight.Bold
                     )
                 }
             },

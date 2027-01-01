@@ -39,7 +39,8 @@ fun ProfileDialog(
             modifier = modifier,
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 0.dp
+            tonalElevation = 0.dp,
+            border = com.example.dosezy.ui.theme.dosezyStrongBorder()
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),

@@ -604,4 +604,67 @@ class GroupedSnoozeAndNaggingTest {
             testDb.close()
         }
     }
+
+    @Test
+    fun restorePersistedSnooze_overdueTriggerAfterReboot_schedulesCatchUpInsteadOfDropping() {
+        val testDb = androidx.room.Room.inMemoryDatabaseBuilder(context, com.example.dosezy.data.DosezyDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        com.example.dosezy.data.DosezyDatabase.setInstance(testDb)
+        try {
+            val user = com.example.dosezy.data.model.User(
+                userId = "u_snooze_overdue_boot",
+                fullName = "Snooze Boot",
+                age = 38,
+                gender = com.example.dosezy.data.model.Gender.MALE,
+                contactNumber = "+1",
+                isCurrentUser = true
+            )
+            val med = com.example.dosezy.data.model.Medicine(
+                medicineId = "m_snooze_boot",
+                userId = user.userId,
+                medicationName = "CatchUpMed",
+                dosage = 1.0,
+                dosageUnit = com.example.dosezy.data.model.DosageUnit.TABLET,
+                timesPerDay = 1,
+                frequency = com.example.dosezy.data.model.Frequency(com.example.dosezy.data.model.FrequencyPattern.DAILY),
+                scheduledTimes = listOf(java.time.LocalTime.of(8, 0))
+            )
+            val entry = ScheduleEntry(
+                entryId = "e_snooze_boot",
+                userId = user.userId,
+                medicineId = med.medicineId,
+                scheduledDateTime = LocalDateTime.now().minusMinutes(30),
+                status = MedicationStatus.PENDING
+            )
+            kotlinx.coroutines.runBlocking {
+                testDb.userDao().insertUser(user)
+                testDb.medicineDao().insertMedicine(med)
+                testDb.scheduleDao().insertScheduleEntry(entry)
+            }
+
+            val prefs = context.getSharedPreferences(AlarmScheduler.PREFS_COORDINATION, Context.MODE_PRIVATE)
+            prefs.edit()
+                .putString("snooze_group_ids_${entry.entryId}", entry.entryId)
+                .putString("snooze_group_names_${entry.entryId}", med.medicationName)
+                .putLong("snooze_group_trigger_${entry.entryId}", System.currentTimeMillis() - 15_000L)
+                .putString("snooze_group_user_${entry.entryId}", user.userId)
+                .commit()
+
+            val am = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+            org.robolectric.Shadows.shadowOf(am).scheduledAlarms.clear()
+
+            kotlinx.coroutines.runBlocking {
+                MedicineAlarmReceiver.restorePersistedSnoozeAndNaggingAlarms(context, testDb)
+            }
+
+            val nextAlarm = org.robolectric.Shadows.shadowOf(am).scheduledAlarms.lastOrNull()
+            assertNotNull("Overdue persisted snooze after reboot/update must schedule catch-up alarm instead of dropping", nextAlarm)
+            val intent = org.robolectric.Shadows.shadowOf(nextAlarm!!.operation).savedIntent
+            assertTrue(intent.getBooleanExtra(MedicineAlarmReceiver.EXTRA_IS_SNOOZE_ALARM, false))
+        } finally {
+            com.example.dosezy.data.DosezyDatabase.setInstance(null)
+            testDb.close()
+        }
+    }
 }

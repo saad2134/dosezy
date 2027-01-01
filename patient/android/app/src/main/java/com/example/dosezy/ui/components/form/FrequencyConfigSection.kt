@@ -110,7 +110,8 @@ fun FrequencyConfigSection(
     onAsNeededIntervalHoursChange: (String) -> Unit = {},
     asNeededNotifyEligible: Boolean = true,
     onAsNeededNotifyEligibleChange: (Boolean) -> Unit = {},
-    stateKey: Any? = null
+    stateKey: Any? = null,
+    scheduledTimesCount: Int = 1
 ) {
     var frequencyExpanded by remember { mutableStateOf(false) }
 
@@ -662,9 +663,10 @@ fun FrequencyConfigSection(
         }
 
         // Rolling intake interval switch for interval-compatible regimens (#119)
+        // Guard: Hide rolling switch for EVERY_X_DAYS when multiple daily slots are configured to prevent same-day dose loss
         if (selectedFrequency == FrequencyPattern.DAILY ||
             selectedFrequency == FrequencyPattern.EVERY_X_HOURS ||
-            selectedFrequency == FrequencyPattern.EVERY_X_DAYS
+            (selectedFrequency == FrequencyPattern.EVERY_X_DAYS && scheduledTimesCount <= 1)
         ) {
             Spacer(modifier = Modifier.height(14.dp))
             Row(

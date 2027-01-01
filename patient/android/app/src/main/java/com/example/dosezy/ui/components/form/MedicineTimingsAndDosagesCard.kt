@@ -169,7 +169,8 @@ fun MedicineTimingsAndDosagesCard(
                 onAsNeededIntervalHoursChange = onAsNeededIntervalHoursChange,
                 asNeededNotifyEligible = asNeededNotifyEligible,
                 onAsNeededNotifyEligibleChange = onAsNeededNotifyEligibleChange,
-                stateKey = stateKey
+                stateKey = stateKey,
+                scheduledTimesCount = scheduledTimesList.size
             )
 
             if (isFrequencyError && !frequencyErrorMessage.isNullOrBlank()) {

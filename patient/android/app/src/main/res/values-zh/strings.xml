@@ -14,6 +14,7 @@
     <string name="greeting_afternoon">下午好，</string>
     <string name="greeting_evening">晚上好，</string>
     <string name="greeting_night">晚安，</string>
+    <string name="greeting_default_user">用户</string>
     <string name="health_quote">\"健康是无价之宝。\"</string>
 
     <!-- Home Screen -->

@@ -200,7 +200,7 @@ object DosageFormatUtils {
      */
     @Composable
     fun formatLocalizedOrderUnit(unit: DosageUnit, shape: PillShape, quantity: Int = 1): String {
-        val isBottle = unit == DosageUnit.DROP || (unit != DosageUnit.SPRAY && shape == PillShape.DROPS)
+        val isBottle = isBottleOrderContainer(unit, shape)
         return if (isBottle) {
             if (quantity > 1) stringResource(R.string.unit_bottles) else stringResource(R.string.unit_bottle)
         } else when (unit) {

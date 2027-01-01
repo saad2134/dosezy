@@ -137,7 +137,10 @@ fun AnalyticsScreen(
             }
         } else {
             val histories = uiState.medicineHistories
-            var scopeFilter by remember(currentUser?.userId) { mutableStateOf(MedicineHistoryScopeFilter.ALL) }
+            var scopeFilter by androidx.compose.runtime.saveable.rememberSaveable(
+                currentUser?.userId,
+                stateSaver = com.example.dosezy.utils.FormStateSavers.enumSaver(MedicineHistoryScopeFilter.ALL)
+            ) { mutableStateOf(MedicineHistoryScopeFilter.ALL) }
             val hasBothActiveAndDiscontinued = remember(histories) {
                 histories.any { !it.medicine.isArchived } && histories.any { it.medicine.isArchived }
             }
