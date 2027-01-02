@@ -77,11 +77,11 @@ try {
         docker compose exec -T dosezy-adherence-ml python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read().decode())"
     } | Out-Null
 
-    $portOut = (Invoke-Step "confirm port 8000 is not published" {
-        docker compose port dosezy-adherence-ml 8000
+    $portJson = (Invoke-Step "confirm port 8000 is not published" {
+        docker inspect --format '{{json .NetworkSettings.Ports}}' dosezy-adherence-ml
     } | Out-String).Trim()
-    if ($portOut.Length -gt 0) {
-        Write-Host "FAILED: port 8000 should NOT be published, got: $portOut" -ForegroundColor Red
+    if ($portJson -notmatch '"8000/tcp":null') {
+        Write-Host "FAILED: port 8000 should NOT be published, got: $portJson" -ForegroundColor Red
         exit 1
     }
 

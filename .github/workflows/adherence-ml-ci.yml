@@ -172,9 +172,10 @@ jobs:
               python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read().decode())"
             echo ""
             echo "=== port 8000 unpublished check ==="
-            port_out=$(docker compose --profile adherence port dosezy-adherence-ml 8000 2>/dev/null || true)
-            echo "published port: '${port_out}'"
-            test -z "$port_out"
+            port_json=$(docker inspect --format '{{json .NetworkSettings.Ports}}' dosezy-adherence-ml)
+            echo "NetworkSettings.Ports: ${port_json}"
+            echo "$port_json" | grep -q '"8000/tcp":null'
+            echo "OK: port 8000 is not published to host"
             echo ""
             echo "=== docker stats --no-stream ==="
             docker stats --no-stream dosezy-adherence-ml dosezy-sync-node dosezy-caregiver-web
