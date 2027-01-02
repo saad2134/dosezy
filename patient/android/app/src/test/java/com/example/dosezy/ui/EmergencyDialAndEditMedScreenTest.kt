@@ -8,14 +8,19 @@ package com.example.dosezy.ui
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
@@ -2700,6 +2705,50 @@ class EmergencyDialAndEditMedScreenTest {
             "",
             com.example.dosezy.ui.components.ProfileAvatarPresets.extractReplacementEmoji("😊", "")
         )
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp-mdpi")
+    fun medicineFormStepProgress_keepsCompactHeightInBoundedParentSoFormContentIsAccessible() {
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            var stepProgressHeightPx = -1
+            var contentAreaHeightPx = -1
+            activity.setContent {
+                com.example.dosezy.ui.theme.DosezyTheme(darkTheme = false) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        com.example.dosezy.ui.components.form.MedicineFormStepProgress(
+                            currentStep = 1,
+                            onStepClick = {},
+                            modifier = Modifier.onGloballyPositioned { coords ->
+                                stepProgressHeightPx = coords.size.height
+                            }
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .onGloballyPositioned { coords ->
+                                    contentAreaHeightPx = coords.size.height
+                                }
+                        )
+                    }
+                }
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            assertTrue(
+                "MedicineFormStepProgress must remain compact (< 220px at mdpi), was $stepProgressHeightPx",
+                stepProgressHeightPx in 48..220
+            )
+            assertTrue(
+                "Form content area below MedicineFormStepProgress must keep positive accessible height (>= 300px), was $contentAreaHeightPx",
+                contentAreaHeightPx >= 300
+            )
+        } finally {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            controller.destroy()
+        }
     }
 }
 

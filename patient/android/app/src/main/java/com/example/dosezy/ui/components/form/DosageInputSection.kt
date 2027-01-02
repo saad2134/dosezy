@@ -373,7 +373,11 @@ fun DosageInputSection(
                                 .clickable { onDosageChange(value) }
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxSize(),
+                                // Guard: Avoid fillMaxSize inside defaultMinSize(minHeight = ...) so quick-dose chips never expand in bounded parents
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .padding(horizontal = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
                             ) {

@@ -234,7 +234,11 @@ fun MedicineDosageCard(
                                     .clickable { onDosageChange(value) }
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxSize(),
+                                    // Guard: Avoid fillMaxSize inside heightIn(min = ...) so quick-dose chips stay 48dp+ instead of stretching in bounded layouts
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .padding(horizontal = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {

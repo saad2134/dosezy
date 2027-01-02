@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -159,9 +158,11 @@ fun MedicineFormStepProgress(
                         }
                 ) {
                     Row(
+                        // Guard: Use fillMaxWidth + heightIn instead of fillMaxSize; fillMaxSize inside a bounded Column parent stretches tabs to full screen height and hides form fields below
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 6.dp),
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 6.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
