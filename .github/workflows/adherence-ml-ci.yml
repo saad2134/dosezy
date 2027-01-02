@@ -212,7 +212,7 @@ jobs:
               "medicineId": "opaque-ci-1",
               "currentStock": 24.0,
               "lead_time_days": 2.0,
-              "asOf": "2026-10-30T00:00:00Z",
+              "asOf": "2026-10-30T23:59:59Z",
               "doses": [
                   {
                       "day": f"2026-10-{d:02d}T08:00:00Z",
