@@ -68,22 +68,28 @@ an opt-in Node hook (`adherenceStockForecastService.ts`), and `QuickRefillAlert.
 - Pure stdlib probe verifying `/health`, `401` guards on `/score` and `/metrics`, `422` guard on
   untrusted `cohort` field, p50/p95/p99/max latencies across configurable request bursts, and
   presence of all Prometheus metric families.
-- Measured loopback HTTP run (`n=200` per endpoint, fresh TCP connection per request via `urllib`):
+- Measured **loopback HTTP** run (`n=200` per endpoint, fresh TCP connection per request via
+  `urllib` against local `uvicorn` on Windows):
   - `/api/v1/adherence/score`: `p50=2.96ms`, `p95=26.39ms`, `p99=27.30ms`, `max=29.04ms`
   - `/api/v1/adherence/stock-forecast`: `p50=3.62ms`, `p95=24.90ms`, `p99=28.02ms`, `max=29.04ms`
+- Note: `/score` p95 (`26.39ms`) and `/stock-forecast` p95 (`24.90ms`) are **above** the `20ms`
+  target used for the pure in-process function-level benchmark (`test_scoring_latency_is_under_20ms`).
+  They differ because `smoke_load.py` measures end-to-end loopback HTTP with a new TCP connection,
+  FastAPI routing, Bearer auth, JSON serialization, and Pydantic validation on every request (whereas
+  the function-level benchmark calls `score_request()` directly in memory).
+- Docker Compose container smoke results (`docker compose ps`, non-root `uid`, in-container
+  `/health`, unpublished port `8000`, `docker stats` memory): **pending (to be filled from
+  `docs/evidence/docker-smoke.txt`)**.
 
-## 90-Second Capstone Demo Walkthrough
-1. Start the opt-in stack (`ADHERENCE_SERVICE_TOKEN`, `ADHERENCE_ML_URL=http://dosezy-adherence-ml:8000`, `ADHERENCE_STOCK_FORECAST_ENABLED=true`):
-   `docker compose --profile adherence up -d --build`
-2. Show `docker ps` (`healthy` status), non-root `docker exec dosezy-adherence-ml id` (`uid=10001`),
-   and `docker stats --no-stream`.
-3. Run `scripts/smoke_load.py` inside the Compose network (live `/score`, `/stock-forecast`,
-   `401`/`422` guards, p95 latency).
-4. Show `GET /metrics` (with Bearer token) confirming weight SHA-256 gauges, latency histogram,
-   cold-start, urgency, and `PRN-heavy` regime counters.
-5. Open `dosezy-caregiver-web` showing `QuickRefillAlert.tsx` beside `MedicalAlerts.tsx`.
-6. Jointly with Track B (@YAKSHITH684), show `docker compose --profile rag up` -> multilingual
-   `/query` -> RAG `/metrics`.
+## How to Record the 90-Second Demo
+Demo link: **pending (to be filled from `docs/evidence/docker-smoke.txt` and recorded walkthrough)**.
+
+Checklist:
+1. Start the opt-in stack: set `ADHERENCE_SERVICE_TOKEN` (>= 16 chars), `ADHERENCE_ML_URL=http://dosezy-adherence-ml:8000`, and `ADHERENCE_STOCK_FORECAST_ENABLED=true`, then run `docker compose --profile adherence up -d --build`.
+2. Show the `/health` check passing (`docker inspect --format '{{.State.Health.Status}}' dosezy-adherence-ml` and in-container `urllib` probe).
+3. Run one authenticated `/api/v1/adherence/stock-forecast` call (and show `GET /metrics` with Bearer token).
+4. Open the caregiver web dashboard and show `QuickRefillAlert` rendered alongside `MedicalAlerts`.
+5. Jointly with Track B (@YAKSHITH684), show `docker compose --profile rag up` -> multilingual `/query` -> RAG `/metrics`.
 
 ## Limitations
 - Synthetic cohorts are still used for stock-forecast calibration and adherence training (ADR 0001).

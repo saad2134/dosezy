@@ -6,10 +6,13 @@ on:
       - "server/adherence-ml/**"
       - "api/openapi.yaml"
       - "docker-compose.yml"
+      - "caregiver/web/**"
       - "server/src/services/adherence*"
       - "server/src/services/adherenceStockForecastService*"
       - "server/src/services/realtimeService*"
       - "server/src/services/syncService.ts"
+      - "server/src/routes/caregiver.ts"
+      - "server/src/index.test.ts"
       - ".github/workflows/adherence-ml-ci.yml"
   push:
     branches: [v3-development]
@@ -17,7 +20,9 @@ on:
       - "server/adherence-ml/**"
       - "api/openapi.yaml"
       - "docker-compose.yml"
+      - "caregiver/web/**"
       - "server/src/services/**"
+      - "server/src/routes/caregiver.ts"
 
 permissions:
   contents: read
@@ -93,3 +98,22 @@ jobs:
         run: npx tsc --noEmit -p .
       - name: Adherence hook and targeted-delivery tests
         run: npx tsx --test src/services/adherenceService.test.ts src/services/adherenceStockForecastService.test.ts src/services/realtimeService.test.ts
+
+  caregiver-web:
+    name: "Caregiver web type check and build (Node 22)"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: caregiver/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: caregiver/web/package-lock.json
+      - run: npm ci
+      - name: Type check app tsconfig
+        run: npx tsc --noEmit -p tsconfig.app.json
+      - name: Build caregiver web
+        run: npm run build

@@ -5,6 +5,14 @@ export interface QuickRefillAlertProps {
   forecast: StockForecastAlert | null;
   loading?: boolean;
   error?: string | null;
+  index?: number;
+  total?: number;
+}
+
+function formatOpaqueMedicineRef(medicineId: string): string {
+  const trimmed = medicineId.trim();
+  if (trimmed.length <= 6) return trimmed;
+  return `...${trimmed.slice(-4)}`;
 }
 
 const urgencyStyle: Record<StockForecastAlert['urgency'], string> = {
@@ -18,7 +26,10 @@ export const QuickRefillAlert: React.FC<QuickRefillAlertProps> = ({
   forecast,
   loading = false,
   error = null,
+  index,
+  total,
 }) => {
+  const hasPosition = typeof index === 'number' && typeof total === 'number' && total > 0;
   return (
     <section className={`glass-card p-6 rounded-3xl border ${forecast ? urgencyStyle[forecast.urgency] : 'border-white/10'}`} aria-live="polite">
       <div className="flex items-center space-x-2 mb-3">
@@ -30,7 +41,11 @@ export const QuickRefillAlert: React.FC<QuickRefillAlertProps> = ({
       {!loading && !error && !forecast ? <p className="text-xs text-neutral-400">No refill forecast is available.</p> : null}
       {!loading && !error && forecast ? (
         <div className="space-y-2 text-xs">
-          <p className="text-neutral-200">Predicted stockout: <strong>{forecast.p10}–{forecast.p90} days</strong> (median {forecast.p50} days)</p>
+          <p className="font-mono text-[11px] text-neutral-300">
+            {hasPosition ? `Medicine ${index + 1} of ${total} · ` : ''}
+            Ref #{formatOpaqueMedicineRef(forecast.medicineId)}
+          </p>
+          <p className="text-neutral-200">Predicted stockout: <strong>{forecast.p10}-{forecast.p90} days</strong> (median {forecast.p50} days)</p>
           <p className="font-mono">Urgency: <strong>{forecast.urgency}</strong></p>
           <p className="text-neutral-200">Recommended refill by: <strong>{forecast.refill_by ? new Date(`${forecast.refill_by}T00:00:00`).toLocaleDateString() : 'now'}</strong></p>
           {!forecast.has_history && <p className="text-neutral-400">Cold start: there is not enough dose history yet, so treat this estimate as provisional.</p>}

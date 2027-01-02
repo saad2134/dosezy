@@ -5,6 +5,17 @@ import { stockForecastCoordinator } from '../services/adherenceStockForecastServ
 import { PairingRequest } from '../types/api.js';
 import crypto from 'crypto';
 
+const FORECAST_FORBIDDEN_BODY = {
+  error: 'FORBIDDEN',
+  message: 'Not authorized to view forecasts for this patient.',
+} as const;
+
+function readCaregiverId(header: string | string[] | undefined): string | null {
+  const raw = Array.isArray(header) ? header[0] : header;
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 export const caregiverRoutes: FastifyPluginAsync = async (fastify) => {
   // Generate or redeem pairing code
   fastify.post<{ Body: PairingRequest }>('/v1/caregiver/pair', async (req, reply) => {
@@ -47,41 +58,41 @@ export const caregiverRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Optional probabilistic stock depletion forecasts for a patient (opaque medicine IDs only).
+  // Fails closed: missing x-caregiver-id -> 401; unpaired, non-CONFIRMED, out-of-scope, or
+  // unknown patientId -> identical 403 body so patient IDs cannot be enumerated.
   fastify.get<{ Params: { patientId: string } }>(
     '/v1/caregiver/patients/:patientId/stock-forecasts',
     async (req, reply) => {
-      if (!stockForecastCoordinator.isEnabled()) {
-        return reply.status(200).send([]);
+      const caregiverId = readCaregiverId(req.headers['x-caregiver-id']);
+      if (!caregiverId) {
+        return reply.status(401).send({
+          error: 'UNAUTHORIZED',
+          message: 'Authentication required.',
+        });
       }
       const { patientId } = req.params;
       if (!/^[A-Za-z0-9_.-]{1,64}$/.test(patientId)) {
-        return reply.status(400).send({
-          error: 'INVALID_PATIENT_ID',
-          message: 'Invalid patient identifier.',
-        });
+        return reply.status(403).send(FORECAST_FORBIDDEN_BODY);
       }
-      const caregiverId = req.headers['x-caregiver-id'] as string | undefined;
-      if (caregiverId) {
-        const { db } = await import('../db/index.js');
-        const { pairings } = await import('../db/schema.js');
-        const { and, eq } = await import('drizzle-orm');
-        const link = db
-          .select({ scope: pairings.sharingScope })
-          .from(pairings)
-          .where(
-            and(
-              eq(pairings.patientId, patientId),
-              eq(pairings.caregiverId, caregiverId),
-              eq(pairings.status, 'CONFIRMED'),
-            ),
-          )
-          .get();
-        if (!link || (link.scope !== 'FULL' && link.scope !== 'ADHERENCE')) {
-          return reply.status(403).send({
-            error: 'FORBIDDEN',
-            message: 'Not authorized to view forecasts for this patient.',
-          });
-        }
+      const { db } = await import('../db/index.js');
+      const { pairings } = await import('../db/schema.js');
+      const { and, eq } = await import('drizzle-orm');
+      const link = db
+        .select({ scope: pairings.sharingScope })
+        .from(pairings)
+        .where(
+          and(
+            eq(pairings.patientId, patientId),
+            eq(pairings.caregiverId, caregiverId),
+            eq(pairings.status, 'CONFIRMED'),
+          ),
+        )
+        .get();
+      if (!link || (link.scope !== 'FULL' && link.scope !== 'ADHERENCE')) {
+        return reply.status(403).send(FORECAST_FORBIDDEN_BODY);
+      }
+      if (!stockForecastCoordinator.isEnabled()) {
+        return reply.status(200).send([]);
       }
       try {
         const forecasts = await stockForecastCoordinator.forecastUser(patientId);

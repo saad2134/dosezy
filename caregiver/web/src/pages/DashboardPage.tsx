@@ -15,6 +15,8 @@ interface DashboardPageProps {
   stockForecast?: StockForecastAlert | null;
   stockForecastLoading?: boolean;
   stockForecastError?: string | null;
+  stockForecastIndex?: number;
+  stockForecastTotal?: number;
 }
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({
@@ -27,6 +29,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   stockForecast = null,
   stockForecastLoading = false,
   stockForecastError = null,
+  stockForecastIndex,
+  stockForecastTotal,
 }) => {
   if (!patient) {
     return (
@@ -78,6 +82,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             forecast={stockForecast}
             loading={stockForecastLoading}
             error={stockForecastError}
+            index={stockForecastIndex}
+            total={stockForecastTotal}
           />
 
           {/* Active Prescriptions Roster Card */}

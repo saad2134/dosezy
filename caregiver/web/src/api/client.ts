@@ -1,6 +1,20 @@
-import { CaregiverPatientSummary, Medicine, ScheduleEntry, PairingResponse, StockForecastAlert } from './types';
+import type { CaregiverPatientSummary, Medicine, ScheduleEntry, PairingResponse, StockForecastAlert } from './types';
 
 const API_BASE = '';
+
+/** Builds caller-identity headers for caregiver routes that require x-caregiver-id. */
+export function buildCaregiverHeaders(caregiverId: string | null | undefined): Record<string, string> {
+  const trimmed = typeof caregiverId === 'string' ? caregiverId.trim() : '';
+  return trimmed.length > 0 ? { 'x-caregiver-id': trimmed } : {};
+}
+
+function getStoredCaregiverId(): string | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem('dosezy_caregiver_id') : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function fetchHealth() {
   const res = await fetch(`${API_BASE}/health`);
@@ -14,8 +28,14 @@ export async function fetchPatients(): Promise<CaregiverPatientSummary[]> {
   return res.json();
 }
 
-export async function fetchStockForecasts(patientId: string): Promise<StockForecastAlert[]> {
-  const res = await fetch(`${API_BASE}/v1/caregiver/patients/${encodeURIComponent(patientId)}/stock-forecasts`);
+export async function fetchStockForecasts(
+  patientId: string,
+  caregiverId?: string | null,
+): Promise<StockForecastAlert[]> {
+  const res = await fetch(
+    `${API_BASE}/v1/caregiver/patients/${encodeURIComponent(patientId)}/stock-forecasts`,
+    { headers: buildCaregiverHeaders(caregiverId ?? getStoredCaregiverId()) },
+  );
   if (!res.ok) throw new Error('Failed to load stock forecasts');
   return res.json();
 }

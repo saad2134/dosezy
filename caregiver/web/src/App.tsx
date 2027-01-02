@@ -77,13 +77,14 @@ export function App() {
   });
 
   const activePatientId = activePatient?.userId;
+  const activeCaregiverId = caregiver?.id;
   const {
     data: fetchedStockForecasts = [],
     isLoading: stockForecastLoading,
     error: stockForecastQueryError,
   } = useQuery({
-    queryKey: ['stockForecasts', activePatientId],
-    queryFn: () => fetchStockForecasts(activePatientId!),
+    queryKey: ['stockForecasts', activePatientId, activeCaregiverId],
+    queryFn: () => fetchStockForecasts(activePatientId!, activeCaregiverId),
     enabled: Boolean(caregiver && activePatientId),
   });
 
@@ -150,7 +151,11 @@ export function App() {
   if (activePatientId && stockForecasts[activePatientId]) {
     Object.assign(mergedStockForecasts, stockForecasts[activePatientId]);
   }
-  const topStockForecast = selectTopStockForecast(Object.values(mergedStockForecasts));
+  const forecastList = Object.values(mergedStockForecasts);
+  const topStockForecast = selectTopStockForecast(forecastList);
+  const topStockForecastIndex = topStockForecast
+    ? forecastList.findIndex((item) => item.medicineId === topStockForecast.medicineId)
+    : undefined;
   const stockForecastError = stockForecastQueryError instanceof Error
     ? stockForecastQueryError.message
     : stockForecastQueryError ? 'Failed to load stock forecasts' : null;
@@ -340,6 +345,8 @@ export function App() {
                 stockForecast={topStockForecast}
                 stockForecastLoading={stockForecastLoading && !topStockForecast}
                 stockForecastError={!topStockForecast ? stockForecastError : null}
+                stockForecastIndex={topStockForecastIndex}
+                stockForecastTotal={forecastList.length}
               />
             )}
 
