@@ -73,20 +73,56 @@ fun HomeTimelineView(
     onOpenActionDialog: (String) -> Unit = {},
     onMarkAllTaken: ((List<ScheduleWithMedicine>) -> Unit)? = null
 ) {
-    val lateAfter = currentUser?.lateAfterMinutes ?: 180
-    val missedAfter = currentUser?.missedAfterMinutes ?: 360
-
     Column(modifier = Modifier.fillMaxWidth()) {
         slotGroups.forEachIndexed { index, group ->
-            val time = group.timeLabel
-            val entries = group.entries
-            val isLast = index == slotGroups.lastIndex
+            HomeTimelineSlotRow(
+                group = group,
+                isLast = index == slotGroups.lastIndex,
+                currentDateTime = currentDateTime,
+                currentUser = currentUser,
+                isCollapsible = isCollapsible,
+                isCollapsed = isCollapsible && (group.canonicalKey in collapsedSlots || group.slotKey in collapsedSlots),
+                onToggleCollapse = onToggleCollapse,
+                onMarkAsTaken = onMarkAsTaken,
+                onMarkAsLate = onMarkAsLate,
+                onUndo = onUndo,
+                onSkip = onSkip,
+                onEditNote = onEditNote,
+                onOpenActionDialog = onOpenActionDialog,
+                onMarkAllTaken = onMarkAllTaken
+            )
+        }
+    }
+}
 
-            // Guard: Support collapsible time slots on timeline view using unique date-time slotKey (#156, #175)
-            val isCollapsed = isCollapsible && group.slotKey in collapsedSlots
+/**
+ * Single timeline slot item rendered inside a virtualized LazyColumn or Column so individual
+ * time groups can be scrolled into view cleanly (#203).
+ */
+@Composable
+fun HomeTimelineSlotRow(
+    group: HomeScheduleSlotGroup,
+    isLast: Boolean,
+    currentDateTime: java.time.LocalDateTime,
+    currentUser: User?,
+    isCollapsible: Boolean = false,
+    isCollapsed: Boolean = false,
+    onToggleCollapse: ((String) -> Unit)? = null,
+    onMarkAsTaken: (String) -> Unit,
+    onMarkAsLate: (String) -> Unit,
+    onUndo: (String) -> Unit = {},
+    onSkip: (String) -> Unit = {},
+    onEditNote: (String) -> Unit = {},
+    onOpenActionDialog: (String) -> Unit = {},
+    onMarkAllTaken: ((List<ScheduleWithMedicine>) -> Unit)? = null
+) {
+    val lateAfter = currentUser?.lateAfterMinutes ?: 180
+    val missedAfter = currentUser?.missedAfterMinutes ?: 360
+    val time = group.timeLabel
+    val entries = group.entries
 
-            // Guard: Differentiate taken vs skipped slot states so skipping a dose does not falsely report "All medications taken" with green checkmarks
-            val allTaken = entries.all {
+    // Guard: Differentiate taken vs skipped slot states so skipping a dose does not falsely report "All medications taken" with green checkmarks
+    val allTaken = entries.all {
                 it.scheduleEntry.status == MedicationStatus.TAKEN_ON_TIME ||
                         it.scheduleEntry.status == MedicationStatus.TAKEN_LATE
             }
@@ -218,7 +254,7 @@ fun HomeTimelineView(
                                 if (isCollapsible) {
                                     Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .clickable { onToggleCollapse?.invoke(group.slotKey) }
+                                        .clickable { onToggleCollapse?.invoke(group.canonicalKey) }
                                         .padding(vertical = 2.dp)
                                 } else Modifier
                             )
@@ -331,6 +367,4 @@ fun HomeTimelineView(
                     }
                 }
             }
-        }
-    }
 }

@@ -37,6 +37,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -1228,5 +1229,168 @@ class HomeMissedDoseActionRoutingTest {
         // Only completed history remains; untaken/missed entries from archived medicine are hidden and cannot block AllGoodBanner
         assertEquals(listOf("e_arch_taken", "e_act_taken"), visible.map { it.scheduleEntry.entryId })
         assertTrue(shouldShowAllGoodBanner(visible))
+    }
+
+    @Test
+    fun homeRollup_persistsPerProfilePrunesStaleAndCanonicalizesAcrossFormats() {
+        val today = LocalDate.of(2026, 12, 27)
+        val eveningMed = testMedicine.copy(medicineId = "med_rollup_fmt", scheduledTimes = listOf(LocalTime.of(23, 0)))
+        val entry = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry(
+                entryId = "e_fmt_2300",
+                userId = testUser.userId,
+                medicineId = eveningMed.medicineId,
+                scheduledDateTime = LocalDateTime.of(today, LocalTime.of(23, 0)),
+                status = MedicationStatus.TAKEN_ON_TIME,
+                takenAt = LocalDateTime.of(today, LocalTime.of(23, 2))
+            ),
+            medicine = eveningMed
+        )
+
+        val groups12h = buildHomeScheduleSlotGroups(
+            entries = listOf(entry),
+            userMedicines = listOf(eveningMed),
+            today = today,
+            timeFormat = TimeFormat.HOUR_12,
+            locale = java.util.Locale.US
+        )
+        val groups24h = buildHomeScheduleSlotGroups(
+            entries = listOf(entry),
+            userMedicines = listOf(eveningMed),
+            today = today,
+            timeFormat = TimeFormat.HOUR_24,
+            locale = java.util.Locale("ar", "EG")
+        )
+        assertEquals("2026-12-27|23:00", groups12h.single().canonicalKey)
+        assertEquals(groups12h.single().canonicalKey, groups24h.single().canonicalKey)
+
+        com.example.dosezy.data.repository.HomeRollupPreferences.setCollapsedSlots(
+            context = context,
+            userId = "profile_a",
+            slotKeys = setOf("2026-12-20|08:00", "2026-12-26|21:00", "2026-12-27|23:00"),
+            today = today
+        )
+        com.example.dosezy.data.repository.HomeRollupPreferences.setCollapsedSlots(
+            context = context,
+            userId = "profile_b",
+            slotKeys = setOf("2026-12-27|09:00"),
+            today = today
+        )
+
+        // Old dates beyond yesterday are pruned; profile_a and profile_b stay strictly isolated
+        assertEquals(
+            setOf("2026-12-26|21:00", "2026-12-27|23:00"),
+            com.example.dosezy.data.repository.HomeRollupPreferences.getCollapsedSlots(context, "profile_a", today)
+        )
+        assertEquals(
+            setOf("2026-12-27|09:00"),
+            com.example.dosezy.data.repository.HomeRollupPreferences.getCollapsedSlots(context, "profile_b", today)
+        )
+
+        com.example.dosezy.data.repository.HomeRollupPreferences.clearPreferencesForUser(context, "profile_a")
+        assertTrue(com.example.dosezy.data.repository.HomeRollupPreferences.getCollapsedSlots(context, "profile_a", today).isEmpty())
+        assertEquals(
+            setOf("2026-12-27|09:00"),
+            com.example.dosezy.data.repository.HomeRollupPreferences.getCollapsedSlots(context, "profile_b", today)
+        )
+    }
+
+    @Test
+    fun homeRollup_restoreExpandsUntakenGroupsKeepsCompletedCollapsedAndReconcilesMutations() {
+        val today = LocalDate.of(2026, 12, 27)
+        fun slotSwm(id: String, hour: Int, status: MedicationStatus) = ScheduleWithMedicine(
+            scheduleEntry = ScheduleEntry(
+                entryId = id,
+                userId = testUser.userId,
+                medicineId = testMedicine.medicineId,
+                scheduledDateTime = LocalDateTime.of(today, LocalTime.of(hour, 0)),
+                status = status
+            ),
+            medicine = testMedicine
+        )
+
+        val groups = buildHomeScheduleSlotGroups(
+            entries = listOf(
+                slotSwm("e08", 8, MedicationStatus.TAKEN_ON_TIME),
+                slotSwm("e12", 12, MedicationStatus.SKIPPED),
+                slotSwm("e16", 16, MedicationStatus.PENDING),
+                slotSwm("e20", 20, MedicationStatus.MISSED)
+            ),
+            userMedicines = listOf(testMedicine),
+            today = today,
+            timeFormat = TimeFormat.HOUR_12,
+            locale = java.util.Locale.US
+        )
+
+        // All 4 persisted as collapsed before closing app (including a legacy formatted 8:00 AM key)
+        val persisted = setOf(
+            "2026-12-27|8:00 AM",
+            "2026-12-27|12:00",
+            "2026-12-27|16:00",
+            "2026-12-27|20:00"
+        )
+        val restored = com.example.dosezy.data.repository.HomeRollupPreferences.resolveInitialCollapsedSlotsOnRestore(persisted, groups)
+        // Completed/skipped groups stay collapsed; pending/missed groups are forced expanded on reopen
+        assertEquals(setOf("2026-12-27|08:00", "2026-12-27|12:00"), restored)
+
+        // First untaken slot skips 08:00 (taken) and 12:00 (skipped) and anchors on 16:00 (index 2)
+        assertEquals(2, com.example.dosezy.data.repository.HomeRollupPreferences.findFirstUntakenSlotIndex(groups))
+
+        // In-session: user manually collapses 16:00 while unchanged (pending count = 1 stays 1)
+        val previousCounts = com.example.dosezy.data.repository.HomeRollupPreferences.countUntakenDosesBySlot(groups)
+        val manualCollapsed = restored + "2026-12-27|16:00"
+        assertEquals(
+            manualCollapsed,
+            com.example.dosezy.data.repository.HomeRollupPreferences.reconcileCollapsedSlotsOnDoseMutation(
+                currentCollapsed = manualCollapsed,
+                previousUntakenCounts = previousCounts,
+                groups = groups
+            )
+        )
+
+        // In-session: user undoes 08:00 dose (0 -> 1 untaken), so 08:00 automatically expands while 12:00 & 16:00 stay collapsed
+        val mutatedGroups = buildHomeScheduleSlotGroups(
+            entries = listOf(
+                slotSwm("e08", 8, MedicationStatus.PENDING),
+                slotSwm("e12", 12, MedicationStatus.SKIPPED),
+                slotSwm("e16", 16, MedicationStatus.PENDING),
+                slotSwm("e20", 20, MedicationStatus.MISSED)
+            ),
+            userMedicines = listOf(testMedicine),
+            today = today,
+            timeFormat = TimeFormat.HOUR_12,
+            locale = java.util.Locale.US
+        )
+        assertEquals(
+            setOf("2026-12-27|12:00", "2026-12-27|16:00"),
+            com.example.dosezy.data.repository.HomeRollupPreferences.reconcileCollapsedSlotsOnDoseMutation(
+                currentCollapsed = manualCollapsed,
+                previousUntakenCounts = previousCounts,
+                groups = mutatedGroups
+            )
+        )
+    }
+
+    @Test
+    fun sessionScrollStore_isolatesScreenAndProfilePositions() {
+        val store = com.example.dosezy.data.repository.SessionScrollStore()
+        store.save("home", "user_1", 3, 120)
+        store.save("schedule", "user_1", 5, 42)
+        store.save("medicines", "user_1", 2, 18)
+        store.save("menu", "user_1", 4, 90)
+        store.save("home", "user_2", 1, 10)
+
+        assertEquals(com.example.dosezy.data.repository.SessionScrollPosition(3, 120), store.get("home", "user_1"))
+        assertEquals(com.example.dosezy.data.repository.SessionScrollPosition(5, 42), store.get("schedule", "user_1"))
+        assertEquals(com.example.dosezy.data.repository.SessionScrollPosition(2, 18), store.get("medicines", "user_1"))
+        assertEquals(com.example.dosezy.data.repository.SessionScrollPosition(4, 90), store.get("menu", "user_1"))
+        assertEquals(com.example.dosezy.data.repository.SessionScrollPosition(1, 10), store.get("home", "user_2"))
+
+        store.clearForUser("user_1")
+        assertNull(store.get("home", "user_1"))
+        assertNull(store.get("schedule", "user_1"))
+        assertNull(store.get("medicines", "user_1"))
+        assertNull(store.get("menu", "user_1"))
+        assertEquals(com.example.dosezy.data.repository.SessionScrollPosition(1, 10), store.get("home", "user_2"))
     }
 }

@@ -79,9 +79,10 @@ import com.example.dosezy.ui.components.SkipReasonDialog
 import com.example.dosezy.ui.components.TopBar
 import com.example.dosezy.ui.components.UndoConfirmationDialog
 import com.example.dosezy.ui.components.navigateSafely
+import com.example.dosezy.data.repository.HomeRollupPreferences
 import com.example.dosezy.ui.screens.home.AllGoodBanner
 import com.example.dosezy.ui.screens.home.HomeTimeSection
-import com.example.dosezy.ui.screens.home.HomeTimelineView
+import com.example.dosezy.ui.screens.home.HomeTimelineSlotRow
 import com.example.dosezy.ui.screens.home.NoMedicationsState
 import com.example.dosezy.ui.screens.home.NoScheduledDosesToday
 import com.example.dosezy.ui.screens.home.buildHomeScheduleSlotGroups
@@ -103,6 +104,7 @@ import com.example.dosezy.utils.sharedMedicineViewModel
 import com.example.dosezy.utils.sharedScheduleViewModel
 import com.example.dosezy.utils.sharedUserViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
@@ -162,19 +164,20 @@ fun HomeScreen(
         DateUtils.getCurrentDayOfWeekLegacy(activeLocale)
     }
 
-    // Virtualized list state for smooth scrolling to alert target slot (#137)
+    // Virtualized list state for smooth scrolling to alert target slot and session scroll retention (#137, #203)
     val listState = rememberLazyListState()
 
-    // State for collapsible time slots ("Rollup", #138)
-    // Guard: Key collapsedSlots by active userId to prevent cross-profile collapse contamination from concealing doses on profile switch (#BUG-COLLAPSED-SLOTS-PROFILE)
-    // Guard: Use rememberSaveable with IDs so open dialogs and expanded/collapsed UI survive configuration changes (#BUG-20)
-    var collapsedSlots by rememberSaveable(
-        currentUser?.userId,
-        stateSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })
-    ) { mutableStateOf(emptySet()) }
+    // State for collapsible time slots ("Rollup", #138, #203): backed by ScheduleViewModel session map + SharedPreferences
+    val activeUserIdKey = currentUser?.userId
+    val todayDate = currentTime.toLocalDate()
+    val sessionCollapsedByUser by scheduleViewModel.sessionCollapsedSlotsByUser.collectAsState()
+    val collapsedSlots = if (activeUserIdKey != null) {
+        sessionCollapsedByUser[activeUserIdKey].orEmpty()
+    } else {
+        emptySet()
+    }
     val isRollupEnabled = currentUser?.slotRollupEnabled == true
     // Guard: Key dialog states and PRN section on active userId so profile switches never leak another patient's open dialog or log cross-profile PRN entries
-    val activeUserIdKey = currentUser?.userId
     var isPrnExpanded by rememberSaveable(activeUserIdKey) { mutableStateOf(false) }
     var medToLogConfirmId by rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
     var skippingEntryId by rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
@@ -307,10 +310,34 @@ fun HomeScreen(
         )
     }
 
-    // Guard: Auto-scroll LazyColumn only after active user AND ScheduleViewModel loaded user match targetUserId (#BUG-HOME-TARGET-USER)
-    LaunchedEffect(targetEntryId, targetTime, targetUserId, currentUser?.userId, effectiveIsTodayLoading, groupedEntries) {
+    var scrollSyncedForUserId by remember { mutableStateOf<String?>(null) }
+
+    // Guard: Reconcile rollup collapse state, deep-link targets, initial untaken-slot anchoring, and session scroll restoration once data finishes loading (#203)
+    LaunchedEffect(
+        targetEntryId,
+        targetTime,
+        targetUserId,
+        activeUserIdKey,
+        effectiveIsTodayLoading,
+        isMedicinesLoading,
+        userMedicines.isEmpty(),
+        hasMedications,
+        groupedEntries,
+        showAllGoodBanner,
+        todayDate
+    ) {
+        val uid = activeUserIdKey ?: return@LaunchedEffect
+        val isHomeContentPending = effectiveIsTodayLoading || ((isMedicinesLoading && userMedicines.isEmpty()) && !hasMedications)
+        if (isHomeContentPending) return@LaunchedEffect
+
+        scheduleViewModel.syncHomeRollupSlots(
+            userId = uid,
+            groups = groupedEntries,
+            today = todayDate
+        )
+
         if (targetEntryId != null || targetTime != null) {
-            if ((targetUserId != null && currentUser?.userId != targetUserId) || isProfileSchedulePending) {
+            if (targetUserId != null && uid != targetUserId) {
                 return@LaunchedEffect
             }
             if (groupedEntries.isNotEmpty()) {
@@ -330,23 +357,65 @@ fun HomeScreen(
                 } else -1
 
                 if (slotIndex >= 0) {
-                    val targetSlotKey = groupedEntries[slotIndex].slotKey
-                    if (targetSlotKey in collapsedSlots) {
-                        collapsedSlots = collapsedSlots - targetSlotKey
+                    scheduleViewModel.expandHomeSlot(uid, groupedEntries[slotIndex].canonicalKey, todayDate)
+                    if (listState.layoutInfo.totalItemsCount <= 0) {
+                        androidx.compose.runtime.snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
                     }
                     val bannerOffset = if (showAllGoodBanner) 1 else 0
-                    val targetIndex = if (currentUser?.timelineModeEnabled == true) {
-                        bannerOffset
-                    } else {
-                        bannerOffset + slotIndex
-                    }
+                    val maxIdx = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+                    val targetIndex = (bannerOffset + slotIndex).coerceIn(0, maxIdx)
                     listState.animateScrollToItem(targetIndex)
+                    scheduleViewModel.markInitialHomeAnchorApplied(uid)
+                    userViewModel.saveSessionScrollPosition("home", uid, targetIndex, 0)
+                    scrollSyncedForUserId = uid
                     onTargetScrolled?.invoke()
-                } else if (!effectiveIsTodayLoading) {
+                } else {
                     onTargetScrolled?.invoke()
                 }
-            } else if (!effectiveIsTodayLoading) {
+            } else {
                 onTargetScrolled?.invoke()
+            }
+            return@LaunchedEffect
+        }
+
+        if (scrollSyncedForUserId == uid) return@LaunchedEffect
+
+        if (listState.layoutInfo.totalItemsCount <= 0) {
+            androidx.compose.runtime.snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
+        }
+        val maxIdx = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+        val savedScroll = userViewModel.getSessionScrollPosition("home", uid)
+        if (savedScroll != null) {
+            listState.scrollToItem(
+                index = savedScroll.firstVisibleItemIndex.coerceIn(0, maxIdx),
+                scrollOffset = savedScroll.firstVisibleItemScrollOffset.coerceAtLeast(0)
+            )
+            scheduleViewModel.markInitialHomeAnchorApplied(uid)
+        } else if (!scheduleViewModel.hasAppliedInitialHomeAnchor(uid)) {
+            scheduleViewModel.markInitialHomeAnchorApplied(uid)
+            val firstUntakenIdx = HomeRollupPreferences.findFirstUntakenSlotIndex(groupedEntries)
+            if (firstUntakenIdx > 0) {
+                val bannerOffset = if (showAllGoodBanner) 1 else 0
+                val targetIndex = (bannerOffset + firstUntakenIdx).coerceIn(0, maxIdx)
+                listState.scrollToItem(targetIndex)
+                userViewModel.saveSessionScrollPosition("home", uid, targetIndex, 0)
+            }
+        }
+        scrollSyncedForUserId = uid
+    }
+
+    LaunchedEffect(listState, activeUserIdKey) {
+        val uid = activeUserIdKey ?: return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow {
+            Triple(
+                listState.firstVisibleItemIndex,
+                listState.firstVisibleItemScrollOffset,
+                listState.layoutInfo.totalItemsCount
+            )
+        }.collect { (index, offset, totalItems) ->
+            // Guard: Persist scroll only after entry restore/anchor settles and skeleton is not active (#203)
+            if (scrollSyncedForUserId == uid && totalItems > 0 && !effectiveIsTodayLoading) {
+                userViewModel.saveSessionScrollPosition("home", uid, index, offset)
             }
         }
     }
@@ -488,15 +557,18 @@ fun HomeScreen(
                 subtitle = "($dayOfWeek)",
                 actions = {
                     if (hasMedications) {
-                        // Guard: Show Expand All / Collapse All button when slot rollup preference is enabled in either standard or timeline view (#138, #156)
+                        // Guard: Show Expand All / Collapse All button when slot rollup preference is enabled in either standard or timeline view (#138, #156, #203)
                         if (isRollupEnabled) {
-                            val allCollapsed = groupedEntries.isNotEmpty() && groupedEntries.all { it.slotKey in collapsedSlots }
+                            val allCollapsed = groupedEntries.isNotEmpty() && groupedEntries.all { it.canonicalKey in collapsedSlots }
                             IconButton(
                                 onClick = {
-                                    collapsedSlots = if (allCollapsed) {
-                                        emptySet()
-                                    } else {
-                                        groupedEntries.map { it.slotKey }.toSet()
+                                    activeUserIdKey?.let { uid ->
+                                        scheduleViewModel.setHomeAllSlotsCollapsed(
+                                            userId = uid,
+                                            groups = groupedEntries,
+                                            collapsed = !allCollapsed,
+                                            today = todayDate
+                                        )
                                     }
                                 }
                             ) {
@@ -533,55 +605,56 @@ fun HomeScreen(
                             }
                         }
                         if (currentUser?.timelineModeEnabled == true) {
-                            item(key = "timeline_view") {
-                                HomeTimelineView(
-                                    slotGroups = groupedEntries,
-                                    currentDateTime = currentTime,
-                                    currentUser = currentUser,
-                                    isCollapsible = isRollupEnabled,
-                                    collapsedSlots = collapsedSlots,
-                                    onToggleCollapse = { slotKey ->
-                                        collapsedSlots = if (slotKey in collapsedSlots) {
-                                            collapsedSlots - slotKey
-                                        } else {
-                                            collapsedSlots + slotKey
+                            groupedEntries.forEachIndexed { index, group ->
+                                item(key = "timeline_slot_${group.canonicalKey}") {
+                                    HomeTimelineSlotRow(
+                                        group = group,
+                                        isLast = index == groupedEntries.lastIndex,
+                                        currentDateTime = currentTime,
+                                        currentUser = currentUser,
+                                        isCollapsible = isRollupEnabled,
+                                        isCollapsed = isRollupEnabled && group.canonicalKey in collapsedSlots,
+                                        onToggleCollapse = { canonicalKey ->
+                                            activeUserIdKey?.let { uid ->
+                                                scheduleViewModel.toggleHomeSlotCollapse(uid, canonicalKey, todayDate)
+                                            }
+                                        },
+                                        onMarkAsTaken = handleMarkAsTaken,
+                                        onMarkAsLate = handleMarkAsLate,
+                                        onUndo = { entryId ->
+                                            val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
+                                            if (currentUser?.allowDoseUndo == true && target != null) {
+                                                transientUndoFallback = target
+                                                undoConfirmTargetId = entryId
+                                            }
+                                        },
+                                        onEditNote = { entryId ->
+                                            if (todayEntries.any { it.scheduleEntry.entryId == entryId }) {
+                                                noteEditEntryId = entryId
+                                            }
+                                        },
+                                        onOpenActionDialog = { entryId ->
+                                            if (todayEntries.any { it.scheduleEntry.entryId == entryId }) {
+                                                actionDialogEntryId = entryId
+                                            }
+                                        },
+                                        onSkip = { entryId ->
+                                            skippingEntryId = entryId
+                                        },
+                                        onMarkAllTaken = { slotEntries ->
+                                            val timeSlot = slotEntries.firstOrNull()?.let {
+                                                TimeFormatUtils.formatTime(it.scheduleEntry.scheduledDateTime, timeFormat, activeLocale)
+                                            } ?: ""
+                                            markAllConfirmSlotTime = timeSlot
+                                            markAllConfirmEntryIds = slotEntries.map { it.scheduleEntry.entryId }
                                         }
-                                    },
-                                    onMarkAsTaken = handleMarkAsTaken,
-                                    onMarkAsLate = handleMarkAsLate,
-                                    onUndo = { entryId ->
-                                        val target = todayEntries.find { it.scheduleEntry.entryId == entryId }
-                                        if (currentUser?.allowDoseUndo == true && target != null) {
-                                            transientUndoFallback = target
-                                            undoConfirmTargetId = entryId
-                                        }
-                                    },
-                                    onEditNote = { entryId ->
-                                        if (todayEntries.any { it.scheduleEntry.entryId == entryId }) {
-                                            noteEditEntryId = entryId
-                                        }
-                                    },
-                                    onOpenActionDialog = { entryId ->
-                                        if (todayEntries.any { it.scheduleEntry.entryId == entryId }) {
-                                            actionDialogEntryId = entryId
-                                        }
-                                    },
-                                    onSkip = { entryId ->
-                                        skippingEntryId = entryId
-                                    },
-                                    onMarkAllTaken = { slotEntries ->
-                                        val timeSlot = slotEntries.firstOrNull()?.let {
-                                            TimeFormatUtils.formatTime(it.scheduleEntry.scheduledDateTime, timeFormat, activeLocale)
-                                        } ?: ""
-                                        markAllConfirmSlotTime = timeSlot
-                                        markAllConfirmEntryIds = slotEntries.map { it.scheduleEntry.entryId }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         } else {
                             groupedEntries.forEach { group ->
                                 val time = group.timeLabel
-                                item(key = "time_section_${group.slotKey}") {
+                                item(key = "time_section_${group.canonicalKey}") {
                                     HomeTimeSection(
                                         time = time,
                                         entries = group.entries,
@@ -591,12 +664,10 @@ fun HomeScreen(
                                             stringResource(R.string.home_yesterday_badge)
                                         } else null,
                                         isCollapsible = isRollupEnabled,
-                                        isCollapsed = isRollupEnabled && group.slotKey in collapsedSlots,
+                                        isCollapsed = isRollupEnabled && group.canonicalKey in collapsedSlots,
                                         onToggleCollapse = {
-                                            collapsedSlots = if (group.slotKey in collapsedSlots) {
-                                                collapsedSlots - group.slotKey
-                                            } else {
-                                                collapsedSlots + group.slotKey
+                                            activeUserIdKey?.let { uid ->
+                                                scheduleViewModel.toggleHomeSlotCollapse(uid, group.canonicalKey, todayDate)
                                             }
                                         },
                                         onMarkAsTaken = handleMarkAsTaken,

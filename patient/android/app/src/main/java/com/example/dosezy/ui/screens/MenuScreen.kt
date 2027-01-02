@@ -161,6 +161,14 @@ fun MenuScreen(navController: NavController) {
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
+        val menuListState = androidx.compose.foundation.lazy.rememberLazyListState()
+        com.example.dosezy.ui.components.BindSessionLazyListScrollState(
+            screenKey = "menu",
+            userId = currentUser?.userId,
+            isContentReady = currentUser?.userId != null,
+            listState = menuListState,
+            userViewModel = userViewModel
+        )
         TopBar(
             navController = navController,
             currentUser = currentUser,
@@ -170,6 +178,7 @@ fun MenuScreen(navController: NavController) {
         )
 
         LazyColumn(
+            state = menuListState,
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))

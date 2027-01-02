@@ -57,7 +57,8 @@ data class HomeScheduleSlotGroup(
     val date: LocalDate,
     val timeLabel: String,
     val isCarryoverFromPreviousDay: Boolean,
-    val entries: List<ScheduleWithMedicine>
+    val entries: List<ScheduleWithMedicine>,
+    val canonicalKey: String = slotKey
 )
 
 /**
@@ -145,12 +146,22 @@ fun buildHomeScheduleSlotGroups(
                     { it.medicine?.medicationName?.lowercase() ?: "" }
                 )
             )
+            val firstScheduled = sortedSlotEntries.firstOrNull()?.scheduleEntry?.scheduledDateTime
+            val canonicalSlotKey = if (firstScheduled != null) {
+                com.example.dosezy.data.repository.HomeRollupPreferences.formatCanonicalSlotKey(
+                    date,
+                    firstScheduled.toLocalTime()
+                )
+            } else {
+                "${date}|$formattedTime"
+            }
             HomeScheduleSlotGroup(
                 slotKey = "${date}|$formattedTime",
                 date = date,
                 timeLabel = formattedTime,
                 isCarryoverFromPreviousDay = date.isBefore(today),
-                entries = sortedSlotEntries
+                entries = sortedSlotEntries,
+                canonicalKey = canonicalSlotKey
             )
         }
         .sortedBy { it.entries.firstOrNull()?.scheduleEntry?.scheduledDateTime }

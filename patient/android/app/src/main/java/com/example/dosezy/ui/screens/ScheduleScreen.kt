@@ -107,6 +107,17 @@ fun ScheduleScreen(navController: NavController) {
 
     // Guard: Persist transient dialog target IDs across recreation while keying by active userId so profile switches stay isolated
     val activeUserIdKey = currentUser?.userId
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val isScheduleContentReady = activeUserIdKey != null &&
+        !isProfileSchedulePending &&
+        !(isRefreshing && scheduleWithMedicine.isEmpty())
+    com.example.dosezy.ui.components.BindSessionLazyListScrollState(
+        screenKey = "schedule",
+        userId = activeUserIdKey,
+        isContentReady = isScheduleContentReady,
+        listState = listState,
+        userViewModel = userViewModel
+    )
     var actionDialogEntryId by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
     var manualRecordEntryId by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
     var prnTimeEditEntryId by androidx.compose.runtime.saveable.rememberSaveable(activeUserIdKey) { mutableStateOf<String?>(null) }
@@ -247,6 +258,7 @@ fun ScheduleScreen(navController: NavController) {
 
                 // Guard: Virtualize Schedule list with LazyColumn to prevent O(N) simultaneous layout measurements on older devices
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxSize()

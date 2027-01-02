@@ -190,6 +190,18 @@ fun MedicinesScreen(
             )
 
             val isSwitchingProfile = currentUser?.userId != null && loadedUserId != currentUser?.userId
+            val isMedicinesContentReady = activeUserIdKey != null &&
+                !isSwitchingProfile &&
+                !(isLoading && medicines.isEmpty() && archivedMedicines.isEmpty()) &&
+                (medicines.isNotEmpty() || archivedMedicines.isNotEmpty())
+            val medicinesListState = androidx.compose.foundation.lazy.rememberLazyListState()
+            com.example.dosezy.ui.components.BindSessionLazyListScrollState(
+                screenKey = "medicines",
+                userId = activeUserIdKey,
+                isContentReady = isMedicinesContentReady,
+                listState = medicinesListState,
+                userViewModel = userViewModel
+            )
             if (isSwitchingProfile || (isLoading && medicines.isEmpty() && archivedMedicines.isEmpty())) {
                 com.example.dosezy.ui.components.MedicineListSkeleton(count = 4)
             } else {
@@ -226,6 +238,7 @@ fun MedicinesScreen(
                         onSortModeChange = { medicineViewModel.setSortMode(it) },
                         onMoveUp = { medicineViewModel.moveMedicineUp(it) },
                         onMoveDown = { medicineViewModel.moveMedicineDown(it) },
+                        listState = medicinesListState,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -356,6 +369,7 @@ fun MedicinesContent(
     onSortModeChange: (MedicineSortMode) -> Unit = {},
     onMoveUp: (String) -> Unit = {},
     onMoveDown: (String) -> Unit = {},
+    listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
     modifier: Modifier = Modifier
 ) {
     // Guard: Persist search, filter, and modal flags across recreation while keying on active userId so profile switches stay isolated
@@ -401,6 +415,7 @@ fun MedicinesContent(
         val hasSearchBar = shouldShowMedicinesSearch(medicines.size, archivedMedicines.size, searchQuery)
         val hasFilterButton = shouldShowMedicinesFilter(medicines.size, archivedMedicines.size)
         LazyColumn(
+            state = listState,
             modifier = modifier
                 .imePadding()
                 .clickable(

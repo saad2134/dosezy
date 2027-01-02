@@ -520,6 +520,12 @@ class UserViewModel @Inject constructor(
                             com.example.dosezy.data.repository.MedicineOrderPreferences.clearPreferencesForUser(context, user.userId)
                         } catch (_: Exception) {}
 
+                        try {
+                            // Guard: Scrub orphaned Home collapsed time-slot preferences and session scroll state for the deleted profile (#203)
+                            com.example.dosezy.data.repository.HomeRollupPreferences.clearPreferencesForUser(context, user.userId)
+                            sessionScrollStore.clearForUser(user.userId)
+                        } catch (_: Exception) {}
+
                         // Determine next profile upfront so delete + promotion happen atomically inside one SQLite transaction
                         val remainingUsers = userRepository.getAllUsersList().filter { it.userId != user.userId }
                         val promoteCandidate = if (user.isCurrentUser && remainingUsers.isNotEmpty()) {
@@ -631,6 +637,16 @@ class UserViewModel @Inject constructor(
                     .commit()
             }
         } catch (_: Exception) {}
+    }
+
+    private val sessionScrollStore = com.example.dosezy.data.repository.SessionScrollStore()
+
+    fun saveSessionScrollPosition(screenKey: String, userId: String, index: Int, offset: Int) {
+        sessionScrollStore.save(screenKey, userId, index, offset)
+    }
+
+    fun getSessionScrollPosition(screenKey: String, userId: String): com.example.dosezy.data.repository.SessionScrollPosition? {
+        return sessionScrollStore.get(screenKey, userId)
     }
 
     fun createDataExporter(context: android.content.Context): com.example.dosezy.data.export.DataExporter {

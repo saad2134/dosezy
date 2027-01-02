@@ -551,4 +551,86 @@ class ScheduleViewModel @Inject constructor(
             java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG).withLocale(locale)
         )
     }
+
+    // --- Home Slot Rollup & Session Scroll Retention (#203) ---
+    private val _sessionCollapsedSlotsByUser = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
+    val sessionCollapsedSlotsByUser: StateFlow<Map<String, Set<String>>> = _sessionCollapsedSlotsByUser.asStateFlow()
+
+    private val sessionRestoredRollupUsers = mutableSetOf<String>()
+    private val sessionUntakenCountsByUser = mutableMapOf<String, Map<String, Int>>()
+    private val sessionInitialHomeAnchorDoneUsers = mutableSetOf<String>()
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun syncHomeRollupSlots(
+        userId: String,
+        groups: List<com.example.dosezy.ui.screens.home.HomeScheduleSlotGroup>,
+        today: LocalDate
+    ) {
+        val currentMap = _sessionCollapsedSlotsByUser.value
+        val nextSet = if (userId !in sessionRestoredRollupUsers) {
+            // Guard: On first settled Home load per session/profile, restore persisted collapses and force untaken groups open (#203)
+            val persisted = com.example.dosezy.data.repository.HomeRollupPreferences.getCollapsedSlots(context, userId, today)
+            val resolved = com.example.dosezy.data.repository.HomeRollupPreferences.resolveInitialCollapsedSlotsOnRestore(persisted, groups)
+            sessionRestoredRollupUsers.add(userId)
+            com.example.dosezy.data.repository.HomeRollupPreferences.setCollapsedSlots(context, userId, resolved, today)
+            resolved
+        } else {
+            // Guard: Auto-expand collapsed groups when new untaken doses enter them via add/edit/undo while preserving manual collapses (#203)
+            val existing = currentMap[userId].orEmpty()
+            val prevCounts = sessionUntakenCountsByUser[userId].orEmpty()
+            val reconciled = com.example.dosezy.data.repository.HomeRollupPreferences.reconcileCollapsedSlotsOnDoseMutation(
+                currentCollapsed = existing,
+                previousUntakenCounts = prevCounts,
+                groups = groups
+            )
+            if (reconciled != existing) {
+                com.example.dosezy.data.repository.HomeRollupPreferences.setCollapsedSlots(context, userId, reconciled, today)
+            }
+            reconciled
+        }
+        sessionUntakenCountsByUser[userId] = com.example.dosezy.data.repository.HomeRollupPreferences.countUntakenDosesBySlot(groups)
+        if (currentMap[userId] != nextSet) {
+            _sessionCollapsedSlotsByUser.value = currentMap + (userId to nextSet)
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun toggleHomeSlotCollapse(userId: String, canonicalSlotKey: String, today: LocalDate) {
+        val currentSet = _sessionCollapsedSlotsByUser.value[userId].orEmpty()
+        val updated = if (canonicalSlotKey in currentSet) {
+            currentSet - canonicalSlotKey
+        } else {
+            currentSet + canonicalSlotKey
+        }
+        _sessionCollapsedSlotsByUser.value = _sessionCollapsedSlotsByUser.value + (userId to updated)
+        com.example.dosezy.data.repository.HomeRollupPreferences.setCollapsedSlots(context, userId, updated, today)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun setHomeAllSlotsCollapsed(
+        userId: String,
+        groups: List<com.example.dosezy.ui.screens.home.HomeScheduleSlotGroup>,
+        collapsed: Boolean,
+        today: LocalDate
+    ) {
+        val updated = if (collapsed) groups.map { it.canonicalKey }.toSet() else emptySet()
+        _sessionCollapsedSlotsByUser.value = _sessionCollapsedSlotsByUser.value + (userId to updated)
+        com.example.dosezy.data.repository.HomeRollupPreferences.setCollapsedSlots(context, userId, updated, today)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun expandHomeSlot(userId: String, canonicalSlotKey: String, today: LocalDate) {
+        val currentSet = _sessionCollapsedSlotsByUser.value[userId].orEmpty()
+        if (canonicalSlotKey in currentSet) {
+            val updated = currentSet - canonicalSlotKey
+            _sessionCollapsedSlotsByUser.value = _sessionCollapsedSlotsByUser.value + (userId to updated)
+            com.example.dosezy.data.repository.HomeRollupPreferences.setCollapsedSlots(context, userId, updated, today)
+        }
+    }
+
+    fun hasAppliedInitialHomeAnchor(userId: String): Boolean = userId in sessionInitialHomeAnchorDoneUsers
+
+    fun markInitialHomeAnchorApplied(userId: String) {
+        sessionInitialHomeAnchorDoneUsers.add(userId)
+    }
 }
