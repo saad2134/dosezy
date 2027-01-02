@@ -39,7 +39,7 @@ def _require(df: pd.DataFrame, columns: list[str], name: str) -> None:
 def _strip_offset(value: object) -> pd.Timestamp:
     """Parse one value and keep its written wall-clock time (drop any offset)."""
     try:
-        ts = pd.Timestamp(value)  # type: ignore[arg-type]
+        ts = pd.Timestamp(value)  # type: ignore[arg-type,call-overload]
     except (ValueError, TypeError):
         return pd.NaT  # type: ignore[return-value]
     if ts is pd.NaT:
@@ -154,7 +154,7 @@ def build_features(logs: pd.DataFrame, medicines: pd.DataFrame,
     taken["delta_min"] = (taken["taken_at"] - taken["scheduled_at"]).dt.total_seconds() / 60
     out["dose_time_std_min"] = taken.groupby("patient_id")["delta_min"].std()
 
-    weekend = w30["scheduled_at"].dt.dayofweek >= 5
+    weekend = w30["scheduled_at"].dt.day_of_week >= 5
     wk = w30[~weekend].groupby("patient_id")["taken"].mean()
     we = w30[weekend].groupby("patient_id")["taken"].mean()
     out["weekday_weekend_delta"] = wk - we

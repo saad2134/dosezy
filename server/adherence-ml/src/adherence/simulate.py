@@ -69,7 +69,7 @@ def simulate_cohort(config: CohortConfig = CohortConfig()):
 
             day = start.normalize()
             while day < end:
-                weekend = day.dayofweek >= 5
+                weekend = day.day_of_week >= 5
                 for h in base_hours:
                     sched = day + pd.Timedelta(hours=int(h))
                     logit = 1.9 + 1.3 * reliability - (weekend_drop if weekend else 0.0)

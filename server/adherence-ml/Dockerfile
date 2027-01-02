@@ -4,14 +4,17 @@ FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/src \
-    ADHERENCE_WEIGHTS_PATH=/app/models/adherence_weights.json
+    ADHERENCE_WEIGHTS_PATH=/app/models/adherence_weights.json \
+    STOCK_FORECAST_WEIGHTS_PATH=/app/models/stock_forecast_weights.json
 
 WORKDIR /app
 COPY requirements-serve.txt .
 RUN pip install --no-cache-dir -r requirements-serve.txt
 
 COPY src/adherence ./src/adherence
-COPY models/adherence_weights.json models/adherence_weights.json.sha256 ./models/
+COPY models/adherence_weights.json models/adherence_weights.json.sha256 \
+     models/stock_forecast_weights.json models/stock_forecast_weights.json.sha256 \
+     ./models/
 
 RUN useradd --system --uid 10001 --no-create-home app
 USER app

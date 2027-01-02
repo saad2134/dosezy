@@ -1,7 +1,8 @@
-import { AdherenceAlertEvent, CaregiverPatientSummary, Medicine, ScheduleEntry } from '../api/types';
+import { AdherenceAlertEvent, CaregiverPatientSummary, Medicine, ScheduleEntry, StockForecastAlert } from '../api/types';
 import { AdherenceCard } from '../components/AdherenceCard';
 import { DoseTimeline } from '../components/DoseTimeline';
 import { MedicalAlerts } from '../components/MedicalAlerts';
+import { QuickRefillAlert } from '../components/QuickRefillAlert';
 import { MaterialIcon } from '../components/MaterialIcon';
 
 interface DashboardPageProps {
@@ -11,6 +12,11 @@ interface DashboardPageProps {
   onOpenPairModal: () => void;
   adherenceAlert?: AdherenceAlertEvent | null;
   onDismissAdherenceAlert?: () => void;
+  stockForecast?: StockForecastAlert | null;
+  stockForecastLoading?: boolean;
+  stockForecastError?: string | null;
+  stockForecastIndex?: number;
+  stockForecastTotal?: number;
 }
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({
@@ -20,6 +26,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onOpenPairModal,
   adherenceAlert = null,
   onDismissAdherenceAlert,
+  stockForecast = null,
+  stockForecastLoading = false,
+  stockForecastError = null,
+  stockForecastIndex,
+  stockForecastTotal,
 }) => {
   if (!patient) {
     return (
@@ -65,6 +76,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             medicines={patientMeds}
             adherenceAlert={adherenceAlert}
             onDismissAdherenceAlert={onDismissAdherenceAlert}
+          />
+
+          <QuickRefillAlert
+            forecast={stockForecast}
+            loading={stockForecastLoading}
+            error={stockForecastError}
+            index={stockForecastIndex}
+            total={stockForecastTotal}
           />
 
           {/* Active Prescriptions Roster Card */}

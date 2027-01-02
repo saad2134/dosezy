@@ -6,9 +6,13 @@ on:
       - "server/adherence-ml/**"
       - "api/openapi.yaml"
       - "docker-compose.yml"
+      - "caregiver/web/**"
       - "server/src/services/adherence*"
+      - "server/src/services/adherenceStockForecastService*"
       - "server/src/services/realtimeService*"
       - "server/src/services/syncService.ts"
+      - "server/src/routes/caregiver.ts"
+      - "server/src/index.test.ts"
       - ".github/workflows/adherence-ml-ci.yml"
   push:
     branches: [v3-development]
@@ -16,7 +20,9 @@ on:
       - "server/adherence-ml/**"
       - "api/openapi.yaml"
       - "docker-compose.yml"
+      - "caregiver/web/**"
       - "server/src/services/**"
+      - "server/src/routes/caregiver.ts"
 
 permissions:
   contents: read
@@ -91,4 +97,162 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit -p .
       - name: Adherence hook and targeted-delivery tests
-        run: npx tsx --test src/services/adherenceService.test.ts src/services/realtimeService.test.ts
+        run: npx tsx --test src/services/adherenceService.test.ts src/services/adherenceStockForecastService.test.ts src/services/realtimeService.test.ts
+
+  caregiver-web:
+    name: "Caregiver web type check and build (Node 22)"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: caregiver/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: caregiver/web/package-lock.json
+      - run: npm ci
+      - name: Type check app tsconfig
+        run: npx tsc --noEmit -p tsconfig.app.json
+      - name: Build caregiver web
+        run: npm run build
+
+  docker-smoke:
+    name: "Docker Compose adherence smoke (Ubuntu)"
+    runs-on: ubuntu-latest
+    env:
+      ADHERENCE_ML_URL: "http://dosezy-adherence-ml:8000"
+      ADHERENCE_STOCK_FORECAST_ENABLED: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate ephemeral service token
+        run: |
+          token=$(openssl rand -hex 24)
+          echo "::add-mask::${token}"
+          echo "ADHERENCE_SERVICE_TOKEN=${token}" >> "$GITHUB_ENV"
+      - name: Build and start adherence profile
+        run: docker compose --profile adherence up -d --build
+      - name: Wait for healthy containers
+        run: |
+          server_cid=$(docker compose --profile adherence ps -q dosezy-server)
+          for name in dosezy-adherence-ml "$server_cid"; do
+            for i in $(seq 1 30); do
+              status=$(docker inspect --format '{{.State.Health.Status}}' "$name" 2>/dev/null || echo "missing")
+              echo "health check ${name} (${i}/30): ${status}"
+              if [ "$status" = "healthy" ]; then break; fi
+              sleep 3
+            done
+            final=$(docker inspect --format '{{.State.Health.Status}}' "$name")
+            if [ "$final" != "healthy" ]; then
+              docker compose --profile adherence logs --tail=100
+              echo "Container $name failed to become healthy (status=$final)"
+              exit 1
+            fi
+          done
+      - name: Run container smoke checks and record evidence
+        run: |
+          set -euo pipefail
+          {
+            echo "=== docker compose ps ==="
+            docker compose --profile adherence ps
+            echo ""
+            echo "=== health status ==="
+            echo "dosezy-adherence-ml: $(docker inspect --format '{{.State.Health.Status}}' dosezy-adherence-ml)"
+            server_cid=$(docker compose --profile adherence ps -q dosezy-server)
+            echo "dosezy-server (dosezy-sync-node): $(docker inspect --format '{{.State.Health.Status}}' "$server_cid")"
+            echo ""
+            echo "=== non-root uid check ==="
+            id_out=$(docker compose --profile adherence exec -T dosezy-adherence-ml id)
+            echo "$id_out"
+            echo "$id_out" | grep -vq "uid=0("
+            echo ""
+            echo "=== in-container /health ==="
+            docker compose --profile adherence exec -T dosezy-adherence-ml \
+              python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read().decode())"
+            echo ""
+            echo "=== port 8000 unpublished check ==="
+            port_json=$(docker inspect --format '{{json .NetworkSettings.Ports}}' dosezy-adherence-ml)
+            echo "NetworkSettings.Ports: ${port_json}"
+            echo "$port_json" | grep -q '"8000/tcp":null'
+            echo "OK: port 8000 is not published to host"
+            echo ""
+            echo "=== docker stats --no-stream ==="
+            docker stats --no-stream dosezy-adherence-ml dosezy-sync-node dosezy-caregiver-web
+            echo ""
+            echo "=== caregiver web HTTP 200 check ==="
+            curl -sf -o /dev/null -w "caregiver-web status: %{http_code}\n" http://127.0.0.1:3000/
+            echo ""
+            echo "=== authenticated /stock-forecast, 401/422 guards, and /metrics ==="
+            docker compose --profile adherence exec -T dosezy-adherence-ml python - <<'PY'
+          import json, os, urllib.error, urllib.request
+
+          token = os.environ["ADHERENCE_SERVICE_TOKEN"]
+          base = "http://127.0.0.1:8000"
+
+          def call(path, method="GET", body=None, auth=False):
+              headers = {}
+              data = None
+              if auth:
+                  headers["Authorization"] = f"Bearer {token}"
+              if body is not None:
+                  headers["Content-Type"] = "application/json"
+                  data = json.dumps(body).encode("utf-8")
+              req = urllib.request.Request(f"{base}{path}", data=data, headers=headers, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=5) as resp:
+                      return resp.status, resp.read().decode("utf-8")
+              except urllib.error.HTTPError as exc:
+                  return exc.code, exc.read().decode("utf-8", errors="replace")
+
+          st, _ = call("/metrics")
+          assert st == 401, f"expected 401 on unauth /metrics, got {st}"
+
+          fc_payload = {
+              "medicineId": "opaque-ci-1",
+              "currentStock": 24.0,
+              "lead_time_days": 2.0,
+              "asOf": "2026-10-30T23:59:59Z",
+              "doses": [
+                  {
+                      "day": f"2026-10-{d:02d}T08:00:00Z",
+                      "status": "SKIPPED" if d % 10 < 7 else "TAKEN_ON_TIME",
+                      "amount": float((d % 3) + 1) if d % 10 >= 7 else 1.0,
+                  }
+                  for d in range(1, 31)
+              ],
+          }
+          st, _ = call("/api/v1/adherence/stock-forecast", "POST", {**fc_payload, "cohort": "regular"}, auth=True)
+          assert st == 422, f"expected 422 for untrusted cohort, got {st}"
+
+          st, body = call("/api/v1/adherence/stock-forecast", "POST", fc_payload, auth=True)
+          assert st == 200, f"expected 200 on /stock-forecast, got {st}: {body}"
+          fc = json.loads(body)
+          assert fc["p10"] <= fc["p50"] <= fc["p90"], fc
+          print(f"stock-forecast OK: p10={fc['p10']} p50={fc['p50']} p90={fc['p90']} urgency={fc['urgency']}")
+
+          st, metrics = call("/metrics", auth=True)
+          assert st == 200, f"expected 200 on /metrics, got {st}"
+          for name in (
+              "adherence_model_info",
+              "adherence_requests_total",
+              "adherence_inference_latency_seconds_bucket",
+              "adherence_stock_forecast_cold_start_total",
+              "adherence_stock_forecast_urgency_total",
+              "adherence_stock_forecast_regime_total",
+          ):
+              assert name in metrics, f"missing metric {name}"
+          print("metrics OK: all 6 metric families present")
+          print("unauth /metrics=401, untrusted cohort=422")
+          PY
+          } | tee docker-smoke.txt
+      - name: Upload Docker smoke log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adherence-docker-smoke
+          path: docker-smoke.txt
+          if-no-files-found: warn
+      - name: Tear down Compose stack
+        if: always()
+        run: docker compose --profile adherence down -v

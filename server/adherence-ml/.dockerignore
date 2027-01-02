@@ -1,9 +1,11 @@
 .venv
 **/__pycache__
 .pytest_cache
+.pytest-tmp
 .mypy_cache
 tests
 docs
 edge
+scripts
 artifacts
 *.md

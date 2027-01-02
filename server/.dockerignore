@@ -1,0 +1,13 @@
+node_modules
+dist
+adherence-ml
+rag-engine
+.env
+.env.*
+*.db
+*.db-*
+**/*.pytest-tmp
+**/.venv
+**/.pytest_cache
+**/.mypy_cache
+**/__pycache__

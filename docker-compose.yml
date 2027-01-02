@@ -17,8 +17,17 @@ services:
       # Optional adherence risk scoring (see dosezy-adherence-ml). Off unless both are set.
       - ADHERENCE_ML_URL=${ADHERENCE_ML_URL:-}
       - ADHERENCE_ML_TOKEN=${ADHERENCE_SERVICE_TOKEN:-}
+      # Optional probabilistic stock depletion forecasting. Disabled by default.
+      - ADHERENCE_STOCK_FORECAST_ENABLED=${ADHERENCE_STOCK_FORECAST_ENABLED:-false}
+      - ADHERENCE_STOCK_FORECAST_MIN_INTERVAL_MS=${ADHERENCE_STOCK_FORECAST_MIN_INTERVAL_MS:-300000}
     volumes:
       - dosezy-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
     networks:
       - default
       - adherence-internal
@@ -49,8 +58,9 @@ services:
     environment:
       # The service refuses to start without a token of at least 16 characters.
       - ADHERENCE_SERVICE_TOKEN=${ADHERENCE_SERVICE_TOKEN:-}
-      # Optional: pin the expected SHA-256 of the weights file.
+      # Optional: pin the expected SHA-256 of the weights files.
       - ADHERENCE_WEIGHTS_SHA256=${ADHERENCE_WEIGHTS_SHA256:-}
+      - STOCK_FORECAST_WEIGHTS_SHA256=${STOCK_FORECAST_WEIGHTS_SHA256:-}
     networks:
       - adherence-internal
     read_only: true

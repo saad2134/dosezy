@@ -52,3 +52,24 @@ def test_dockerfile_runs_as_non_root_and_ships_no_pickles():
     text = (ROOT / "Dockerfile").read_text()
     assert "USER app" in text
     assert "requirements-serve.txt" in text and "requirements.txt " not in text
+
+
+def test_dockerfile_copies_stock_forecast_weights_and_healthcheck():
+    text = (ROOT / "Dockerfile").read_text()
+    assert "stock_forecast_weights.json" in text
+    assert "stock_forecast_weights.json.sha256" in text
+    assert "HEALTHCHECK" in text and "/health" in text
+
+
+def test_compose_wires_stock_forecast_env_without_hardcoding(compose):
+    server_env = compose["services"]["dosezy-server"]["environment"]
+    assert any(
+        isinstance(item, str) and item.startswith("ADHERENCE_STOCK_FORECAST_ENABLED=${")
+        for item in server_env
+    )
+    ml_env = compose["services"]["dosezy-adherence-ml"]["environment"]
+    assert any(
+        isinstance(item, str) and item.startswith("STOCK_FORECAST_WEIGHTS_SHA256=${")
+        for item in ml_env
+    )
+    assert "healthcheck" in compose["services"]["dosezy-server"]

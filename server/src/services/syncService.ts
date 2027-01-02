@@ -4,6 +4,7 @@ import { eq, gte, sql } from 'drizzle-orm';
 import { SyncPushRequest, SyncPullResponse, User, Medicine, ScheduleEntry } from '../types/api.js';
 import { realtimeService } from './realtimeService.js';
 import { adherenceService } from './adherenceService.js';
+import { stockForecastCoordinator } from './adherenceStockForecastService.js';
 
 export class SyncService {
   async processSync(pushData: SyncPushRequest, lastSyncedAt?: string): Promise<SyncPullResponse> {
@@ -78,6 +79,7 @@ export class SyncService {
     }
 
     // 2. Process Medicines Upsert
+    let medicineUpdated = false;
     if (pushData.medicines && pushData.medicines.length > 0) {
       for (const m of pushData.medicines) {
         const existing = db.select().from(medicines).where(eq(medicines.id, m.id)).get();
@@ -106,6 +108,7 @@ export class SyncService {
             createdAt: m.createdAt || now,
             updatedAt: m.updatedAt || now,
           }).run();
+          medicineUpdated = true;
         } else if (new Date(m.updatedAt).getTime() >= new Date(existing.updatedAt).getTime()) {
           db.update(medicines).set({
             name: m.name,
@@ -125,6 +128,7 @@ export class SyncService {
             active: m.active,
             updatedAt: m.updatedAt || now,
           }).where(eq(medicines.id, m.id)).run();
+          medicineUpdated = true;
         }
       }
     }
@@ -169,6 +173,14 @@ export class SyncService {
       });
       // Optional, async and non-blocking: never delays or fails a sync.
       adherenceService.requestScoring((pushData.schedules ?? []).map((s) => s.userId));
+    }
+
+    if (scheduleUpdated || medicineUpdated) {
+      const affectedUsers = [
+        ...(pushData.schedules ?? []).map((s) => s.userId),
+        ...(pushData.medicines ?? []).map((m) => m.userId),
+      ];
+      stockForecastCoordinator.requestForecasts(affectedUsers);
     }
 
     // 4. Build Pull Response
